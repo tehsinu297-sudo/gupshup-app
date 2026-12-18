@@ -472,6 +472,86 @@ async function cropPhoto(file,title){
    tarah upload se pehle video ko H.264 MP4 (na mile to WebM) mein dobara
    record/convert karte hain. Trim bhi isi mein lag jata hai.
    Fail/cancel ho to null milta hai aur asal video hi upload hoti hai. */
+
+/* v21 audio offset: convert ki hui video mein bhi awaaz lips se aage ho sakti
+   hai (asal HEVC playback hi desync record hua tha). User preview mein slider
+   se awaaz peeche/aage karke lips mila sakta hai; convert wohi delay record
+   kar deta hai. Default +0.6s peeche, aakhri setting yaad rehti hai. */
+function audioOffset(){try{const v=parseFloat(localStorage.getItem('gupshup_audio_offset'));
+ return isFinite(v)?Math.max(-2,Math.min(2,Math.round(v*10)/10)):0.6}catch(e){return 0.6}}
+function setAudioOffset(v){v=Math.max(-2,Math.min(2,Math.round((parseFloat(v)||0)*10)/10));
+ try{localStorage.setItem('gupshup_audio_offset',String(v))}catch(e){}return v}
+function audioOffsetLabel(v){if(!v)return 'Awaaz barabar hai (koi farq nahi)';
+ return 'Awaaz '+Math.abs(v).toFixed(1)+' second '+(v>0?'peeche':'aage')}
+function audioOffsetHtml(id){const v=audioOffset();
+ return `<div class="field" style="margin-top:10px"><label>🎤 Awaaz peeche/aage karo — lips milane ke liye</label>
+ <div style="display:flex;align-items:center;gap:8px">
+  <button type="button" class="btn ghost sm" id="${id}Minus" style="min-width:58px">−0.1</button>
+  <input id="${id}" type="range" min="-2" max="2" step="0.1" value="${v}" style="flex:1">
+  <button type="button" class="btn ghost sm" id="${id}Plus" style="min-width:58px">+0.1</button></div>
+ <p class="small" id="${id}Lbl" style="margin:4px 0 0;font-weight:700">${audioOffsetLabel(v)}</p>
+ <p class="small muted" style="margin:2px 0 0">Video chalao aur slider ghumao jab tak lips aur awaaz mil jayen, phir bhejo. Awaaz aage ho to slider dayein (peeche) karo. Ye setting agli video ke liye bhi yaad rahegi.</p></div>`}
+/* Preview mein delay live lagao: video ki awaaz WebAudio DelayNode se guzarti
+   hai (element ki apni awaaz graph mein chali jati hai). Awaaz AAGE karni ho
+   (negative) to DelayNode nahi chal sakta, is liye dusra chhupa element
+   awaaz ko aage se chalata hai. */
+function applyPreviewDelay(v,offset){
+ try{
+  if(!v._offGraph){
+   const ctx=new (window.AudioContext||window.webkitAudioContext)();
+   const src=ctx.createMediaElementSource(v);
+   const delay=ctx.createDelay(2.5),gain=ctx.createGain();
+   src.connect(delay);delay.connect(gain);gain.connect(ctx.destination);
+   v._offGraph={ctx,src,delay,gain,slave:null,offset:0};
+   v.addEventListener('play',()=>{ctx.resume().catch(()=>{});syncOffsetSlave(v,true)});
+   v.addEventListener('pause',()=>{const sl=v._offGraph.slave;if(sl)sl.pause()});
+   v.addEventListener('seeked',()=>syncOffsetSlave(v,true));
+   v.addEventListener('timeupdate',()=>syncOffsetSlave(v));
+   /* sheet band ho jaye to awaaz peeche na bajti rahe */
+   const guard=setInterval(()=>{if(!document.contains(v)){
+    clearInterval(guard);try{v.pause()}catch(e){}
+    const sl=v._offGraph.slave;if(sl)sl.pause();
+    try{ctx.close()}catch(e){}}},1000);
+  }
+  const g=v._offGraph;g.offset=offset;
+  g.delay.delayTime.value=Math.max(0,offset);
+  g.gain.gain.value=offset<0?0:1;
+  g.ctx.resume().catch(()=>{});
+  if(offset<0&&!g.slave){
+   const sl=document.createElement('video');
+   sl.src=v.currentSrc||v.src;sl.playsInline=true;sl.preload='auto';sl.playbackRate=1;
+   sl.style.cssText='position:fixed;width:2px;height:2px;opacity:0;pointer-events:none;left:0;bottom:0';
+   (v.parentNode||document.body).append(sl);g.slave=sl;
+  }
+  if(offset>=0&&g.slave)g.slave.pause();
+  syncOffsetSlave(v,true);
+ }catch(e){/* graph na bane to asal awaaz chalti rahegi */}
+}
+function syncOffsetSlave(v,force){
+ const g=v._offGraph;if(!g||!g.slave||g.offset>=0)return;
+ const sl=g.slave,target=v.currentTime-g.offset;
+ if(force||Math.abs(sl.currentTime-target)>0.25){
+  try{sl.currentTime=Math.max(0,Math.min(target,sl.duration||target))}catch(e){}}
+ if(!v.paused&&sl.paused)sl.play().catch(()=>{});
+ if(v.paused&&!sl.paused)sl.pause();
+}
+function bindAudioOffset(id,getVideo,restart){
+ const slider=document.getElementById(id);if(!slider)return;
+ let timer=null;
+ const apply=restartIt=>{
+  const v=setAudioOffset(slider.value);slider.value=v;
+  const lbl=document.getElementById(id+'Lbl');
+  if(lbl)lbl.textContent=audioOffsetLabel(v);
+  const vid=getVideo&&getVideo();if(vid)applyPreviewDelay(vid,v);
+  if(restartIt){clearTimeout(timer);timer=setTimeout(()=>{
+   const vv=getVideo&&getVideo();if(vv&&restart)restart(vv)},350)}};
+ slider.oninput=()=>apply(true);
+ const step=d=>{slider.value=(parseFloat(slider.value)+d).toFixed(1);apply(true)};
+ const m=document.getElementById(id+'Minus'),p=document.getElementById(id+'Plus');
+ if(m)m.onclick=()=>step(-0.1);
+ if(p)p.onclick=()=>step(0.1);
+ const vid=getVideo&&getVideo();if(vid)applyPreviewDelay(vid,audioOffset());
+}
 function transcodeSupported(){
  try{return typeof MediaRecorder!=='undefined'&&
   !!(HTMLVideoElement.prototype.captureStream||HTMLVideoElement.prototype.mozCaptureStream)&&
@@ -479,7 +559,8 @@ function transcodeSupported(){
    'video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm']
    .some(m=>MediaRecorder.isTypeSupported(m))}catch(e){return false}
 }
-function transcodeVideo(file,start,end){
+function transcodeVideo(file,start,end,offset){
+ offset=(offset==null?audioOffset():offset);
  return new Promise(resolve=>{
   if(!transcodeSupported()||!(end>start))return resolve(null);
   const mime=['video/mp4;codecs=avc1.640028,mp4a.40.2','video/mp4;codecs=avc1,mp4a.40.2',
@@ -502,19 +583,20 @@ function transcodeVideo(file,start,end){
    <p class="small" id="tcPct">0%</p>
    <button class="btn ghost" id="tcCancel" style="margin-top:8px">Cancel — asal video hi bhejo</button></div>`;
   document.body.append(ov);
-  let done=false,rec=null,timer=null,wake=null,actx=null;
+  let done=false,rec=null,timer=null,wake=null,actx=null,slave=null,tailTimer=null;
   const finish=out=>{if(done)return;done=true;
-   clearInterval(timer);try{rec&&rec.state!=='inactive'&&rec.stop()}catch(e){}
+   clearInterval(timer);clearTimeout(tailTimer);try{rec&&rec.state!=='inactive'&&rec.stop()}catch(e){}
+   try{slave&&slave.pause()}catch(e){}
    try{v.pause();v.removeAttribute('src');v.load()}catch(e){}
    try{actx&&actx.close()}catch(e){}
    try{wake&&wake.release()}catch(e){}
-   ov.remove();v.remove();URL.revokeObjectURL(url);resolve(out)};
+   ov.remove();v.remove();try{slave&&slave.remove()}catch(e){}URL.revokeObjectURL(url);resolve(out)};
   ov.querySelector('#tcCancel').onclick=()=>finish(null);
   /* AudioContext click ke foran baad banao warna browser awaaz rok deta hai */
   try{actx=new (window.AudioContext||window.webkitAudioContext)();actx.resume().catch(()=>{})}catch(e){actx=null}
   try{navigator.wakeLock?.request('screen').then(w=>wake=w).catch(()=>{})}catch(e){}
   const fail=()=>finish(null);
-  const safety=setTimeout(fail,(end-start)*1000+20000);
+  const safety=setTimeout(fail,(end-start+Math.max(0,offset))*1000+20000);
   const origFinish=finish;
   v.onerror=fail;
   v.onloadedmetadata=async()=>{
@@ -533,9 +615,26 @@ function transcodeVideo(file,start,end){
      if(actx.state!=='running')throw new Error('audio ctx suspended');
      const src=actx.createMediaElementSource(v);
      const dest=actx.createMediaStreamDestination();
-     src.connect(dest);
+     /* v21: awaaz peeche karni ho to DelayNode; aage karni ho to dusra
+        element awaaz ko aage se chalata hai (neeche play ke saath) */
+     if(offset>=0){const dl=actx.createDelay(2.5);dl.delayTime.value=offset;
+      src.connect(dl);dl.connect(dest)}
      const g=actx.createGain();g.gain.value=0;src.connect(g);g.connect(actx.destination);
      stream=new MediaStream([...cap.getVideoTracks(),...dest.stream.getAudioTracks()]);
+     if(offset<0){
+      slave=document.createElement('video');
+      slave.src=url;slave.playsInline=true;slave.preload='auto';slave.playbackRate=1;
+      slave.style.cssText='position:fixed;width:2px;height:2px;opacity:0;pointer-events:none;left:0;bottom:0';
+      document.body.append(slave);
+      await new Promise((res,rej)=>{const t=setTimeout(rej,8000);
+       slave.addEventListener('loadedmetadata',()=>{clearTimeout(t);res()},{once:true});
+       slave.addEventListener('error',()=>{clearTimeout(t);rej(new Error('slave'))},{once:true})});
+      slave.currentTime=Math.min(start-offset,slave.duration||start-offset);
+      await new Promise(res=>{const t=setTimeout(res,3000);
+       slave.addEventListener('seeked',()=>{clearTimeout(t);res()},{once:true})});
+      const ssrc=actx.createMediaElementSource(slave);ssrc.connect(dest);
+      const sg=actx.createGain();sg.gain.value=0;ssrc.connect(sg);sg.connect(actx.destination);
+     }
     }catch(e){stream=cap}
     if(!stream.getVideoTracks().length)return fail();
     const chunks=[];
@@ -556,10 +655,15 @@ function transcodeVideo(file,start,end){
      if(v.currentTime>=end-0.05||v.ended){clearInterval(timer);
       bar.style.width='100%';pct.textContent='100%';
       try{v.pause()}catch(e){}
-      try{rec.state!=='inactive'&&rec.stop()}catch(e){fail()}}
+      /* awaaz peeche ki hai to aakhri awaaz ke liye utni dair aur record karo */
+      const stopRec=()=>{try{slave&&slave.pause()}catch(e){}
+       try{rec.state!=='inactive'&&rec.stop()}catch(e){fail()}};
+      if(offset>0.05){pct.textContent='Awaaz mila rahe hain…';
+       tailTimer=setTimeout(stopRec,offset*1000)}else stopRec()}
     },200);
     rec.start(500);
     await v.play();
+    if(slave)slave.play().catch(()=>{});
    }catch(e){clearTimeout(safety);fail()}
   };
  });
@@ -1119,12 +1223,15 @@ function addStatusSheet(){
   <p class="small" id="trimInfo" style="margin:4px 0 0;font-weight:700"></p>
   <p class="small muted" style="margin:2px 0 0">Upar video chala kar dekho — sirf chuna hua hissa chalega aur status par wahi lagega.</p></div>
  </div>
+ <div id="stOffBox" style="display:none">${audioOffsetHtml('stOff')}</div>
  <div class="field"><label>Video ke saath caption (chaaho to)</label>
  <input id="stText" placeholder="Kuch likho… ✨" maxlength="120"></div>
  <div id="stTc">${transcodeToggleHtml('stTcOn')}</div>
  <div class="chips">${['Assalamualaikum! 🌙','Alhamdulillah ❤️','Chai time ☕','Cricket time 🏏','Good morning ☀️','Good night 🌙'].map(t=>`<button class="chip" data-st="${t}">${t}</button>`).join('')}</div>
  <button class="btn" id="stGo" style="margin-top:16px">🎬 Status Lagao</button>`,()=>{
   document.querySelectorAll('[data-st]').forEach(b=>b.onclick=()=>{$('#stText').value=b.dataset.st});
+  bindAudioOffset('stOff',()=>$('#stVidPrev'),vv=>{
+   try{vv.currentTime=trimS}catch(e){}vv.play().catch(()=>{})});
   const prev=$('#stPrev'),trimBox=$('#stTrim');
   const pickVideo=f=>{if(!f)return;
    if(f.size>50*1024*1024){toast('Video bohat bari hai (50MB se zyada). Choti ya halki video chuno');return}
@@ -1134,6 +1241,7 @@ function addStatusSheet(){
    prev.innerHTML=`<video id="stVidPrev" src="${prevUrl}" controls playsinline disablepictureinpicture preload="auto" style="width:100%;max-height:340px;border-radius:18px;background:#000"></video>
    <p class="small muted" id="stVidInfo" style="margin:6px 0 0">Video check ho rahi hai…</p>`;
    const v=$('#stVidPrev'),info=$('#stVidInfo');
+   $('#stOffBox').style.display='block';applyPreviewDelay(v,audioOffset());
    v.playbackRate=1;v.defaultPlaybackRate=1;
    v.addEventListener('ratechange',()=>{if(v.playbackRate!==1)v.playbackRate=1});
    v.onloadedmetadata=()=>{vidDur=v.duration||0;trimS=0;trimE=Math.min(vidDur,60);
@@ -1163,9 +1271,12 @@ function addStatusSheet(){
    const text=$('#stText').value.trim();
    const go=$('#stGo');go.disabled=true;go.textContent='Video upload ho rahi hai…';
    let f=selFile,outDur=vidDur,outS=trimS,outE=trimE;
-   if($('#stTcOn')?.checked){
+   const off=audioOffset();
+   if($('#stTcOn')?.checked||off!==0){
     const pv=$('#stVidPrev');if(pv)pv.pause();
-    const conv=await transcodeVideo(selFile,trimS,trimE);
+    if(off!==0&&!transcodeSupported())
+     toast('Is phone par convert nahi hota, awaaz wali setting nahi lagegi');
+    const conv=await transcodeVideo(selFile,trimS,trimE,off);
     if(conv){f=conv;outDur=trimE-trimS;outS=0;outE=outDur;
      toast('Video theek ho gayi, ab upload ho rahi hai 🎬')}
     else toast('Convert nahi hui, asal video bhej rahe hain');
@@ -1660,7 +1771,7 @@ function renderSettings(){
  <button class="setcard" id="logout"><span class="tile ti-red2">${ic('back',25)}</span>
   <span class="grow"><span class="t" style="color:#ff8fa0">Logout</span><span class="d">Dobara login karna hoga</span></span><span class="chev">›</span></button>
  </div>
- <p class="small muted" style="text-align:center;padding:16px">💬 GupShup · @${esc(me.username)} · Version 20</p>`,
+ <p class="small muted" style="text-align:center;padding:16px">💬 GupShup · @${esc(me.username)} · Version 21</p>`,
  '',{gear:true});
  $('#profHead').onclick=()=>settingsPage('profile');
  $('#profPhoto').onclick=()=>$('#profPhotoIn').click();
@@ -1818,7 +1929,7 @@ function settingsPage(k){
   +`<a class="setrow" href="mailto:tehsinu297@gmail.com?subject=GupShup%20madad"><span class="grow"><div class="t">Support se rabta karo</div><div class="d">Email bhejo, jawab milega</div></span><span class="chev">›</span></a>
     <a class="setrow" href="privacy.html" target="_blank" rel="noopener"><span class="grow"><div class="t">Privacy Policy</div><div class="d">Tumhara data kaise istemal hota hai</div></span><span class="chev">›</span></a>
     <a class="setrow" href="terms.html" target="_blank" rel="noopener"><span class="grow"><div class="t">Terms of Service</div><div class="d">App ke usool</div></span><span class="chev">›</span></a>`
-  +line('App version','GupShup Version 20','');
+  +line('App version','GupShup Version 21','');
  const titles={profile:'Profile',account:'Account',privacy:'Privacy',notif:'Notifications',chats:'Chats',storage:'Storage and data',block:'Blocked contacts',help:'Help'};
  app.innerHTML=`<div class="chathead"><button class="iconbtn" id="backBtn">${ic('back',23)}</button>
  <div class="grow" style="padding-left:4px"><div class="nm">${titles[k]||'Settings'}</div></div></div>
@@ -2150,25 +2261,31 @@ function videoPreviewSheet(f){
  sheet(`<h3>🎬 Video Bhejo</h3>
  <video id="vpPrev" src="${url}" controls playsinline style="width:100%;max-height:46vh;border-radius:14px;background:#000"></video>
  <div class="small muted" id="vpInfo" style="margin:8px 2px">Video check ho rahi hai…</div>
+ ${audioOffsetHtml('vpOff')}
  <input id="vpCap" placeholder="Caption likho (marzi hai)…" maxlength="300"
   style="width:100%;box-sizing:border-box;padding:12px;border-radius:12px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:inherit;margin-bottom:10px">
  <div id="vpTc">${transcodeToggleHtml('vpTcOn')}</div>
  <button class="btn" id="vpSend">Video Bhejo ➤</button>
  <button class="btn ghost" id="vpCancel" style="margin-top:8px">Cancel</button>`,()=>{
   const vid=$('#vpPrev');
+  bindAudioOffset('vpOff',()=>vid,vv=>{
+   try{vv.currentTime=0}catch(e){}vv.play().catch(()=>{})});
   vid.onloadedmetadata=()=>{dur=isFinite(vid.duration)?vid.duration:0;
    $('#vpInfo').textContent='Video '+fmtDur(dur)+' ki hai · '+(f.size/1048576).toFixed(1)+' MB'};
   vid.onerror=()=>{$('#vpInfo').textContent='Ye video is phone par nahi khuli. MP4 wali try karo'};
-  $('#vpCancel').onclick=()=>{URL.revokeObjectURL(url);closeSheet()};
+  $('#vpCancel').onclick=()=>{vid.pause();URL.revokeObjectURL(url);closeSheet()};
   $('#vpSend').onclick=async()=>{
    const btn=$('#vpSend');btn.disabled=true;btn.textContent='Video upload ho rahi hai…';
    let out=f,outDur=dur;
-   if($('#vpTcOn')?.checked&&dur>0&&dur<=180){
+   const off=audioOffset();
+   if(($('#vpTcOn')?.checked||off!==0)&&dur>0&&dur<=180){
     vid.pause();
-    const conv=await transcodeVideo(f,0,dur);
+    if(off!==0&&!transcodeSupported())
+     toast('Is phone par convert nahi hota, awaaz wali setting nahi lagegi');
+    const conv=await transcodeVideo(f,0,dur,off);
     if(conv){out=conv;toast('Video theek ho gayi, ab upload ho rahi hai 🎬')}
     else toast('Convert nahi hui, asal video bhej rahe hain');
-   }else if($('#vpTcOn')?.checked&&dur>180)toast('Video bohat lambi hai, convert kiye baghair bhej rahe hain');
+   }else if(($('#vpTcOn')?.checked||off!==0)&&dur>180)toast('Video bohat lambi hai, convert kiye baghair bhej rahe hain — awaaz wali setting nahi lagegi');
    const up=await uploadPhoto(out,'chatvid-');
    URL.revokeObjectURL(url);
    if(!up){btn.disabled=false;btn.textContent='Video Bhejo ➤';return}
