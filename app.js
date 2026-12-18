@@ -250,6 +250,8 @@ if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('messag
  if(d.chat&&profiles[d.chat]){tab='chats';await openChat(d.chat)}
  else if(d.group){const g=groups.find(x=>x.id===d.group);
   if(g){tab='rooms';view={kind:'group',id:g.id,title:g.name};renderView()}}
+ else if(d.open==='requests'){tab='chats';view=null;await loadAll();render();requestsSheet()}
+ else if(d.open==='status'){tab='status';view=null;await loadAll();render()}
 });
 
 /* ---------- v32: Android back button WhatsApp jaisa ----------
@@ -350,7 +352,10 @@ async function routeInner(){
  /* Notification se khula hai to seedha usi chat/group mein */
  const qp=new URLSearchParams(location.search);
  const chatId=qp.get('chat'),groupId=qp.get('group');
- if(chatId||groupId){history.replaceState(null,'',location.pathname);
+ if(qp.get('requests')||qp.get('tab')==='status'){history.replaceState(null,'',location.pathname);
+  if(qp.get('requests')){tab='chats';view=null;render();requestsSheet()}
+  else{tab='status';view=null;render()}}
+ else if(chatId||groupId){history.replaceState(null,'',location.pathname);
   if(chatId&&profiles[chatId]){tab='chats';await openChat(chatId)}
   else if(groupId){const g=groups.find(x=>x.id===groupId);
    if(g){tab='rooms';view={kind:'group',id:g.id,title:g.name};renderView()}}}
@@ -895,6 +900,17 @@ function subscribe(){if(channel)sb.removeChannel(channel);
      statusLikes=statusLikes.filter(x=>!(x.status_id===nw2.status_id&&x.user_id===nw2.user_id));
      refreshLikeBadge();
     }}}
+  /* v43: friend request aaye to foran toast + badge (rtRefresh badge taaza karega) */
+  if(payload.table==='friendships'&&me&&payload.new){
+   const fr=payload.new;
+   if(payload.eventType==='INSERT'&&fr.status==='pending'&&fr.addressee===me.id){
+    const nm=profiles[fr.requester]?.name||'Kisi';
+    if(settings().notifications.requests!==false){toast('👋 '+nm+' ne tumhein friend request bheji hai');
+     if(navigator.vibrate)navigator.vibrate([60,40,60]);}
+   }else if(payload.eventType==='UPDATE'&&fr.status==='accepted'&&fr.requester===me.id
+     &&payload.old&&payload.old.status==='pending'){
+    const nm=profiles[fr.addressee]?.name||'Dost';
+    toast('🎉 '+nm+' ne tumhari friend request accept kar li');}}
   if(payload.eventType==='INSERT')notifyNew(payload.table,payload.new);
   /* v36: khuli chat mein naya message (khaas voice) FORAN — loadAll ka intezaar nahi */
   const nw=payload.new;
@@ -1956,7 +1972,7 @@ function renderRooms(){
 /* ---------- settings tab (v10 WhatsApp style) ---------- */
 const DEFSET={
  privacy:{photo:'sab',about:'sab',online:'sab',status:'sab',statusSet:false,statusExclude:[],statusOnly:[],requests:'sab',groups:'dost',readReceipts:true},
- notifications:{messages:true,groups:true,rooms:false,sound:true,tone:'default',vibration:true,preview:true,phone:false},
+ notifications:{messages:true,groups:true,rooms:false,requests:true,likes:true,sound:true,tone:'default',vibration:true,preview:true,phone:false},
  chats:{theme:'dark',wallpaper:'doodle',fontSize:'normal',enterToSend:true,mediaAuto:true},
  roomsMuted:{city:false,pakistan:false,world:false}};
 function settings(){
@@ -2121,7 +2137,7 @@ function renderSettings(){
  <button class="setcard" id="logout"><span class="tile ti-red2">${ic('back',25)}</span>
   <span class="grow"><span class="t" style="color:#ff8fa0">Logout</span><span class="d">Dobara login karna hoga</span></span><span class="chev">›</span></button>
  </div>
- <p class="small muted" style="text-align:center;padding:16px">💬 GupShup · @${esc(me.username)} · Version 40</p>`,
+ <p class="small muted" style="text-align:center;padding:16px">💬 GupShup · @${esc(me.username)} · Version 43</p>`,
  '',{gear:true});
  $('#profHead').onclick=()=>settingsPage('profile');
  $('#profPhoto').onclick=()=>$('#profPhotoIn').click();
@@ -2244,6 +2260,8 @@ function settingsPage(k){
   +line('Message notifications','Private chat ke naye message',sw('notifications.messages',s.notifications.messages))
   +line('Group notifications','Group ke naye message',sw('notifications.groups',s.notifications.groups))
   +line('Room notifications','City, Pakistan aur World rooms',sw('notifications.rooms',s.notifications.rooms))
+  +line('Friend request notification','Koi dost banne ki request bheje to khabar mile',sw('notifications.requests',s.notifications.requests!==false))
+  +line('Status like notification','Koi tumhara status like kare to khabar mile',sw('notifications.likes',s.notifications.likes!==false))
   +line('App band ho to bhi notification','Message aaye to phone par awaaz ke saath notification aaye, app band ho tab bhi. Pehli dafa ijazat mangega',sw('notifications.phone',s.notifications.phone))
   +`<div class="card"><b>Notification ki haalat</b><br><span id="pushStatus">Check ho raha hai…</span><br><br>
     <button class="btn ghost" id="pushTest">🔔 Notification Test Karo</button></div>`
@@ -2283,7 +2301,7 @@ function settingsPage(k){
   +`<a class="setrow" href="mailto:tehsinu297@gmail.com?subject=GupShup%20madad"><span class="grow"><div class="t">Support se rabta karo</div><div class="d">Email bhejo, jawab milega</div></span><span class="chev">›</span></a>
     <a class="setrow" href="privacy.html" target="_blank" rel="noopener"><span class="grow"><div class="t">Privacy Policy</div><div class="d">Tumhara data kaise istemal hota hai</div></span><span class="chev">›</span></a>
     <a class="setrow" href="terms.html" target="_blank" rel="noopener"><span class="grow"><div class="t">Terms of Service</div><div class="d">App ke usool</div></span><span class="chev">›</span></a>`
-  +line('App version','GupShup Version 40','');
+  +line('App version','GupShup Version 43','');
  const titles={profile:'Profile',account:'Account',privacy:'Privacy',notif:'Notifications',chats:'Chats',storage:'Storage and data',block:'Blocked contacts',help:'Help'};
  app.innerHTML=`<div class="chathead"><button class="iconbtn" id="backBtn">${ic('back',23)}</button>
  <div class="grow" style="padding-left:4px"><div class="nm">${titles[k]||'Settings'}</div></div></div>
