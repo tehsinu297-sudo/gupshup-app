@@ -73,7 +73,7 @@ function usernameError(u){u=(u||'').trim().toLowerCase();if(u.length<8)return 'U
 function suggestions(name,base){const b=(base||name||'user').toLowerCase().replace(/[^a-z]/g,'').slice(0,10)||'user';const out=[];for(const s of ['786pk','123pk','786khan','123','007pk','786','1234','pk786']){const u=(b+s).slice(0,30);if(!usernameError(u)&&!out.includes(u))out.push(u)}return out.slice(0,5)}
 const COLORS=['#f15c6d','#53bdeb','#25d366','#ffb02e','#b388ff','#ff8a65','#4dd0e1','#aed581'];
 function nameColor(id){let h=0;for(const c of String(id))h=(h*31+c.charCodeAt(0))%997;return COLORS[h%COLORS.length]}
-const APP_V='50';
+const APP_V='51';
 fetch('version.txt?ts='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(v=>{
  if(v.trim()&&v.trim()!==APP_V&&!sessionStorage.getItem('gs_vreload_'+v.trim())){
   sessionStorage.setItem('gs_vreload_'+v.trim(),'1');location.reload()}}).catch(()=>{});
@@ -1486,6 +1486,11 @@ function mediaLabel(body){
 }
 /* ---------- v48: Videos tab (TikTok style feed) ---------- */
 let feedVideos=[],feedLikes=[],feedComments=[],myFollows=[],feedMode='foryou',feedQ='',feedOk=true,feedLoaded=false,feedCleaned=false,feedObs=null;
+let feedCommentLikes=[],feedFocusId=null;const feedViewed=new Set();
+const fmtN=n=>{n=+n||0;return n>=1e6?(n/1e6).toFixed(1).replace(/\.0$/,'')+'M':n>=1e3?(n/1e3).toFixed(1).replace(/\.0$/,'')+'K':String(n)};
+const heartSvg=f=>`<svg viewBox="0 0 24 24" width="34" height="34" fill="${f?'#fe2c55':'none'}" stroke="${f?'#fe2c55':'#fff'}" stroke-width="1.9" stroke-linejoin="round"><path d="M12 20.7C6.4 17 3 13.6 3 9.9 3 7.2 5 5 7.6 5c1.7 0 3.4.9 4.4 2.4C13 5.9 14.7 5 16.4 5 19 5 21 7.2 21 9.9c0 3.7-3.4 7.1-9 10.8z"/></svg>`;
+const cmtSvg=`<svg viewBox="0 0 24 24" width="33" height="33" fill="#fff"><path d="M12 3C6.5 3 2 6.9 2 11.8c0 2.7 1.4 5.2 3.7 6.7-.2 1.2-.7 2.6-1.5 3.7 2-.2 4-1 5.4-2 .8.2 1.6.3 2.4.3 5.5 0 10-3.9 10-8.7S17.5 3 12 3z"/></svg>`;
+const shareSvg=`<svg viewBox="0 0 24 24" width="32" height="32" fill="#fff"><path d="M13 5.2V3l8 7-8 7v-2.2C7 14.8 4.3 16.6 2.5 20 2.7 13.5 5.6 8.6 13 5.2z"/></svg>`;
 const FEED_MS=7*864e5; /* video 7 din baad khud saaf — storage bache */
 async function loadFeed(){
  try{
@@ -1507,6 +1512,8 @@ async function loadFeed(){
    ids.length?sb.from('video_comments').select('*').in('video_id',ids).order('created_at',{ascending:true}):{data:[]},
    sb.from('follows').select('*').eq('follower_id',me.id)]);
   feedLikes=l.data||[];feedComments=c.data||[];myFollows=(f.data||[]).map(x=>x.following_id);
+  try{const cl=ids.length?await sb.from('video_comment_likes').select('*').in('comment_id',feedComments.map(x=>x.id).slice(0,300)):{data:[]};
+   feedCommentLikes=cl.error?[]:(cl.data||[])}catch(e){feedCommentLikes=[]}
  }catch(e){feedOk=false;feedVideos=[]}
  feedLoaded=true;
 }
@@ -1537,9 +1544,9 @@ function renderVideos(){
    <div class="vrail">
     <div class="vavwrap"><button class="vav" data-vuser="${v.user_id}">${av(p)}</button>
      ${mine?'':`<button class="vfollow ${following?'on':''}" data-vfollow="${v.user_id}" aria-label="Follow">${following?'✓':'+'}</button>`}</div>
-    <button class="vact ${liked?'liked':''}" data-vlike="${v.id}"><span class="vic">❤️</span><small data-likecount="${v.id}">${vLikes(v.id).length}</small></button>
-    <button class="vact" data-vcomment="${v.id}"><span class="vic">💬</span><small data-commentcount="${v.id}">${vComments(v.id).length}</small></button>
-    <button class="vact" data-vshare="${v.id}"><span class="vic">↗️</span><small>Share</small></button>
+    <button class="vact ${liked?'liked':''}" data-vlike="${v.id}" aria-label="Like"><span class="vic">${heartSvg(liked)}</span><small data-likecount="${v.id}">${fmtN(vLikes(v.id).length)}</small></button>
+    <button class="vact" data-vcomment="${v.id}" aria-label="Comments"><span class="vic">${cmtSvg}</span><small data-commentcount="${v.id}">${fmtN(vComments(v.id).length)}</small></button>
+    <button class="vact" data-vshare="${v.id}" aria-label="Share"><span class="vic">${shareSvg}</span><small>Share</small></button>
     ${mine||iAmAdmin()?`<button class="vact" data-vdel="${v.id}"><span class="vic">🗑️</span><small>Delete</small></button>`:''}
     <div class="vdisc">${av(p)}</div>
    </div>
@@ -1580,7 +1587,7 @@ function renderVideos(){
  const fu=$('#feedUp');if(fu)fu.onclick=uploadVideoSheet;
  const fc=$('#feedClearQ');if(fc)fc.onclick=()=>{feedQ='';renderVideos()};
  document.querySelectorAll('[data-tag]').forEach(b=>b.onclick=()=>{feedQ=b.dataset.tag;renderVideos()});
- document.querySelectorAll('[data-vuser]').forEach(b=>b.onclick=()=>userSheet(b.dataset.vuser));
+ document.querySelectorAll('[data-vuser]').forEach(b=>b.onclick=()=>openCreatorProfile(b.dataset.vuser));
  document.querySelectorAll('[data-vlike]').forEach(b=>b.onclick=()=>toggleVideoLike(b.dataset.vlike,b));
  document.querySelectorAll('[data-vcomment]').forEach(b=>b.onclick=()=>videoCommentsSheet(b.dataset.vcomment));
  document.querySelectorAll('[data-vshare]').forEach(b=>b.onclick=()=>shareVideo(b.dataset.vshare));
@@ -1592,10 +1599,16 @@ function renderVideos(){
  feedObs=new IntersectionObserver(es=>{
   es.forEach(en=>{const vid=en.target.querySelector('video');if(!vid)return;
    if(en.intersectionRatio>0.65){vid.play().catch(()=>{vid.muted=true;vid.play().catch(()=>{})});
+    const vidId=en.target.dataset.vid;
+    if(vidId&&!feedViewed.has(vidId)){feedViewed.add(vidId);
+     const vv=feedVideos.find(x=>x.id===vidId);if(vv)vv.views=(+vv.views||0)+1;
+     sb.rpc('increment_video_views',{vid:vidId}).then(()=>{},()=>{})}
     const nx=slides[slides.indexOf(en.target)+1]?.querySelector('video');
     if(nx&&nx.preload!=='auto'){nx.preload='auto';nx.load()}}
    else{vid.pause()}});
  },{root:$('#feedScroll'),threshold:[0.65]});
+ if(feedFocusId){const t=document.querySelector(`.vslide[data-vid="${feedFocusId}"]`);
+  if(t)requestAnimationFrame(()=>t.scrollIntoView({behavior:'instant',block:'start'}));feedFocusId=null}
  slides.forEach(s=>{feedObs.observe(s);
   const vid=s.querySelector('video');let lastTap=0;
   vid.onclick=()=>{const now=Date.now();
@@ -1618,18 +1631,134 @@ async function toggleVideoLike(id,btn){
   const{error}=await sb.from('video_likes').insert({video_id:id,user_id:me.id});
   if(error){feedLikes=feedLikes.filter(x=>!(x.video_id===id&&x.user_id===me.id));
    toast('Like nahi hua, dobara try karo')}}
- document.querySelectorAll(`[data-likecount="${id}"]`).forEach(e=>e.textContent=vLikes(id).length);
- document.querySelectorAll(`[data-vlike="${id}"]`).forEach(e=>e.classList.toggle('liked',iLikedVideo(id)));
+ document.querySelectorAll(`[data-likecount="${id}"]`).forEach(e=>e.textContent=fmtN(vLikes(id).length));
+ document.querySelectorAll(`[data-vlike="${id}"]`).forEach(e=>{e.classList.toggle('liked',iLikedVideo(id));
+  const ic3=e.querySelector('.vic');if(ic3)ic3.innerHTML=heartSvg(iLikedVideo(id))});
+}
+function paintFollow(uid){
+ const on=myFollows.includes(uid);
+ document.querySelectorAll(`[data-vfollow="${uid}"]`).forEach(b=>{b.classList.toggle('on',on);b.textContent=on?'✓':'+'});
+ document.querySelectorAll(`[data-followbtn="${uid}"]`).forEach(b=>{
+  if(b.classList.contains('cpfollow'))b.className='cpfollow'+(b.classList.contains('sm')?' sm':'')+(on?' on':'');
+  b.textContent=on?'Following':'Follow'});
+ document.querySelectorAll(`[data-followersof="${uid}"]`).forEach(e=>{
+  e.textContent=fmtN(Math.max(0,(+e.dataset.n||0)+(on?1:-1)))});
 }
 async function toggleFollow(uid){
- if(myFollows.includes(uid)){myFollows=myFollows.filter(x=>x!==uid);
-  await sb.from('follows').delete().eq('follower_id',me.id).eq('following_id',uid);
+ if(uid===me.id)return;
+ const was=myFollows.includes(uid);
+ if(was){myFollows=myFollows.filter(x=>x!==uid);paintFollow(uid);
+  const{error}=await sb.from('follows').delete().eq('follower_id',me.id).eq('following_id',uid);
+  if(error){myFollows.push(uid);paintFollow(uid);return toast('Follow khatam nahi hua')}
   toast('Follow khatam kar diya')}
- else{myFollows.push(uid);
+ else{myFollows.push(uid);paintFollow(uid);
   const{error}=await sb.from('follows').insert({follower_id:me.id,following_id:uid});
-  if(error){myFollows=myFollows.filter(x=>x!==uid);return toast('Follow nahi hua, dobara try karo')}
-  toast('Follow kar liya 🎉 '+ (profiles[uid]?.name||''))}
- if(tab==='videos')renderVideos();
+  if(error){myFollows=myFollows.filter(x=>x!==uid);paintFollow(uid);return toast('Follow nahi hua, dobara try karo')}
+  toast('Follow kar liya 🎉 '+(profiles[uid]?.name||''))}
+ if(feedMode==='following'&&tab==='videos'&&!document.querySelector('.cprofile'))renderVideos();
+}
+/* ---------- v51: Creator profile (TikTok jaisa) ---------- */
+let cpTab='videos';
+async function openCreatorProfile(uid){
+ const p=profiles[uid];if(!p)return;
+ document.querySelector('.cprofile')?.remove();
+ const ov=document.createElement('div');ov.className='cprofile';ov.id='cprofile';
+ ov.innerHTML=`<div class="cphead"><button class="cpback" id="cpBack" aria-label="Wapas">${ic('back',24)}</button>
+  <div class="cptitle">${esc(p.name||'')}</div><span style="width:40px"></span></div>
+  <div class="cpbody" id="cpBody"><div class="cpload">Profile load ho raha hai…</div></div>`;
+ document.body.append(ov);
+ ov.querySelector('#cpBack').onclick=()=>ov.remove();
+ let following=[],followers=[],vids=[],likes=[],likedVids=[];
+ try{
+  const cut=new Date(Date.now()-FEED_MS).toISOString();
+  const[fg,fr,vd]=await Promise.all([
+   sb.from('follows').select('following_id').eq('follower_id',uid),
+   sb.from('follows').select('follower_id').eq('following_id',uid),
+   sb.from('videos').select('*').eq('user_id',uid).gte('created_at',cut).order('created_at',{ascending:false}).limit(60)]);
+  following=(fg.data||[]).map(x=>x.following_id);followers=(fr.data||[]).map(x=>x.follower_id);
+  vids=(vd.data||[]).filter(v=>!blocks.includes(v.user_id));
+  const ids=vids.map(v=>v.id);
+  const[lk,my]=await Promise.all([
+   ids.length?sb.from('video_likes').select('*').in('video_id',ids):{data:[]},
+   sb.from('video_likes').select('video_id').eq('user_id',uid).limit(60)]);
+  likes=lk.data||[];
+  const myIds=(my.data||[]).map(x=>x.video_id);
+  if(myIds.length){const{data}=await sb.from('videos').select('*').in('id',myIds).gte('created_at',cut)
+   .order('created_at',{ascending:false});
+   likedVids=(data||[]).filter(v=>!blocks.includes(v.user_id));
+   const lids=likedVids.map(v=>v.id).filter(id=>!ids.includes(id));
+   if(lids.length){const{data:ll}=await sb.from('video_likes').select('*').in('video_id',lids);
+    likes=likes.concat(ll||[])}}
+ }catch(e){}
+ /* feed data mein mila do taake tap par wahi video khule */
+ [...vids,...likedVids].forEach(v=>{if(!feedVideos.some(x=>x.id===v.id))feedVideos.push(v)});
+ likes.forEach(l=>{if(!feedLikes.some(x=>x.video_id===l.video_id&&x.user_id===l.user_id))feedLikes.push(l)});
+ const likeCount=id=>likes.filter(x=>x.video_id===id).length;
+ const totalLikes=vids.reduce((a,v)=>a+likeCount(v.id),0);
+ const mine=uid===me.id,isF=myFollows.includes(uid);
+ const grid=list=>list.length?`<div class="cpgrid">${list.map(v=>`
+   <button class="cpcell" data-cpvid="${v.id}">
+    ${v.cover_url?`<img src="${esc(v.cover_url)}" alt="" loading="lazy">`
+     :`<video src="${esc(v.video_url)}#t=0.1" muted playsinline preload="metadata"></video>`}
+    <span class="cpviews">▶ ${fmtN(v.views||0)}</span>
+    <span class="cplikes">${heartSvg(true)} ${fmtN(likeCount(v.id))}</span>
+   </button>`).join('')}</div>`
+  :`<div class="cpempty">${cpTab==='liked'?'Abhi koi video like nahi ki':'Abhi koi video nahi lagayi'}</div>`;
+ const body=ov.querySelector('#cpBody');if(!body)return;
+ body.innerHTML=`
+  <div class="cpav">${av(p,'lg')}</div>
+  <div class="cpname">${esc(p.name||'')}${isAdminP(p)?' 👑':''}</div>
+  <div class="cpuser">@${esc(p.username||'')}</div>
+  ${aboutOf(p)?`<div class="cpbio">${esc(aboutOf(p))}</div>`:''}
+  <div class="cpstats">
+   <button data-cplist="following"><b>${fmtN(following.length)}</b><span>Following</span></button>
+   <button data-cplist="followers"><b data-followersof="${uid}" data-n="${followers.length}">${fmtN(followers.length)}</b><span>Followers</span></button>
+   <div><b>${fmtN(totalLikes)}</b><span>Likes</span></div>
+  </div>
+  <div class="cpactions">
+   ${mine?`<button class="cpfollow on" id="cpEdit">Profile edit karo</button>
+           <button class="cpmsg" id="cpUpload">+ Video lagao</button>`
+    :`<button class="cpfollow${isF?' on':''}" data-followbtn="${uid}">${isF?'Following':'Follow'}</button>
+      <button class="cpmsg" id="cpMsg">Message</button>`}
+  </div>
+  <div class="cptabs">
+   <button class="${cpTab==='videos'?'on':''}" data-cptab="videos">▦ Videos</button>
+   <button class="${cpTab==='liked'?'on':''}" data-cptab="liked">♥ Liked</button>
+  </div>
+  <div id="cpGrid">${grid(cpTab==='liked'?likedVids:vids)}</div>`;
+ const wireGrid=()=>body.querySelectorAll('[data-cpvid]').forEach(b=>b.onclick=()=>{
+   ov.remove();closeSheet();tab='videos';view=null;feedMode='foryou';feedQ='';
+   feedFocusId=b.dataset.cpvid;feedLoaded=true;renderVideos()});
+ wireGrid();
+ body.querySelectorAll('[data-cptab]').forEach(b=>b.onclick=()=>{cpTab=b.dataset.cptab;
+  body.querySelectorAll('[data-cptab]').forEach(x=>x.classList.toggle('on',x===b));
+  body.querySelector('#cpGrid').innerHTML=grid(cpTab==='liked'?likedVids:vids);wireGrid()});
+ const fb=body.querySelector('[data-followbtn]');
+ if(fb)fb.onclick=()=>toggleFollow(uid);
+ const ed=body.querySelector('#cpEdit');
+ if(ed)ed.onclick=()=>{ov.remove();tab='settings';view=null;render()};
+ const up=body.querySelector('#cpUpload');
+ if(up)up.onclick=()=>{ov.remove();tab='videos';view=null;renderVideos();setTimeout(uploadVideoSheet,60)};
+ const msg=body.querySelector('#cpMsg');
+ if(msg)msg.onclick=()=>{ov.remove();
+  if(friendIds().includes(uid))openChat(uid);else userSheet(uid)};
+ body.querySelectorAll('[data-cplist]').forEach(b=>b.onclick=()=>{
+  const ids=b.dataset.cplist==='followers'?followers:following;
+  followListSheet(b.dataset.cplist==='followers'?'Followers':'Following',ids)});
+}
+function followListSheet(title,ids){
+ sheet(`<div class="vcsheet"><div class="vchead"><span></span><b>${title} · ${fmtN(ids.length)}</b>
+  <button class="vcx" id="flX" aria-label="Band karo">✕</button></div>
+  <div class="vclist">${ids.length?ids.map(id=>{const p=profiles[id];if(!p)return'';
+   const on=myFollows.includes(id);
+   return `<div class="flrow"><button class="flmain" data-fluser="${id}">${av(p)}
+    <span class="grow"><b>${esc(p.name||'')}</b><small>@${esc(p.username||'')}</small></span></button>
+    ${id===me.id?'':`<button class="cpfollow sm${on?' on':''}" data-followbtn="${id}">${on?'Following':'Follow'}</button>`}
+   </div>`}).join(''):'<div class="cpempty">Abhi koi nahi hai</div>'}</div></div>`,()=>{
+  $('#flX').onclick=closeSheet;
+  document.querySelectorAll('[data-fluser]').forEach(b=>b.onclick=()=>{closeSheet();openCreatorProfile(b.dataset.fluser)});
+  document.querySelectorAll('[data-followbtn]').forEach(b=>b.onclick=()=>toggleFollow(b.dataset.followbtn));
+ });
 }
 async function shareVideo(id){
  const url=location.origin+location.pathname+'?tab=videos';
@@ -1639,35 +1768,81 @@ async function shareVideo(id){
  try{await navigator.clipboard.writeText(text+'\n'+url);toast('Link copy ho gaya, dost ko bhejo 🔗')}
  catch(e){toast(url)}
 }
-function videoCommentsSheet(id){
+function videoCommentsSheet(id,replyTo){
  const v=feedVideos.find(x=>x.id===id);if(!v)return;
  const rows=vComments(id);
- sheet(`<h3>💬 Comments (${rows.length})</h3>
-  <div class="vclist">${rows.length?rows.map(c=>{const p=profiles[c.user_id]||{};
-   return `<div class="vcrow">${av(p)}<div class="grow">
-    <div class="vcname">@${esc(p.username||'user')} <span class="muted small">${agoRoman(c.created_at)}</span></div>
-    <div class="vcbody">${esc(c.body)}</div></div>
-    ${c.user_id===me.id||iAmAdmin()?`<button class="vcdel" data-cdel="${c.id}">🗑️</button>`:''}</div>`}).join('')
-   :'<p class="small muted" style="padding:14px 0">Abhi koi comment nahi. Pehla comment tum karo!</p>'}</div>
-  ${v.comments_on===false?'<p class="small muted">Is video par comments band hain.</p>'
-   :`<div class="vcform"><input id="vcIn" placeholder="Comment likho…" maxlength="300">
-     <button class="btn sm" id="vcSend">Bhejo</button></div>`}`,()=>{
+ const tops=rows.filter(c=>!c.parent_id);
+ const repliesOf=pid=>rows.filter(c=>c.parent_id===pid);
+ const clikes=cid=>feedCommentLikes.filter(x=>x.comment_id===cid);
+ const iCliked=cid=>clikes(cid).some(x=>x.user_id===me.id);
+ const row=(c,sub)=>{const p=profiles[c.user_id]||{};const lk=iCliked(c.id);
+  return `<div class="vcrow${sub?' sub':''}">
+   <button class="vcav" data-vcuser="${c.user_id}">${av(p)}</button>
+   <div class="grow">
+    <button class="vcname" data-vcuser="${c.user_id}">${esc(p.name||'User')}${isAdminP(p)?' 👑':''}</button>
+    <div class="vcbody">${esc(c.body)}</div>
+    <div class="vcmeta"><span>${agoRoman(c.created_at)}</span>
+     ${v.comments_on===false?'':`<button data-vcreply="${c.id}" data-vcname="${esc(p.username||'')}">Reply</button>`}
+     ${c.user_id===me.id||iAmAdmin()?`<button data-cdel="${c.id}">Delete</button>`:''}
+    </div>
+    ${sub?'':repliesOf(c.id).map(r=>row(r,true)).join('')}
+   </div>
+   <button class="vclike${lk?' on':''}" data-vclike="${c.id}" aria-label="Comment like">
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="${lk?'#fe2c55':'none'}" stroke="${lk?'#fe2c55':'#8fa9c4'}" stroke-width="1.9" stroke-linejoin="round"><path d="M12 20.7C6.4 17 3 13.6 3 9.9 3 7.2 5 5 7.6 5c1.7 0 3.4.9 4.4 2.4C13 5.9 14.7 5 16.4 5 19 5 21 7.2 21 9.9c0 3.7-3.4 7.1-9 10.8z"/></svg>
+    <small>${clikes(c.id).length?fmtN(clikes(c.id).length):''}</small></button>
+  </div>`};
+ sheet(`<div class="vcsheet">
+  <div class="vchead"><span></span><b>${fmtN(rows.length)} comments</b>
+   <button class="vcx" id="vcX" aria-label="Band karo">✕</button></div>
+  <div class="vclist" id="vcList">${tops.length?tops.map(c=>row(c,false)).join('')
+   :'<div class="cpempty">Abhi koi comment nahi hai.<br>Pehla comment tum karo!</div>'}</div>
+  ${v.comments_on===false?'<p class="small muted" style="text-align:center;padding:10px">Is video par comments band hain.</p>'
+   :`<div class="vcemoji">${['❤️','😂','🔥','👏','😍','🙏','💯','😮'].map(e=>`<button data-vcemo="${e}">${e}</button>`).join('')}</div>
+     ${replyTo?`<div class="vcreplying">Reply @${esc(replyTo.name)} ko
+       <button id="vcReplyX" aria-label="Reply band karo">✕</button></div>`:''}
+     <div class="vcform">${av(me)}
+      <input id="vcIn" placeholder="${replyTo?'Reply likho…':'Comment likho…'}" maxlength="300" autocomplete="off">
+      <button class="vcsend" id="vcSend" aria-label="Bhejo">${ic('send',21)}</button></div>`}
+ </div>`,()=>{
+  $('#vcX').onclick=closeSheet;
+  const list=$('#vcList');if(list)list.scrollTop=list.scrollHeight;
+  document.querySelectorAll('[data-vcuser]').forEach(b=>b.onclick=()=>{closeSheet();openCreatorProfile(b.dataset.vcuser)});
+  document.querySelectorAll('[data-vcreply]').forEach(b=>b.onclick=()=>
+   videoCommentsSheet(id,{id:b.dataset.vcreply,name:b.dataset.vcname}));
+  const rx=$('#vcReplyX');if(rx)rx.onclick=()=>videoCommentsSheet(id);
+  document.querySelectorAll('[data-vcemo]').forEach(b=>b.onclick=()=>{
+   const i=$('#vcIn');if(i){i.value+=b.dataset.vcemo;i.focus()}});
+  document.querySelectorAll('[data-vclike]').forEach(b=>b.onclick=async()=>{
+   const cid=b.dataset.vclike,was=iCliked(cid);
+   if(was){feedCommentLikes=feedCommentLikes.filter(x=>!(x.comment_id===cid&&x.user_id===me.id));
+    sb.from('video_comment_likes').delete().eq('comment_id',cid).eq('user_id',me.id).then(()=>{},()=>{})}
+   else{feedCommentLikes.push({comment_id:cid,user_id:me.id});
+    const{error}=await sb.from('video_comment_likes').insert({comment_id:cid,user_id:me.id});
+    if(error){feedCommentLikes=feedCommentLikes.filter(x=>!(x.comment_id===cid&&x.user_id===me.id));
+     return toast('Comment like wala option jald aa raha hai')}}
+   videoCommentsSheet(id,replyTo)});
   document.querySelectorAll('[data-cdel]').forEach(b=>b.onclick=async()=>{
    await sb.from('video_comments').delete().eq('id',b.dataset.cdel);
-   feedComments=feedComments.filter(x=>x.id!==b.dataset.cdel);
-   document.querySelectorAll(`[data-commentcount="${id}"]`).forEach(e=>e.textContent=vComments(id).length);
+   feedComments=feedComments.filter(x=>x.id!==b.dataset.cdel&&x.parent_id!==b.dataset.cdel);
+   document.querySelectorAll(`[data-commentcount="${id}"]`).forEach(e=>e.textContent=fmtN(vComments(id).length));
    videoCommentsSheet(id)});
   const send=$('#vcSend');if(!send)return;
   const doSend=async()=>{const body=$('#vcIn').value.trim();if(!body)return;
    send.disabled=true;
-   const{data,error}=await sb.from('video_comments')
-    .insert({video_id:id,user_id:me.id,body}).select().single();
+   let ins={video_id:id,user_id:me.id,body};
+   if(replyTo)ins.parent_id=replyTo.id;
+   let{data,error}=await sb.from('video_comments').insert(ins).select().single();
+   if(error&&replyTo){ /* parent_id column na ho to @naam ke saath bhej do */
+    const r=await sb.from('video_comments')
+     .insert({video_id:id,user_id:me.id,body:'@'+replyTo.name+' '+body}).select().single();
+    data=r.data;error=r.error}
    if(error){send.disabled=false;return toast('Comment nahi gaya, dobara try karo')}
    feedComments.push(data);
-   document.querySelectorAll(`[data-commentcount="${id}"]`).forEach(e=>e.textContent=vComments(id).length);
+   document.querySelectorAll(`[data-commentcount="${id}"]`).forEach(e=>e.textContent=fmtN(vComments(id).length));
    videoCommentsSheet(id)};
   send.onclick=doSend;
   $('#vcIn').onkeydown=e=>{if(e.key==='Enter')doSend()};
+  if(replyTo)setTimeout(()=>$('#vcIn')?.focus(),80);
  });
 }
 function deleteFeedVideo(id){
@@ -3985,8 +4160,10 @@ function userSheet(id,ctx){
  ${aboutOf(p)?`<p style="margin:10px 0 0">${esc(aboutOf(p))}</p>`:''}
  <div class="small ${online(id)?'green':'muted'}" style="margin-top:6px">${online(id)?'● Online hai':(p.last_seen&&canSee(p,'online'))?'Last seen '+listTime(p.last_seen)+' '+time(p.last_seen):''}</div></div>
  <div style="margin-top:18px">
- ${isF?`<button class="btn" id="uChat">Chat Karo</button>`
-  :`<button class="btn" id="uReq">Friend Request Bhejo</button>`}
+ <button class="btn" id="uVideos">🎬 Videos Profile Dekho</button>
+ <button class="btn ghost" id="uFollow" data-followbtn="${id}" style="margin-top:9px;width:100%">${myFollows.includes(id)?'Following':'Follow Karo'}</button>
+ ${isF?`<button class="btn" id="uChat" style="margin-top:9px">Chat Karo</button>`
+  :`<button class="btn" id="uReq" style="margin-top:9px">Friend Request Bhejo</button>`}
  <button class="btn ghost" id="uBlock" style="margin-top:9px">${blocks.includes(id)?'Unblock Karo':'Block Karo'}</button>
  <button class="btn danger" id="uReport" style="margin-top:9px">Report Karo</button>
  ${adm?`<div class="adminbox"><div class="adminttl">👑 Owner Control</div>
@@ -3995,6 +4172,9 @@ function userSheet(id,ctx){
    :`<button class="btn danger" id="uKick" style="margin-top:9px">🚪 Kick karo (nikalo)</button>
      <button class="btn danger" id="uBan" style="margin-top:9px">🚫 Ban karo (hamesha ke liye)</button>`}
  </div>`:''}</div>`,()=>{
+  const uv=$('#uVideos');if(uv)uv.onclick=()=>{closeSheet();openCreatorProfile(id)};
+  const uf=$('#uFollow');if(uf)uf.onclick=async()=>{await toggleFollow(id);
+   uf.textContent=myFollows.includes(id)?'Following':'Follow Karo'};
   const c=$('#uChat');if(c)c.onclick=()=>{closeSheet();openChat(id)};
   const r=$('#uReq');if(r)r.onclick=async()=>{
    const{error}=await sb.from('friendships').insert({requester:me.id,addressee:id});
