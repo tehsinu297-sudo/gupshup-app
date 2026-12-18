@@ -1097,13 +1097,14 @@ function storagePathOf(url){try{const u=new URL((url||'').split('#')[0]);
 async function deleteStatusRow(s){
  if(s.pending){pendingStatuses=pendingStatuses.filter(x=>x.id!==s.id);return true}
  const path=storagePathOf(s.image_url);
- const{error}=await sb.from('statuses').delete().eq('id',s.id);
- if(error){toast(error.message);return false}
- if(path)try{await sb.storage.from('gupshup').remove([path])}catch(e){}
+ /* Direct delete: UI se foran hatao, DB/storage peeche saaf ho */
  statuses=statuses.filter(x=>x.id!==s.id);
  statusLikes=statusLikes.filter(x=>x.status_id!==s.id);
  statusViews=statusViews.filter(x=>x.status_id!==s.id);
  if(statusBlobCache.has(s.id)){URL.revokeObjectURL(statusBlobCache.get(s.id));statusBlobCache.delete(s.id)}
+ const{error}=await sb.from('statuses').delete().eq('id',s.id);
+ if(error){toast(error.message);await loadAll();render();return false}
+ if(path)try{await sb.storage.from('gupshup').remove([path])}catch(e){}
  return true}
 function confirmSheet(title,body,yesLabel,onYes){
  sheet(`<h3>${title}</h3><p class="small muted" style="line-height:1.6">${body}</p>
@@ -1150,10 +1151,11 @@ function myStatusMenu(){
  <button class="setrow" id="msView"><span class="grow"><div class="t">▶ View</div></span><span class="chev">›</span></button>
  <button class="setrow" id="msAdd"><span class="grow"><div class="t">➕ Add status</div></span><span class="chev">›</span></button>
  <button class="setrow" id="msDel"><span class="grow"><div class="t" style="color:#ff8fa0">🗑️ Delete all</div></span><span class="chev">›</span></button>`,()=>{
-  document.querySelectorAll('[data-delst]').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('[data-delst]').forEach(b=>b.onclick=async()=>{
    const st=mine.find(x=>x.id===b.dataset.delst);if(!st)return;
-   confirmSheet('🗑️ Ye status delete karo?','Ye video status sab ke liye hat jayega. Wapas nahi aayega.','Haan, delete karo',async()=>{
-    if(await deleteStatusRow(st)){await loadAll();render();toast('Status delete ho gaya 🗑️')}})});
+   b.disabled=true;
+   if(await deleteStatusRow(st)){toast('Status delete ho gaya 🗑️');
+    if(myStatuses().length)myStatusMenu();else{closeSheet();render()}}});
   $('#msPriv').onclick=()=>statusAudienceSheet(()=>render());
   $('#msView').onclick=()=>{closeSheet();openStatus(me.id)};
   $('#msAdd').onclick=()=>{closeSheet();addStatusSheet()};
@@ -1452,11 +1454,9 @@ function statusViewer(uid,list,idx){
  });
  v.querySelector('#vBack').onclick=()=>{closeViewer();render()};
  const del=v.querySelector('#vDel');
- if(del)del.onclick=()=>{pauseAll();
-  confirmSheet('🗑️ Ye status delete karo?','Ye video status sab ke liye hat jayega. Wapas nahi aayega.','Haan, delete karo',async()=>{
-   if(await deleteStatusRow(s)){closeViewer();await loadAll();render();toast('Status delete ho gaya 🗑️')}
-   else resumeAll()});
-  const no=$('#cfNo');if(no)no.onclick=()=>{closeSheet();resumeAll()}};
+ if(del)del.onclick=async()=>{pauseAll();del.disabled=true;
+  closeViewer();render();
+  if(await deleteStatusRow(s)){render();toast('Status delete ho gaya 🗑️')}};
  const heart=v.querySelector('#vHeart');
  if(heart)heart.onclick=async e=>{e.stopPropagation();
   if(!likesOk)return toast('❤️ Like wala option jald aa raha hai');
@@ -1768,7 +1768,7 @@ function renderSettings(){
  <button class="setcard" id="logout"><span class="tile ti-red2">${ic('back',25)}</span>
   <span class="grow"><span class="t" style="color:#ff8fa0">Logout</span><span class="d">Dobara login karna hoga</span></span><span class="chev">›</span></button>
  </div>
- <p class="small muted" style="text-align:center;padding:16px">💬 GupShup · @${esc(me.username)} · Version 26</p>`,
+ <p class="small muted" style="text-align:center;padding:16px">💬 GupShup · @${esc(me.username)} · Version 27</p>`,
  '',{gear:true});
  $('#profHead').onclick=()=>settingsPage('profile');
  $('#profPhoto').onclick=()=>$('#profPhotoIn').click();
@@ -1926,7 +1926,7 @@ function settingsPage(k){
   +`<a class="setrow" href="mailto:tehsinu297@gmail.com?subject=GupShup%20madad"><span class="grow"><div class="t">Support se rabta karo</div><div class="d">Email bhejo, jawab milega</div></span><span class="chev">›</span></a>
     <a class="setrow" href="privacy.html" target="_blank" rel="noopener"><span class="grow"><div class="t">Privacy Policy</div><div class="d">Tumhara data kaise istemal hota hai</div></span><span class="chev">›</span></a>
     <a class="setrow" href="terms.html" target="_blank" rel="noopener"><span class="grow"><div class="t">Terms of Service</div><div class="d">App ke usool</div></span><span class="chev">›</span></a>`
-  +line('App version','GupShup Version 26','');
+  +line('App version','GupShup Version 27','');
  const titles={profile:'Profile',account:'Account',privacy:'Privacy',notif:'Notifications',chats:'Chats',storage:'Storage and data',block:'Blocked contacts',help:'Help'};
  app.innerHTML=`<div class="chathead"><button class="iconbtn" id="backBtn">${ic('back',23)}</button>
  <div class="grow" style="padding-left:4px"><div class="nm">${titles[k]||'Settings'}</div></div></div>
