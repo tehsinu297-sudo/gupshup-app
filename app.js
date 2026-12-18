@@ -4,25 +4,66 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const savedCfg=JSON.parse(localStorage.getItem('gupshup_cfg')||'{}');
 const CFG={...(window.GUPSHUP_CONFIG||{}),...savedCfg};
 let sb=null,user=null,me=null,tab='chats',view=null,profiles={},friends=[],requests=[],blocks=[],convs={},groups=[],myGroups=[],statuses=[],channel=null,presence={},typeCh=null;
+let chatFilter='all',searchQ='',lastByConv={},unreadByConv={},lastByGroup={},groupMembers={},typingName='';
 const CITIES=['Peshawar','Karachi','Lahore','Islamabad','Rawalpindi','Faisalabad','Multan','Quetta','Hyderabad','Gujranwala','Sialkot','Bahawalpur','Sargodha','Abbottabad','Mardan','Swat','Other'];
+const I={
+ chat:'<path d="M21 11.5a8.5 8.5 0 0 1-12.4 7.5L3 21l2-5.4A8.5 8.5 0 1 1 21 11.5z"/>',
+ status:'<circle cx="12" cy="12" r="3.2"/><path d="M12 2.8a9.2 9.2 0 1 0 9.2 9.2" stroke-dasharray="4 3.4"/>',
+ rooms:'<circle cx="9" cy="8" r="3.4"/><path d="M2.8 20c.8-3.4 3.2-5 6.2-5s5.4 1.6 6.2 5"/><circle cx="17.5" cy="9" r="2.7"/><path d="M16.5 15.2c2.4.3 4 1.8 4.7 4.8"/>',
+ gear:'<circle cx="12" cy="12" r="3.2"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.5-2-3.4-2.3 1a7 7 0 0 0-2-1.2L14.2 3h-4l-.4 2.7a7 7 0 0 0-2 1.2l-2.3-1-2 3.4 2 1.5A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.5 2 3.4 2.3-1a7 7 0 0 0 2 1.2l.4 2.7h4l.4-2.7a7 7 0 0 0 2-1.2l2.3 1 2-3.4-2-1.5c.1-.4.1-.8.1-1.2z"/>',
+ search:'<circle cx="11" cy="11" r="7"/><path d="m20.5 20.5-4.6-4.6"/>',
+ dots:'<circle cx="12" cy="5" r="1.7" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.7" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="1.7" fill="currentColor" stroke="none"/>',
+ compose:'<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
+ back:'<path d="M19 12H5m6-7-7 7 7 7"/>',
+ phone:'<path d="M5 4h4l2 5-2.5 1.5a12 12 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A17 17 0 0 1 3 6a2 2 0 0 1 2-2z"/>',
+ video:'<rect x="2.5" y="6" width="13" height="12" rx="2.5"/><path d="m15.5 10.5 6-3.5v10l-6-3.5"/>',
+ emoji:'<circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0"/><circle cx="9" cy="9.5" r="1" fill="currentColor" stroke="none"/><circle cx="15" cy="9.5" r="1" fill="currentColor" stroke="none"/>',
+ clip:'<path d="m20.5 12.5-8.7 8.7a5.2 5.2 0 0 1-7.4-7.4l8.5-8.5a3.5 3.5 0 0 1 4.9 4.9l-8.4 8.4a1.7 1.7 0 0 1-2.4-2.4l7.6-7.6"/>',
+ mic:'<rect x="9" y="2.5" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5"/>',
+ send:'<path d="M21.5 2.5 11 13"/><path d="M21.5 2.5 15 21.5l-4-8.5-8.5-4Z"/>',
+ camera:'<path d="M4 8h3l2-2.5h6L17 8h3a1.5 1.5 0 0 1 1.5 1.5V19A1.5 1.5 0 0 1 20 20.5H4A1.5 1.5 0 0 1 2.5 19V9.5A1.5 1.5 0 0 1 4 8z"/><circle cx="12" cy="14" r="3.6"/>',
+ lock:'<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/>',
+ bell:'<path d="M18 16.5H6c1.2-1.6 2-2.6 2-6a4 4 0 0 1 8 0c0 3.4.8 4.4 2 6zM10 20a2.2 2.2 0 0 0 4 0"/>',
+ chatset:'<path d="M21 11.5a8.5 8.5 0 0 1-12.4 7.5L3 21l2-5.4A8.5 8.5 0 1 1 21 11.5z"/>',
+ storage:'<ellipse cx="12" cy="5.5" rx="8" ry="3"/><path d="M4 5.5v13c0 1.7 3.6 3 8 3s8-1.3 8-3v-13M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
+ block:'<circle cx="12" cy="12" r="9"/><path d="m5.8 5.8 12.4 12.4"/>',
+ help:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9.3A2.6 2.6 0 1 1 12 12.5V14"/><circle cx="12" cy="17.2" r="1" fill="currentColor" stroke="none"/>',
+ user:'<circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c1-3.8 4-5.5 7.5-5.5s6.5 1.7 7.5 5.5"/>',
+ adduser:'<circle cx="10" cy="8" r="3.6"/><path d="M3.5 20c.9-3.4 3.4-5 6.5-5 1.5 0 2.9.4 4 1.2M18.5 15v6M15.5 18h6"/>',
+ group:'<circle cx="9" cy="8" r="3.4"/><path d="M2.8 20c.8-3.4 3.2-5 6.2-5s5.4 1.6 6.2 5"/><circle cx="17.5" cy="9" r="2.7"/><path d="M16.5 15.2c2.4.3 4 1.8 4.7 4.8"/>',
+ check:'<path d="m4.5 12.5 5 5L19.5 7"/>',
+ x:'<path d="M5 5l14 14M19 5L5 19"/>',
+ key:'<circle cx="8" cy="15.5" r="4.5"/><path d="m11.2 12.3 8.3-8.3M16 7l3 3M13.5 9.5l2.5 2.5"/>',
+};
+const ic=(n,s=24)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${I[n]||''}</svg>`;
 function toast(m){const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.append(t);setTimeout(()=>t.remove(),2800)}
 function av(p,cls=''){if(!p)return `<div class="av ${cls}">?</div>`;return p.photo_url?`<div class="av ${cls}"><img src="${esc(p.photo_url)}" alt=""></div>`:`<div class="av ${cls}">${esc((p.name||'?')[0].toUpperCase())}</div>`}
-function time(ts){const d=new Date(ts);return d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}
+function gav(g,cls=''){return `<div class="av grp ${cls}" style="background:${esc(g?.color||'#2a3942')}">${esc(g?.icon||'👥')}</div>`}
+function time(ts){return new Date(ts).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}
+function listTime(ts){const d=new Date(ts),now=new Date(),day=864e5;
+ if(d.toDateString()===now.toDateString())return time(ts);
+ if(now-d<2*day&&d.getDate()!==now.getDate())return 'Kal';
+ if(now-d<7*day)return d.toLocaleDateString([],{weekday:'short'});
+ return d.toLocaleDateString([],{day:'2-digit',month:'2-digit',year:'2-digit'})}
+function dateLabel(ts){const d=new Date(ts),now=new Date();
+ if(d.toDateString()===now.toDateString())return 'Aaj';
+ if(now-d<2*864e5)return 'Kal';
+ return d.toLocaleDateString([],{day:'numeric',month:'long',year:'numeric'})}
 function usernameError(u){u=(u||'').trim().toLowerCase();if(u.length<8)return 'Username kam se kam 8 harf ka ho';if(!/^[a-z0-9_]+$/.test(u))return 'Sirf choti abc, 123 aur _ chalega';if(!/[a-z]/.test(u))return 'Username mein abc (harf) lazmi hai';if(!/[0-9]/.test(u))return 'Username mein 123 (number) lazmi hai';return ''}
 function suggestions(name,base){const b=(base||name||'user').toLowerCase().replace(/[^a-z]/g,'').slice(0,10)||'user';const out=[];for(const s of ['786pk','123pk','786khan','123','007pk','786','1234','pk786']){const u=(b+s).slice(0,30);if(!usernameError(u)&&!out.includes(u))out.push(u)}return out.slice(0,5)}
+const COLORS=['#f15c6d','#53bdeb','#25d366','#ffb02e','#b388ff','#ff8a65','#4dd0e1','#aed581'];
+function nameColor(id){let h=0;for(const c of String(id))h=(h*31+c.charCodeAt(0))%997;return COLORS[h%COLORS.length]}
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 
 function setupScreen(){
  app.innerHTML=`<div class="welcome"><img src="icons/icon-512.png"><h1>Gup<span>Shup</span></h1>
  <p class="muted">App tayyar hai. Asal chat ke liye Supabase ki free keys lagani hain.<br>Password ya service-role key kabhi yahan mat dalna — sirf Project URL aur anon/publishable key.</p>
- <div class="card" style="text-align:left"><div class="field"><label>Supabase Project URL</label><input id="cfgUrl" placeholder="https://xxxx.supabase.co" value="${esc(CFG.SUPABASE_URL||'')}"></div>
- <div class="field"><label>Anon / Publishable Key</label><input id="cfgKey" placeholder="eyJ... ya sb_publishable_..." value="${esc(CFG.SUPABASE_ANON_KEY||'')}"></div>
- <button class="btn" id="cfgSave">Keys Lagao Aur App Chalao</button>
- <p class="small muted">Steps README-SETUP-Roman-Urdu.md mein hain. Keys is phone par save hongi; asal launch par server ke env vars mein lagengi.</p></div></div>`;
+ <div class="field"><label>Supabase Project URL</label><input id="cfgUrl" placeholder="https://xxxx.supabase.co" value="${esc(CFG.SUPABASE_URL||'')}"></div>
+ <div class="field"><label>Anon / Publishable Key</label><input id="cfgKey" placeholder="sb_publishable_..." value="${esc(CFG.SUPABASE_ANON_KEY||'')}"></div>
+ <button class="btn" id="cfgSave">Keys Lagao Aur App Chalao</button></div>`;
  $('#cfgSave').onclick=()=>{const u=$('#cfgUrl').value.trim(),k=$('#cfgKey').value.trim();if(!u||!k)return toast('URL aur key dono dalo');
   localStorage.setItem('gupshup_cfg',JSON.stringify({SUPABASE_URL:u,SUPABASE_ANON_KEY:k}));location.reload()};
 }
-
 async function boot(){
  if(!CFG.SUPABASE_URL||!CFG.SUPABASE_ANON_KEY)return setupScreen();
  sb=createClient(CFG.SUPABASE_URL,CFG.SUPABASE_ANON_KEY);
@@ -34,21 +75,25 @@ async function route(){
  if(!user)return welcome();
  const {data}=await sb.from('profiles').select('*').eq('id',user.id).maybeSingle();me=data;
  if(!me)return profileSetup();
- await loadAll();subscribe();render();
+ await loadAll();subscribe();applyLook();render();
 }
 function welcome(){
- const invite=new URLSearchParams(location.search).get('u');
  app.innerHTML=`<div class="welcome"><img src="icons/icon-512.png"><h1>Gup<span>Shup</span></h1>
- <p style="font-size:19px;font-weight:700">GupShup mein khush amdeed</p><p class="muted">Doston se chat karo, apne sheher se juro</p>
- ${invite?`<div class="card">Tumhein <b>@${esc(invite)}</b> ne bulaya hai. Account banao, phir request bhejo.</div>`:''}
- <button class="btn" id="google" style="margin:18px 0 10px">Google Se Account Banao / Login</button>
- <button class="btn ghost" id="emailBtn">Email Se Login</button>
- <div id="emailBox"></div>
- <p class="small muted" style="margin-top:18px">🔒 Sirf naam aur username dikhega, number nahi</p></div>`;
- $('#google').onclick=async()=>{const{error}=await sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname}});if(error)toast(error.message)};
- $('#emailBtn').onclick=()=>{$('#emailBox').innerHTML=`<div class="card" style="text-align:left"><div class="field"><label>Email</label><input id="em" type="email"></div><div class="field"><label>Password</label><input id="pw" type="password"></div><button class="btn" id="emGo">Login / Account Banao</button></div>`;
-  $('#emGo').onclick=async()=>{const email=$('#em').value.trim(),password=$('#pw').value;let r=await sb.auth.signInWithPassword({email,password});
-   if(r.error){r=await sb.auth.signUp({email,password});if(r.error)return toast(r.error.message);toast('Account ban gaya. Email confirm karna pare to inbox dekho, phir login karo.')}}};
+ <p style="font-size:19px;font-weight:600;margin:14px 0 4px">GupShup mein khush amdeed</p>
+ <p class="muted" style="margin:0 0 10px">Doston se chat karo, status lagao, apne sheher se juro</p>
+ <div class="field"><label>Email</label><input id="em" type="email" autocomplete="email" placeholder="tumhara@email.com"></div>
+ <div class="field"><label>Password</label><input id="pw" type="password" autocomplete="current-password" placeholder="Password"></div>
+ <button class="btn" id="emGo" style="margin-top:16px">Login Karo</button>
+ <button class="btn ghost" id="emNew" style="margin-top:10px">Naya Account Banao</button>
+ <button class="btn ghost" id="google" style="margin-top:10px">Google Se Login</button>
+ <p class="small muted" style="margin-top:20px">🔒 Sirf naam aur username dikhega, number nahi</p></div>`;
+ const creds=()=>({email:$('#em').value.trim(),password:$('#pw').value});
+ $('#emGo').onclick=async()=>{const{email,password}=creds();if(!email||!password)return toast('Email aur password likho');
+  const r=await sb.auth.signInWithPassword({email,password});if(r.error)toast('Login nahi hua: email ya password ghalat hai')};
+ $('#emNew').onclick=async()=>{const{email,password}=creds();if(!email||password.length<6)return toast('Email likho aur password kam se kam 6 harf ka rakho');
+  const r=await sb.auth.signUp({email,password});if(r.error)return toast(r.error.message);
+  if(!r.data.session)toast('Account ban gaya, ab Login Karo dabao')};
+ $('#google').onclick=async()=>{const{error}=await sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname}});if(error)toast('Google login abhi on nahi hai, email se login karo')};
 }
 function profileSetup(){
  const gname=user.user_metadata?.full_name||user.user_metadata?.name||'';
@@ -57,169 +102,416 @@ function profileSetup(){
  <div class="field"><label>Username (8+ harf, abc + 123 lazmi)</label><input id="pUser" placeholder="ali786pk" autocapitalize="none"><div class="err" id="uErr"></div><div class="chips" id="uSug"></div></div>
  <div class="field"><label>Sheher</label><select id="pCity">${CITIES.map(c=>`<option>${c}</option>`).join('')}</select></div>
  <div class="field"><label>Photo (chaaho to)</label><input id="pPhoto" type="file" accept="image/*"></div>
- <button class="btn" id="pSave">Account Tayyar Karo</button></div>`;
+ <button class="btn" id="pSave" style="margin-top:14px">Account Tayyar Karo</button></div>`;
  const check=async()=>{const u=$('#pUser').value.trim().toLowerCase();let e=usernameError(u);$('#uSug').innerHTML='';
   if(!e){const{data}=await sb.from('profiles').select('id').eq('username',u).maybeSingle();if(data)e='Ye username pehle se liya hua hai'}
   $('#uErr').textContent=e;$('#uErr').className=e?'err':'ok';if(!e)$('#uErr').textContent='✓ Ye username khaali hai';
-  if(e)$('#uSug').innerHTML=suggestions($('#pName').value,u).map(s=>`<button class="chip" data-u="${s}">@${s}</button>`).join(''),
-   document.querySelectorAll('#uSug .chip').forEach(b=>b.onclick=()=>{$('#pUser').value=b.dataset.u;check()});return !e};
+  if(e){$('#uSug').innerHTML=suggestions($('#pName').value,u).map(s=>`<button class="chip" data-u="${s}">@${s}</button>`).join('');
+   document.querySelectorAll('#uSug .chip').forEach(b=>b.onclick=()=>{$('#pUser').value=b.dataset.u;check()})}return !e};
  $('#pUser').oninput=()=>check();
  $('#pSave').onclick=async()=>{if(!$('#pName').value.trim())return toast('Naam likho');if(!await check())return toast('Username theek karo');
   let photo_url=user.user_metadata?.avatar_url||null;const f=$('#pPhoto').files[0];
-  if(f){const path=`${user.id}/${Date.now()}-${f.name}`;const up=await sb.storage.from('gupshup').upload(path,f);if(up.error)return toast(up.error.message);
-   photo_url=sb.storage.from('gupshup').getPublicUrl(path).data.publicUrl}
+  if(f){photo_url=await uploadPhoto(f);if(!photo_url)return}
   const city=$('#pCity').value;
   const{error}=await sb.from('profiles').insert({id:user.id,name:$('#pName').value.trim(),username:$('#pUser').value.trim().toLowerCase(),city,photo_url});
   if(error)return toast(error.message);
   await sb.from('rooms').upsert({id:'city:'+city.toLowerCase(),title:city+' Room',kind:'city'});
   toast('Khush amdeed GupShup mein!');await route()};
 }
+async function uploadPhoto(f,prefix=''){
+ const path=`${me?me.id:user.id}/${prefix}${Date.now()}-${f.name.replace(/[^\w.\-]/g,'_')}`;
+ const up=await sb.storage.from('gupshup').upload(path,f);
+ if(up.error){toast(up.error.message);return null}
+ return sb.storage.from('gupshup').getPublicUrl(path).data.publicUrl;
+}
 async function loadAll(){
  const [pr,fr,bl,cm,gr,gm,st]=await Promise.all([
   sb.from('profiles').select('*'),sb.from('friendships').select('*').or(`requester.eq.${me.id},addressee.eq.${me.id}`),
   sb.from('blocks').select('*').eq('blocker',me.id),sb.from('conversation_members').select('*'),
-  sb.from('groups').select('*').order('created_at',{ascending:false}),sb.from('group_members').select('*').eq('user_id',me.id),
+  sb.from('groups').select('*').order('created_at',{ascending:false}),sb.from('group_members').select('*'),
   sb.from('statuses').select('*').gte('created_at',new Date(Date.now()-864e5).toISOString()).order('created_at',{ascending:false})]);
  profiles=Object.fromEntries((pr.data||[]).map(p=>[p.id,p]));me=profiles[me.id]||me;
  const all=fr.data||[];friends=all.filter(f=>f.status==='accepted');requests=all.filter(f=>f.status==='pending'&&f.addressee===me.id);
- blocks=(bl.data||[]).map(b=>b.blocked);groups=gr.data||[];myGroups=(gm.data||[]).map(g=>g.group_id);statuses=st.data||[];
+ blocks=(bl.data||[]).map(b=>b.blocked);groups=gr.data||[];statuses=st.data||[];
+ groupMembers={};(gm.data||[]).forEach(m=>{(groupMembers[m.group_id]??=[]).push(m)});
+ myGroups=Object.keys(groupMembers).filter(g=>groupMembers[g].some(m=>m.user_id===me.id));
  convs={};(cm.data||[]).forEach(m=>{(convs[m.conversation_id]??=[]).push(m.user_id)});
- await sb.from('profiles').update({last_seen:new Date().toISOString()}).eq('id',me.id);
+ const myConvIds=Object.keys(convs).filter(c=>convs[c].includes(me.id));
+ lastByConv={};unreadByConv={};lastByGroup={};
+ const jobs=[];
+ if(myConvIds.length)jobs.push(sb.from('messages').select('*').in('conversation_id',myConvIds).order('created_at',{ascending:false}).limit(600)
+  .then(({data})=>{(data||[]).forEach(m=>{if(!lastByConv[m.conversation_id])lastByConv[m.conversation_id]=m;
+   if(m.sender!==me.id&&!m.read_at)unreadByConv[m.conversation_id]=(unreadByConv[m.conversation_id]||0)+1})}));
+ if(myGroups.length)jobs.push(sb.from('group_messages').select('*').in('group_id',myGroups).order('created_at',{ascending:false}).limit(400)
+  .then(({data})=>{(data||[]).forEach(m=>{if(!lastByGroup[m.group_id])lastByGroup[m.group_id]=m})}));
+ await Promise.all(jobs);
+ sb.from('profiles').update({last_seen:new Date().toISOString()}).eq('id',me.id).then(()=>{});
 }
 function friendIds(){return friends.map(f=>f.requester===me.id?f.addressee:f.requester)}
 function subscribe(){if(channel)sb.removeChannel(channel);
- channel=sb.channel('gupshup-live').on('postgres_changes',{event:'*',schema:'public'},async()=>{await loadAll();if(view?.kind==='chat'||view?.kind==='room'||view?.kind==='group')loadMessages();else render()}).subscribe();
+ channel=sb.channel('gupshup-live').on('postgres_changes',{event:'*',schema:'public'},async()=>{
+  await loadAll();
+  if(view&&(view.kind==='chat'||view.kind==='room'||view.kind==='group')){loadMessages();updateChatSub()}
+  else if(!view)render()}).subscribe();
  const pres=sb.channel('presence',{config:{presence:{key:me.id}}});
- pres.on('presence',{event:'sync'},()=>{presence=pres.presenceState();if(!view)render()}).subscribe(async s=>{if(s==='SUBSCRIBED')await pres.track({at:Date.now()})});
+ pres.on('presence',{event:'sync'},()=>{presence=pres.presenceState();if(view?.kind==='chat')updateChatSub();else if(!view&&tab==='chats')render()})
+  .subscribe(async s=>{if(s==='SUBSCRIBED')await pres.track({at:Date.now()})});
 }
 function online(id){return !!presence[id]}
+function totalUnread(){return Object.values(unreadByConv).reduce((a,b)=>a+b,0)}
+
+/* ---------- shell ---------- */
 function shell(inner,fab=''){
- const tabs=[['chats','💬','Chats'],['rooms','🏠','Rooms'],['status','➕','Status'],['groups','👥','Groups'],['profile','👤','Profile']];
- app.innerHTML=`<div class="top"><img class="logo" src="icons/icon-192.png"><div class="brand">Gup<span>Shup</span></div><div class="sp"></div>
- <button class="iconbtn" id="aiBtn">🤖</button><button class="iconbtn" id="searchBtn">🔍</button><button class="iconbtn" id="reqBtn">🔔${requests.length?`<span class="badge">${requests.length}</span>`:''}</button></div>
- <div class="main">${inner}</div>${fab}<nav class="nav">${tabs.map(([k,i,l])=>`<button data-tab="${k}" class="${tab===k?'on':''}"><b>${i}</b>${l}</button>`).join('')}</nav>`;
- document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;view=null;render()});
- $('#searchBtn').onclick=searchSheet;$('#aiBtn').onclick=aiSheet;$('#reqBtn').onclick=requestsSheet;
+ const tabs=[['chats','chat','Chats',totalUnread()],['status','status','Status',0],['rooms','rooms','Rooms',0],['settings','gear','Settings',requests.length]];
+ app.innerHTML=`<div class="whead"><div class="title">Gup<span>Shup</span></div>
+ <button class="iconbtn" id="headSearch" aria-label="Search">${ic('search',23)}</button>
+ <button class="iconbtn" id="headMenu" aria-label="Menu">${ic('dots',23)}</button></div>
+ <div class="main" id="main">${inner}</div>${fab}
+ <nav class="nav">${tabs.map(([k,i,l,b])=>`<button data-tab="${k}" class="${tab===k?'on':''}"><span class="nic">${ic(i,23)}${b?`<span class="badge">${b}</span>`:''}</span>${l}</button>`).join('')}</nav>`;
+ document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;view=null;searchQ='';render()});
+ $('#headSearch').onclick=()=>{if(tab!=='chats'){tab='chats';render()}setTimeout(()=>$('#chatSearch')?.focus(),60)};
+ $('#headMenu').onclick=e=>{e.stopPropagation();mainMenu()};
 }
-function render(){if(view)return renderView();
- if(tab==='chats')return renderChats();if(tab==='rooms')return renderRooms();if(tab==='status')return renderStatus();
- if(tab==='groups')return renderGroups();return renderProfile()}
-async function renderChats(){
+function dropdown(items){
+ closeMenu();
+ const sc=document.createElement('div');sc.className='scrim';sc.id='scrim';sc.style.background='transparent';
+ sc.innerHTML=`<div class="menu">${items.map(([k,l])=>`<button data-m="${k}">${l}</button>`).join('')}</div>`;
+ document.body.append(sc);sc.onclick=closeMenu;
+ sc.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{const k=b.dataset.m;closeMenu();menuAction(k)});
+}
+function closeMenu(){$('#scrim')?.remove()}
+function mainMenu(){
+ dropdown([['newgroup','New group'],['requests',`Friend requests${requests.length?` (${requests.length})`:''}`],['newchat','New chat'],['settings','Settings']]);
+}
+function menuAction(k){
+ if(k==='newgroup')return newGroupView();
+ if(k==='requests')return requestsSheet();
+ if(k==='newchat')return newChatView();
+ if(k==='settings'){tab='settings';view=null;return render()}
+ if(k==='contact')return userSheet(view.other);
+ if(k==='groupinfo')return groupInfoView();
+ if(k==='block')return blockUser(view.other);
+ if(k==='report')return reportUser(view.other);
+ if(k==='clear'){localStorage.setItem('gupshup_clear_'+view.kind+'_'+view.id,Date.now());loadMessages();return toast('Chat saaf ho gayi')}
+ if(k==='mute'){const s=JSON.parse(JSON.stringify(settings()));s.roomsMuted??={};
+  const key=view.id==='pakistan'?'pakistan':view.id==='world'?'world':'city';s.roomsMuted[key]=!s.roomsMuted[key];
+  saveSettings(s);return toast(s.roomsMuted[key]?'Room mute ho gaya':'Room unmute ho gaya')}
+}
+function render(){closeMenu();if(view)return renderView();
+ if(tab==='chats')return renderChats();if(tab==='status')return renderStatus();
+ if(tab==='rooms')return renderRooms();return renderSettings()}
+
+/* ---------- chats tab ---------- */
+function previewText(m,mine){
+ if(!m)return '';
+ const body=m.body.startsWith('[photo]')?'📷 Photo':m.body;
+ return (mine?`<span class="ticks ${m.read_at?'':'grey'}">✓✓</span> `:'')+esc(body);
+}
+function renderChats(){
  const ids=friendIds().filter(id=>!blocks.includes(id));
- const st=[me,...ids.map(id=>profiles[id]).filter(Boolean)];
- let rows='';
+ let items=[];
  for(const id of ids){const p=profiles[id];if(!p)continue;
   const cid=Object.keys(convs).find(c=>convs[c].includes(me.id)&&convs[c].includes(id));
-  let last='',unread=0;
-  if(cid){const{data}=await sb.from('messages').select('*').eq('conversation_id',cid).order('created_at',{ascending:false}).limit(20);
-   last=data?.[0]?((data[0].sender===me.id?'Tum: ':'')+data[0].body):'';unread=(data||[]).filter(m=>m.sender!==me.id&&!m.read_at).length}
-  rows+=`<button class="row" data-chat="${id}">${av(p)}<div class="grow"><div class="name">${esc(p.name)} ${online(id)?'<span class="green">●</span>':''}</div><div class="preview">${esc(last||'@'+p.username)}</div></div><div>${unread?`<span class="badge">${unread}</span>`:''}</div></button>`}
- shell(`<div class="statusrow">${st.map(p=>`<button class="st" data-status="${p.id}">${av(p)}<div>${p.id===me.id?'Mera Status':esc(p.name.split(' ')[0])}</div></button>`).join('')}</div>
- ${requests.length?`<div class="card">🔔 <b>${requests.length} friend request</b> aayi hai <button class="btn sm" id="seeReq">Dekho</button></div>`:''}
- ${rows||`<div class="empty"><div class="big">💬</div>Abhi koi dost nahi hai.<br>Upar 🔍 se dost ka username dhoondh kar request bhejo,<br>ya apna invite link bhejo:<br><b>@${esc(me.username)}</b><br><br><button class="btn sm" id="invite">Invite Link Copy Karo</button></div>`}`,
- `<button class="fab" id="fabSearch">＋</button>`);
+  const last=cid?lastByConv[cid]:null;
+  items.push({type:'chat',id,p,cid,last,unread:cid?(unreadByConv[cid]||0):0,ts:last?+new Date(last.created_at):0})}
+ for(const g of groups.filter(g=>myGroups.includes(g.id))){
+  const last=lastByGroup[g.id];
+  items.push({type:'group',id:g.id,g,last,unread:0,ts:last?+new Date(last.created_at):+new Date(g.created_at)})}
+ items.sort((a,b)=>b.ts-a.ts);
+ if(chatFilter==='unread')items=items.filter(i=>i.unread>0);
+ if(chatFilter==='groups')items=items.filter(i=>i.type==='group');
+ if(searchQ){const q=searchQ.toLowerCase();
+  items=items.filter(i=>(i.type==='chat'?(i.p.name+' '+i.p.username):i.g.name).toLowerCase().includes(q))}
+ const rowHtml=i=>{
+  if(i.type==='chat'){const p=i.p;
+   return `<button class="row" data-chat="${i.id}">${av(p)}<div class="grow">
+    <div class="name">${esc(p.name)}${online(i.id)?'<span class="ondot"></span>':''}</div>
+    <div class="preview">${i.last?previewText(i.last,i.last.sender===me.id):'@'+esc(p.username)}</div></div>
+    <div class="rowmeta">${i.last?`<span class="rtime ${i.unread?'unread':''}">${listTime(i.last.created_at)}</span>`:''}
+    ${i.unread?`<span class="badge">${i.unread}</span>`:''}</div></button><div class="divider"></div>`}
+  const g=i.g,last=i.last;
+  return `<button class="row" data-group="${g.id}">${gav(g)}<div class="grow">
+   <div class="name">${esc(g.name)}</div>
+   <div class="preview">${last?previewText(last,last.sender===me.id):esc(g.description||'Group')}</div></div>
+   <div class="rowmeta">${last?`<span class="rtime">${listTime(last.created_at)}</span>`:''}</div></button><div class="divider"></div>`};
+ shell(`<div class="searchwrap"><div class="searchbar">${ic('search',19)}<input id="chatSearch" placeholder="Search" value="${esc(searchQ)}"></div></div>
+ <div class="chipsrow">${[['all','All'],['unread','Unread'],['groups','Groups']].map(([k,l])=>`<button class="fchip ${chatFilter===k?'on':''}" data-f="${k}">${l}</button>`).join('')}</div>
+ ${requests.length?`<button class="row" id="reqRow"><div class="av grp" style="color:#7ee8c7">${ic('adduser',24)}</div>
+  <div class="grow"><div class="name">Friend requests</div><div class="preview">${requests.length} nayi request aayi hai</div></div>
+  <span class="badge">${requests.length}</span></button><div class="divider"></div>`:''}
+ ${items.map(rowHtml).join('')||`<div class="empty"><div class="big">💬</div>
+  ${searchQ||chatFilter!=='all'?'Kuch nahi mila.':'Abhi koi chat nahi hai.<br>Neeche wale button se dost ka username<br>dhoondh kar friend request bhejo.'}</div>`}`,
+ `<button class="fab" id="fabNew" aria-label="New chat">${ic('compose',25)}</button>`);
  document.querySelectorAll('[data-chat]').forEach(b=>b.onclick=()=>openChat(b.dataset.chat));
- document.querySelectorAll('[data-status]').forEach(b=>b.onclick=()=>{tab='status';render()});
- const inv=$('#invite');if(inv)inv.onclick=copyInvite;const sr=$('#seeReq');if(sr)sr.onclick=requestsSheet;
- $('#fabSearch').onclick=searchSheet;
+ document.querySelectorAll('[data-group]').forEach(b=>b.onclick=()=>{const g=groups.find(x=>x.id===b.dataset.group);
+  view={kind:'group',id:g.id,title:g.name};renderView()});
+ document.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{chatFilter=b.dataset.f;renderChats()});
+ const si=$('#chatSearch');
+ si.oninput=()=>{searchQ=si.value;const pos=si.selectionStart;renderChats();
+  const n=$('#chatSearch');n.focus();n.setSelectionRange(pos,pos)};
+ const rr=$('#reqRow');if(rr)rr.onclick=requestsSheet;
+ $('#fabNew').onclick=newChatView;
 }
-function copyInvite(){navigator.clipboard?.writeText(location.origin+location.pathname+'?u='+me.username);toast('Invite link copy ho gaya')}
+/* ---------- new chat ---------- */
+function newChatView(){
+ view={kind:'newchat'};
+ const ids=friendIds().filter(id=>!blocks.includes(id));
+ app.innerHTML=`<div class="chathead"><button class="iconbtn" id="backBtn">${ic('back',23)}</button>
+ <div class="grow" style="padding-left:4px"><div class="nm">New chat</div><div class="sub">${ids.length} dost</div></div>
+ <button class="iconbtn" id="ncSearchBtn">${ic('search',22)}</button></div>
+ <div class="main">
+ <div class="searchwrap"><div class="searchbar">${ic('search',19)}<input id="ncQ" placeholder="Username se dost dhoondho" autocapitalize="none"></div></div>
+ <div id="ncRes"></div>
+ <button class="row" id="ncGroup"><div class="av grp" style="background:var(--grn);color:#fff">${ic('group',24)}</div>
+ <div class="grow"><div class="name">New group</div></div></button>
+ <button class="row" id="ncReq"><div class="av grp" style="background:var(--grn);color:#fff">${ic('adduser',24)}</div>
+ <div class="grow"><div class="name">Friend requests</div><div class="preview">${requests.length?requests.length+' nayi request':'Koi nayi request nahi'}</div></div>
+ ${requests.length?`<span class="badge">${requests.length}</span>`:''}</button>
+ <h4 style="padding-left:14px">Dost</h4>
+ ${ids.map(id=>{const p=profiles[id];if(!p)return '';return `<button class="row" data-chat="${id}">${av(p)}
+  <div class="grow"><div class="name">${esc(p.name)}</div><div class="preview">${esc(p.about||'@'+p.username)}</div></div></button>`}).join('')
+  ||'<div class="empty">Abhi koi dost nahi hai.<br>Upar username likh kar dost dhoondho<br>aur friend request bhejo.</div>'}
+ </div>`;
+ $('#backBtn').onclick=()=>{view=null;tab='chats';render()};
+ $('#ncGroup').onclick=newGroupView;
+ $('#ncReq').onclick=requestsSheet;
+ $('#ncSearchBtn').onclick=()=>$('#ncQ').focus();
+ document.querySelectorAll('[data-chat]').forEach(b=>b.onclick=()=>openChat(b.dataset.chat));
+ let timer;
+ $('#ncQ').oninput=e=>{clearTimeout(timer);timer=setTimeout(async()=>{
+  const q=e.target.value.trim().toLowerCase().replace(/^@/,'');
+  if(q.length<2){$('#ncRes').innerHTML='';return}
+  const{data}=await sb.from('profiles').select('*').ilike('username',`%${q}%`).limit(10);
+  $('#ncRes').innerHTML=(data||[]).filter(p=>p.id!==me.id).map(p=>{const isF=friendIds().includes(p.id);
+   return `<div class="row">${av(p)}<div class="grow"><div class="name">${esc(p.name)}</div>
+   <div class="preview">@${esc(p.username)} · ${esc(p.city)}</div></div>
+   ${isF?'<span class="green small">Dost hai ✓</span>':blocks.includes(p.id)?'<span class="small muted">Block hai</span>'
+    :`<button class="btn sm" data-req="${p.id}">Request Bhejo</button>`}</div>`}).join('')
+   ||'<div class="empty" style="padding:22px">Is username ka koi banda nahi mila</div>';
+  document.querySelectorAll('[data-req]').forEach(b=>b.onclick=async()=>{
+   const{error}=await sb.from('friendships').insert({requester:me.id,addressee:b.dataset.req});
+   if(error)return toast(error.message.includes('duplicate')?'Request pehle se bheji hui hai':error.message);
+   toast('Friend request bhej di');b.textContent='Bhej di ✓';b.disabled=true})},350)};
+}
+/* ---------- new group flow ---------- */
+function newGroupView(selected=[]){
+ view={kind:'newgroup'};
+ const ids=friendIds().filter(id=>!blocks.includes(id));
+ app.innerHTML=`<div class="chathead"><button class="iconbtn" id="backBtn">${ic('back',23)}</button>
+ <div class="grow" style="padding-left:4px"><div class="nm">New group</div>
+ <div class="sub">${selected.length?selected.length+' dost chune':'Dost chuno'}</div></div></div>
+ ${selected.length?`<div class="selchips">${selected.map(id=>`<span class="selchip">${av(profiles[id])}${esc(profiles[id]?.name.split(' ')[0]||'')}</span>`).join('')}</div>`:''}
+ <div class="main">
+ ${ids.map(id=>{const p=profiles[id];if(!p)return '';const on=selected.includes(id);
+  return `<button class="row" data-mem="${id}"><div style="position:relative">${av(p)}
+  ${on?`<span class="check on" style="position:absolute;bottom:-2px;right:-2px;width:20px;height:20px;font-size:12px">✓</span>`:''}</div>
+  <div class="grow"><div class="name">${esc(p.name)}</div><div class="preview">${esc(p.about||'@'+p.username)}</div></div></button>`}).join('')
+  ||'<div class="empty"><div class="big">👥</div>Group ke liye pehle dost banao.<br>Username se dost dhoondh kar request bhejo.</div>'}
+ </div>
+ ${selected.length?`<button class="fab" id="ngNext" aria-label="Next">${ic('back',24)}</button>`:''}`;
+ const fab=$('#ngNext');if(fab){fab.style.transform='rotate(180deg)';fab.onclick=()=>groupSubjectView(selected)}
+ $('#backBtn').onclick=()=>{view=null;tab='chats';render()};
+ document.querySelectorAll('[data-mem]').forEach(b=>b.onclick=()=>{
+  const id=b.dataset.mem;selected=selected.includes(id)?selected.filter(x=>x!==id):[...selected,id];
+  newGroupView(selected)});
+}
+function groupSubjectView(selected){
+ view={kind:'groupsubject'};
+ app.innerHTML=`<div class="chathead"><button class="iconbtn" id="backBtn">${ic('back',23)}</button>
+ <div class="grow" style="padding-left:4px"><div class="nm">New group</div><div class="sub">Group ka naam rakho</div></div></div>
+ <div class="main" style="padding:18px 20px">
+ <div style="display:flex;align-items:center;gap:16px">
+  <div class="av grp lg" id="gAv" style="width:64px;height:64px;font-size:30px">👥</div>
+  <div class="field" style="flex:1;margin:0"><label>Group ka naam</label><input id="gName" placeholder="Cricket Dost"></div></div>
+ <div class="field"><label>Description (chaaho to)</label><input id="gDesc" placeholder="Kal match hai kya?"></div>
+ <div class="field"><label>Icon (emoji)</label><input id="gIcon" value="👥" maxlength="4"></div>
+ <div class="field"><label>Rang</label><input id="gColor" type="color" value="#00a884" style="height:44px;padding:2px"></div>
+ <p class="small muted">${selected.length} dost add honge: ${selected.map(id=>esc(profiles[id]?.name||'')).join(', ')}</p>
+ <button class="btn" id="gGo" style="margin-top:12px">Group Banao</button></div>`;
+ $('#backBtn').onclick=()=>newGroupView(selected);
+ $('#gIcon').oninput=e=>{$('#gAv').textContent=e.target.value||'👥'};
+ $('#gColor').oninput=e=>{$('#gAv').style.background=e.target.value};
+ $('#gGo').onclick=async()=>{
+  const name=$('#gName').value.trim();if(!name)return toast('Group ka naam likho');
+  const{data,error}=await sb.from('groups').insert({name,description:$('#gDesc').value.trim(),
+   icon:$('#gIcon').value||'👥',color:$('#gColor').value,owner:me.id}).select().single();
+  if(error)return toast(error.message);
+  await sb.from('group_members').insert([me.id,...selected].map(user_id=>({group_id:data.id,user_id})));
+  await loadAll();view={kind:'group',id:data.id,title:name};renderView();toast('Group ban gaya')};
+}
+/* ---------- status tab ---------- */
+function seenSet(){try{return new Set(JSON.parse(localStorage.getItem('gupshup_seen_status')||'[]'))}catch{return new Set()}}
+function renderStatus(){
+ const mine=statuses.filter(s=>s.user_id===me.id);
+ const byUser={};
+ statuses.filter(s=>s.user_id!==me.id).forEach(s=>{(byUser[s.user_id]??=[]).push(s)});
+ const seen=seenSet();
+ const entry=([uid,list])=>{const p=profiles[uid];if(!p)return '';
+  const allSeen=list.every(s=>seen.has(s.id));
+  return `<button class="row" data-view="${uid}"><div class="ringwrap ${allSeen?'seen':''}">${av(p)}</div>
+  <div class="grow"><div class="name">${esc(p.name)}</div>
+  <div class="preview">${listTime(list[0].created_at)} · ${list.length} status</div></div></button>`};
+ const entries=Object.entries(byUser);
+ const fresh=entries.filter(([,l])=>!l.every(s=>seen.has(s.id)));
+ const old=entries.filter(([,l])=>l.every(s=>seen.has(s.id)));
+ shell(`<button class="row" id="myStatus" style="padding-top:14px">
+  <div style="position:relative">${av(me)}<span class="plus">+</span></div>
+  <div class="grow"><div class="name">My status</div>
+  <div class="preview">${mine.length?listTime(mine[0].created_at)+' · naya status lagane ke liye tap karo':'Status lagane ke liye tap karo'}</div></div></button>
+ ${mine.length?`<button class="row" data-view="${me.id}"><div class="ringwrap seen">${av(me)}</div>
+  <div class="grow"><div class="name">Mera status dekho</div><div class="preview">${mine.length} status laga hai</div></div></button>`:''}
+ ${fresh.length?'<h4 style="padding-left:14px">Recent updates</h4>'+fresh.map(entry).join(''):''}
+ ${old.length?'<h4 style="padding-left:14px">Viewed updates</h4>'+old.map(entry).join(''):''}
+ ${!entries.length&&!mine.length?'<div class="empty"><div class="big">📸</div>Abhi koi status nahi hai.<br>Pehla status tum lagao!</div>':''}`,
+ `<button class="fab" id="fabStatus" aria-label="Status lagao">${ic('camera',25)}</button>`);
+ $('#myStatus').onclick=addStatusSheet;
+ $('#fabStatus').onclick=addStatusSheet;
+ document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{
+  const uid=b.dataset.view;
+  const list=statuses.filter(s=>s.user_id===uid).sort((a,b2)=>new Date(a.created_at)-new Date(b2.created_at));
+  statusViewer(uid,list,0)});
+}
+function addStatusSheet(){
+ sheet(`<h3>Status Lagao</h3>
+ <div class="field"><label>Photo</label><input id="stFile" type="file" accept="image/*"></div>
+ <div class="field"><label>Ya text likho</label><input id="stText" placeholder="Aaj ka din kaisa hai?"></div>
+ <button class="btn" id="stGo" style="margin-top:10px">Status Lagao</button>`,()=>{
+  $('#stGo').onclick=async()=>{
+   let image_url=null;const f=$('#stFile').files[0];const text=$('#stText').value.trim();
+   if(!f&&!text)return toast('Photo chuno ya text likho');
+   if(f){image_url=await uploadPhoto(f,'status-');if(!image_url)return}
+   const{error}=await sb.from('statuses').insert({user_id:me.id,image_url,text});
+   if(error)return toast(error.message);
+   closeSheet();await loadAll();tab='status';view=null;render();toast('Status lag gaya')}});
+}
+let viewerTimer=null;
+function statusViewer(uid,list,idx){
+ clearTimeout(viewerTimer);
+ const p=profiles[uid],s=list[idx];if(!s)return closeViewer();
+ const seen=seenSet();seen.add(s.id);
+ localStorage.setItem('gupshup_seen_status',JSON.stringify([...seen].slice(-300)));
+ const grads=['linear-gradient(160deg,#0a4d3a,#04101f)','linear-gradient(160deg,#123a6d,#04101f)','linear-gradient(160deg,#5c2e0a,#160b04)','linear-gradient(160deg,#3a0a4d,#0d0416)'];
+ let h=0;for(const c of s.id)h=(h*31+c.charCodeAt(0))%997;
+ const v=document.createElement('div');v.className='viewer';v.id='viewer';
+ v.style.background=s.image_url?'#000':grads[h%grads.length];
+ v.innerHTML=`<div class="bars">${list.map((_,i)=>`<div class="bar"><i id="bar${i}" style="width:${i<idx?100:0}%"></i></div>`).join('')}</div>
+ <div class="vhead"><button class="iconbtn" id="vBack" style="color:#fff">${ic('back',23)}</button>${av(p,'sm')}
+ <div class="grow"><div style="font-weight:600">${uid===me.id?'My status':esc(p?.name||'')}</div>
+ <div class="small" style="color:rgba(255,255,255,.75)">${listTime(s.created_at)} ${time(s.created_at)}</div></div>
+ ${uid===me.id?`<button class="iconbtn" id="vDel" style="color:#fff">${ic('x',22)}</button>`:''}</div>
+ <div class="vbody">${s.image_url?`<img src="${esc(s.image_url)}">`:`<div class="vtext">${esc(s.text||'')}</div>`}</div>
+ ${s.image_url&&s.text?`<div class="vcap">${esc(s.text)}</div>`:''}
+ ${uid!==me.id?`<div class="vfoot"><input id="vReply" placeholder="Reply bhejo…">
+ <button class="sendbtn" id="vSend" style="width:46px;height:46px">${ic('send',21)}</button></div>`:''}
+ <div class="tapzone" id="tapPrev" style="left:0"></div><div class="tapzone" id="tapNext" style="right:0"></div>`;
+ closeViewer(true);document.body.append(v);
+ const dur=5000,bar=v.querySelector('#bar'+idx);
+ if(bar){bar.style.transition=`width ${dur}ms linear`;requestAnimationFrame(()=>bar.style.width='100%')}
+ viewerTimer=setTimeout(()=>{idx+1<list.length?statusViewer(uid,list,idx+1):(closeViewer(),render())},dur);
+ const pause=()=>clearTimeout(viewerTimer);
+ v.querySelector('#vBack').onclick=()=>{closeViewer();render()};
+ v.querySelector('#tapPrev').onclick=()=>idx>0?statusViewer(uid,list,idx-1):statusViewer(uid,list,0);
+ v.querySelector('#tapNext').onclick=()=>idx+1<list.length?statusViewer(uid,list,idx+1):(closeViewer(),render());
+ const del=v.querySelector('#vDel');
+ if(del)del.onclick=async()=>{pause();await sb.from('statuses').delete().eq('id',s.id);
+  closeViewer();await loadAll();render();toast('Status delete ho gaya')};
+ const inp=v.querySelector('#vReply');
+ if(inp){inp.onfocus=pause;
+  v.querySelector('#vSend').onclick=async()=>{
+   const body=inp.value.trim();if(!body)return;
+   if(!friendIds().includes(uid)){toast('Pehle friend request accept ho, phir reply jayega');return}
+   closeViewer();await openChat(uid);
+   const cid=view.id;
+   await sb.from('messages').insert({conversation_id:cid,sender:me.id,body:'Status par reply: '+body});
+   loadMessages()}}
+}
+function closeViewer(keep){clearTimeout(viewerTimer);$('#viewer')?.remove()}
+/* ---------- rooms tab ---------- */
 function renderRooms(){
  const city=me.city;
- shell(`<div class="seg" style="margin-bottom:6px"><button class="on">Rooms</button><button id="segGroups">Groups</button></div>
- <div class="roomcard citybg"><h3>📍 Mera Sheher</h3><p>${esc(city)} ke logon se baat karo</p><div><button class="btn sm" data-room="city:${esc(city.toLowerCase())}" data-title="${esc(city)} Room">Join Karo ›</button></div></div>
- <div class="roomcard pakbg"><h3>🇵🇰 Pakistan</h3><p>Pakistan ki baat, Pakistan ke logon ke saath 💚</p><div><button class="btn sm" data-room="pakistan" data-title="Pakistan Room">Join Karo ›</button></div></div>
- <div class="roomcard worldbg"><h3>🌍 World</h3><p>Duniya bhar ke doston se baat karo 🤝</p><div><button class="btn sm" data-room="world" data-title="World Room">Join Karo ›</button></div></div>
- <p class="small muted">Rooms sab ke liye khule hain. Private chat sirf friend request accept hone par hogi.</p>`);
- document.querySelectorAll('[data-room]').forEach(b=>b.onclick=()=>{view={kind:'room',id:b.dataset.room,title:b.dataset.title};renderView()});
- $('#segGroups').onclick=()=>{tab='groups';render()};
+ const card=(id,title,desc,cls,emoji)=>`<button class="roomcard" data-room="${esc(id)}" data-title="${esc(title)}">
+  <div class="banner ${cls}"></div><div class="rbody"><div class="av grp" style="font-size:24px">${emoji}</div>
+  <div class="grow"><div class="rname">${esc(title)}</div><div class="rdesc">${esc(desc)}</div></div>
+  <span style="color:var(--mut);font-size:20px">›</span></div></button>`;
+ shell(`<h4 style="padding:12px 14px 0;font-size:15px;color:var(--txt)">Rooms</h4>
+ <p class="small muted" style="padding:0 14px 4px">Sheher, mulk aur duniya ke logon se khuli baat karo. Private chat sirf friend request accept hone par hogi.</p>
+ ${card('city:'+city.toLowerCase(),city+' Room','Mere sheher ke log','citybg','📍')}
+ ${card('pakistan','Pakistan Room','Pakistan ki baat, Pakistan ke logon ke saath','pakbg','🇵🇰')}
+ ${card('world','World Room','Duniya bhar ke dost','worldbg','🌍')}`);
+ document.querySelectorAll('[data-room]').forEach(b=>b.onclick=async()=>{
+  if(b.dataset.room.startsWith('city:'))
+   await sb.from('rooms').upsert({id:b.dataset.room,title:b.dataset.title,kind:'city'});
+  view={kind:'room',id:b.dataset.room,title:b.dataset.title};renderView()});
 }
-function renderStatus(){
- shell(`<button class="row" id="addStatus">${av(me)}<div class="grow"><div class="name">Mera Status</div><div class="preview">Apni zindagi ke lamhe share karo</div></div><span class="badge" style="width:34px;height:34px;font-size:20px">＋</span></button>
- <div class="grid">${statuses.map(s=>{const p=profiles[s.user_id];return `<div class="statuscard">${s.image_url?`<img src="${esc(s.image_url)}">`:''}<div class="pad"><b>${esc(p?.name||'')}</b><div class="small muted">${time(s.created_at)}</div><div>${esc(s.text||'')}</div></div></div>`}).join('')}</div>
- ${statuses.length?'':'<div class="empty"><div class="big">📸</div>Abhi koi status nahi. Pehla status tum lagao!</div>'}`);
- $('#addStatus').onclick=()=>sheet(`<h3>Status Lagao</h3><div class="field"><label>Photo</label><input id="stFile" type="file" accept="image/*"></div>
- <div class="field"><label>Text</label><input id="stText" placeholder="Aaj ka din kaisa hai?"></div><button class="btn" id="stGo">Status Lagao</button>`,async()=>{
-  let image_url=null;const f=$('#stFile').files[0];
-  if(f){const path=`${me.id}/status-${Date.now()}-${f.name}`;const up=await sb.storage.from('gupshup').upload(path,f);if(up.error)return toast(up.error.message);
-   image_url=sb.storage.from('gupshup').getPublicUrl(path).data.publicUrl}
-  const{error}=await sb.from('statuses').insert({user_id:me.id,image_url,text:$('#stText').value.trim()});
-  if(error)return toast(error.message);closeSheet();await loadAll();render();toast('Status lag gaya')});
-}
-function renderGroups(){
- const mine=groups.filter(g=>myGroups.includes(g.id)),other=groups.filter(g=>!myGroups.includes(g.id));
- const row=g=>`<button class="row" data-group="${g.id}"><div class="av" style="background:${esc(g.color)}">${esc(g.icon||'👥')}</div>
-  <div class="grow"><div class="name">${esc(g.name)}</div><div class="preview">${esc(g.description||'')}</div></div>
-  ${myGroups.includes(g.id)?'':'<span class="badge">Join</span>'}</button>`;
- shell(`${mine.length?'<h4>Mere Groups</h4>'+mine.map(row).join(''):''}${other.length?'<h4>Sab Groups</h4>'+other.map(row).join(''):''}
- ${groups.length?'':'<div class="empty"><div class="big">👥</div>Abhi koi group nahi.<br>Neeche ＋ se pehla group banao.</div>'}`,
- `<button class="fab" id="fabGroup">＋</button>`);
- document.querySelectorAll('[data-group]').forEach(b=>b.onclick=async()=>{const g=groups.find(x=>x.id===b.dataset.group);
-  if(!myGroups.includes(g.id)){const{error}=await sb.from('group_members').insert({group_id:g.id,user_id:me.id});if(error)return toast(error.message);await loadAll()}
-  view={kind:'group',id:g.id,title:g.name};renderView()});
- $('#fabGroup').onclick=createGroupSheet;
-}
-function createGroupSheet(){
- const ids=friendIds();
- sheet(`<h3>Naya Group Banao</h3><div class="field"><label>Group ka naam</label><input id="gName" placeholder="Cricket Dost"></div>
- <div class="field"><label>Description</label><input id="gDesc" placeholder="Kal match hai kya?"></div>
- <div class="field"><label>Icon (emoji)</label><input id="gIcon" value="👥" maxlength="4"></div>
- <div class="field"><label>Rang</label><input id="gColor" type="color" value="#00a844"></div>
- <label class="small muted">Dost add karo</label>${ids.map(id=>`<label class="row"><input type="checkbox" class="gMem" value="${id}">${av(profiles[id],'sm')}<span>${esc(profiles[id]?.name||'')}</span></label>`).join('')||'<p class="muted small">Abhi dost nahi hain, group baad mein bhi dost add ho sakte hain.</p>'}
- <button class="btn" id="gGo">Group Banao</button>`,async()=>{
-  const name=$('#gName').value.trim();if(!name)return toast('Group ka naam likho');
-  const{data,error}=await sb.from('groups').insert({name,description:$('#gDesc').value.trim(),icon:$('#gIcon').value||'👥',color:$('#gColor').value,owner:me.id}).select().single();
-  if(error)return toast(error.message);
-  const mem=[me.id,...[...document.querySelectorAll('.gMem:checked')].map(c=>c.value)];
-  await sb.from('group_members').insert(mem.map(user_id=>({group_id:data.id,user_id})));
-  closeSheet();await loadAll();view={kind:'group',id:data.id,title:name};renderView();toast('Group ban gaya')});
-}
-
+/* ---------- settings tab ---------- */
 function settings(){return me.settings||{}}
-async function saveSettings(s){me.settings=s;const{error}=await sb.from('profiles').update({settings:s}).eq('id',me.id);if(error)toast(error.message);else toast('Setting save ho gayi')}
-function renderProfile(){
- const items=[['profile','👤','Profile','Naam, username, photo, sheher'],['privacy','🔒','Privacy','Photo, online, status kaun dekhe'],['notif','🔔','Notifications','Message aur group alerts'],['chats','💬','Chats','Theme, wallpaper, font size'],['rooms','🏠','Rooms','City/Pakistan/World mute'],['groups','👥','Groups','Mere groups'],['storage','💾','Storage','Data aur cache'],['block','🚫','Block List','Block kiye hue log'],['help','❓','Help','Madad aur rules']];
- shell(`<div style="text-align:center;padding:10px">${av(me,'lg')}<div style="font-size:21px;font-weight:800;margin-top:6px">${esc(me.name)}</div>
- <div class="muted">@${esc(me.username)} · 📍 ${esc(me.city)}</div><div class="small">${esc(me.about||'')}</div>
- <button class="btn sm" id="invite2" style="margin-top:8px">Invite Link Copy Karo</button></div>
- ${items.map(([k,i,t,d])=>`<button class="setrow" data-set="${k}"><span class="ic">${i}</span><span class="grow"><b>${t}</b><div class="small muted">${d}</div></span>›</button>`).join('')}
- <button class="btn danger" id="logout" style="margin-top:14px">Logout</button>`);
- $('#invite2').onclick=copyInvite;
+async function saveSettings(s){me.settings=s;const{error}=await sb.from('profiles').update({settings:s}).eq('id',me.id);if(error)toast(error.message)}
+function renderSettings(){
+ const items=[['privacy','lock','Privacy','Photo, online, status kaun dekhe'],
+  ['notif','bell','Notifications','Message aur group alerts'],
+  ['chats','chatset','Chats','Theme, wallpaper, font size'],
+  ['rooms','rooms','Rooms','City/Pakistan/World mute'],
+  ['storage','storage','Storage and data','Data aur cache'],
+  ['block','block','Blocked','Block kiye hue log'],
+  ['help','help','Help','Madad aur rules']];
+ shell(`<button class="row" id="profHead" style="padding:16px 14px">${av(me,'lg')}
+  <div class="grow"><div class="name" style="font-size:20px">${esc(me.name)}</div>
+  <div class="preview" style="font-size:14px">${esc(me.about||'@'+me.username+' · 📍 '+me.city)}</div></div>
+  <span style="color:var(--grn)">${ic('compose',21)}</span></button>
+ <div class="divider" style="margin-left:14px"></div>
+ ${items.map(([k,i,t,d])=>`<button class="setrow" data-set="${k}"><span class="ic">${ic(i,23)}</span>
+  <span class="grow"><div class="t">${t}</div><div class="d">${d}</div></span></button>`).join('')}
+ <div class="divider" style="margin-left:14px"></div>
+ <button class="setrow" id="logout"><span class="ic" style="color:#f15c6d">${ic('back',23)}</span>
+ <span class="grow"><div class="t" style="color:#f15c6d">Logout</div></span></button>
+ <p class="small muted" style="text-align:center;padding:16px">GupShup · @${esc(me.username)}</p>`);
+ $('#profHead').onclick=()=>settingsPage('profile');
  document.querySelectorAll('[data-set]').forEach(b=>b.onclick=()=>settingsPage(b.dataset.set));
- $('#logout').onclick=async()=>{await sb.auth.signOut();me=null;user=null;welcome()};
+ $('#logout').onclick=async()=>{await sb.auth.signOut();me=null;user=null;view=null;welcome()};
 }
-function backBar(title){return `<div class="chathead"><button class="iconbtn" id="backBtn">←</button><b style="font-size:17px">${title}</b></div>`}
 function settingsPage(k){
+ view={kind:'settings',page:k};
  const s=JSON.parse(JSON.stringify(settings()));s.privacy??={};s.notifications??={};s.chats??={};s.roomsMuted??={};
  let body='';
  const seg=(path,val)=>`<div class="seg" data-path="${path}">${[['sab','Sab'],['dost','Sirf Dost'],['koi','Koi Nahi']].map(([v,l])=>`<button data-v="${v}" class="${val===v?'on':''}">${l}</button>`).join('')}</div>`;
  const sw=(path,val)=>`<button class="switch ${val?'on':''}" data-sw="${path}"></button>`;
- const line=(t,d,ctl)=>`<div class="setrow"><span class="grow"><b>${t}</b><div class="small muted">${d}</div></span>${ctl}</div>`;
- if(k==='profile')body=`<div class="field"><label>Naam</label><input id="sName" value="${esc(me.name)}"></div>
+ const line=(t,d,ctl)=>`<div class="setrow"><span class="grow"><div class="t">${t}</div><div class="d">${d}</div></span>${ctl}</div>`;
+ if(k==='profile')body=`<div style="text-align:center;padding:14px">${av(me,'lg')}
+  <div class="small muted" style="margin-top:6px">@${esc(me.username)}</div></div>
+  <div style="padding:0 20px"><div class="field"><label>Naam</label><input id="sName" value="${esc(me.name)}"></div>
   <div class="field"><label>Username (8+ harf, abc + 123)</label><input id="sUser" value="${esc(me.username)}" autocapitalize="none"><div class="err" id="sUErr"></div><div class="chips" id="sUSug"></div></div>
   <div class="field"><label>About</label><input id="sAbout" value="${esc(me.about||'')}" placeholder="Assalamualaikum!"></div>
   <div class="field"><label>Sheher</label><select id="sCity">${CITIES.map(c=>`<option ${c===me.city?'selected':''}>${c}</option>`).join('')}</select></div>
-  <div class="field"><label>Photo badlo</label><input id="sPhoto" type="file" accept="image/*"></div><button class="btn" id="sSave">Save Karo</button>`;
+  <div class="field"><label>Photo badlo</label><input id="sPhoto" type="file" accept="image/*"></div>
+  <button class="btn" id="sSave" style="margin:14px 0">Save Karo</button></div>`;
  else if(k==='privacy')body=[['photo','Profile Photo','Photo kaun dekh sakta hai'],['about','About','About kaun dekh sakta hai'],['online','Online / Last Seen','Online hona kaun dekhe'],['status','Status','Status kaun dekh sakta hai'],['requests','Friend Requests','Request kaun bhej sakta hai']]
-  .map(([p,t,d])=>`<div style="padding:9px 4px"><b>${t}</b><div class="small muted" style="margin-bottom:6px">${d}</div>${seg('privacy.'+p,s.privacy[p]||'sab')}</div>`).join('')
+  .map(([p,t,d])=>`<div style="padding:12px 16px"><div class="t" style="font-size:16px">${t}</div><div class="small muted" style="margin:2px 0 8px">${d}</div>${seg('privacy.'+p,s.privacy[p]||'sab')}</div>`).join('')
   +line('Read Receipts (neelay tick)','Band karo to dusre ko neelay tick nahi dikhenge',sw('privacy.readReceipts',s.privacy.readReceipts!==false));
  else if(k==='notif')body=[['messages','Messages','Private chat ki notification'],['groups','Groups','Group messages'],['rooms','Rooms','City/Pakistan/World rooms'],['sound','Sound','Notification ki awaaz'],['vibration','Vibration','Phone vibrate kare']]
   .map(([p,t,d])=>line(t,d,sw('notifications.'+p,!!s.notifications[p]))).join('');
- else if(k==='chats')body=`<div style="padding:9px 4px"><b>Theme</b><div class="seg" data-path="chats.theme">${[['dark','Dark'],['green','Green'],['blue','Blue']].map(([v,l])=>`<button data-v="${v}" class="${(s.chats.theme||'dark')===v?'on':''}">${l}</button>`).join('')}</div></div>
-  <div style="padding:9px 4px"><b>Wallpaper</b><div class="seg" data-path="chats.wallpaper">${[['default','Default'],['plain','Saada'],['dots','Dots']].map(([v,l])=>`<button data-v="${v}" class="${(s.chats.wallpaper||'default')===v?'on':''}">${l}</button>`).join('')}</div></div>
-  <div style="padding:9px 4px"><b>Font Size</b><div class="seg" data-path="chats.fontSize">${[['small','Chota'],['normal','Normal'],['large','Bada']].map(([v,l])=>`<button data-v="${v}" class="${(s.chats.fontSize||'normal')===v?'on':''}">${l}</button>`).join('')}</div></div>`
+ else if(k==='chats')body=`<div style="padding:12px 16px"><div class="t" style="font-size:16px;margin-bottom:8px">Theme</div><div class="seg" data-path="chats.theme">${[['dark','Dark'],['green','Green'],['blue','Blue']].map(([v,l])=>`<button data-v="${v}" class="${(s.chats.theme||'dark')===v?'on':''}">${l}</button>`).join('')}</div></div>
+  <div style="padding:12px 16px"><div class="t" style="font-size:16px;margin-bottom:8px">Wallpaper</div><div class="seg" data-path="chats.wallpaper">${[['default','Default'],['plain','Saada'],['dots','Dots']].map(([v,l])=>`<button data-v="${v}" class="${(s.chats.wallpaper||'default')===v?'on':''}">${l}</button>`).join('')}</div></div>
+  <div style="padding:12px 16px"><div class="t" style="font-size:16px;margin-bottom:8px">Font Size</div><div class="seg" data-path="chats.fontSize">${[['small','Chota'],['normal','Normal'],['large','Bada']].map(([v,l])=>`<button data-v="${v}" class="${(s.chats.fontSize||'normal')===v?'on':''}">${l}</button>`).join('')}</div></div>`
   +line('Enter se message bhejo','Keyboard ka enter dabane par send',sw('chats.enterToSend',!!s.chats.enterToSend));
- else if(k==='rooms')body=[['city','Mera Sheher Room'],['pakistan','Pakistan Room'],['world','World Room']].map(([p,t])=>line(t,'Mute karo to is room ki notification nahi aayegi',sw('roomsMuted.'+p,!!s.roomsMuted[p]))).join('');
- else if(k==='groups')body=groups.filter(g=>myGroups.includes(g.id)).map(g=>`<div class="row"><div class="av" style="background:${esc(g.color)}">${esc(g.icon)}</div><div class="grow"><b>${esc(g.name)}</b></div></div>`).join('')||'<div class="empty">Koi group nahi hai</div>';
+ else if(k==='rooms')body=[['city','Mera Sheher Room'],['pakistan','Pakistan Room'],['world','World Room']]
+  .map(([p,t])=>line(t,'Mute karo to is room ki notification nahi aayegi',sw('roomsMuted.'+p,!!s.roomsMuted[p]))).join('');
  else if(k==='storage')body=`<div class="card">Chats aur photos Supabase free plan mein save hote hain (500 MB database, 1 GB files).<br><br><button class="btn ghost" id="clearCache">Is Phone Ka Cache Saaf Karo</button></div>`;
- else if(k==='block')body=blocks.length?blocks.map(id=>`<div class="row">${av(profiles[id])}<div class="grow"><b>${esc(profiles[id]?.name||'User')}</b><div class="small muted">@${esc(profiles[id]?.username||'')}</div></div><button class="btn sm" data-unblock="${id}">Unblock</button></div>`).join(''):'<div class="empty"><div class="big">🚫</div>Koi block nahi hai</div>';
+ else if(k==='block')body=blocks.length?blocks.map(id=>`<div class="row">${av(profiles[id])}<div class="grow"><div class="name">${esc(profiles[id]?.name||'User')}</div><div class="preview">@${esc(profiles[id]?.username||'')}</div></div><button class="btn sm" data-unblock="${id}">Unblock</button></div>`).join('')
+  :'<div class="empty"><div class="big">🚫</div>Koi block nahi hai</div>';
  else body=`<div class="card"><b>GupShup kaise kaam karta hai?</b><br><br>• Username se dost dhoondho, request bhejo. Accept ho to hi private chat khulegi.<br>• City, Pakistan aur World rooms sab ke liye khule hain.<br>• Tang karne wale ko Block aur Report karo.<br>• Kisi ka number ya email nahi dikhta.<br><br><b>Rules:</b> Gaali, spam aur kisi ko tang karna mana hai. Report hone par account band ho sakta hai.</div>`;
- app.innerHTML=backBar({profile:'Profile',privacy:'Privacy',notif:'Notifications',chats:'Chats',rooms:'Rooms',groups:'Groups',storage:'Storage',block:'Block List',help:'Help'}[k])+`<div class="main">${body}</div>`;
- $('#backBtn').onclick=()=>{tab='profile';render()};
- const setPath=(path,val)=>{const[a,b]=path.split('.');s[a][b]=val;saveSettings(s)};
- document.querySelectorAll('.seg').forEach(g=>g.querySelectorAll('button').forEach(b=>b.onclick=()=>{g.querySelectorAll('button').forEach(x=>x.classList.remove('on'));b.classList.add('on');setPath(g.dataset.path,b.dataset.v);applyLook()}));
+ const titles={profile:'Profile',privacy:'Privacy',notif:'Notifications',chats:'Chats',rooms:'Rooms',storage:'Storage and data',block:'Blocked',help:'Help'};
+ app.innerHTML=`<div class="chathead"><button class="iconbtn" id="backBtn">${ic('back',23)}</button>
+ <div class="grow" style="padding-left:4px"><div class="nm">${titles[k]}</div></div></div>
+ <div class="main">${body}</div>`;
+ $('#backBtn').onclick=()=>{view=null;tab='settings';render()};
+ const setPath=(path,val)=>{const[a,b]=path.split('.');s[a][b]=val;saveSettings(s);toast('Setting save ho gayi')};
+ document.querySelectorAll('.seg').forEach(g=>g.querySelectorAll('button').forEach(b=>b.onclick=()=>{
+  g.querySelectorAll('button').forEach(x=>x.classList.remove('on'));b.classList.add('on');
+  setPath(g.dataset.path,b.dataset.v);applyLook()}));
  document.querySelectorAll('[data-sw]').forEach(b=>b.onclick=()=>{b.classList.toggle('on');setPath(b.dataset.sw,b.classList.contains('on'))});
- document.querySelectorAll('[data-unblock]').forEach(b=>b.onclick=async()=>{await sb.from('blocks').delete().eq('blocker',me.id).eq('blocked',b.dataset.unblock);await loadAll();settingsPage('block');toast('Unblock ho gaya')});
+ document.querySelectorAll('[data-unblock]').forEach(b=>b.onclick=async()=>{
+  await sb.from('blocks').delete().eq('blocker',me.id).eq('blocked',b.dataset.unblock);
+  await loadAll();settingsPage('block');toast('Unblock ho gaya')});
  const cc=$('#clearCache');if(cc)cc.onclick=async()=>{const ks=await caches.keys();await Promise.all(ks.map(x=>caches.delete(x)));toast('Cache saaf ho gaya')};
  const ss=$('#sSave');if(ss){const check=async()=>{const u=$('#sUser').value.trim().toLowerCase();let e=usernameError(u);$('#sUSug').innerHTML='';
    if(!e&&u!==me.username){const{data}=await sb.from('profiles').select('id').eq('username',u).maybeSingle();if(data)e='Ye username pehle se liya hua hai'}
@@ -227,107 +519,232 @@ function settingsPage(k){
    if(e){$('#sUSug').innerHTML=suggestions($('#sName').value,u).map(x=>`<button class="chip" data-u="${x}">@${x}</button>`).join('');
     document.querySelectorAll('#sUSug .chip').forEach(b=>b.onclick=()=>{$('#sUser').value=b.dataset.u;check()})}return !e};
   $('#sUser').oninput=check;
-  ss.onclick=async()=>{if(!await check())return toast('Username theek karo');let photo_url=me.photo_url;const f=$('#sPhoto').files[0];
-   if(f){const path=`${me.id}/${Date.now()}-${f.name}`;const up=await sb.storage.from('gupshup').upload(path,f);if(up.error)return toast(up.error.message);
-    photo_url=sb.storage.from('gupshup').getPublicUrl(path).data.publicUrl}
-   const{error}=await sb.from('profiles').update({name:$('#sName').value.trim(),username:$('#sUser').value.trim().toLowerCase(),about:$('#sAbout').value.trim(),city:$('#sCity').value,photo_url}).eq('id',me.id);
-   if(error)return toast(error.message);await loadAll();toast('Profile save ho gayi');tab='profile';render()}}
+  ss.onclick=async()=>{if(!await check())return toast('Username theek karo');
+   let photo_url=me.photo_url;const f=$('#sPhoto').files[0];
+   if(f){photo_url=await uploadPhoto(f);if(!photo_url)return}
+   const{error}=await sb.from('profiles').update({name:$('#sName').value.trim(),
+    username:$('#sUser').value.trim().toLowerCase(),about:$('#sAbout').value.trim(),
+    city:$('#sCity').value,photo_url}).eq('id',me.id);
+   if(error)return toast(error.message);
+   await loadAll();toast('Profile save ho gayi');view=null;tab='settings';render()}}
 }
-function applyLook(){const c=settings().chats||{};document.body.style.fontSize=c.fontSize==='small'?'14px':c.fontSize==='large'?'17px':'15px'}
+function applyLook(){const c=settings().chats||{};
+ document.body.style.fontSize=c.fontSize==='small'?'14px':c.fontSize==='large'?'17px':'15px'}
 function sheet(html,onReady){closeSheet();const m=document.createElement('div');m.className='modal';m.id='modal';
- m.innerHTML=`<div class="sheet">${html}</div>`;document.body.append(m);m.onclick=e=>{if(e.target===m)closeSheet()};if(onReady)onReady()}
+ m.innerHTML=`<div class="sheet">${html}</div>`;document.body.append(m);
+ m.onclick=e=>{if(e.target===m)closeSheet()};if(onReady)onReady()}
 function closeSheet(){$('#modal')?.remove()}
-function searchSheet(){
- sheet(`<h3>Dost Dhoondho</h3><div class="searchbar"><input id="q" placeholder="Username likho, maslan ali786pk" autocapitalize="none"><button class="btn sm" id="qGo">Dhoondho</button></div><div id="qRes"></div>`,()=>{
-  const go=async()=>{const q=$('#q').value.trim().toLowerCase().replace(/^@/,'');if(!q)return;
-   const{data}=await sb.from('profiles').select('*').ilike('username',`%${q}%`).limit(10);
-   $('#qRes').innerHTML=(data||[]).filter(p=>p.id!==me.id).map(p=>{const isF=friendIds().includes(p.id);
-    return `<div class="row">${av(p)}<div class="grow"><b>${esc(p.name)}</b><div class="small muted">@${esc(p.username)} · ${esc(p.city)}</div></div>
-    ${isF?'<span class="green small">Dost hai ✓</span>':blocks.includes(p.id)?'<span class="small muted">Block hai</span>':`<button class="btn sm" data-req="${p.id}">Request Bhejo</button>`}</div>`}).join('')||'<div class="empty">Is username ka koi banda nahi mila</div>';
-   document.querySelectorAll('[data-req]').forEach(b=>b.onclick=async()=>{
-    const{error}=await sb.from('friendships').insert({requester:me.id,addressee:b.dataset.req});
-    if(error)return toast(error.message.includes('duplicate')?'Request pehle se bheji hui hai':error.message);
-    toast('Friend request bhej di');closeSheet()})};
-  $('#qGo').onclick=go;$('#q').onkeydown=e=>{if(e.key==='Enter')go()}});
-}
 function requestsSheet(){
- sheet(`<h3>Friend Requests</h3>${requests.length?requests.map(r=>{const p=profiles[r.requester];return `<div class="row">${av(p)}<div class="grow"><b>${esc(p?.name||'')}</b><div class="small muted">@${esc(p?.username||'')} · ${esc(p?.city||'')}</div></div>
- <button class="btn sm" data-acc="${r.id}">Accept</button><button class="btn sm danger" data-rej="${r.id}">Reject</button></div>`}).join(''):'<div class="empty">Koi nayi request nahi hai</div>'}`,()=>{
-  document.querySelectorAll('[data-acc]').forEach(b=>b.onclick=async()=>{await sb.from('friendships').update({status:'accepted'}).eq('id',b.dataset.acc);closeSheet();await loadAll();tab='chats';render();toast('Dost ban gaya, ab chat kar sakte ho')});
-  document.querySelectorAll('[data-rej]').forEach(b=>b.onclick=async()=>{await sb.from('friendships').update({status:'rejected'}).eq('id',b.dataset.rej);closeSheet();await loadAll();render();toast('Request reject kar di')})});
+ sheet(`<h3>Friend Requests</h3>${requests.length?requests.map(r=>{const p=profiles[r.requester];
+  return `<div class="row" style="padding-left:0;padding-right:0">${av(p)}
+  <div class="grow"><div class="name">${esc(p?.name||'')}</div><div class="preview">@${esc(p?.username||'')} · ${esc(p?.city||'')}</div></div>
+  <button class="btn sm" data-acc="${r.id}">Accept</button>
+  <button class="btn sm danger" data-rej="${r.id}" style="margin-left:6px">Reject</button></div>`}).join('')
+  :'<div class="empty" style="padding:26px">Koi nayi request nahi hai</div>'}`,()=>{
+  document.querySelectorAll('[data-acc]').forEach(b=>b.onclick=async()=>{
+   await sb.from('friendships').update({status:'accepted'}).eq('id',b.dataset.acc);
+   closeSheet();await loadAll();view=null;tab='chats';render();toast('Dost ban gaya, ab chat kar sakte ho')});
+  document.querySelectorAll('[data-rej]').forEach(b=>b.onclick=async()=>{
+   await sb.from('friendships').update({status:'rejected'}).eq('id',b.dataset.rej);
+   closeSheet();await loadAll();render();toast('Request reject kar di')})});
 }
+/* ---------- chat screens ---------- */
 async function openChat(otherId){
  let cid=Object.keys(convs).find(c=>convs[c].includes(me.id)&&convs[c].includes(otherId));
- if(!cid){cid=crypto.randomUUID();const{error}=await sb.from('conversations').insert({id:cid});if(error)return toast(error.message);
-  await sb.from('conversation_members').insert([{conversation_id:cid,user_id:me.id},{conversation_id:cid,user_id:otherId}]);await loadAll()}
+ if(!cid){cid=crypto.randomUUID();const{error}=await sb.from('conversations').insert({id:cid});
+  if(error)return toast(error.message);
+  await sb.from('conversation_members').insert([{conversation_id:cid,user_id:me.id},{conversation_id:cid,user_id:otherId}]);
+  await loadAll()}
  view={kind:'chat',id:cid,other:otherId,title:profiles[otherId]?.name||'Chat'};renderView();
 }
+function chatSubText(){
+ const v=view;if(!v)return '';
+ if(typingName)return typingName+' likh raha hai…';
+ if(v.kind==='chat'){const p=profiles[v.other];
+  if(online(v.other))return 'online';
+  if(p?.last_seen)return 'last seen '+listTime(p.last_seen)+' '+time(p.last_seen);
+  return '@'+(p?.username||'')}
+ if(v.kind==='group'){const mem=(groupMembers[v.id]||[]).map(m=>profiles[m.user_id]?.name.split(' ')[0]).filter(Boolean);
+  return mem.slice(0,4).join(', ')+(mem.length>4?' +'+(mem.length-4):'')}
+ return 'Sab log baat kar sakte hain';
+}
+function updateChatSub(){const el=$('#chatSub');if(!el)return;el.textContent=chatSubText();
+ el.className='sub'+(typingName?' typing':'')}
 function renderView(){
- const v=view;let head='';
- if(v.kind==='chat'){const p=profiles[v.other];head=`${av(p,'sm')}<div class="grow"><b>${esc(p?.name||'')}</b><div class="small ${online(v.other)?'green':'muted'}">${online(v.other)?'Online':'@'+esc(p?.username||'')}</div></div>`}
- else if(v.kind==='group'){const g=groups.find(x=>x.id===v.id);head=`<div class="av sm" style="background:${esc(g?.color||'#00a844')}">${esc(g?.icon||'👥')}</div><div class="grow"><b>${esc(v.title)}</b><div class="small muted">Group</div></div>`}
- else head=`<div class="av sm">🏠</div><div class="grow"><b>${esc(v.title)}</b><div class="small muted">Sab log baat kar sakte hain</div></div>`;
- app.innerHTML=`<div class="chathead"><button class="iconbtn" id="backBtn">←</button>${head}<button class="iconbtn" id="menuBtn">⋮</button></div>
- <div class="msgs" id="msgs"></div><div class="typing" id="typing" style="padding:0 14px;min-height:16px"></div><div class="composer"><button class="iconbtn" id="emojiBtn">😊</button>
- <input id="msgIn" placeholder="Message likho…"><button class="send" id="sendBtn">➤</button></div>`;
- $('#backBtn').onclick=()=>{view=null;render()};
- $('#menuBtn').onclick=chatMenu;
- $('#emojiBtn').onclick=()=>{$('#msgIn').value+='😊';$('#msgIn').focus()};
- const send=async()=>{const body=$('#msgIn').value.trim();if(!body)return;$('#msgIn').value='';
-  const table=v.kind==='chat'?'messages':v.kind==='room'?'room_messages':'group_messages';
-  const row=v.kind==='chat'?{conversation_id:v.id,sender:me.id,body}:v.kind==='room'?{room_id:v.id,sender:me.id,body}:{group_id:v.id,sender:me.id,body};
-  const{error}=await sb.from(table).insert(row);if(error)toast(error.message);loadMessages()};
- $('#sendBtn').onclick=send;
- $('#msgIn').onkeydown=e=>{if(e.key==='Enter'&&(settings().chats?.enterToSend||true))send()};
+ const v=view;
+ if(v.kind==='settings')return settingsPage(v.page);
+ if(v.kind==='newchat')return newChatView();
+ if(v.kind==='newgroup')return newGroupView(v.selected||[]);
+ if(v.kind==='groupsubject')return groupSubjectView(v.selected||[]);
+ if(v.kind==='groupinfo')return groupInfoView();
+ typingName='';
+ let head='';
+ if(v.kind==='chat'){const p=profiles[v.other];
+  head=`${av(p,'sm')}<div class="grow"><div class="nm">${esc(p?.name||'')}</div><div class="sub" id="chatSub"></div></div>`}
+ else if(v.kind==='group'){const g=groups.find(x=>x.id===v.id);
+  head=`${gav(g,'sm')}<div class="grow"><div class="nm">${esc(v.title)}</div><div class="sub" id="chatSub"></div></div>`}
+ else head=`<div class="av grp sm" style="font-size:19px">${v.id==='pakistan'?'🇵🇰':v.id==='world'?'🌍':'📍'}</div>
+  <div class="grow"><div class="nm">${esc(v.title)}</div><div class="sub" id="chatSub"></div></div>`;
+ app.innerHTML=`<div class="chathead"><button class="iconbtn" id="backBtn">${ic('back',23)}</button>
+ <button class="who" id="whoBtn">${head}</button>
+ <button class="iconbtn" id="vidBtn" aria-label="Video call">${ic('video',23)}</button>
+ <button class="iconbtn" id="callBtn" aria-label="Voice call">${ic('phone',21)}</button>
+ <button class="iconbtn" id="menuBtn" aria-label="Menu">${ic('dots',23)}</button></div>
+ <div class="msgs" id="msgs"></div>
+ <div id="emojiBox"></div>
+ <div class="composer"><div class="inputpill">
+  <button class="iconbtn" id="emojiBtn">${ic('emoji',24)}</button>
+  <input id="msgIn" placeholder="Message" autocomplete="off">
+  <button class="iconbtn" id="attachBtn">${ic('clip',22)}</button>
+  <button class="iconbtn" id="camBtn">${ic('camera',23)}</button>
+  <input type="file" id="photoIn" accept="image/*" hidden></div>
+ <button class="sendbtn" id="sendBtn">${ic('mic',23)}</button></div>`;
+ updateChatSub();
+ $('#backBtn').onclick=()=>{view=null;typingName='';render()};
+ $('#whoBtn').onclick=()=>{if(v.kind==='chat')userSheet(v.other);
+  else if(v.kind==='group')groupInfoView();
+  else toast(v.title+' — sab ke liye khula room hai')};
+ const callToast=()=>toast('Call jald aa rahi hai, abhi chat karo 📞');
+ $('#vidBtn').onclick=callToast;$('#callBtn').onclick=callToast;
+ $('#menuBtn').onclick=e=>{e.stopPropagation();
+  if(v.kind==='chat')dropdown([['contact','Contact dekho'],['clear','Chat saaf karo'],['block','Block karo'],['report','Report karo']]);
+  else if(v.kind==='group')dropdown([['groupinfo','Group info'],['clear','Chat saaf karo']]);
+  else dropdown([['mute','Room mute / unmute'],['clear','Chat saaf karo']])};
+ const inp=$('#msgIn'),sendBtn=$('#sendBtn');
+ const syncBtn=()=>{sendBtn.innerHTML=ic(inp.value.trim()?'send':'mic',23)};
+ inp.oninput=()=>{syncBtn();
+  typeCh?.send({type:'broadcast',event:'typing',payload:{from:me.id}})};
+ inp.onkeydown=e=>{if(e.key==='Enter'&&settings().chats?.enterToSend!==false)sendMsg()};
+ const sendMsg=async()=>{const body=inp.value.trim();
+  if(!body)return toast('Voice note jald aa raha hai 🎤');
+  inp.value='';syncBtn();await insertMsg(body)};
+ sendBtn.onclick=sendMsg;
+ $('#emojiBtn').onclick=()=>{
+  const box=$('#emojiBox');
+  if(box.innerHTML){box.innerHTML='';return}
+  const em=['😀','😂','😍','😊','😎','🤔','😢','😡','👍','👏','🙏','🔥','❤️','💚','🎉','😴','🤝','👋','🌙','⭐','🍔','☕','🏏','🇵🇰'];
+  box.innerHTML=`<div class="emojipick">${em.map(e=>`<button>${e}</button>`).join('')}</div>`;
+  box.querySelectorAll('button').forEach(b=>b.onclick=()=>{inp.value+=b.textContent;syncBtn();inp.focus()})};
+ const pickPhoto=()=>$('#photoIn').click();
+ $('#attachBtn').onclick=pickPhoto;$('#camBtn').onclick=pickPhoto;
+ $('#photoIn').onchange=async e=>{const f=e.target.files[0];if(!f)return;
+  toast('Photo bhej raha hai…');const url=await uploadPhoto(f,'chat-');
+  if(url)await insertMsg('[photo]'+url);e.target.value=''};
  if(typeCh)sb.removeChannel(typeCh);
  typeCh=sb.channel('typing:'+v.kind+':'+v.id).on('broadcast',{event:'typing'},({payload})=>{
-  if(payload.from!==me.id&&$('#typing')){$('#typing').textContent=(profiles[payload.from]?.name||'Koi')+' likh raha hai…';
-   clearTimeout(window._tt);window._tt=setTimeout(()=>{if($('#typing'))$('#typing').textContent=''},1800)}}).subscribe();
- $('#msgIn').addEventListener('input',()=>typeCh?.send({type:'broadcast',event:'typing',payload:{from:me.id}}));
+  if(payload.from!==me.id){typingName=profiles[payload.from]?.name.split(' ')[0]||'Koi';updateChatSub();
+   clearTimeout(window._tt);window._tt=setTimeout(()=>{typingName='';updateChatSub()},1800)}}).subscribe();
  loadMessages();
+}
+async function insertMsg(body){
+ const v=view;
+ const table=v.kind==='chat'?'messages':v.kind==='room'?'room_messages':'group_messages';
+ const row=v.kind==='chat'?{conversation_id:v.id,sender:me.id,body}
+  :v.kind==='room'?{room_id:v.id,sender:me.id,body}:{group_id:v.id,sender:me.id,body};
+ const{error}=await sb.from(table).insert(row);
+ if(error)toast(error.message);loadMessages();
 }
 async function loadMessages(){
  if(!view||!$('#msgs'))return;const v=view;
  const table=v.kind==='chat'?'messages':v.kind==='room'?'room_messages':'group_messages';
  const col=v.kind==='chat'?'conversation_id':v.kind==='room'?'room_id':'group_id';
- const{data}=await sb.from(table).select('*').eq(col,v.id).order('created_at').limit(200);
- const msgs=(data||[]).filter(m=>!blocks.includes(m.sender));
- $('#msgs').innerHTML=msgs.map(m=>{const mine=m.sender===me.id,p=profiles[m.sender];
-  return `<div class="bub ${mine?'me':'them'}">${!mine&&v.kind!=='chat'?`<div class="sender green" data-user="${m.sender}">${esc(p?.name||'User')}</div>`:''}${esc(m.body)}
-  <div class="meta">${time(m.created_at)}${mine?(m.read_at?' ✓✓':' ✓'):''}</div></div>`}).join('')||'<div class="empty">Abhi koi message nahi.<br>Pehla salaam tum karo 👋</div>';
+ const{data}=await sb.from(table).select('*').eq(col,v.id).order('created_at').limit(300);
+ const cleared=+localStorage.getItem('gupshup_clear_'+v.kind+'_'+v.id)||0;
+ const msgs=(data||[]).filter(m=>!blocks.includes(m.sender)&&+new Date(m.created_at)>cleared);
+ let html='',lastDay='';
+ for(const m of msgs){
+  const day=new Date(m.created_at).toDateString();
+  if(day!==lastDay){html+=`<div class="datechip"><span>${dateLabel(m.created_at)}</span></div>`;lastDay=day}
+  const mine=m.sender===me.id,p=profiles[m.sender];
+  const isPhoto=m.body.startsWith('[photo]');
+  html+=`<div class="bubrow ${mine?'me':''}"><div class="bub ${mine?'me':'them'}">
+   ${!mine&&v.kind!=='chat'?`<div class="sender" data-user="${m.sender}" style="color:${nameColor(m.sender)}">${esc(p?.name||'User')}</div>`:''}
+   ${isPhoto?`<img class="photo" src="${esc(m.body.slice(7))}" alt="Photo">`:esc(m.body)}
+   <span class="meta">${time(m.created_at)}${mine?`<span class="ticks ${m.read_at?'':'grey'}">✓✓</span>`:''}</span>
+   </div></div>`}
+ $('#msgs').innerHTML=html||'<div class="empty">Abhi koi message nahi.<br>Pehla salaam tum karo 👋</div>';
  $('#msgs').scrollTop=$('#msgs').scrollHeight;
  document.querySelectorAll('[data-user]').forEach(el=>el.onclick=()=>userSheet(el.dataset.user));
  if(v.kind==='chat'&&settings().privacy?.readReceipts!==false)
-  await sb.from('messages').update({read_at:new Date().toISOString()}).eq('conversation_id',v.id).neq('sender',me.id).is('read_at',null);
+  sb.from('messages').update({read_at:new Date().toISOString()})
+   .eq('conversation_id',v.id).neq('sender',me.id).is('read_at',null).then(()=>{});
 }
-function userSheet(id){const p=profiles[id];if(!p||id===me.id)return;const isF=friendIds().includes(id);
- sheet(`<div style="text-align:center">${av(p,'lg')}<h3 style="margin:8px 0 2px">${esc(p.name)}</h3><div class="muted">@${esc(p.username)} · 📍 ${esc(p.city)}</div><p>${esc(p.about||'')}</p></div>
- ${isF?`<button class="btn" id="uChat">Chat Karo</button>`:`<button class="btn" id="uReq">Friend Request Bhejo</button>`}
- <button class="btn ghost" id="uBlock" style="margin-top:8px">${blocks.includes(id)?'Unblock Karo':'Block Karo'}</button>
- <button class="btn danger" id="uReport" style="margin-top:8px">Report Karo</button>`,()=>{
+/* ---------- group info ---------- */
+function groupInfoView(){
+ const v=view,g=groups.find(x=>x.id===v.id);if(!g)return;
+ view={kind:'groupinfo',id:g.id,title:g.name};
+ const mem=groupMembers[g.id]||[];
+ const myMem=mem.find(m=>m.user_id===me.id);
+ app.innerHTML=`<div class="chathead"><button class="iconbtn" id="backBtn">${ic('back',23)}</button>
+ <div class="grow" style="padding-left:4px"><div class="nm">Group info</div></div></div>
+ <div class="main">
+ <div style="text-align:center;padding:20px 16px 8px">${gav(g,'lg')}
+ <div style="font-size:22px;font-weight:600;margin-top:10px">${esc(g.name)}</div>
+ <div class="muted small">Group · ${mem.length} members</div>
+ ${g.description?`<p style="margin:10px 0 0">${esc(g.description)}</p>`:''}</div>
+ <h4 style="padding-left:14px">${mem.length} members</h4>
+ <button class="row" id="addMem"><div class="av grp" style="background:var(--grn);color:#fff">${ic('adduser',24)}</div>
+ <div class="grow"><div class="name">Add member</div></div></button>
+ ${mem.map(m=>{const p=profiles[m.user_id];if(!p)return '';
+  return `<button class="row" data-user="${p.id}">${av(p)}<div class="grow">
+  <div class="name">${p.id===me.id?'Tum':esc(p.name)}</div>
+  <div class="preview">${esc(p.about||'@'+p.username)}</div></div>
+  ${g.owner===p.id?'<span class="small" style="color:var(--grn)">Admin</span>':''}</button>`}).join('')}
+ <div class="divider" style="margin:10px 14px"></div>
+ <button class="setrow" id="gMute"><span class="ic">${ic('bell',23)}</span>
+ <span class="grow"><div class="t">Mute notifications</div></span>
+ <span class="switch ${myMem?.muted?'on':''}"></span></button>
+ <button class="setrow" id="gLeave"><span class="ic" style="color:#f15c6d">${ic('back',23)}</span>
+ <span class="grow"><div class="t" style="color:#f15c6d">Exit group</div></span></button>
+ </div>`;
+ $('#backBtn').onclick=()=>{view={kind:'group',id:g.id,title:g.name};renderView()};
+ document.querySelectorAll('[data-user]').forEach(b=>b.onclick=()=>userSheet(b.dataset.user));
+ $('#addMem').onclick=()=>{
+  const inGroup=new Set(mem.map(m=>m.user_id));
+  const cand=friendIds().filter(id=>!inGroup.has(id)&&!blocks.includes(id));
+  sheet(`<h3>Member Add Karo</h3>${cand.length?cand.map(id=>{const p=profiles[id];
+   return `<div class="row" style="padding-left:0;padding-right:0">${av(p)}
+   <div class="grow"><div class="name">${esc(p?.name||'')}</div><div class="preview">@${esc(p?.username||'')}</div></div>
+   <button class="btn sm" data-add="${id}">Add</button></div>`}).join('')
+   :'<div class="empty" style="padding:24px">Add karne ke liye koi dost baqi nahi hai</div>'}`,()=>{
+   document.querySelectorAll('[data-add]').forEach(b=>b.onclick=async()=>{
+    const{error}=await sb.from('group_members').insert({group_id:g.id,user_id:b.dataset.add});
+    if(error)return toast(error.message);
+    closeSheet();await loadAll();groupInfoView();toast('Member add ho gaya')})})};
+ $('#gMute').onclick=async()=>{
+  await sb.from('group_members').update({muted:!myMem?.muted}).eq('group_id',g.id).eq('user_id',me.id);
+  await loadAll();groupInfoView();toast(myMem?.muted?'Unmute ho gaya':'Mute ho gaya')};
+ $('#gLeave').onclick=async()=>{
+  await sb.from('group_members').delete().eq('group_id',g.id).eq('user_id',me.id);
+  view=null;await loadAll();tab='chats';render();toast('Group chhor diya')};
+}
+/* ---------- user sheet / block / report ---------- */
+async function blockUser(id){
+ if(blocks.includes(id))await sb.from('blocks').delete().eq('blocker',me.id).eq('blocked',id);
+ else await sb.from('blocks').insert({blocker:me.id,blocked:id});
+ await loadAll();view=null;tab='chats';render();toast(blocks.includes(id)?'Block ho gaya':'Unblock ho gaya');
+}
+async function reportUser(id){
+ await sb.from('reports').insert({reporter:me.id,reported:id,reason:'User report'});
+ toast('Report bhej di, shukriya');
+}
+function userSheet(id){
+ const p=profiles[id];if(!p||id===me.id)return;const isF=friendIds().includes(id);
+ sheet(`<div style="text-align:center;padding-top:6px">${av(p,'lg')}
+ <h3 style="margin:10px 0 2px;font-size:21px">${esc(p.name)}</h3>
+ <div class="muted">@${esc(p.username)} · 📍 ${esc(p.city)}</div>
+ ${p.about?`<p style="margin:10px 0 0">${esc(p.about)}</p>`:''}
+ <div class="small ${online(id)?'green':'muted'}" style="margin-top:6px">${online(id)?'● Online hai':p.last_seen?'Last seen '+listTime(p.last_seen)+' '+time(p.last_seen):''}</div></div>
+ <div style="margin-top:18px">
+ ${isF?`<button class="btn" id="uChat">Chat Karo</button>`
+  :`<button class="btn" id="uReq">Friend Request Bhejo</button>`}
+ <button class="btn ghost" id="uBlock" style="margin-top:9px">${blocks.includes(id)?'Unblock Karo':'Block Karo'}</button>
+ <button class="btn danger" id="uReport" style="margin-top:9px">Report Karo</button></div>`,()=>{
   const c=$('#uChat');if(c)c.onclick=()=>{closeSheet();openChat(id)};
-  const r=$('#uReq');if(r)r.onclick=async()=>{const{error}=await sb.from('friendships').insert({requester:me.id,addressee:id});
+  const r=$('#uReq');if(r)r.onclick=async()=>{
+   const{error}=await sb.from('friendships').insert({requester:me.id,addressee:id});
    toast(error?'Request pehle se bheji hui hai':'Friend request bhej di');closeSheet()};
-  $('#uBlock').onclick=async()=>{if(blocks.includes(id))await sb.from('blocks').delete().eq('blocker',me.id).eq('blocked',id);
-   else await sb.from('blocks').insert({blocker:me.id,blocked:id});closeSheet();await loadAll();render();toast('Ho gaya')};
-  $('#uReport').onclick=async()=>{await sb.from('reports').insert({reporter:me.id,reported:id,reason:'User report'});closeSheet();toast('Report bhej di, shukriya')}});
-}
-function chatMenu(){const v=view;
- if(v.kind==='chat')return userSheet(v.other);
- if(v.kind==='group'){const g=groups.find(x=>x.id===v.id);
-  return sheet(`<h3>${esc(g?.icon||'')} ${esc(v.title)}</h3><p class="muted">${esc(g?.description||'')}</p>
-  <button class="btn ghost" id="gMute">Mute / Unmute</button><button class="btn danger" id="gLeave" style="margin-top:8px">Group Chhoro</button>`,()=>{
-   $('#gMute').onclick=async()=>{const{data}=await sb.from('group_members').select('muted').eq('group_id',v.id).eq('user_id',me.id).single();
-    await sb.from('group_members').update({muted:!data?.muted}).eq('group_id',v.id).eq('user_id',me.id);closeSheet();toast(data?.muted?'Unmute ho gaya':'Mute ho gaya')};
-   $('#gLeave').onclick=async()=>{await sb.from('group_members').delete().eq('group_id',v.id).eq('user_id',me.id);closeSheet();view=null;await loadAll();tab='groups';render();toast('Group chhor diya')}})}
- sheet(`<h3>${esc(v.title)}</h3><p class="muted">Ye room sab ke liye khula hai. Kisi ke naam par tap karke friend request, block ya report kar sakte ho.</p>
- <button class="btn ghost" id="rMute">Is Room Ko Mute/Unmute Karo</button>`,async()=>{
-  $('#rMute').onclick=async()=>{const s=JSON.parse(JSON.stringify(settings()));s.roomsMuted??={};
-   const key=v.id==='pakistan'?'pakistan':v.id==='world'?'world':'city';s.roomsMuted[key]=!s.roomsMuted[key];
-   await saveSettings(s);closeSheet()}});
+  $('#uBlock').onclick=()=>{closeSheet();blockUser(id)};
+  $('#uReport').onclick=()=>{closeSheet();reportUser(id)}});
 }
 boot().catch(e=>{app.innerHTML=`<div class="welcome"><img src="icons/icon-512.png"><h1>Gup<span>Shup</span></h1><p class="err">${esc(e.message)}</p><button class="btn" onclick="localStorage.removeItem('gupshup_cfg');location.reload()">Keys Dobara Lagao</button></div>`});
-
-function aiSheet(){sheet(`<div style="text-align:center"><div style="font-size:52px">🤖</div><h3>AI Dost</h3>
-<p class="muted">AI Dost jald aa raha hai. Asal AI ke liye alag API kharcha lagta hai, is liye pehle doston wali chat chalegi, phir AI Dost lagega. Jhooti AI nahi dikhayenge.</p>
-<div class="chips" style="justify-content:center"><span class="chip">😂 Joke sunao</span><span class="chip">📚 Homework help</span><span class="chip">💕 Shayari</span></div></div>`)}
