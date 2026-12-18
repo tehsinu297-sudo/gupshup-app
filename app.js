@@ -848,6 +848,14 @@ function subscribe(){if(channel)sb.removeChannel(channel);
    if(changed.length&&changed.every(k=>k==='last_seen'||k==='updated_at'))return;}
   if(['push_subscriptions'].includes(payload.table))return;
   if(payload.eventType==='INSERT')notifyNew(payload.table,payload.new);
+  /* v36: khuli chat mein naya message (khaas voice) FORAN — loadAll ka intezaar nahi */
+  const nw=payload.new;
+  if(payload.eventType==='INSERT'&&nw&&view&&$('#msgs')&&(
+    (payload.table==='messages'&&view.kind==='chat'&&nw.conversation_id===view.id)||
+    (payload.table==='group_messages'&&view.kind==='group'&&nw.group_id===view.id)||
+    (payload.table==='room_messages'&&view.kind==='room'&&nw.room_id===view.id))){
+   const md=msgMedia(nw.body);if(md&&md.kind==='voice')preloadVoice(md.url);
+   loadMessages();}
   clearTimeout(rtTimer);rtTimer=setTimeout(rtRefresh,700); /* burst ko ek render mein jama karo */
  }).subscribe();
  if(callCh)sb.removeChannel(callCh);
@@ -1318,7 +1326,7 @@ function msgMedia(body){
 function mediaLabel(body){
  const md=msgMedia(body);
  if(!md)return String(body||'');
- const base=md.kind==='photo'?'📷 Photo':md.kind==='video'?'🎬 Video':md.kind==='sticker'?'😊 Sticker':'🎤 Voice note';
+ const base=md.kind==='photo'?'📷 Photo':md.kind==='video'?'🎬 Video':md.kind==='sticker'?'😊 Sticker':'🎤 Voice message'+(md.d?' ('+fmtDur(md.d)+')':'');
  return md.caption?base+' · '+md.caption:base;
 }
 /* ---------- status tab (v14: WhatsApp style, sirf video, sab ko, 24 ghante) ---------- */
@@ -2033,7 +2041,7 @@ function renderSettings(){
  <button class="setcard" id="logout"><span class="tile ti-red2">${ic('back',25)}</span>
   <span class="grow"><span class="t" style="color:#ff8fa0">Logout</span><span class="d">Dobara login karna hoga</span></span><span class="chev">›</span></button>
  </div>
- <p class="small muted" style="text-align:center;padding:16px">💬 GupShup · @${esc(me.username)} · Version 35</p>`,
+ <p class="small muted" style="text-align:center;padding:16px">💬 GupShup · @${esc(me.username)} · Version 36</p>`,
  '',{gear:true});
  $('#profHead').onclick=()=>settingsPage('profile');
  $('#profPhoto').onclick=()=>$('#profPhotoIn').click();
@@ -2195,7 +2203,7 @@ function settingsPage(k){
   +`<a class="setrow" href="mailto:tehsinu297@gmail.com?subject=GupShup%20madad"><span class="grow"><div class="t">Support se rabta karo</div><div class="d">Email bhejo, jawab milega</div></span><span class="chev">›</span></a>
     <a class="setrow" href="privacy.html" target="_blank" rel="noopener"><span class="grow"><div class="t">Privacy Policy</div><div class="d">Tumhara data kaise istemal hota hai</div></span><span class="chev">›</span></a>
     <a class="setrow" href="terms.html" target="_blank" rel="noopener"><span class="grow"><div class="t">Terms of Service</div><div class="d">App ke usool</div></span><span class="chev">›</span></a>`
-  +line('App version','GupShup Version 35','');
+  +line('App version','GupShup Version 36','');
  const titles={profile:'Profile',account:'Account',privacy:'Privacy',notif:'Notifications',chats:'Chats',storage:'Storage and data',block:'Blocked contacts',help:'Help'};
  app.innerHTML=`<div class="chathead"><button class="iconbtn" id="backBtn">${ic('back',23)}</button>
  <div class="grow" style="padding-left:4px"><div class="nm">${titles[k]||'Settings'}</div></div></div>
@@ -2500,12 +2508,20 @@ function mediaBubbleHtml(md,mine,senderP){
   <span class="voiceav">${av(senderP||me,'voiceavimg')}<span class="voicemic">${ic('mic',13)}</span></span></div>`+cap;
 }
 let voiceAudio=null,voiceEl=null;
+const voiceCache=new Map(); /* v36: voice pehle se tayyar, play dabate hi direct chale */
+function preloadVoice(url){if(!url||voiceCache.has(url))return voiceCache.get(url);
+ const a=new Audio();a.preload='auto';a.src=url;try{a.load()}catch(e){}
+ voiceCache.set(url,a);
+ while(voiceCache.size>12){const k=voiceCache.keys().next().value;
+  if(voiceAudio&&voiceCache.get(k)===voiceAudio)break;voiceCache.delete(k)}
+ return a}
 function voicePlayed(url){try{return JSON.parse(localStorage.getItem('gupshup_voice_played')||'[]').includes(url)}catch(e){return false}}
 function markVoicePlayed(url,el){try{const a=JSON.parse(localStorage.getItem('gupshup_voice_played')||'[]');
  if(!a.includes(url)){a.push(url);localStorage.setItem('gupshup_voice_played',JSON.stringify(a.slice(-300)))}}catch(e){}
  el?.classList.add('played')}
 function bindMediaBubbles(){
  document.querySelectorAll('[data-video]').forEach(el=>el.onclick=()=>videoPlayerSheet(el.dataset.video));
+ [...document.querySelectorAll('.voicenote')].slice(-8).forEach(el=>preloadVoice(el.dataset.voice));
  document.querySelectorAll('.voicenote').forEach(el=>{
   const playBtn=el.querySelector('.voiceplay'),durEl=el.querySelector('.voicedur'),
    barsEl=el.querySelector('.voicebars'),dot=el.querySelector('.voicedot'),
@@ -2519,15 +2535,16 @@ function bindMediaBubbles(){
    const pb=voiceEl?.querySelector('.voiceplay');if(pb)pb.textContent='▶'}};
   const startAt=frac=>{
    stopOther();
-   if(voiceEl!==el||!voiceAudio){voiceAudio=new Audio(el.dataset.voice);voiceEl=el;
+   if(voiceEl!==el||!voiceAudio){voiceAudio=preloadVoice(el.dataset.voice)||new Audio(el.dataset.voice);voiceEl=el;
     voiceAudio.playbackRate=parseFloat(speedBtn.textContent)||1;
     voiceAudio.ontimeupdate=()=>{if(voiceAudio.duration){paint(voiceAudio.currentTime,voiceAudio.duration);
      if(voiceAudio.currentTime/voiceAudio.duration>.9)markVoicePlayed(el.dataset.voice,el)}};
     voiceAudio.onended=()=>{playBtn.textContent='▶';markVoicePlayed(el.dataset.voice,el);
-     paint(0,voiceAudio.duration||total);voiceAudio=null;voiceEl=null};
+     paint(0,voiceAudio.duration||total);try{voiceAudio.currentTime=0}catch(e){}voiceAudio=null;voiceEl=null};
     voiceAudio.onloadedmetadata=()=>{if(frac)voiceAudio.currentTime=frac*voiceAudio.duration};}
    else if(frac&&voiceAudio.duration)voiceAudio.currentTime=frac*voiceAudio.duration;
-   voiceAudio.play().then(()=>playBtn.textContent='⏸').catch(()=>toast('Voice nahi chali, dobara try karo'));};
+   playBtn.textContent='⏸'; /* direct play, loading ka intezaar nahi */
+   voiceAudio.play().catch(()=>{playBtn.textContent='▶';toast('Voice nahi chali, dobara try karo')});};
   playBtn.onclick=()=>{
    if(voiceEl===el&&voiceAudio){
     if(voiceAudio.paused){voiceAudio.play();playBtn.textContent='⏸'}
@@ -2937,9 +2954,7 @@ async function startVoiceNote(btn){
   const type=(mime||'audio/webm').split(';')[0];
   const ext=type.includes('mp4')?'m4a':type.includes('ogg')?'ogg':'webm';
   const file=new File(chunks,'voice-'+Date.now()+'.'+ext,{type});
-  toast('Voice bhej raha hai…');
-  const up=await uploadPhoto(file,'voice-');
-  if(up)await insertMsg('[voice]'+up+'#d='+dur+'&w='+peaksCode());
+  sendVoiceOptimistic(file,dur,peaksCode()); /* bubble foran, upload peeche */
  };
  const showPreview=dur=>{
   mode='preview';clearInterval(tick);lock.remove();
@@ -2966,9 +2981,8 @@ async function startVoiceNote(btn){
    if(dur<1||!chunks.length)return toast('Voice bohat choti hai 🎤');
    const ext=type.includes('mp4')?'m4a':type.includes('ogg')?'ogg':'webm';
    const file=new File(chunks,'voice-'+Date.now()+'.'+ext,{type});
-   toast('Voice bhej raha hai…');
-   const up=await uploadPhoto(file,'voice-');URL.revokeObjectURL(url);
-   if(up)await insertMsg('[voice]'+up+'#d='+dur+'&w='+peaksCode());};
+   URL.revokeObjectURL(url);
+   sendVoiceOptimistic(file,dur,peaksCode());};
  };
  st.slide=(dx,dy)=>{
   if(mode!=='rec')return;
@@ -2994,14 +3008,48 @@ async function startVoiceNote(btn){
   else if(mode==='preview'){bar.remove();if(recState===st)recState=null}};
  rec.start();
 }
-async function insertMsg(body){
- const v=view;
+/* v36: voice optimistic — release par bubble FORAN (🕐), upload background,
+   pohanchne par tick. Koi loading screen/toast nahi. */
+let pendingVoices=[];
+function pendingFor(v){return pendingVoices.filter(x=>x.vkind===v.kind&&x.vid===v.id)}
+async function sendVoiceOptimistic(file,dur,peaks){
+ const v=view;if(!v)return;
+ const blobUrl=URL.createObjectURL(file);
+ const item={id:'tmp'+Date.now()+Math.random().toString(36).slice(2,7),
+  vkind:v.kind,vid:v.id,body:'[voice]'+blobUrl+'#d='+dur+'&w='+peaks,
+  file,dur,peaks,blobUrl,created_at:new Date().toISOString(),state:'sending',realUrl:''};
+ pendingVoices.push(item);preloadVoice(blobUrl);
+ /* chat list preview bhi foran 🎤 Voice message */
+ const fake={id:item.id,sender:me.id,body:item.body,created_at:item.created_at,read_at:null,delivered_at:null};
+ if(v.kind==='chat')lastByConv[v.id]=fake;
+ if(v.kind==='group')lastByGroup[v.id]=fake;
+ if(view&&view.kind===v.kind&&view.id===v.id&&$('#msgs'))loadMessages();
+ const attempt=async()=>{
+  item.state='sending';
+  const up=await uploadPhoto(item.file,'voice-');
+  if(!up){item.state='failed';if(view&&view.kind===v.kind&&view.id===v.id&&$('#msgs'))loadMessages();
+   toast('Voice nahi gayi — bubble par tap karke dobara bhejo ⚠️');return}
+  item.realUrl=up;preloadVoice(up);
+  const ok=await insertMsg('[voice]'+up+'#d='+item.dur+'&w='+item.peaks,v,true);
+  if(!ok){item.state='failed';if(view&&view.kind===v.kind&&view.id===v.id&&$('#msgs'))loadMessages();return}
+  item.state='sent';
+  if(view&&view.kind===v.kind&&view.id===v.id&&$('#msgs'))loadMessages();
+  setTimeout(()=>{pendingVoices=pendingVoices.filter(x=>x!==item);
+   try{URL.revokeObjectURL(item.blobUrl)}catch(e){}},4000);};
+ item.retry=attempt;attempt();
+}
+async function insertMsg(body,v0,quiet){
+ const v=v0||view;if(!v)return false;
  if(v.kind==='room'||v.kind==='group')body=cleanBadWords(body);
  const table=v.kind==='chat'?'messages':v.kind==='room'?'room_messages':'group_messages';
  const row=v.kind==='chat'?{conversation_id:v.id,sender:me.id,body}
   :v.kind==='room'?{room_id:v.id,sender:me.id,body}:{group_id:v.id,sender:me.id,body};
  const{error}=await sb.from(table).insert(row);
- if(error)toast(/row-level|policy|permission/i.test(error.message)?'Message nahi gaya — tum mute ya nikale hue ho sakte ho 🔇':error.message);loadMessages();
+ if(error){if(!quiet)toast(/row-level|policy|permission/i.test(error.message)?'Message nahi gaya — tum mute ya nikale hue ho sakte ho 🔇':error.message);
+  else toast(/row-level|policy|permission/i.test(error.message)?'Voice nahi gayi — tum mute ya nikale hue ho sakte ho 🔇':'Voice nahi gayi ⚠️');
+  return false}
+ if(view&&view.kind===v.kind&&view.id===v.id&&$('#msgs'))loadMessages();
+ return true;
 }
 async function loadMessages(){
  if(!view||!$('#msgs'))return;const v=view;
@@ -3011,10 +3059,18 @@ async function loadMessages(){
  const{data}=await sb.from(table).select('*').eq(col,v.id).order('created_at').limit(300);
  const cleared=+localStorage.getItem('gupshup_clear_'+v.kind+'_'+v.id)||0;
  if(!$('#msgs')||view!==v)return;
- const msgs=(data||[]).filter(m=>!blocks.includes(m.sender)&&+new Date(m.created_at)>cleared);
+ let msgs=(data||[]).filter(m=>!blocks.includes(m.sender)&&+new Date(m.created_at)>cleared);
+ /* v36 pending voice bubbles: asal message aa jaye to pending hatao (duplicate nahi) */
+ const realBodies=new Set(msgs.map(m=>m.body));
+ pendingVoices=pendingVoices.filter(x=>!(x.state==='sent'&&x.realUrl&&
+  [...realBodies].some(b=>b.includes(x.realUrl))));
+ const pend=pendingFor(v).map(x=>({id:x.id,sender:me.id,body:x.body,
+  created_at:x.created_at,pending:x.state,read_at:null,delivered_at:null}));
+ msgs=[...msgs,...pend].sort((a,b)=>new Date(a.created_at)-new Date(b.created_at));
  const scope=v.kind==='chat'?'private':v.kind==='room'?'room':'group';
  msgReactions=[];
- if(reactionsOk&&msgs.length){try{const rr=await sb.from('message_reactions').select('*').eq('scope',scope).in('message_id',msgs.map(m=>m.id));
+ const realMsgs=msgs.filter(m=>!m.pending);
+ if(reactionsOk&&realMsgs.length){try{const rr=await sb.from('message_reactions').select('*').eq('scope',scope).in('message_id',realMsgs.map(m=>m.id));
    if(rr.error)reactionsOk=false;else msgReactions=rr.data||[];}catch(e){reactionsOk=false}}
  if(!$('#msgs')||view!==v)return;
  let html='',lastDay='';
@@ -3024,10 +3080,10 @@ async function loadMessages(){
   const mine=m.sender===me.id,p=profiles[m.sender];
   const md=msgMedia(m.body);
   const rx=msgReactions.filter(r=>r.message_id===m.id);
-  html+=`<div class="bubrow ${mine?'me':''}${rx.length?' hasreact':''}"><div class="bub ${mine?'me':'them'}${md&&md.kind!=='voice'?' photo-bub':''}${md&&md.kind==='voice'?' voice-bub':''}" data-mid="${m.id}" data-scope="${scope}" data-sender="${m.sender}">
+  html+=`<div class="bubrow ${mine?'me':''}${rx.length?' hasreact':''}"><div class="bub ${mine?'me':'them'}${md&&md.kind!=='voice'?' photo-bub':''}${md&&md.kind==='voice'?' voice-bub':''}${m.pending?' pending-bub':''}" data-mid="${m.id}" data-scope="${scope}" data-sender="${m.sender}"${m.pending?` data-pending="${m.pending}"`:''}>
    ${v.kind!=='chat'&&(!mine||isAdminP(p))?`<div class="sender" data-user="${m.sender}" style="color:${nameColor(m.sender)}">${esc(mine?'Tum':(p?.name||'User'))}${ownerBadge(p)}</div>`:''}
    ${md?mediaBubbleHtml(md,mine,p):esc((v.kind==='room'||v.kind==='group')?cleanBadWords(m.body):m.body)}
-   <span class="meta">${time(m.created_at)}${mine?`${tickHtml(m)}`:''}</span>
+   <span class="meta">${time(m.created_at)}${m.pending?(m.pending==='failed'?'<span class="ticks failed" title="Nahi gaya, tap karke dobara bhejo">⚠️</span>':'<span class="ticks clock" title="Ja raha hai">🕐</span>'):mine?`${tickHtml(m)}`:''}</span>
    ${rx.length?reactPillHtml(rx,m.id,scope):''}
    </div></div>`}
  $('#msgs').innerHTML=html||'<div class="empty">Abhi koi message nahi.<br>Pehla salaam tum karo 👋</div>';
@@ -3035,6 +3091,9 @@ async function loadMessages(){
  document.querySelectorAll('[data-user]').forEach(el=>el.onclick=()=>userSheet(el.dataset.user,(v.kind==='room'||v.kind==='group')?{scope:v.kind,id:v.id}:null));
  document.querySelectorAll('[data-photo]').forEach(el=>el.onclick=()=>{el.outerHTML=`<img class="photo" src="${esc(el.dataset.photo)}" alt="Photo">`});
  bindMediaBubbles();
+ document.querySelectorAll('.bub[data-pending="failed"]').forEach(el=>{
+  el.onclick=e=>{if(e.target.closest('.voiceplay,.voicespeed,.voicebars'))return;
+   const it=pendingVoices.find(x=>x.id===el.dataset.mid);if(it&&it.retry)it.retry()}});
  bindReactions();
  markDelivered();
  if(v.kind==='chat'&&settings().privacy.readReceipts!==false)
@@ -3110,7 +3169,7 @@ function bindReactPills(){
 }
 function bindReactions(){
  bindReactPills();
- document.querySelectorAll('.bub[data-mid]').forEach(bub=>{
+ document.querySelectorAll('.bub[data-mid]:not([data-pending])').forEach(bub=>{
   let timer=null,sx=0,sy=0,fired=false;
   const cancel=()=>{clearTimeout(timer);timer=null};
   bub.addEventListener('pointerdown',e=>{
