@@ -1078,3 +1078,17 @@ body[data-theme="light"] .likebanner .lbsub{color:#a63a55}
 .monbar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#ffb02e,#fe2c55);transition:width .6s ease;min-width:0}
 .monleft{font-size:12px;color:#93a9c2;margin-top:5px}
 .monstrip{display:block;width:calc(100% - 32px);margin:16px 16px 0;padding:13px;border-radius:14px;background:linear-gradient(145deg,rgba(255,176,46,.18),rgba(254,44,85,.10));border:1px solid rgba(255,176,46,.4);color:#ffe1a8;font-weight:700;font-size:13.5px}
+
+/* v55: comment long-press side emoji quick react */
+.vqreact{position:fixed;z-index:90;width:238px;padding:12px;border-radius:20px;background:rgba(8,20,38,.92);border:1px solid rgba(255,255,255,.16);box-shadow:0 14px 40px rgba(0,0,0,.55);backdrop-filter:blur(14px);animation:vqpop .18s ease}
+@keyframes vqpop{from{opacity:0;transform:translateX(14px) scale(.94)}to{opacity:1;transform:none}}
+.vqemos{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.vqemos button{font-size:27px;padding:7px 0;border-radius:14px;transition:transform .12s,background .12s}
+.vqemos button:active{transform:scale(1.35);background:rgba(255,255,255,.14)}
+.vqform{display:flex;gap:8px;align-items:center;margin-top:10px}
+.vqform input{flex:1;min-width:0;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.14);border-radius:99px;padding:10px 14px;color:#fff;outline:none;font-size:14px}
+.vqform input::placeholder{color:#9db4cc}
+.vqform button{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,#00e676,#00b0ff);color:#fff}
+.vqfly{position:fixed;z-index:91;font-size:34px;pointer-events:none;animation:vqfly 1.05s ease-out forwards}
+@keyframes vqfly{0%{opacity:0;transform:translateY(8px) scale(.6)}25%{opacity:1}100%{opacity:0;transform:translateY(-110px) scale(1.25) rotate(-8deg)}}
+[data-vcomment]{-webkit-touch-callout:none;user-select:none;touch-action:manipulation}
