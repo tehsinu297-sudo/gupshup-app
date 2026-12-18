@@ -1312,7 +1312,8 @@ function msgMedia(body){
  if(!m)return null;
  const raw=m[2],hash=raw.split('#')[1]||'';
  let d=0;try{d=parseFloat(new URLSearchParams(hash).get('d'))||0}catch(e){}
- return{kind:m[1],url:raw.split('#')[0],d,caption:m[3]||''};
+ let w='';try{w=new URLSearchParams(hash).get('w')||''}catch(e){}
+ return{kind:m[1],url:raw.split('#')[0],d,w,caption:m[3]||''};
 }
 function mediaLabel(body){
  const md=msgMedia(body);
@@ -2032,7 +2033,7 @@ function renderSettings(){
  <button class="setcard" id="logout"><span class="tile ti-red2">${ic('back',25)}</span>
   <span class="grow"><span class="t" style="color:#ff8fa0">Logout</span><span class="d">Dobara login karna hoga</span></span><span class="chev">›</span></button>
  </div>
- <p class="small muted" style="text-align:center;padding:16px">💬 GupShup · @${esc(me.username)} · Version 34</p>`,
+ <p class="small muted" style="text-align:center;padding:16px">💬 GupShup · @${esc(me.username)} · Version 35</p>`,
  '',{gear:true});
  $('#profHead').onclick=()=>settingsPage('profile');
  $('#profPhoto').onclick=()=>$('#profPhotoIn').click();
@@ -2194,7 +2195,7 @@ function settingsPage(k){
   +`<a class="setrow" href="mailto:tehsinu297@gmail.com?subject=GupShup%20madad"><span class="grow"><div class="t">Support se rabta karo</div><div class="d">Email bhejo, jawab milega</div></span><span class="chev">›</span></a>
     <a class="setrow" href="privacy.html" target="_blank" rel="noopener"><span class="grow"><div class="t">Privacy Policy</div><div class="d">Tumhara data kaise istemal hota hai</div></span><span class="chev">›</span></a>
     <a class="setrow" href="terms.html" target="_blank" rel="noopener"><span class="grow"><div class="t">Terms of Service</div><div class="d">App ke usool</div></span><span class="chev">›</span></a>`
-  +line('App version','GupShup Version 34','');
+  +line('App version','GupShup Version 35','');
  const titles={profile:'Profile',account:'Account',privacy:'Privacy',notif:'Notifications',chats:'Chats',storage:'Storage and data',block:'Blocked contacts',help:'Help'};
  app.innerHTML=`<div class="chathead"><button class="iconbtn" id="backBtn">${ic('back',23)}</button>
  <div class="grow" style="padding-left:4px"><div class="nm">${titles[k]||'Settings'}</div></div></div>
@@ -2448,9 +2449,9 @@ function renderView(){
   typeCh?.send({type:'broadcast',event:'typing',payload:{from:me.id}})};
  inp.onkeydown=e=>{if(e.key==='Enter'&&settings().chats.enterToSend)sendMsg()};
  const sendMsg=async()=>{const body=inp.value.trim();
-  if(!body)return startVoiceNote();
+  if(!body)return;
   inp.value='';syncBtn();await insertMsg(body)};
- sendBtn.onclick=sendMsg;
+ bindMicButton(sendBtn,inp,sendMsg);
  $('#emojiBtn').onclick=()=>{
   const box=$('#emojiBox');
   if(box.innerHTML){box.innerHTML='';return}
@@ -2477,7 +2478,7 @@ function renderView(){
   sendBtn.disabled=true;sendBtn.style.opacity=.4;}
  loadMessages();
 }
-function mediaBubbleHtml(md,mine){
+function mediaBubbleHtml(md,mine,senderP){
  if(md.kind==='sticker')return `<div class="stickerbub">${esc(decodeURIComponent(md.url))}</div>`;
  const auto=settings().chats.mediaAuto;
  const cap=md.caption?`<div class="mediacap">${esc(md.caption)}</div>`:'';
@@ -2486,34 +2487,55 @@ function mediaBubbleHtml(md,mine){
  if(md.kind==='video')return `<button class="vidbub" data-video="${esc(md.url)}" aria-label="Video chalao">
   <video muted playsinline preload="metadata" src="${esc(md.url)}#t=0.1"></video>
   <span class="vidplay">▶</span>${md.d?`<span class="viddur">${fmtDur(md.d)}</span>`:''}</button>`+cap;
- /* voice */
- const bars=Array.from({length:22},(_,i)=>`<i style="height:${6+((i*7+md.url.length)%16)}px"></i>`).join('');
- return `<div class="voicenote" data-voice="${esc(md.url)}">
+ /* voice (v35 WhatsApp style: avatar + mic badge, asal waveform) */
+ const peaks=md.w?[...md.w].map(c=>parseInt(c,36)/35)
+  :Array.from({length:30},(_,i)=>.25+((i*7+md.url.length)%16)/22);
+ const bars=peaks.map(v=>`<i style="height:${Math.max(4,Math.round(4+v*24))}px"></i>`).join('');
+ const played=voicePlayed(md.url);
+ return `<div class="voicenote${played?' played':''}" data-voice="${esc(md.url)}" data-dur="${md.d||0}">
   <button class="voiceplay" aria-label="Voice suno">▶</button>
-  <span class="voicebars">${bars}<span class="voiceprog"></span></span>
-  <span class="voicedur">${fmtDur(md.d)}</span>
-  <button class="voicespeed" aria-label="Speed">1x</button></div>`+cap;
+  <span class="voicecol"><span class="voicebars">${bars}<span class="voicedot"></span></span>
+  <span class="voicedur">${fmtDur(md.d)}</span></span>
+  <button class="voicespeed" aria-label="Speed">1x</button>
+  <span class="voiceav">${av(senderP||me,'voiceavimg')}<span class="voicemic">${ic('mic',13)}</span></span></div>`+cap;
 }
 let voiceAudio=null,voiceEl=null;
+function voicePlayed(url){try{return JSON.parse(localStorage.getItem('gupshup_voice_played')||'[]').includes(url)}catch(e){return false}}
+function markVoicePlayed(url,el){try{const a=JSON.parse(localStorage.getItem('gupshup_voice_played')||'[]');
+ if(!a.includes(url)){a.push(url);localStorage.setItem('gupshup_voice_played',JSON.stringify(a.slice(-300)))}}catch(e){}
+ el?.classList.add('played')}
 function bindMediaBubbles(){
  document.querySelectorAll('[data-video]').forEach(el=>el.onclick=()=>videoPlayerSheet(el.dataset.video));
  document.querySelectorAll('.voicenote').forEach(el=>{
   const playBtn=el.querySelector('.voiceplay'),durEl=el.querySelector('.voicedur'),
-   prog=el.querySelector('.voiceprog'),speedBtn=el.querySelector('.voicespeed');
+   barsEl=el.querySelector('.voicebars'),dot=el.querySelector('.voicedot'),
+   speedBtn=el.querySelector('.voicespeed'),bars=[...barsEl.querySelectorAll('i')];
+  const total=parseFloat(el.dataset.dur)||0;
+  const paint=(cur,dur)=>{const r=dur?Math.min(1,cur/dur):0;
+   bars.forEach((b,i)=>b.classList.toggle('on',(i+0.5)/bars.length<=r));
+   dot.style.left=(r*100)+'%';dot.style.opacity=r>0?1:0;
+   durEl.textContent=fmtDur(cur>0?cur:(dur||total))};
+  const stopOther=()=>{if(voiceAudio&&voiceEl!==el){voiceAudio.pause();
+   const pb=voiceEl?.querySelector('.voiceplay');if(pb)pb.textContent='▶'}};
+  const startAt=frac=>{
+   stopOther();
+   if(voiceEl!==el||!voiceAudio){voiceAudio=new Audio(el.dataset.voice);voiceEl=el;
+    voiceAudio.playbackRate=parseFloat(speedBtn.textContent)||1;
+    voiceAudio.ontimeupdate=()=>{if(voiceAudio.duration){paint(voiceAudio.currentTime,voiceAudio.duration);
+     if(voiceAudio.currentTime/voiceAudio.duration>.9)markVoicePlayed(el.dataset.voice,el)}};
+    voiceAudio.onended=()=>{playBtn.textContent='▶';markVoicePlayed(el.dataset.voice,el);
+     paint(0,voiceAudio.duration||total);voiceAudio=null;voiceEl=null};
+    voiceAudio.onloadedmetadata=()=>{if(frac)voiceAudio.currentTime=frac*voiceAudio.duration};}
+   else if(frac&&voiceAudio.duration)voiceAudio.currentTime=frac*voiceAudio.duration;
+   voiceAudio.play().then(()=>playBtn.textContent='⏸').catch(()=>toast('Voice nahi chali, dobara try karo'));};
   playBtn.onclick=()=>{
-   if(voiceEl===el&&voiceAudio){ /* same note: pause/resume */
+   if(voiceEl===el&&voiceAudio){
     if(voiceAudio.paused){voiceAudio.play();playBtn.textContent='⏸'}
     else{voiceAudio.pause();playBtn.textContent='▶'}
     return}
-   if(voiceAudio){voiceAudio.pause();if(voiceEl)voiceEl.querySelector('.voiceplay').textContent='▶'}
-   voiceAudio=new Audio(el.dataset.voice);voiceEl=el;
-   voiceAudio.playbackRate=parseFloat(speedBtn.textContent)||1;
-   voiceAudio.play().then(()=>playBtn.textContent='⏸').catch(()=>toast('Voice nahi chali, dobara try karo'));
-   voiceAudio.ontimeupdate=()=>{if(voiceAudio.duration){
-    prog.style.width=(voiceAudio.currentTime/voiceAudio.duration*100)+'%';
-    durEl.textContent=fmtDur(voiceAudio.currentTime)+' / '+fmtDur(voiceAudio.duration)}};
-   voiceAudio.onended=()=>{playBtn.textContent='▶';prog.style.width='0';voiceAudio=null;voiceEl=null};
-  };
+   startAt(0)};
+  barsEl.onclick=e=>{const r=barsEl.getBoundingClientRect();
+   startAt(Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)))};
   speedBtn.onclick=()=>{
    const rates=[1,1.5,2];const cur=parseFloat(speedBtn.textContent)||1;
    const next=rates[(rates.indexOf(cur)+1)%rates.length];
@@ -2824,44 +2846,152 @@ function endCall(how){
  }
 }
 
-/* ---------- voice notes ---------- */
+/* ---------- voice notes v35 (WhatsApp style) ---------- */
+/* Mic daba kar rakho = record, bayein slide = cancel, upar slide = lock
+   (haath chhoro, recording chalti rahegi, phir sun kar bhejo/delete). */
 let recState=null;
-async function startVoiceNote(){
+function bindMicButton(btn,inp,sendMsg){
+ let downAt=0,sx=0,sy=0,holding=false;
+ btn.style.touchAction='none';
+ btn.addEventListener('pointerdown',e=>{
+  if(inp.value.trim()||recState)return;
+  e.preventDefault();holding=true;downAt=Date.now();sx=e.clientX;sy=e.clientY;
+  try{btn.setPointerCapture(e.pointerId)}catch(err){}
+  startVoiceNote(btn);});
+ btn.addEventListener('pointermove',e=>{
+  if(!holding||!recState)return;
+  recState.slide(e.clientX-sx,e.clientY-sy);});
+ const up=e=>{
+  if(inp.value.trim()){sendMsg();return}
+  if(!holding)return;holding=false;
+  if(Date.now()-downAt<350&&!recState?.locked){
+   recState?.cancel(true);
+   btn.classList.remove('micpulse');void btn.offsetWidth;btn.classList.add('micpulse');
+   toast('🎤 Mic daba kar rakho, bolo, phir chhor do — voice chali jayegi');
+   return}
+  recState?.release();};
+ btn.addEventListener('pointerup',up);
+ btn.addEventListener('pointercancel',()=>{holding=false;recState?.cancel(true)});
+ btn.addEventListener('contextmenu',e=>e.preventDefault());
+}
+async function startVoiceNote(btn){
  if(recState)return;
  if(!navigator.mediaDevices?.getUserMedia||typeof MediaRecorder==='undefined')
   return toast('Is phone par voice note record nahi ho sakta');
+ const st={locked:false,dead:false};recState=st;
  let stream;
  try{stream=await navigator.mediaDevices.getUserMedia({audio:true})}
- catch(e){return toast('Mic ki ijazat nahi mili. Browser setting mein mic Allow karo 🎤')}
+ catch(e){if(recState===st)recState=null;
+  return toast('Mic ki ijazat nahi mili. Browser setting mein mic Allow karo 🎤')}
+ if(st.dead){stream.getTracks().forEach(t=>t.stop());return}
  const mime=['audio/webm;codecs=opus','audio/webm','audio/ogg;codecs=opus','audio/mp4']
   .find(m=>{try{return MediaRecorder.isTypeSupported(m)}catch(e){return false}})||'';
  const rec=new MediaRecorder(stream,mime?{mimeType:mime}:undefined);
- const chunks=[];let secs=0,cancelled=false;
+ const chunks=[],peaks=[];let secs=0,mode='rec'; /* rec|locked|preview */
  rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
- const bar=document.createElement('div');bar.className='recbar';
+ /* live waveform: asal awaaz ki bulandi */
+ let actx=null,analyser=null;
+ try{actx=new (window.AudioContext||window.webkitAudioContext)();
+  analyser=actx.createAnalyser();analyser.fftSize=512;
+  actx.createMediaStreamSource(stream).connect(analyser)}catch(e){}
+ const bar=document.createElement('div');bar.className='recbar2';
  bar.innerHTML=`<span class="recdot"></span><span class="rectime">0:00</span>
-  <span class="recbars">${'<i></i>'.repeat(14)}</span>
-  <button class="recbtn cancel" id="recCancel">✕ Cancel</button>
-  <button class="recbtn send" id="recSend">Bhejo ➤</button>`;
- document.body.append(bar);
- const timer=setInterval(()=>{secs++;bar.querySelector('.rectime').textContent=fmtDur(secs);
-  if(secs>=300)$('#recSend')?.click()},1000);
- recState={rec,stream};
- const cleanup=()=>{clearInterval(timer);bar.remove();recState=null;
-  stream.getTracks().forEach(t=>t.stop())};
+  <span class="reclive" id="recLive"></span>
+  <span class="rechint" id="recHint">◀&nbsp; slide karke cancel</span>`;
+ const lock=document.createElement('div');lock.className='reclock';lock.innerHTML='🔓<span>▲</span>';
+ document.body.append(bar,lock);
+ btn?.classList.add('recording');
+ const live=bar.querySelector('#recLive'),hint=bar.querySelector('#recHint'),
+  timeEl=bar.querySelector('.rectime');
+ const t0=Date.now();
+ const tick=setInterval(()=>{
+  secs=(Date.now()-t0)/1000;timeEl.textContent=fmtDur(secs);
+  if(analyser){const a=new Uint8Array(analyser.frequencyBinCount);
+   analyser.getByteTimeDomainData(a);
+   let peak=0;for(const v of a)peak=Math.max(peak,Math.abs(v-128)/128);
+   peaks.push(Math.min(1,peak*2.2));
+   const i=document.createElement('i');
+   i.style.height=Math.max(4,Math.round(4+peaks[peaks.length-1]*24))+'px';
+   live.append(i);while(live.children.length>34)live.firstChild.remove()}
+  if(secs>=300)finish('send');
+ },100);
+ const cleanup=()=>{clearInterval(tick);bar.remove();lock.remove();
+  btn?.classList.remove('recording');btn?.style.removeProperty('transform');
+  stream.getTracks().forEach(t=>t.stop());actx?.close().catch(()=>{});
+  if(recState===st)recState=null};
+ const peaksCode=()=>{ /* 30 hisso mein asal waveform, message ke saath jayegi */
+  if(!peaks.length)return'';
+  return Array.from({length:30},(_,i)=>{
+   const seg=peaks.slice(Math.floor(i*peaks.length/30),Math.max(1,Math.floor((i+1)*peaks.length/30)));
+   const v=seg.length?Math.max(...seg):0;
+   return Math.min(35,Math.round(v*35)).toString(36)}).join('')};
+ let action='send';
+ const finish=act=>{if(mode==='preview')return;action=act;
+  if(rec.state!=='inactive')rec.stop();else rec.onstop&&rec.onstop()};
  rec.onstop=async()=>{
-  const dur=secs;cleanup();
-  if(cancelled||!chunks.length)return;
-  if(dur<1)return toast('Voice bohat choti hai, dobara bolo');
+  const dur=Math.round(secs);
+  if(action==='preview'){return showPreview(dur)}
+  cleanup();
+  if(action==='cancel')return;
+  if(dur<1||!chunks.length)return toast('Voice bohat choti hai, mic daba kar bolo 🎤');
   const type=(mime||'audio/webm').split(';')[0];
   const ext=type.includes('mp4')?'m4a':type.includes('ogg')?'ogg':'webm';
   const file=new File(chunks,'voice-'+Date.now()+'.'+ext,{type});
   toast('Voice bhej raha hai…');
   const up=await uploadPhoto(file,'voice-');
-  if(up)await insertMsg('[voice]'+up+'#d='+dur);
+  if(up)await insertMsg('[voice]'+up+'#d='+dur+'&w='+peaksCode());
  };
- bar.querySelector('#recCancel').onclick=()=>{cancelled=true;rec.stop();toast('Voice cancel ho gayi')};
- bar.querySelector('#recSend').onclick=()=>rec.stop();
+ const showPreview=dur=>{
+  mode='preview';clearInterval(tick);lock.remove();
+  btn?.classList.remove('recording');
+  stream.getTracks().forEach(t=>t.stop());actx?.close().catch(()=>{});
+  const type=(mime||'audio/webm').split(';')[0];
+  const url=URL.createObjectURL(new Blob(chunks,{type}));
+  const bars=[...peaksCode()].map(c=>`<i style="height:${Math.max(4,Math.round(4+parseInt(c,36)/35*24))}px"></i>`).join('');
+  bar.className='recbar2 preview';
+  bar.innerHTML=`<button class="recpbtn del" id="recDel" aria-label="Delete">🗑️</button>
+   <button class="recpbtn play" id="recPlay" aria-label="Suno">▶</button>
+   <span class="reclive static">${bars}</span>
+   <span class="rectime">${fmtDur(dur)}</span>
+   <button class="recpbtn send" id="recSendP" aria-label="Bhejo">${ic('send',22)}</button>`;
+  const audio=new Audio(url);
+  const playBtn=bar.querySelector('#recPlay');
+  playBtn.onclick=()=>{if(audio.paused){audio.play();playBtn.textContent='⏸'}
+   else{audio.pause();playBtn.textContent='▶'}};
+  audio.onended=()=>playBtn.textContent='▶';
+  bar.querySelector('#recDel').onclick=()=>{audio.pause();URL.revokeObjectURL(url);
+   bar.remove();if(recState===st)recState=null;toast('Voice delete ho gayi 🗑️')};
+  bar.querySelector('#recSendP').onclick=async()=>{
+   audio.pause();bar.remove();if(recState===st)recState=null;
+   if(dur<1||!chunks.length)return toast('Voice bohat choti hai 🎤');
+   const ext=type.includes('mp4')?'m4a':type.includes('ogg')?'ogg':'webm';
+   const file=new File(chunks,'voice-'+Date.now()+'.'+ext,{type});
+   toast('Voice bhej raha hai…');
+   const up=await uploadPhoto(file,'voice-');URL.revokeObjectURL(url);
+   if(up)await insertMsg('[voice]'+up+'#d='+dur+'&w='+peaksCode());};
+ };
+ st.slide=(dx,dy)=>{
+  if(mode!=='rec')return;
+  if(dx<-75){finish('cancel');toast('Voice cancel ho gayi');return}
+  if(dy<-75){ /* lock: haath chhoro, recording chalti rahe */
+   mode='locked';st.locked=true;lock.innerHTML='🔒';lock.classList.add('on');
+   btn?.classList.remove('recording');btn?.style.removeProperty('transform');
+   hint.remove();
+   bar.insertAdjacentHTML('beforeend',
+    `<button class="recpbtn del" id="recDelL" aria-label="Delete">🗑️</button>
+     <button class="recpbtn stop" id="recStop" aria-label="Roko">⏹</button>`);
+   bar.querySelector('#recDelL').onclick=()=>{finish('cancel');toast('Voice delete ho gayi 🗑️')};
+   bar.querySelector('#recStop').onclick=()=>finish('preview');
+   toast('🔒 Lock ho gaya — bolo, phir ⏹ dabao');
+   return}
+  if(btn)btn.style.transform=`translate(${Math.min(0,dx)}px,${Math.min(0,dy)}px) scale(1.25)`;
+  lock.style.transform=`translateY(${Math.max(-46,Math.min(0,dy))}px)`;
+  lock.classList.toggle('near',dy<-40);
+  hint.style.opacity=dx<-25?.35:1;};
+ st.release=()=>{if(mode==='rec')finish('send')};
+ st.cancel=silent=>{st.dead=true;
+  if(mode==='rec'||mode==='locked')finish('cancel');
+  else if(mode==='preview'){bar.remove();if(recState===st)recState=null}};
  rec.start();
 }
 async function insertMsg(body){
@@ -2896,7 +3026,7 @@ async function loadMessages(){
   const rx=msgReactions.filter(r=>r.message_id===m.id);
   html+=`<div class="bubrow ${mine?'me':''}${rx.length?' hasreact':''}"><div class="bub ${mine?'me':'them'}${md&&md.kind!=='voice'?' photo-bub':''}${md&&md.kind==='voice'?' voice-bub':''}" data-mid="${m.id}" data-scope="${scope}" data-sender="${m.sender}">
    ${v.kind!=='chat'&&(!mine||isAdminP(p))?`<div class="sender" data-user="${m.sender}" style="color:${nameColor(m.sender)}">${esc(mine?'Tum':(p?.name||'User'))}${ownerBadge(p)}</div>`:''}
-   ${md?mediaBubbleHtml(md,mine):esc((v.kind==='room'||v.kind==='group')?cleanBadWords(m.body):m.body)}
+   ${md?mediaBubbleHtml(md,mine,p):esc((v.kind==='room'||v.kind==='group')?cleanBadWords(m.body):m.body)}
    <span class="meta">${time(m.created_at)}${mine?`${tickHtml(m)}`:''}</span>
    ${rx.length?reactPillHtml(rx,m.id,scope):''}
    </div></div>`}
