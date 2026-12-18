@@ -43,7 +43,9 @@ const AVGRADS=['linear-gradient(140deg,#2bff6a,#00994d)','linear-gradient(140deg
 function avGrad(id){let h=0;for(const c of String(id||''))h=(h*31+c.charCodeAt(0))%997;return AVGRADS[h%AVGRADS.length]}
 function av(p,cls=''){if(!p)return `<div class="av ${cls}">?</div>`;const ini=esc((p.name||'?')[0].toUpperCase());
  return `<div class="av ${cls}" style="background:${avGrad(p.id||p.name)}"><span>${ini}</span>${p.photo_url?`<img src="${esc(p.photo_url)}" alt="" onerror="this.remove()">`:''}</div>`}
-function gav(g,cls=''){return `<div class="av grp ${cls}" style="background:${esc(g?.color||'#2a3942')}">${esc(g?.icon||'👥')}</div>`}
+function gav(g,cls=''){const icn=g?.icon||'👥';
+ if(/^https?:\/\//.test(icn))return `<div class="av grp ${cls}"><img src="${esc(icn)}" alt="" onerror="this.remove()"></div>`;
+ return `<div class="av grp ${cls}" style="background:${esc(g?.color||'#2a3942')}">${esc(icn)}</div>`}
 function time(ts){return new Date(ts).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}
 function listTime(ts){const d=new Date(ts),now=new Date(),day=864e5;
  if(d.toDateString()===now.toDateString())return time(ts);
@@ -159,7 +161,10 @@ function profileSetup(){
  <div class="field"><label>Tumhara naam</label><input id="pName" value="${esc(gname)}" placeholder="Ali"></div>
  <div class="field"><label>Username (8+ harf, abc + 123 lazmi)</label><input id="pUser" placeholder="ali786pk" autocapitalize="none"><div class="err" id="uErr"></div><div class="chips" id="uSug"></div></div>
  <div class="field"><label>Sheher</label><select id="pCity">${CITIES.map(c=>`<option>${c}</option>`).join('')}</select></div>
- <div class="field"><label>Photo (chaaho to)</label><input id="pPhoto" type="file" accept="image/*"></div>
+ <div class="field"><label>Photo (chaaho to)</label>
+ <div style="display:flex;align-items:center;gap:14px"><span class="cropprev big" id="pPrev">📷</span>
+ <button type="button" class="btn ghost" id="pPhotoBtn" style="flex:1">📷 Photo Lagao</button></div>
+ <input id="pPhoto" type="file" accept="image/*" hidden></div>
  <button class="btn" id="pSave" style="margin-top:14px">Account Tayyar Karo</button></div>`;
  const check=async()=>{const u=$('#pUser').value.trim().toLowerCase();let e=usernameError(u);$('#uSug').innerHTML='';
   if(!e){const{data}=await sb.from('profiles').select('id').eq('username',u).maybeSingle();if(data)e='Ye username pehle se liya hua hai'}
@@ -167,17 +172,171 @@ function profileSetup(){
   if(e){$('#uSug').innerHTML=suggestions($('#pName').value,u).map(s=>`<button class="chip" data-u="${s}">@${s}</button>`).join('');
    document.querySelectorAll('#uSug .chip').forEach(b=>b.onclick=()=>{$('#pUser').value=b.dataset.u;check()})}return !e};
  $('#pUser').oninput=()=>check();
+ let pBlob=null;
+ $('#pPhotoBtn').onclick=()=>$('#pPhoto').click();
+ $('#pPhoto').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  const b=await cropPhoto(f);if(!b)return;pBlob=b;
+  const pv=$('#pPrev');pv.textContent='';pv.style.backgroundImage=`url(${URL.createObjectURL(b)})`;
+  $('#pPhotoBtn').textContent='📷 Photo Badlo'};
  $('#pSave').onclick=async()=>{if(!$('#pName').value.trim())return toast('Naam likho');if(!await check())return toast('Username theek karo');
-  let photo_url=user.user_metadata?.avatar_url||null;const f=$('#pPhoto').files[0];
-  if(f){photo_url=await uploadPhoto(f);if(!photo_url)return}
+  let photo_url=user.user_metadata?.avatar_url||null;
+  if(pBlob){photo_url=await uploadPhoto(pBlob);if(!photo_url)return}
   const city=$('#pCity').value;
   const{error}=await sb.from('profiles').insert({id:user.id,name:$('#pName').value.trim(),username:$('#pUser').value.trim().toLowerCase(),city,photo_url});
   if(error)return toast(error.message);
   await sb.from('rooms').upsert({id:'city:'+city.toLowerCase(),title:city+' Room',kind:'city'});
   toast('Khush amdeed GupShup mein!');await route()};
 }
+/* ---------- photo cropper (WhatsApp style) ---------- */
+function cropClamp(st,stage,iw,ih){
+ const rot=((st.rot%180)+180)%180===90;
+ const w=(rot?ih:iw)*st.scale,h=(rot?iw:ih)*st.scale;
+ const mx=Math.max(0,(w-stage)/2),my=Math.max(0,(h-stage)/2);
+ st.ox=Math.min(mx,Math.max(-mx,st.ox));
+ st.oy=Math.min(my,Math.max(-my,st.oy));
+ return st;
+}
+window.__gupCropClamp=cropClamp;
+async function loadCropImage(file){
+ try{return await createImageBitmap(file,{imageOrientation:'from-image'})}catch(e){}
+ try{return await createImageBitmap(file)}catch(e){}
+ return await new Promise((res,rej)=>{
+  const url=URL.createObjectURL(file),img=new Image();
+  img.onload=()=>{URL.revokeObjectURL(url);res(img)};
+  img.onerror=()=>{URL.revokeObjectURL(url);rej(new Error('bad image'))};
+  img.src=url;
+ });
+}
+async function cropPhoto(file,title){
+ if(!file)return null;
+ if(file.type&&!file.type.startsWith('image/')&&!/heic|heif/i.test(file.name||'')){
+  toast('Ye photo nahi hai. Gallery se koi photo chuno');return null}
+ let bmp;
+ try{bmp=await loadCropImage(file)}catch(e){
+  toast('Ye photo nahi khuli. Dusri photo try karo, JPG ya PNG wali');return null}
+ const iw=bmp.width,ih=bmp.height;
+ if(!iw||!ih){toast('Ye photo nahi khuli. Dusri photo try karo');return null}
+ return await new Promise(resolve=>{
+  const stage=Math.min(window.innerWidth-32,420,window.innerHeight-300);
+  const S=Math.max(240,stage);
+  const minScale=S/Math.min(iw,ih);
+  const st={scale:minScale,ox:0,oy:0,rot:0};
+  const wrap=document.createElement('div');wrap.className='cropwrap';
+  wrap.innerHTML=`<div class="crophead"><button class="cropbtn ghost" id="cropCancel">✕ Cancel</button>
+   <div class="croptitle">${esc(title||'Photo Crop Karo')}</div>
+   <button class="cropbtn" id="cropDone">✓ Lagao</button></div>
+   <div class="cropstage"><canvas id="cropCv"></canvas></div>
+   <p class="crophint">Ungli se photo ghumao · do ungliyon se bara/chota karo</p>
+   <div class="cropctl"><span>🔍</span>
+    <input type="range" id="cropZoom" min="100" max="400" value="100">
+    <button class="croprot" id="cropRot" aria-label="Photo ghumao">⟳</button></div>
+   <div class="cropprevrow"><span class="cropprev" id="cropPrev"></span>
+    <span class="small muted">Profile mein aisi dikhegi</span></div>`;
+  document.body.append(wrap);
+  const cv=wrap.querySelector('#cropCv'),ctx=cv.getContext('2d');
+  const dpr=Math.min(2,window.devicePixelRatio||1);
+  cv.width=S*dpr;cv.height=S*dpr;cv.style.width=S+'px';cv.style.height=S+'px';
+  const prev=wrap.querySelector('#cropPrev');
+  const zoom=wrap.querySelector('#cropZoom');
+  function drawInto(c,size,forOutput){
+   const k=size/S;
+   c.save();
+   c.fillStyle='#04101f';c.fillRect(0,0,size,size);
+   c.translate(size/2+st.ox*k,size/2+st.oy*k);
+   c.rotate(st.rot*Math.PI/180);
+   c.scale(st.scale*k,st.scale*k);
+   c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';
+   c.drawImage(bmp,-iw/2,-ih/2,iw,ih);
+   c.restore();
+   if(!forOutput){
+    c.save();c.scale(dpr,dpr);
+    c.beginPath();c.rect(0,0,S,S);c.arc(S/2,S/2,S/2,0,Math.PI*2,true);
+    c.fillStyle='rgba(2,8,18,.72)';c.fill('evenodd');
+    c.beginPath();c.arc(S/2,S/2,S/2-1.5,0,Math.PI*2);
+    c.strokeStyle='#1ee06a';c.lineWidth=3;c.stroke();
+    c.strokeStyle='rgba(255,255,255,.22)';c.lineWidth=1;
+    for(const f of[1/3,2/3]){
+     c.beginPath();c.moveTo(S*f,S*.08);c.lineTo(S*f,S*.92);c.stroke();
+     c.beginPath();c.moveTo(S*.08,S*f);c.lineTo(S*.92,S*f);c.stroke()}
+    c.restore();
+   }
+  }
+  let prevTimer=0;
+  function draw(){
+   cropClamp(st,S,iw,ih);
+   ctx.setTransform(1,0,0,1,0,0);
+   drawInto(ctx,S*dpr,false);
+   zoom.value=Math.round(st.scale/minScale*100);
+   clearTimeout(prevTimer);
+   prevTimer=setTimeout(()=>{
+    const pc=document.createElement('canvas');pc.width=pc.height=128;
+    drawInto(pc.getContext('2d'),128,true);
+    prev.style.backgroundImage=`url(${pc.toDataURL('image/jpeg',.85)})`;
+   },60);
+  }
+  function zoomAt(cx,cy,newScale){
+   newScale=Math.min(minScale*4,Math.max(minScale,newScale));
+   const r=newScale/st.scale;
+   st.ox=cx-(cx-st.ox)*r;st.oy=cy-(cy-st.oy)*r;st.scale=newScale;draw();
+  }
+  const pointers=new Map();let pinchD=0,pinchMid=null;
+  cv.addEventListener('pointerdown',e=>{
+   cv.setPointerCapture(e.pointerId);
+   pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+   if(pointers.size===2){
+    const p=[...pointers.values()];
+    pinchD=Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y);
+    pinchMid={x:(p[0].x+p[1].x)/2,y:(p[0].y+p[1].y)/2};
+   }
+  });
+  cv.addEventListener('pointermove',e=>{
+   if(!pointers.has(e.pointerId))return;
+   const old=pointers.get(e.pointerId);
+   pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+   if(pointers.size===1){
+    st.ox+=e.clientX-old.x;st.oy+=e.clientY-old.y;draw();
+   }else if(pointers.size===2){
+    const p=[...pointers.values()];
+    const d=Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y);
+    const mid={x:(p[0].x+p[1].x)/2,y:(p[0].y+p[1].y)/2};
+    const rect=cv.getBoundingClientRect();
+    if(pinchD>0)zoomAt(mid.x-rect.left-S/2,mid.y-rect.top-S/2,st.scale*d/pinchD);
+    if(pinchMid){st.ox+=mid.x-pinchMid.x;st.oy+=mid.y-pinchMid.y;draw()}
+    pinchD=d;pinchMid=mid;
+   }
+  });
+  const endP=e=>{pointers.delete(e.pointerId);if(pointers.size<2){pinchD=0;pinchMid=null}};
+  cv.addEventListener('pointerup',endP);
+  cv.addEventListener('pointercancel',endP);
+  cv.addEventListener('wheel',e=>{
+   e.preventDefault();
+   const rect=cv.getBoundingClientRect();
+   zoomAt(e.clientX-rect.left-S/2,e.clientY-rect.top-S/2,
+    st.scale*(e.deltaY<0?1.08:0.92));
+  },{passive:false});
+  zoom.oninput=()=>zoomAt(0,0,minScale*zoom.value/100);
+  wrap.querySelector('#cropRot').onclick=()=>{st.rot=(st.rot+90)%360;draw()};
+  function close(val){
+   wrap.remove();document.removeEventListener('keydown',onKey);
+   if(bmp.close)bmp.close();
+   resolve(val);
+  }
+  function onKey(e){if(e.key==='Escape')close(null)}
+  document.addEventListener('keydown',onKey);
+  wrap.querySelector('#cropCancel').onclick=()=>close(null);
+  wrap.querySelector('#cropDone').onclick=()=>{
+   const out=document.createElement('canvas');out.width=out.height=512;
+   drawInto(out.getContext('2d'),512,true);
+   out.toBlob(b=>{
+    if(!b){toast('Photo save nahi hui, dobara try karo');return}
+    close(new File([b],'profile-photo.jpg',{type:'image/jpeg'}));
+   },'image/jpeg',.9);
+  };
+  draw();
+ });
+}
 async function uploadPhoto(f,prefix=''){
- const path=`${me?me.id:user.id}/${prefix}${Date.now()}-${f.name.replace(/[^\w.\-]/g,'_')}`;
+ const path=`${me?me.id:user.id}/${prefix}${Date.now()}-${(f.name||'photo.jpg').replace(/[^\w.\-]/g,'_')}`;
  const up=await sb.storage.from('gupshup').upload(path,f);
  if(up.error){toast(up.error.message);return null}
  return sb.storage.from('gupshup').getPublicUrl(path).data.publicUrl;
@@ -477,7 +636,8 @@ function groupSubjectView(selected){
  <div class="grow" style="padding-left:4px"><div class="nm">New group</div><div class="sub">Group ka naam rakho</div></div></div>
  <div class="main" style="padding:18px 20px">
  <div style="display:flex;align-items:center;gap:16px">
-  <div class="av grp lg" id="gAv" style="width:64px;height:64px;font-size:30px">👥</div>
+  <button type="button" class="av grp lg" id="gAv" style="width:64px;height:64px;font-size:30px" aria-label="Group photo lagao">👥</button>
+  <input id="gPhoto" type="file" accept="image/*" hidden>
   <div class="field" style="flex:1;margin:0"><label>Group ka naam</label><input id="gName" placeholder="Cricket Dost"></div></div>
  <div class="field"><label>Description (chaaho to)</label><input id="gDesc" placeholder="Kal match hai kya?"></div>
  <div class="field"><label>Icon (emoji)</label><input id="gIcon" value="👥" maxlength="4"></div>
@@ -485,12 +645,20 @@ function groupSubjectView(selected){
  <p class="small muted">${selected.length} dost add honge: ${selected.map(id=>esc(profiles[id]?.name||'')).join(', ')}</p>
  <button class="btn" id="gGo" style="margin-top:12px">Group Banao</button></div>`;
  $('#backBtn').onclick=()=>newGroupView(selected);
- $('#gIcon').oninput=e=>{$('#gAv').textContent=e.target.value||'👥'};
+ let gBlob=null;
+ $('#gAv').onclick=()=>$('#gPhoto').click();
+ $('#gPhoto').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  const b=await cropPhoto(f,'Group Photo Crop Karo');if(!b)return;gBlob=b;
+  $('#gAv').innerHTML=`<img src="${URL.createObjectURL(b)}" alt="">`;
+  toast('Group photo tayyar hai')};
+ $('#gIcon').oninput=e=>{if(!gBlob)$('#gAv').textContent=e.target.value||'👥'};
  $('#gColor').oninput=e=>{$('#gAv').style.background=e.target.value};
  $('#gGo').onclick=async()=>{
   const name=$('#gName').value.trim();if(!name)return toast('Group ka naam likho');
+  let gIcon=$('#gIcon').value||'👥';
+  if(gBlob){const u=await uploadPhoto(gBlob,'group-');if(!u)return;gIcon=u}
   const{data,error}=await sb.from('groups').insert({name,description:$('#gDesc').value.trim(),
-   icon:$('#gIcon').value||'👥',color:$('#gColor').value,owner:me.id}).select().single();
+   icon:gIcon,color:$('#gColor').value,owner:me.id}).select().single();
   if(error)return toast(error.message);
   await sb.from('group_members').insert([me.id,...selected].map(user_id=>({group_id:data.id,user_id})));
   await loadAll();view={kind:'group',id:data.id,title:name};renderView();toast('Group ban gaya')};
@@ -646,7 +814,7 @@ function renderRooms(){
   const sender=last?(last.sender===me.id?'Tum':(profiles[last.sender]?.name||'').split(' ')[0]):'';
   return `<button class="gcard" data-gopen="${g.id}" data-gtitle="${esc(g.name)}">
    <div class="gcover" style="background:${g.color?`linear-gradient(140deg,${esc(g.color)},#04101f)`:coverGrads[h%coverGrads.length]}">
-    <span class="gcover-ic">${esc(g.icon||'👥')}</span><span class="gcover-dots"></span></div>
+    ${/^https?:\/\//.test(g.icon||'')?`<img class="gcover-img" src="${esc(g.icon)}" alt="">`:`<span class="gcover-ic">${esc(g.icon||'👥')}</span>`}<span class="gcover-dots"></span></div>
    <div class="gbody"><span class="gav">${gav(g)}</span>
     <span class="gmeta"><span class="gname">${esc(g.name)}</span>
     <span class="gmemrow"><span class="gmem">👥 ${mem} Members</span>${last?`<span class="gtime">${listTime(last.created_at)}</span>`:''}</span>
@@ -713,8 +881,9 @@ function renderSettings(){
  '',{gear:true});
  $('#profHead').onclick=()=>settingsPage('profile');
  $('#profPhoto').onclick=()=>$('#profPhotoIn').click();
- $('#profPhotoIn').onchange=async e=>{const f=e.target.files[0];if(!f)return;
-  toast('Photo lag rahi hai…');const url=await uploadPhoto(f);if(!url)return;
+ $('#profPhotoIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  const b=await cropPhoto(f);if(!b)return;
+  toast('Photo lag rahi hai…');const url=await uploadPhoto(b);if(!url)return;
   const{error}=await sb.from('profiles').update({photo_url:url}).eq('id',me.id);
   if(error)return toast(error.message);
   await loadAll();render();toast('Photo badal gayi')};
@@ -735,13 +904,15 @@ function settingsPage(k){
  const seg=(path,val)=>`<div class="seg" data-path="${path}">${[['sab','Sab'],['dost','Sirf Dost'],['koi','Koi Nahi']].map(([v,l])=>`<button data-v="${v}" class="${val===v?'on':''}">${l}</button>`).join('')}</div>`;
  const sw=(path,val)=>`<button class="switch ${val?'on':''}" data-sw="${path}"></button>`;
  const line=(t,d,ctl)=>`<div class="setrow"><span class="grow"><div class="t">${t}</div><div class="d">${d}</div></span>${ctl}</div>`;
- if(k==='profile')body=`<div style="text-align:center;padding:14px">${av(me,'lg')}
+ if(k==='profile')body=`<div style="text-align:center;padding:14px"><span id="sPrev">${av(me,'lg')}</span>
   <div class="small muted" style="margin-top:6px">@${esc(me.username)}</div></div>
   <div style="padding:0 20px"><div class="field"><label>Naam</label><input id="sName" value="${esc(me.name)}"></div>
   <div class="field"><label>Username (8+ harf, abc + 123)</label><input id="sUser" value="${esc(me.username)}" autocapitalize="none"><div class="err" id="sUErr"></div><div class="chips" id="sUSug"></div></div>
   <div class="field"><label>About</label><input id="sAbout" value="${esc(me.about||'')}" placeholder="Assalamualaikum!"></div>
   <div class="field"><label>Sheher</label><select id="sCity">${CITIES.map(c=>`<option ${c===me.city?'selected':''}>${c}</option>`).join('')}</select></div>
-  <div class="field"><label>Photo badlo</label><input id="sPhoto" type="file" accept="image/*"></div>
+  <div class="field"><label>Photo badlo</label>
+ <button type="button" class="btn ghost" id="sPhotoBtn">📷 Photo Chuno aur Crop Karo</button>
+ <input id="sPhoto" type="file" accept="image/*" hidden></div>
   <button class="btn" id="sSave" style="margin:14px 0">Save Karo</button></div>`;
  else if(k==='privacy')body=[['photo','Profile Photo','Photo kaun dekh sakta hai'],['about','About','About kaun dekh sakta hai'],['online','Online / Last Seen','Online hona kaun dekhe'],['status','Status','Status kaun dekh sakta hai'],['requests','Friend Requests','Request kaun bhej sakta hai']]
   .map(([p,t,d])=>`<div style="padding:12px 16px"><div class="t" style="font-size:16px">${t}</div><div class="small muted" style="margin:2px 0 8px">${d}</div>${seg('privacy.'+p,s.privacy[p]||'sab')}</div>`).join('')
@@ -778,9 +949,15 @@ function settingsPage(k){
    if(e){$('#sUSug').innerHTML=suggestions($('#sName').value,u).map(x=>`<button class="chip" data-u="${x}">@${x}</button>`).join('');
     document.querySelectorAll('#sUSug .chip').forEach(b=>b.onclick=()=>{$('#sUser').value=b.dataset.u;check()})}return !e};
   $('#sUser').oninput=check;
+  let sBlob=null;
+  $('#sPhotoBtn').onclick=()=>$('#sPhoto').click();
+  $('#sPhoto').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+   const b=await cropPhoto(f);if(!b)return;sBlob=b;
+   $('#sPrev').innerHTML=`<span class="cropprev big" style="background-image:url(${URL.createObjectURL(b)})"></span>`;
+   toast('Photo tayyar hai, Save Karo dabao')};
   ss.onclick=async()=>{if(!await check())return toast('Username theek karo');
-   let photo_url=me.photo_url;const f=$('#sPhoto').files[0];
-   if(f){photo_url=await uploadPhoto(f);if(!photo_url)return}
+   let photo_url=me.photo_url;
+   if(sBlob){photo_url=await uploadPhoto(sBlob);if(!photo_url)return}
    const{error}=await sb.from('profiles').update({name:$('#sName').value.trim(),
     username:$('#sUser').value.trim().toLowerCase(),about:$('#sAbout').value.trim(),
     city:$('#sCity').value,photo_url}).eq('id',me.id);
