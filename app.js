@@ -851,15 +851,41 @@ function renderChats(){
   ${stripEntries.map(([uid,l])=>{const pp=profiles[uid];if(!pp)return '';
    return `<button class="stitem" data-strip="${uid}"><span class="stwrap">${segRing(pp,l,seenSt)}${online(uid)?'<span class="ondot2"></span>':''}</span><span class="nm">${esc(pp.name.split(' ')[0])}</span></button>`}).join('')}
  </div>`;
+ const allP=Object.values(profiles);
+ const roomMini=(id,name,img,mem)=>{const on=mem.filter(x=>online(x.id)).length;
+  return `<button class="homeroom" data-homeroom="${esc(id)}" data-htitle="${esc(name)} Room">
+   <img src="${img}" alt="" onerror="this.remove()"><span class="hrshade"></span>
+   <span class="hrtxt"><b>${esc(name)} <i>Room</i></b><small>👥 ${mem.length} · <em></em>${on} online</small></span>
+   <span class="hrjoin">Join ›</span></button>`};
+ const homeRooms=`<div class="secttl home-sect">🏠 Rooms <button class="seeall" id="homeRoomsAll">Sab dekho ›</button></div>
+  <div class="homerooms">
+  ${roomMini('city:'+me.city.toLowerCase(),me.city,'assets/room-city.jpg',allP.filter(x=>x.city===me.city))}
+  ${roomMini('pakistan','Pakistan','assets/room-pakistan.jpg',allP)}
+  ${roomMini('world','World','assets/room-world.jpg',allP)}
+  </div>`;
+ const logUsers=allP.filter(x=>x.id!==me.id&&!blocks.includes(x.id))
+  .sort((a,b)=>(online(b.id)-online(a.id))||a.name.localeCompare(b.name)).slice(0,12);
+ const homeLog=logUsers.length?`<div class="secttl home-sect">👥 Log <button class="seeall" id="homeLogAll">Sab log ›</button></div>
+  <div class="homelog">${logUsers.map(x=>{const st=relState(x.id);
+   return `<div class="logcard"><span class="avwrap">${av(x,'ring')}${online(x.id)?'<span class="ondot2"></span>':''}</span>
+    <b>${esc(x.name.split(' ')[0])}</b><small>@${esc(x.username)}</small>
+    ${st==='friend'?`<button class="logbtn friend" data-logchat="${x.id}">💬 Chat</button>`
+     :st==='sent'?`<button class="logbtn sent" disabled>Bheji ✓</button>`
+     :st==='incoming'?`<button class="logbtn" id="logReq">Accept</button>`
+     :`<button class="logbtn" data-logadd="${x.id}">➕ Add</button>`}</div>`}).join('')}</div>`:'';
+ const homeInstall=isStandalone()?'':installBannerHtml();
+ const filterChips=`<div class="chipsrow homechips">${[['all','All'],['unread','Unread'],['groups','Groups']]
+   .map(([k,l])=>`<button class="fchip ${chatFilter===k?'on':''}" data-hfilter="${k}">${l}</button>`).join('')}</div>`;
  shell(pushBannerHtml()+strip+`<div class="searchrow"><div class="searchbar">${ic('search',20)}<input id="chatSearch" placeholder="Search chats..." value="${esc(searchQ)}"></div>
  <button class="filterbtn ${chatFilter!=='all'?'on':''}" id="filterBtn" aria-label="Filter">${ic('sliders',22)}</button></div>
- ${chatFilter!=='all'?`<div class="chipsrow"><button class="fchip on" id="clearFilter">${chatFilter==='unread'?'Unread':'Groups'} ✕</button></div>`:''}
+ ${filterChips}
  ${requests.length?`<button class="row" id="reqRow"><div class="av grp" style="color:#7ee8c7">${ic('adduser',24)}</div>
   <div class="grow"><div class="name">Friend requests</div><div class="preview">${requests.length} nayi request aayi hai</div></div>
   <span class="badge">${requests.length}</span></button><div class="divider"></div>`:''}
  ${items.length?items.map(rowHtml).join(''):(searchQ||chatFilter!=='all'
   ?'<div class="empty"><div class="big">🔍</div>Kuch nahi mila.</div>'
-  :'<div style="text-align:center;color:#7d93b2;font-size:13px;padding:26px 20px">Abhi koi chat nahi — upar add wale button se dost dhoondho.</div>')}
+  :'<div style="text-align:center;color:#7d93b2;font-size:13px;padding:14px 20px">Abhi koi chat nahi — neeche logon ko add karo ya Room mein baat karo.</div>')}
+ ${(!searchQ&&chatFilter==='all')?homeRooms+homeLog+homeInstall:''}
  `,
  `<button class="fab round" id="fabNew" aria-label="New chat">${ic('composechat',30)}</button>`);
  document.querySelectorAll('[data-chat]').forEach(b=>b.onclick=()=>openChat(b.dataset.chat));
@@ -875,6 +901,20 @@ function renderChats(){
  $('#fabNew').onclick=newChatView;
  const sm=$('#stripMine');if(sm)sm.onclick=()=>mineSt.length?openStatus(me.id):addStatusSheet();
  document.querySelectorAll('[data-strip]').forEach(b=>b.onclick=()=>openStatus(b.dataset.strip));
+ document.querySelectorAll('[data-hfilter]').forEach(b=>b.onclick=()=>{chatFilter=b.dataset.hfilter;renderChats()});
+ document.querySelectorAll('[data-homeroom]').forEach(b=>b.onclick=async()=>{
+  if(iAmBanned('room',b.dataset.homeroom))return toast('Tumhein is room se nikala gaya hai 🚫');
+  if(b.dataset.homeroom.startsWith('city:'))
+   await sb.from('rooms').upsert({id:b.dataset.homeroom,title:b.dataset.htitle,kind:'city'});
+  view={kind:'room',id:b.dataset.homeroom,title:b.dataset.htitle};renderView()});
+ const hra=$('#homeRoomsAll');if(hra)hra.onclick=()=>{tab='rooms';view=null;render()};
+ const hla=$('#homeLogAll');if(hla)hla.onclick=addFriendsView;
+ document.querySelectorAll('[data-logchat]').forEach(b=>b.onclick=()=>openChat(b.dataset.logchat));
+ document.querySelectorAll('[data-logadd]').forEach(b=>b.onclick=async()=>{
+  const{error}=await sb.from('friendships').insert({requester:me.id,addressee:b.dataset.logadd});
+  if(error)return toast(error.message);toast('Request bhej di ✅');await loadAll();renderChats()});
+ const lr=$('#logReq');if(lr)lr.onclick=requestsSheet;
+ const ib2=$('#installBtn');if(ib2)ib2.onclick=promptInstall;
  bindPushBanner();
 }
 /* ---------- add friends (Snapchat style) ---------- */
@@ -1786,7 +1826,7 @@ function renderSettings(){
  <button class="setcard" id="logout"><span class="tile ti-red2">${ic('back',25)}</span>
   <span class="grow"><span class="t" style="color:#ff8fa0">Logout</span><span class="d">Dobara login karna hoga</span></span><span class="chev">›</span></button>
  </div>
- <p class="small muted" style="text-align:center;padding:16px">💬 GupShup · @${esc(me.username)} · Version 28</p>`,
+ <p class="small muted" style="text-align:center;padding:16px">💬 GupShup · @${esc(me.username)} · Version 29</p>`,
  '',{gear:true});
  $('#profHead').onclick=()=>settingsPage('profile');
  $('#profPhoto').onclick=()=>$('#profPhotoIn').click();
@@ -1944,7 +1984,7 @@ function settingsPage(k){
   +`<a class="setrow" href="mailto:tehsinu297@gmail.com?subject=GupShup%20madad"><span class="grow"><div class="t">Support se rabta karo</div><div class="d">Email bhejo, jawab milega</div></span><span class="chev">›</span></a>
     <a class="setrow" href="privacy.html" target="_blank" rel="noopener"><span class="grow"><div class="t">Privacy Policy</div><div class="d">Tumhara data kaise istemal hota hai</div></span><span class="chev">›</span></a>
     <a class="setrow" href="terms.html" target="_blank" rel="noopener"><span class="grow"><div class="t">Terms of Service</div><div class="d">App ke usool</div></span><span class="chev">›</span></a>`
-  +line('App version','GupShup Version 28','');
+  +line('App version','GupShup Version 29','');
  const titles={profile:'Profile',account:'Account',privacy:'Privacy',notif:'Notifications',chats:'Chats',storage:'Storage and data',block:'Blocked contacts',help:'Help'};
  app.innerHTML=`<div class="chathead"><button class="iconbtn" id="backBtn">${ic('back',23)}</button>
  <div class="grow" style="padding-left:4px"><div class="nm">${titles[k]||'Settings'}</div></div></div>
