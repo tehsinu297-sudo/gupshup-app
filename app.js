@@ -1195,27 +1195,26 @@ function renderStatus(){
  myBtn.onpointerdown=()=>{if(!mine.length)return;
   pressT=setTimeout(()=>{longPressed=true;myStatusMenu()},550)};
  ['pointerup','pointerleave','pointercancel'].forEach(ev=>myBtn.addEventListener(ev,()=>clearTimeout(pressT)));
- const addBtn=$('#myStatusAdd');if(addBtn)addBtn.onclick=addStatusSheet;
+ const addBtn=$('#myStatusAdd');if(addBtn)addBtn.onclick=()=>addStatusSheet();
  const menuBtn=$('#myStatusMenu');if(menuBtn)menuBtn.onclick=myStatusMenu;
- $('#stHeadAdd').onclick=addStatusSheet;
+ $('#stHeadAdd').onclick=()=>addStatusSheet();
  $('#stDots').onclick=()=>sheet(`<h3>Status</h3>
   <button class="setrow" id="stPriv"><span class="grow"><div class="t">Status privacy</div><div class="d">${esc(audienceLabel(myAud))}</div></span><span class="chev">›</span></button>
   ${mine.length?'<button class="setrow" id="stMine"><span class="grow"><div class="t">My Status</div></span><span class="chev">›</span></button>':''}`,()=>{
   $('#stPriv').onclick=()=>statusAudienceSheet(()=>renderStatus());
   const sm=$('#stMine');if(sm)sm.onclick=myStatusMenu;});
- $('#fabStatus').onclick=addStatusSheet;
+ $('#fabStatus').onclick=()=>addStatusSheet();
  document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>openStatus(b.dataset.view));
 }
-function addStatusSheet(){
+function addStatusSheet(picked){
+ /* Status sirf gallery se: seedha video picker khulta hai, camera/caption nahi */
+ if(!(picked instanceof File)){const inp=document.createElement('input');
+  inp.type='file';inp.accept='video/mp4,video/webm,video/quicktime,video/*';
+  inp.onchange=()=>{const f=inp.files[0];inp.remove();if(f)addStatusSheet(f)};
+  document.body.append(inp);inp.click();return}
  let selFile=null,vidDur=0,trimS=0,trimE=0,prevUrl=null;
  sheet(`<h3>Add status</h3>
- <div class="stpick">
-  <label class="stpickbtn">🎬<b>Gallery</b>
-   <input id="stVideo" type="file" accept="video/mp4,video/webm,video/quicktime,video/*" hidden></label>
-  <label class="stpickbtn cam">📹<b>Camera</b>
-   <input id="stCam" type="file" accept="video/*" capture="environment" hidden></label>
- </div>
- <div id="stPrev" style="margin-top:12px"></div>
+ <div id="stPrev"></div>
  <div id="stTrim" style="display:none">
   <div class="field"><label>✂️ Cut</label>
   <div style="display:flex;align-items:center;gap:8px"><span class="small" style="min-width:86px">▶ Shuru <b id="trimSLbl">0:00</b></span>
@@ -1226,12 +1225,8 @@ function addStatusSheet(){
 </div>
  </div>
  <div id="stOffBox" style="display:none">${audioOffsetHtml('stOff')}</div>
- <div class="field"><label>Caption</label>
- <input id="stText" placeholder="Kuch likho… ✨" maxlength="120"></div>
  <div id="stTc">${transcodeToggleHtml('stTcOn')}</div>
- <div class="chips">${['Assalamualaikum! 🌙','Alhamdulillah ❤️','Chai time ☕','Cricket time 🏏','Good morning ☀️','Good night 🌙'].map(t=>`<button class="chip" data-st="${t}">${t}</button>`).join('')}</div>
  <button class="btn" id="stGo" style="margin-top:16px">Send</button>`,()=>{
-  document.querySelectorAll('[data-st]').forEach(b=>b.onclick=()=>{$('#stText').value=b.dataset.st});
   bindAudioOffset('stOff',()=>$('#stVidPrev'),vv=>{
    try{vv.currentTime=trimS}catch(e){}vv.play().catch(()=>{})});
   const prev=$('#stPrev'),trimBox=$('#stTrim');
@@ -1265,12 +1260,11 @@ function addStatusSheet(){
     const vv=$('#stVidPrev');if(vv&&vv.paused&&(vv.currentTime<trimS||vv.currentTime>trimE)){try{vv.currentTime=trimS}catch(e){}}};
    $('#trimStart').oninput=updTrim;$('#trimEnd').oninput=updTrim;
   };
-  $('#stVideo').onchange=e=>pickVideo(e.target.files[0]);
-  $('#stCam').onchange=e=>pickVideo(e.target.files[0]);
+  pickVideo(picked);
   $('#stGo').onclick=async()=>{
    if(!selFile)return toast('Pehle video chuno 🎬');
    if(!vidDur)return toast('Video abhi check ho rahi hai, ek pal ruko');
-   const text=$('#stText').value.trim();
+   const text='';
    const go=$('#stGo');go.disabled=true;go.textContent='Video upload ho rahi hai…';
    let f=selFile,outDur=vidDur,outS=trimS,outE=trimE;
    const off=audioOffset();
@@ -1287,12 +1281,12 @@ function addStatusSheet(){
     const ext=(f.type||'').includes('webm')?'webm':(f.type||'').includes('quicktime')?'mov':'mp4';
     f=new File([f],'status-video.'+ext,{type:f.type||'video/mp4'})}
    let image_url=await uploadPhoto(f,'status-');
-   if(!image_url){go.disabled=false;go.textContent='🎬 Status Lagao';return}
+   if(!image_url){go.disabled=false;go.textContent='Send';return}
    image_url+='#d='+outDur.toFixed(1)+'&s='+outS.toFixed(1)+'&e='+outE.toFixed(1);
    const{error}=await sb.from('statuses').insert({user_id:me.id,image_url,text});
-   if(error){go.disabled=false;go.textContent='🎬 Status Lagao';return toast(error.message)}
+   if(error){go.disabled=false;go.textContent='Send';return toast(error.message)}
    closeSheet();await loadAll();tab='status';view=null;render();
-   toast('Video status lag gaya 🎬 24 ghante show hoga')}});
+   toast('Status lag gaya 🎬')}});
 }
 
 function heartBurst(v,big){
