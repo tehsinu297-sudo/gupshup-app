@@ -72,7 +72,7 @@ function usernameError(u){u=(u||'').trim().toLowerCase();if(u.length<8)return 'U
 function suggestions(name,base){const b=(base||name||'user').toLowerCase().replace(/[^a-z]/g,'').slice(0,10)||'user';const out=[];for(const s of ['786pk','123pk','786khan','123','007pk','786','1234','pk786']){const u=(b+s).slice(0,30);if(!usernameError(u)&&!out.includes(u))out.push(u)}return out.slice(0,5)}
 const COLORS=['#f15c6d','#53bdeb','#25d366','#ffb02e','#b388ff','#ff8a65','#4dd0e1','#aed581'];
 function nameColor(id){let h=0;for(const c of String(id))h=(h*31+c.charCodeAt(0))%997;return COLORS[h%COLORS.length]}
-const APP_V='39';
+const APP_V='40';
 fetch('version.txt?ts='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(v=>{
  if(v.trim()&&v.trim()!==APP_V&&!sessionStorage.getItem('gs_vreload_'+v.trim())){
   sessionStorage.setItem('gs_vreload_'+v.trim(),'1');location.reload()}}).catch(()=>{});
@@ -2092,7 +2092,7 @@ function renderSettings(){
  <button class="setcard" id="logout"><span class="tile ti-red2">${ic('back',25)}</span>
   <span class="grow"><span class="t" style="color:#ff8fa0">Logout</span><span class="d">Dobara login karna hoga</span></span><span class="chev">›</span></button>
  </div>
- <p class="small muted" style="text-align:center;padding:16px">💬 GupShup · @${esc(me.username)} · Version 39</p>`,
+ <p class="small muted" style="text-align:center;padding:16px">💬 GupShup · @${esc(me.username)} · Version 40</p>`,
  '',{gear:true});
  $('#profHead').onclick=()=>settingsPage('profile');
  $('#profPhoto').onclick=()=>$('#profPhotoIn').click();
@@ -2254,7 +2254,7 @@ function settingsPage(k){
   +`<a class="setrow" href="mailto:tehsinu297@gmail.com?subject=GupShup%20madad"><span class="grow"><div class="t">Support se rabta karo</div><div class="d">Email bhejo, jawab milega</div></span><span class="chev">›</span></a>
     <a class="setrow" href="privacy.html" target="_blank" rel="noopener"><span class="grow"><div class="t">Privacy Policy</div><div class="d">Tumhara data kaise istemal hota hai</div></span><span class="chev">›</span></a>
     <a class="setrow" href="terms.html" target="_blank" rel="noopener"><span class="grow"><div class="t">Terms of Service</div><div class="d">App ke usool</div></span><span class="chev">›</span></a>`
-  +line('App version','GupShup Version 39','');
+  +line('App version','GupShup Version 40','');
  const titles={profile:'Profile',account:'Account',privacy:'Privacy',notif:'Notifications',chats:'Chats',storage:'Storage and data',block:'Blocked contacts',help:'Help'};
  app.innerHTML=`<div class="chathead"><button class="iconbtn" id="backBtn">${ic('back',23)}</button>
  <div class="grow" style="padding-left:4px"><div class="nm">${titles[k]||'Settings'}</div></div></div>
@@ -3040,9 +3040,11 @@ async function startVoiceNote(btn){
    timeEl2.textContent=fmtDur(Math.max(0,dur-audio.currentTime))};
   audio.onended=()=>{playBtn.textContent='▶';timeEl2.textContent=fmtDur(dur);
    barEls.forEach(el=>el.classList.remove('played'))};
-  bar.querySelector('#recDel').onclick=()=>{audio.pause();URL.revokeObjectURL(url);
+  bar.querySelector('#recDel').onclick=()=>{ /* direct delete, koi confirm/sawal nahi */
+   mode='done';clearInterval(keepAlive);audio.pause();URL.revokeObjectURL(url);
    bar.remove();if(recState===st)recState=null;toast('Voice delete ho gayi 🗑️')};
   bar.querySelector('#recSendP').onclick=async()=>{
+   mode='done';clearInterval(keepAlive);
    audio.pause();bar.remove();if(recState===st)recState=null;
    if(!chunks.length)return toast('Voice record nahi hui, dobara try karo 🎤');
    const ext=type.includes('mp4')?'m4a':type.includes('ogg')?'ogg':'webm';
