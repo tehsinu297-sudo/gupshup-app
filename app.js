@@ -2884,7 +2884,7 @@ function bindMicButton(btn,inp,sendMsg){
   if(Date.now()-downAt<350&&!recState?.locked){
    recState?.cancel(true);
    btn.classList.remove('micpulse');void btn.offsetWidth;btn.classList.add('micpulse');
-   toast('🎤 Mic daba kar rakho, bolo, phir chhor do — voice chali jayegi');
+   toast('🎤 Mic daba kar rakho, bolo, phir chhor do — pehle suno, phir bhejo ya delete karo');
    return}
   recState?.release();};
  btn.addEventListener('pointerup',up);
@@ -2930,7 +2930,7 @@ async function startVoiceNote(btn){
    const i=document.createElement('i');
    i.style.height=Math.max(4,Math.round(4+peaks[peaks.length-1]*24))+'px';
    live.append(i);while(live.children.length>34)live.firstChild.remove()}
-  if(secs>=300)finish('send');
+  if(secs>=300)finish('preview');
  },100);
  const cleanup=()=>{clearInterval(tick);bar.remove();lock.remove();
   btn?.classList.remove('recording');btn?.style.removeProperty('transform');
@@ -2973,7 +2973,12 @@ async function startVoiceNote(btn){
   const playBtn=bar.querySelector('#recPlay');
   playBtn.onclick=()=>{if(audio.paused){audio.play();playBtn.textContent='⏸'}
    else{audio.pause();playBtn.textContent='▶'}};
-  audio.onended=()=>playBtn.textContent='▶';
+  const barEls=[...bar.querySelectorAll('.reclive i')],timeEl2=bar.querySelector('.rectime');
+  audio.ontimeupdate=()=>{const f=audio.duration?audio.currentTime/audio.duration:0;
+   barEls.forEach((el,i)=>el.classList.toggle('played',i/barEls.length<=f));
+   timeEl2.textContent=fmtDur(Math.max(0,dur-audio.currentTime))};
+  audio.onended=()=>{playBtn.textContent='▶';timeEl2.textContent=fmtDur(dur);
+   barEls.forEach(el=>el.classList.remove('played'))};
   bar.querySelector('#recDel').onclick=()=>{audio.pause();URL.revokeObjectURL(url);
    bar.remove();if(recState===st)recState=null;toast('Voice delete ho gayi 🗑️')};
   bar.querySelector('#recSendP').onclick=async()=>{
@@ -2986,7 +2991,7 @@ async function startVoiceNote(btn){
  };
  st.slide=(dx,dy)=>{
   if(mode!=='rec')return;
-  if(dx<-75){finish('cancel');toast('Voice cancel ho gayi');return}
+  if(dx<-75){finish('preview');return}
   if(dy<-75){ /* lock: haath chhoro, recording chalti rahe */
    mode='locked';st.locked=true;lock.innerHTML='🔒';lock.classList.add('on');
    btn?.classList.remove('recording');btn?.style.removeProperty('transform');
@@ -3002,7 +3007,7 @@ async function startVoiceNote(btn){
   lock.style.transform=`translateY(${Math.max(-46,Math.min(0,dy))}px)`;
   lock.classList.toggle('near',dy<-40);
   hint.style.opacity=dx<-25?.35:1;};
- st.release=()=>{if(mode==='rec')finish('send')};
+ st.release=()=>{if(mode==='rec')finish('preview')}; /* v37: release par direct send nahi, preview */
  st.cancel=silent=>{st.dead=true;
   if(mode==='rec'||mode==='locked')finish('cancel');
   else if(mode==='preview'){bar.remove();if(recState===st)recState=null}};
