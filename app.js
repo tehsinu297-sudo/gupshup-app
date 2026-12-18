@@ -4,7 +4,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const savedCfg=JSON.parse(localStorage.getItem('gupshup_cfg')||'{}');
 const CFG={...(window.GUPSHUP_CONFIG||{}),...savedCfg};
 let sb=null,user=null,me=null,tab='chats',view=null,profiles={},friends=[],requests=[],blocks=[],convs={},groups=[],myGroups=[],statuses=[],channel=null,presence={},typeCh=null;
-let deliveredOk=true,heartbeatT=null;
+let deliveredOk=true,heartbeatT=null,statusViews=[],viewsOk=true,statusCleanedAt=0;
 let chatFilter='all',searchQ='',addQ='',allFriendships=[],lastByConv={},unreadByConv={},lastByGroup={},unreadByGroup={},groupMembers={},typingName='',groupChip='';
 const CITIES=['Peshawar','Karachi','Lahore','Islamabad','Rawalpindi','Faisalabad','Multan','Quetta','Hyderabad','Gujranwala','Sialkot','Bahawalpur','Sargodha','Abbottabad','Mardan','Swat','Other'];
 const I={
@@ -178,10 +178,10 @@ async function routeInner(){
 }
 const GOOGLE_G='<svg width="21" height="21" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.6-.4-3.9z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C36.9 39.2 44 34 44 24c0-1.3-.1-2.6-.4-3.9z"/></svg>';
 function welcome(){
- app.innerHTML=`<div class="welcome"><img src="icons/icon-512.png"><h1>Gup<span>Shup</span></h1>
+ app.innerHTML=`<div class="welcome">${installBannerHtml()}<img src="icons/icon-512.png"><h1>Gup<span>Shup</span></h1>
  <p style="font-size:19px;font-weight:600;margin:14px 0 4px">GupShup mein khush amdeed</p>
  <p class="muted" style="margin:0 0 4px">Doston se chat karo, status lagao, apne sheher se juro</p>
- <div class="featpills"><span>💬 Chat</span><span>📸 Status</span><span>👥 Groups</span><span>📍 City Rooms</span></div>
+ <div class="featpills"><span>💬 Chat</span><span>🎬 Video Status</span><span>👥 Groups</span><span>📍 City Rooms</span></div>
  <button class="btn googlebtn" id="google" style="margin-top:18px">${GOOGLE_G} Google Se Login Karo</button>
  <div class="ordiv"><span>ya email se</span></div>
  <div class="field"><label>Email</label><input id="em" type="email" autocomplete="email" placeholder="tumhara@email.com"></div>
@@ -404,7 +404,17 @@ async function loadAll(){
   sb.from('statuses').select('*').gte('created_at',new Date(Date.now()-864e5).toISOString()).order('created_at',{ascending:false})]);
  profiles=Object.fromEntries((pr.data||[]).map(p=>[p.id,p]));me=profiles[me.id]||me;
  const all=fr.data||[];allFriendships=all;friends=all.filter(f=>f.status==='accepted');requests=all.filter(f=>f.status==='pending'&&f.addressee===me.id);
- blocks=(bl.data||[]).map(b=>b.blocked);groups=gr.data||[];statuses=st.data||[];
+ blocks=(bl.data||[]).map(b=>b.blocked);groups=gr.data||[];
+ statuses=(st.data||[]).filter(s=>Date.now()-new Date(s.created_at).getTime()<864e5);
+ /* Apne 24 ghante purane status server se bhi saaf karo (ghante mein ek dafa koshish) */
+ if(Date.now()-statusCleanedAt>36e5){statusCleanedAt=Date.now();
+  sb.from('statuses').delete().eq('user_id',me.id)
+   .lt('created_at',new Date(Date.now()-864e5).toISOString()).then(()=>{}).catch(()=>{});}
+ /* Dekhne walon ki list (status_views table SQL ke baad; pehle khamoshi se band) */
+ if(viewsOk){const myIds=statuses.filter(s=>s.user_id===me.id).map(s=>s.id);
+  if(myIds.length){try{const vr=await sb.from('status_views').select('*').in('status_id',myIds);
+    if(vr.error)viewsOk=false;else statusViews=vr.data||[];}catch(e){viewsOk=false}}
+  else statusViews=[];}
  groupMembers={};(gm.data||[]).forEach(m=>{(groupMembers[m.group_id]??=[]).push(m)});
  myGroups=Object.keys(groupMembers).filter(g=>groupMembers[g].some(m=>m.user_id===me.id));
  convs={};(cm.data||[]).forEach(m=>{(convs[m.conversation_id]??=[]).push(m.user_id)});
@@ -521,15 +531,13 @@ function renderChats(){
    <div class="preview">${last?previewText(last,last.sender===me.id):esc(g.description||'Group')}</div></div>
    <div class="rowmeta">${last?`<span class="rtime">${listTime(last.created_at)}</span>
    <span class="metarow">${last.sender===me.id?`${tickHtml(last)}`:''}</span>`:''}</div></button>`};
- const stByUser={};statuses.filter(x=>x.user_id!==me.id&&canSee(profiles[x.user_id],'status')).forEach(x=>{(stByUser[x.user_id]??=[]).push(x)});
- const seenSt=seenSet();
+ const seenSt=seenSet(),mineSt=myStatuses(),stripEntries=statusGroups()
+  .sort((a,b)=>((a[1].every(s=>seenSt.has(s.id))?1:0)-(b[1].every(s=>seenSt.has(s.id))?1:0)));
  const strip=`<div class="statusstrip">
-  <button class="stitem" id="stripMine"><span class="stwrap"><span class="ringwrap" style="display:block">${av(me)}</span><span class="plus blue">+</span></span><span class="nm">My Story</span></button>
-  ${Object.entries(stByUser).map(([uid,l])=>{const pp=profiles[uid];if(!pp)return '';
-   const allSeen=l.every(x=>seenSt.has(x.id));
-   return `<button class="stitem" data-strip="${uid}"><span class="stwrap"><span class="ringwrap ${allSeen?'seen':''}" style="display:block">${av(pp)}</span>${online(uid)?'<span class="ondot2"></span>':''}</span><span class="nm">${esc(pp.name.split(' ')[0])}</span></button>`}).join('')}
-  ${friendIds().filter(id=>!stByUser[id]&&!blocks.includes(id)).slice(0,8).map(id=>{const pp=profiles[id];if(!pp)return '';
-   return `<button class="stitem" data-stripchat="${id}"><span class="stwrap"><span class="ringwrap seen" style="display:block">${av(pp)}</span>${online(id)?'<span class="ondot2"></span>':''}</span><span class="nm">${esc(pp.name.split(' ')[0])}</span></button>`}).join('')}
+  <button class="stitem" id="stripMine"><span class="stwrap">${mineSt.length?segRing(me,mineSt,seenSt,true)
+    :`<span class="segring plain">${av(me)}</span>`}<span class="plus blue">+</span></span><span class="nm">My Status</span></button>
+  ${stripEntries.map(([uid,l])=>{const pp=profiles[uid];if(!pp)return '';
+   return `<button class="stitem" data-strip="${uid}"><span class="stwrap">${segRing(pp,l,seenSt)}${online(uid)?'<span class="ondot2"></span>':''}</span><span class="nm">${esc(pp.name.split(' ')[0])}</span></button>`}).join('')}
  </div>`;
  shell(strip+`<div class="searchrow"><div class="searchbar">${ic('search',20)}<input id="chatSearch" placeholder="Search chats..." value="${esc(searchQ)}"></div>
  <button class="filterbtn ${chatFilter!=='all'?'on':''}" id="filterBtn" aria-label="Filter">${ic('sliders',22)}</button></div>
@@ -553,12 +561,8 @@ function renderChats(){
   const n=$('#chatSearch');n.focus();n.setSelectionRange(pos,pos)};
  const rr=$('#reqRow');if(rr)rr.onclick=requestsSheet;
  $('#fabNew').onclick=newChatView;
- const sm=$('#stripMine');if(sm)sm.onclick=addStatusSheet;
- document.querySelectorAll('[data-strip]').forEach(b=>b.onclick=()=>{
-  const uid=b.dataset.strip;
-  const list=statuses.filter(x=>x.user_id===uid).sort((a,b2)=>new Date(a.created_at)-new Date(b2.created_at));
-  statusViewer(uid,list,0)});
- document.querySelectorAll('[data-stripchat]').forEach(b=>b.onclick=()=>openChat(b.dataset.stripchat));
+ const sm=$('#stripMine');if(sm)sm.onclick=()=>mineSt.length?openStatus(me.id):addStatusSheet();
+ document.querySelectorAll('[data-strip]').forEach(b=>b.onclick=()=>openStatus(b.dataset.strip));
 }
 /* ---------- add friends (Snapchat style) ---------- */
 function relState(id){
@@ -746,51 +750,117 @@ function mediaLabel(body){
  const base=md.kind==='photo'?'📷 Photo':md.kind==='video'?'🎬 Video':'🎤 Voice note';
  return md.caption?base+' · '+md.caption:base;
 }
-/* ---------- status tab ---------- */
+/* ---------- status tab (v14: WhatsApp style, sirf video, sab ko, 24 ghante) ---------- */
 function seenSet(){try{return new Set(JSON.parse(localStorage.getItem('gupshup_seen_status')||'[]'))}catch{return new Set()}}
+const STATUS_MS=864e5; /* 24 ghante */
+function statusFresh(s){return Date.now()-new Date(s.created_at).getTime()<STATUS_MS}
+function agoRoman(ts){const m=Math.floor((Date.now()-new Date(ts).getTime())/6e4);
+ if(m<1)return 'abhi abhi';if(m<60)return m+' minute pehle';
+ const h=Math.floor(m/60);if(h<24)return h+(h===1?' ghanta pehle':' ghante pehle');
+ return 'kal';}
+function remainRoman(s){const left=new Date(s.created_at).getTime()+STATUS_MS-Date.now();
+ if(left<=0)return 'khatam honay wala hai';
+ const h=Math.floor(left/36e5),m=Math.floor(left%36e5/6e4);
+ if(h>=1)return h+(h===1?' ghanta ':' ghante ')+(m?m+' minute ':'')+'baqi';
+ return Math.max(1,m)+' minute baqi';}
+function myStatuses(){return statuses.filter(s=>s.user_id===me.id&&statusFresh(s))
+ .sort((a,b)=>new Date(a.created_at)-new Date(b.created_at))}
+/* Sab logged-in logon ke status (dost hona lazmi nahi) — privacy setting ka ehtaram phir bhi */
+function statusGroups(){const by={};
+ statuses.filter(s=>s.user_id!==me.id&&statusFresh(s)&&profiles[s.user_id]&&!blocks.includes(s.user_id)
+  &&canSee(profiles[s.user_id],'status')).forEach(s=>{(by[s.user_id]??=[]).push(s)});
+ const entries=Object.entries(by).map(([uid,l])=>[uid,l.sort((a,b)=>new Date(a.created_at)-new Date(b.created_at))]);
+ entries.sort((a,b)=>new Date(b[1][b[1].length-1].created_at)-new Date(a[1][a[1].length-1].created_at));
+ return entries;}
+/* WhatsApp wala kata hua (segmented) ring: hara = nahi dekha, grey = dekh liya */
+function segRing(p,list,seen,own=false){
+ const n=Math.max(1,list.length),gap=n>1?5:0,stops=[];
+ for(let i=0;i<n;i++){const a=i*360/n,b=(i+1)*360/n;
+  const c=(own||!seen.has(list[i].id))?'#25e065':'#4d6a86';
+  stops.push(`${c} ${(a+gap/2).toFixed(1)}deg ${(b-gap/2).toFixed(1)}deg`);
+  if(gap)stops.push(`transparent ${(b-gap/2).toFixed(1)}deg ${(b+gap/2).toFixed(1)}deg`);}
+ return `<span class="segring" style="background:conic-gradient(from -90deg,${stops.join(',')})">${av(p)}</span>`;}
+function statusThumb(s){const meta=statusMeta(s);
+ if(isVideoStatus(s))return `<span class="stthumb"><video muted playsinline preload="metadata" src="${esc(statusBaseUrl(s))}#t=${(meta.s+0.1).toFixed(1)}"></video><span class="stplay">▶</span><span class="stdur">${fmtDur(meta.e-meta.s||meta.d)}</span></span>`;
+ if(s.image_url)return `<span class="stthumb"><img src="${esc(s.image_url)}" alt=""></span>`;
+ return `<span class="stthumb txt">${esc((s.text||'🎬').slice(0,18))}</span>`;}
+function openStatus(uid){
+ const list=uid===me.id?myStatuses()
+  :statuses.filter(s=>s.user_id===uid&&statusFresh(s)).sort((a,b)=>new Date(a.created_at)-new Date(b.created_at));
+ if(!list.length)return;
+ const seen=seenSet();let start=list.findIndex(s=>!seen.has(s.id));if(start<0)start=0;
+ statusViewer(uid,list,uid===me.id?0:start);}
+function myStatusMenu(){
+ const mine=myStatuses();if(!mine.length)return addStatusSheet();
+ sheet(`<h3>🎬 Mera Status</h3>
+ <p class="small muted" style="margin:-6px 0 10px">${mine.length} video lagi hai · sab se purani ${remainRoman(mine[0])} · sab log dekh sakte hain</p>
+ <button class="setrow" id="msView"><span class="grow"><div class="t">▶ Mera status dekho</div></span><span class="chev">›</span></button>
+ <button class="setrow" id="msAdd"><span class="grow"><div class="t">➕ Nayi video lagao</div></span><span class="chev">›</span></button>
+ <button class="setrow" id="msDel"><span class="grow"><div class="t" style="color:#ff8fa0">🗑️ Saare status delete karo</div></span><span class="chev">›</span></button>`,()=>{
+  $('#msView').onclick=()=>{closeSheet();openStatus(me.id)};
+  $('#msAdd').onclick=()=>{closeSheet();addStatusSheet()};
+  $('#msDel').onclick=async()=>{closeSheet();
+   await sb.from('statuses').delete().eq('user_id',me.id);
+   await loadAll();render();toast('Saare status delete ho gaye')};});}
 function renderStatus(){
- const mine=statuses.filter(s=>s.user_id===me.id);
- const byUser={};
- statuses.filter(s=>s.user_id!==me.id&&canSee(profiles[s.user_id],'status')).forEach(s=>{(byUser[s.user_id]??=[]).push(s)});
- const seen=seenSet();
- const grads=['linear-gradient(160deg,#0a6d4a,#04101f)','linear-gradient(160deg,#123a6d,#04101f)','linear-gradient(160deg,#8a4a0a,#160b04)','linear-gradient(160deg,#5c1a7a,#0d0416)','linear-gradient(160deg,#0a5c6d,#04141f)','linear-gradient(160deg,#7a1a3a,#16040c)'];
- const card=([uid,list])=>{const p=profiles[uid];if(!p)return '';
-  const latest=list[0];const allSeen=list.every(x=>seen.has(x.id));
-  let h=0;for(const c of latest.id)h=(h*31+c.charCodeAt(0))%997;
-  return `<button class="stcard ${allSeen?'seen':''}" data-view="${uid}" style="background:${grads[h%grads.length]}">
-   ${isVideoStatus(latest)?`<video class="bg" muted playsinline preload="metadata" src="${esc(statusBaseUrl(latest))}#t=${(statusMeta(latest).s+0.1).toFixed(1)}"></video><span class="vidbadge">▶ ${fmtDur(statusMeta(latest).e-statusMeta(latest).s||statusMeta(latest).d)}</span>`:latest.image_url?`<img class="bg" src="${esc(latest.image_url)}" alt="">`:`<div class="txt">${esc(latest.text||'📸')}</div>`}
-   <div class="shade"></div>
-   <div class="who">${av(p)}<span><b>${esc(p.name)}</b><span>${listTime(latest.created_at)} · ${list.length} status</span></span></div></button>`};
- const entries=Object.entries(byUser);
+ const mine=myStatuses(),seen=seenSet(),entries=statusGroups();
  const fresh=entries.filter(([,l])=>!l.every(s=>seen.has(s.id)));
  const old=entries.filter(([,l])=>l.every(s=>seen.has(s.id)));
- shell(`<button class="mystatus" id="myStatus">
-  <span style="position:relative;display:block"><span class="ringwrap" style="display:block">${av(me)}</span><span class="plus">+</span></span>
-  <span class="grow"><span style="font-size:20px;font-weight:800;display:block">Mera Status</span>
-  <span style="font-size:13px;color:#c9e6ff">${mine.length?mine.length+' status laga hai · naya lagane ke liye tap karo':'Apni zindagi ke lamhe share karo'}</span></span>
-  <span class="addbtn">+</span></button>
- ${mine.length?`<div class="stgrid">${card([me.id,mine])}</div>`:''}
- ${fresh.length?'<div class="secttl">Recent updates 🟢</div><div class="stgrid">'+fresh.map(card).join('')+'</div>':''}
- ${old.length?'<div class="secttl">Viewed updates</div><div class="stgrid">'+old.map(card).join('')+'</div>':''}
- ${!entries.length&&!mine.length?'<div style="text-align:center;color:#7d93b2;font-size:13px;padding:22px 20px">Abhi koi status nahi.</div>':''}`,
- `<button class="fab" id="fabStatus" aria-label="Status lagao">${ic('camera',25)}</button>`);
- $('#myStatus').onclick=addStatusSheet;
+ const myViewers=viewsOk?new Set(statusViews.filter(v=>mine.some(s=>s.id===v.status_id)).map(v=>v.viewer_id)).size:0;
+ const row=([uid,list])=>{const p=profiles[uid];if(!p)return '';
+  const latest=list[list.length-1];
+  return `<button class="warow" data-view="${uid}">${segRing(p,list,seen)}
+   <span class="grow"><span class="waname">${esc(p.name)}</span>
+   <span class="wasub">${agoRoman(latest.created_at)}${list.length>1?' · '+list.length+' videos':''}${online(uid)?' · <span class="green">online</span>':''}</span></span>
+   ${statusThumb(latest)}</button>`;};
+ const myPriv=settings().privacy;
+ shell(`<div class="sthead"><div><h2>Status</h2><p>🎬 Sirf video · sab ko show · 24 ghante</p></div>
+  <button class="stheadadd" id="stHeadAdd" aria-label="Video status lagao">${ic('video',24)}</button></div>
+ <div class="warow mine">
+  <button class="wamain" id="myStatus">${mine.length?segRing(me,mine,seen,true)
+    :`<span class="stwrap"><span class="segring plain">${av(me)}</span><span class="plus">+</span></span>`}
+   <span class="grow"><span class="waname">My Status</span>
+   <span class="wasub">${mine.length
+     ?mine.length+' video lagi hai · '+remainRoman(mine[0])+(viewsOk?' · 👁 '+myViewers+' logo ne dekha':'')
+     :'24 ghante ke liye video lagao'}</span></span></button>
+  ${mine.length?`<button class="waplus" id="myStatusAdd" aria-label="Nayi video lagao">+</button>
+  <button class="wadots" id="myStatusMenu" aria-label="Menu">${ic('dots',22)}</button>`:''}
+ </div>
+ ${fresh.length?'<div class="secttl wa">Recent updates</div>'+fresh.map(row).join(''):''}
+ ${old.length?'<div class="secttl wa">Viewed updates</div>'+old.map(row).join(''):''}
+ ${!entries.length?`<div class="stempty"><div class="big">🎬</div>
+   <b>Abhi kisi ne status nahi lagaya</b>
+   <p>Pehli video tum lagao — GupShup ke sab log 24 ghante tak dekhenge.</p>
+   <button class="btn sm" id="stEmptyAdd">🎬 Video Status Lagao</button></div>`:''}
+ ${myPriv.statusSet&&myPriv.status!=='sab'
+   ?'<p class="stnote">🔒 Tumhari privacy setting ki wajah se tumhara status sab ko nahi dikhega. Settings → Privacy → Status se badal sakte ho.</p>'
+   :'<p class="stnote">Status 24 ghante baad khud hat jata hai. Privacy badalni ho to Settings → Privacy → Status.</p>'}`,
+ `<button class="fab" id="fabStatus" aria-label="Video status lagao">${ic('video',26)}</button>`);
+ let longPressed=false,pressT=null;
+ const myBtn=$('#myStatus');
+ myBtn.onclick=()=>{if(longPressed){longPressed=false;return}
+  mine.length?openStatus(me.id):addStatusSheet()};
+ myBtn.onpointerdown=()=>{if(!mine.length)return;
+  pressT=setTimeout(()=>{longPressed=true;myStatusMenu()},550)};
+ ['pointerup','pointerleave','pointercancel'].forEach(ev=>myBtn.addEventListener(ev,()=>clearTimeout(pressT)));
+ const addBtn=$('#myStatusAdd');if(addBtn)addBtn.onclick=addStatusSheet;
+ const menuBtn=$('#myStatusMenu');if(menuBtn)menuBtn.onclick=myStatusMenu;
+ $('#stHeadAdd').onclick=addStatusSheet;
  $('#fabStatus').onclick=addStatusSheet;
- document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{
-  const uid=b.dataset.view;
-  const list=statuses.filter(s=>s.user_id===uid).sort((a,b2)=>new Date(a.created_at)-new Date(b2.created_at));
-  statusViewer(uid,list,0)});
+ const ea=$('#stEmptyAdd');if(ea)ea.onclick=addStatusSheet;
+ document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>openStatus(b.dataset.view));
 }
 function addStatusSheet(){
- let selFile=null,selKind=null,vidDur=0,trimS=0,trimE=0,prevUrl=null;
- sheet(`<h3>📸 Status Lagao</h3>
- <p class="small muted" style="margin:-6px 0 8px">Photo, video ya text lagao — dost 24 ghante tak dekhenge. Video zyada se zyada 60 second ki hogi.</p>
- <div style="display:flex;gap:8px;flex-wrap:wrap">
-  <label class="chip" style="cursor:pointer">🖼️ Photo Chuno<input id="stPhoto" type="file" accept="image/*" hidden></label>
-  <label class="chip" style="cursor:pointer">🎬 Video Chuno<input id="stVideo" type="file" accept="video/mp4,video/webm,video/quicktime,video/*" hidden></label>
-  <label class="chip" style="cursor:pointer">📹 Camera se Video<input id="stCam" type="file" accept="video/*" capture="environment" hidden></label>
+ let selFile=null,vidDur=0,trimS=0,trimE=0,prevUrl=null;
+ sheet(`<h3>🎬 Video Status Lagao</h3>
+ <p class="small muted" style="margin:-6px 0 12px">Sirf video status lagta hai. <b>Sab log</b> dekhenge, <b>24 ghante</b> baad khud hat jayega. Video zyada se zyada 60 second ki hogi.</p>
+ <div class="stpick">
+  <label class="stpickbtn">🎬<b>Gallery se Video</b><span>Phone se video chuno</span>
+   <input id="stVideo" type="file" accept="video/mp4,video/webm,video/quicktime,video/*" hidden></label>
+  <label class="stpickbtn cam">📹<b>Camera se Video</b><span>Abhi record karo</span>
+   <input id="stCam" type="file" accept="video/*" capture="environment" hidden></label>
  </div>
- <div id="stPrev" style="margin-top:10px"></div>
+ <div id="stPrev" style="margin-top:12px"></div>
  <div id="stTrim" style="display:none">
   <div class="field"><label>Video ka hissa chuno (zyada se zyada 60 second)</label>
   <div style="display:flex;align-items:center;gap:8px"><span class="small" id="trimSLbl">0:00</span>
@@ -799,21 +869,19 @@ function addStatusSheet(){
   <input id="trimEnd" type="range" min="0" max="0" step="0.1" value="0" style="flex:1"></div>
   <p class="small muted" id="trimInfo" style="margin:2px 0 0"></p></div>
  </div>
- <div class="field"><label id="stTextLbl">Ya text status likho</label><input id="stText" placeholder="Aaj ka din kaisa hai? ✨"></div>
+ <div class="field"><label>Video ke saath caption (chaaho to)</label>
+ <input id="stText" placeholder="Kuch likho… ✨" maxlength="120"></div>
  <div class="chips">${['Assalamualaikum! 🌙','Alhamdulillah ❤️','Chai time ☕','Cricket time 🏏','Good morning ☀️','Good night 🌙'].map(t=>`<button class="chip" data-st="${t}">${t}</button>`).join('')}</div>
- <button class="btn" id="stGo" style="margin-top:16px">Status Lagao ✨</button>`,()=>{
+ <button class="btn" id="stGo" style="margin-top:16px">🎬 Status Lagao</button>`,()=>{
   document.querySelectorAll('[data-st]').forEach(b=>b.onclick=()=>{$('#stText').value=b.dataset.st});
   const prev=$('#stPrev'),trimBox=$('#stTrim');
-  const clearPrev=()=>{if(prevUrl)URL.revokeObjectURL(prevUrl);prevUrl=null;prev.innerHTML='';trimBox.style.display='none'};
-  const pickPhoto=f=>{if(!f)return;selFile=f;selKind='photo';vidDur=0;clearPrev();prevUrl=URL.createObjectURL(f);
-   prev.innerHTML=`<img src="${prevUrl}" style="width:100%;max-height:300px;object-fit:cover;border-radius:18px">`;
-   $('#stTextLbl').textContent='Photo ke saath caption (chaaho to)'};
   const pickVideo=f=>{if(!f)return;
    if(f.size>50*1024*1024){toast('Video bohat bari hai (50MB se zyada). Choti ya halki video chuno');return}
-   selFile=f;selKind='video';clearPrev();prevUrl=URL.createObjectURL(f);
+   selFile=f;vidDur=0;
+   if(prevUrl)URL.revokeObjectURL(prevUrl);
+   prevUrl=URL.createObjectURL(f);
    prev.innerHTML=`<video id="stVidPrev" src="${prevUrl}" controls playsinline style="width:100%;max-height:340px;border-radius:18px;background:#000"></video>
    <p class="small muted" id="stVidInfo" style="margin:6px 0 0">Video check ho rahi hai…</p>`;
-   $('#stTextLbl').textContent='Video ke saath caption (chaaho to)';
    const v=$('#stVidPrev'),info=$('#stVidInfo');
    v.onloadedmetadata=()=>{vidDur=v.duration||0;trimS=0;trimE=Math.min(vidDur,60);
     info.textContent='Video '+fmtDur(vidDur)+' ki hai'+(vidDur>60?' — neeche se 60 second ka hissa chuno, wahi status par chalega':'');
@@ -822,7 +890,7 @@ function addStatusSheet(){
     trimBox.style.display='block';updTrim();
     v.ontimeupdate=()=>{if(v.currentTime>=trimE||v.currentTime<trimS-0.3){v.currentTime=trimS}};
    };
-   v.onerror=()=>{info.textContent='Ye video is phone par nahi khuli. MP4 wali video try karo';selFile=null;selKind=null};
+   v.onerror=()=>{info.textContent='Ye video is phone par nahi khuli. MP4 wali video try karo';selFile=null};
    const updTrim=()=>{const ts=$('#trimStart'),te=$('#trimEnd');
     trimS=parseFloat(ts.value);trimE=parseFloat(te.value);
     if(trimE-trimS>60){if(document.activeElement===ts)trimE=trimS+60;else trimS=trimE-60;ts.value=trimS;te.value=trimE}
@@ -832,26 +900,24 @@ function addStatusSheet(){
     const vv=$('#stVidPrev');if(vv&&(vv.currentTime<trimS||vv.currentTime>trimE))vv.currentTime=trimS};
    $('#trimStart').oninput=updTrim;$('#trimEnd').oninput=updTrim;
   };
-  $('#stPhoto').onchange=e=>pickPhoto(e.target.files[0]);
   $('#stVideo').onchange=e=>pickVideo(e.target.files[0]);
   $('#stCam').onchange=e=>pickVideo(e.target.files[0]);
   $('#stGo').onclick=async()=>{
+   if(!selFile)return toast('Pehle video chuno 🎬');
+   if(!vidDur)return toast('Video abhi check ho rahi hai, ek pal ruko');
    const text=$('#stText').value.trim();
-   if(!selFile&&!text)return toast('Photo ya video chuno, ya text likho');
-   if(selKind==='video'&&!vidDur)return toast('Video abhi check ho rahi hai, ek pal ruko');
-   const go=$('#stGo');go.disabled=true;go.textContent=selKind==='video'?'Video upload ho rahi hai…':'Status lag raha hai…';
-   let image_url=null;
-   if(selFile){let f=selFile;
-    if(selKind==='video'&&!/\.(mp4|webm|mov|m4v)$/i.test(f.name||'')){
-     const ext=(f.type||'').includes('webm')?'webm':(f.type||'').includes('quicktime')?'mov':'mp4';
-     f=new File([f],'status-video.'+ext,{type:f.type||'video/mp4'})}
-    image_url=await uploadPhoto(f,'status-');
-    if(!image_url){go.disabled=false;go.textContent='Status Lagao ✨';return}
-    if(selKind==='video')image_url+='#d='+vidDur.toFixed(1)+'&s='+trimS.toFixed(1)+'&e='+trimE.toFixed(1);
-   }
+   const go=$('#stGo');go.disabled=true;go.textContent='Video upload ho rahi hai…';
+   let f=selFile;
+   if(!/\.(mp4|webm|mov|m4v)$/i.test(f.name||'')){
+    const ext=(f.type||'').includes('webm')?'webm':(f.type||'').includes('quicktime')?'mov':'mp4';
+    f=new File([f],'status-video.'+ext,{type:f.type||'video/mp4'})}
+   let image_url=await uploadPhoto(f,'status-');
+   if(!image_url){go.disabled=false;go.textContent='🎬 Status Lagao';return}
+   image_url+='#d='+vidDur.toFixed(1)+'&s='+trimS.toFixed(1)+'&e='+trimE.toFixed(1);
    const{error}=await sb.from('statuses').insert({user_id:me.id,image_url,text});
-   if(error){go.disabled=false;go.textContent='Status Lagao ✨';return toast(error.message)}
-   closeSheet();await loadAll();tab='status';view=null;render();toast('Status lag gaya')}});
+   if(error){go.disabled=false;go.textContent='🎬 Status Lagao';return toast(error.message)}
+   closeSheet();await loadAll();tab='status';view=null;render();
+   toast('Video status lag gaya 🎬 Sab ko 24 ghante show hoga')}});
 }
 let viewerTimer=null;
 function statusViewer(uid,list,idx){
@@ -859,27 +925,55 @@ function statusViewer(uid,list,idx){
  const p=profiles[uid],s=list[idx];if(!s)return closeViewer();
  const seen=seenSet();seen.add(s.id);
  localStorage.setItem('gupshup_seen_status',JSON.stringify([...seen].slice(-300)));
+ /* Dekhne walon ki list ke liye nishan lagao (table SQL ke baad banti hai, pehle khamoshi) */
+ if(uid!==me.id&&viewsOk){
+  sb.from('status_views').upsert({status_id:s.id,viewer_id:me.id,viewed_at:new Date().toISOString()},
+   {onConflict:'status_id,viewer_id'}).then(({error})=>{if(error)viewsOk=false}).catch(()=>{viewsOk=false});}
  const grads=['linear-gradient(160deg,#0a4d3a,#04101f)','linear-gradient(160deg,#123a6d,#04101f)','linear-gradient(160deg,#5c2e0a,#160b04)','linear-gradient(160deg,#3a0a4d,#0d0416)'];
  let h=0;for(const c of s.id)h=(h*31+c.charCodeAt(0))%997;
  const v=document.createElement('div');v.className='viewer';v.id='viewer';
- const isVid=isVideoStatus(s),meta=statusMeta(s);
+ const isVid=isVideoStatus(s),meta=statusMeta(s),isFriend=friendIds().includes(uid);
+ const rel=uid===me.id?'mine':relState(uid);
+ const reqPriv=p?.settings?.privacy?.requests||'sab';
+ const myViewers=statusViews.filter(x=>x.status_id===s.id)
+  .sort((a,b)=>new Date(b.viewed_at)-new Date(a.viewed_at));
  v.style.background=s.image_url?'#000':grads[h%grads.length];
  v.innerHTML=`<div class="bars">${list.map((_,i)=>`<div class="bar"><i id="bar${i}" style="width:${i<idx?100:0}%"></i></div>`).join('')}</div>
  <div class="vhead"><button class="iconbtn" id="vBack" style="color:#fff">${ic('back',23)}</button>${av(p,'sm')}
- <div class="grow"><div style="font-weight:600">${uid===me.id?'My status':esc(p?.name||'')}</div>
- <div class="small" style="color:rgba(255,255,255,.75)">${new Date(s.created_at).toDateString()===new Date().toDateString()?time(s.created_at):listTime(s.created_at)+' '+time(s.created_at)}</div></div>
+ <div class="grow"><div style="font-weight:700">${uid===me.id?'My Status':esc(p?.name||'')}</div>
+ <div class="small" style="color:rgba(255,255,255,.78)">${agoRoman(s.created_at)} · ${time(s.created_at)}${uid===me.id?' · '+remainRoman(s):''}</div></div>
  ${isVid?`<button class="iconbtn" id="vMute" style="color:#fff;font-size:19px">🔊</button>`:''}
- ${uid===me.id?`<button class="iconbtn" id="vDel" style="color:#fff">${ic('x',22)}</button>`:''}</div>
- <div class="vbody">${isVid?`<video id="vVid" src="${esc(statusBaseUrl(s))}" playsinline autoplay style="max-width:100%;max-height:100%;border-radius:16px;background:#000"></video>`:s.image_url?`<img src="${esc(s.image_url)}">`:`<div class="vtext">${esc(s.text||'')}</div>`}</div>
+ ${uid===me.id?`<button class="iconbtn" id="vDel" style="color:#fff" aria-label="Status delete karo">${ic('x',22)}</button>`:''}</div>
+ <div class="vbody">${isVid?`<video id="vVid" src="${esc(statusBaseUrl(s))}" playsinline autoplay style="width:100%;height:100%;object-fit:contain;background:#000"></video>`:s.image_url?`<img src="${esc(s.image_url)}">`:`<div class="vtext">${esc(s.text||'')}</div>`}</div>
  ${s.image_url&&s.text?`<div class="vcap">${esc(s.text)}</div>`:''}
- ${uid!==me.id?`<div class="vfoot"><input id="vReply" placeholder="Reply bhejo…">
- <button class="sendbtn" id="vSend" style="width:46px;height:46px">${ic('send',21)}</button></div>`:''}
- <div class="tapzone" id="tapPrev" style="left:0"></div>${isVid?'<div class="tapzone" id="tapMid" style="left:32%;width:36%"></div>':''}<div class="tapzone" id="tapNext" style="right:0"></div>`;
+ ${uid===me.id
+  ?`<div class="vfoot own"><button class="veye" id="vEye">👁 ${viewsOk?myViewers.length+' logo ne dekha':'Dekhne walon ki list jald'}</button>
+    <button class="vadd" id="vAdd">➕ Nayi video</button></div>`
+  :isFriend
+  ?`<div class="vfoot"><input id="vReply" placeholder="Reply bhejo…">
+    <button class="sendbtn" id="vSend" style="width:46px;height:46px">${ic('send',21)}</button></div>`
+  :`<div class="vfoot own"><button class="vfriend" id="vFriend" ${rel==='sent'||(rel==='none'&&reqPriv!=='sab')?'disabled':''}>
+    ${rel==='sent'?'⏳ Request bheji hui hai':rel==='incoming'?'✅ Dost banao — request aayi hai'
+     :reqPriv==='koi'?'🔒 Ye banda request nahi leta':reqPriv==='dost'?'🔒 Sirf doston ke liye'
+     :'➕ Dost banao, phir reply karo'}</button></div>`}
+ <div class="tapzone" id="tapPrev" style="left:0"></div><div class="tapzone" id="tapMid" style="left:32%;width:36%"></div><div class="tapzone" id="tapNext" style="right:0"></div>`;
  closeViewer(true);document.body.append(v);
  const bar=v.querySelector('#bar'+idx);
  const next=()=>{idx+1<list.length?statusViewer(uid,list,idx+1):(closeViewer(),render())};
- let vid=v.querySelector('#vVid'),paused=false;
- const pause=()=>{clearTimeout(viewerTimer);if(vid&&!vid.paused){vid.pause();paused=true}};
+ const prev=()=>{idx>0?statusViewer(uid,list,idx-1):statusViewer(uid,list,0)};
+ let vid=v.querySelector('#vVid'),paused=false,holdT=null,held=false,startX=0,startY=0,swiped=false;
+ /* Photo/text (purane status) ke liye 5 second wala timer, hold par rukta hai */
+ let remain=5000,timerStart=0;
+ const armTimer=()=>{if(isVid)return;timerStart=Date.now();
+  if(bar){bar.style.transition='none';bar.style.width=(100-remain/50)+'%';
+   requestAnimationFrame(()=>{bar.style.transition=`width ${remain}ms linear`;bar.style.width='100%'})}
+  viewerTimer=setTimeout(next,remain)};
+ const pauseAll=()=>{if(paused)return;paused=true;clearTimeout(viewerTimer);
+  if(!isVid)remain=Math.max(0,remain-(Date.now()-timerStart));
+  if(vid&&!vid.paused)vid.pause();
+  if(bar&&!isVid){const w=getComputedStyle(bar).width;bar.style.transition='none';bar.style.width=w}};
+ const resumeAll=()=>{if(!paused)return;paused=false;
+  if(vid)vid.play().catch(()=>{});else armTimer()};
  if(isVid&&vid){
   const startAt=meta.s||0,endAt=meta.e||0;
   vid.addEventListener('loadedmetadata',()=>{try{vid.currentTime=startAt}catch(e){}});
@@ -890,24 +984,52 @@ function statusViewer(uid,list,idx){
   vid.onended=()=>{if(!endAt)next()};
   const mb=v.querySelector('#vMute');
   if(mb)mb.onclick=e=>{e.stopPropagation();vid.muted=!vid.muted;mb.textContent=vid.muted?'🔇':'🔊'};
-  const mid=v.querySelector('#tapMid');
-  if(mid)mid.onclick=()=>{if(vid.paused){vid.play().catch(()=>{});paused=false}else{vid.pause();paused=true}};
- }else{
-  const dur=5000;
-  if(bar){bar.style.transition=`width ${dur}ms linear`;requestAnimationFrame(()=>bar.style.width='100%')}
-  viewerTimer=setTimeout(next,dur);
- }
+ }else armTimer();
+ /* Tap = agla/pichla · daba kar rakho = pause · neeche swipe = band */
+ v.querySelectorAll('.tapzone').forEach(z=>{
+  z.onpointerdown=e=>{startX=e.clientX;startY=e.clientY;held=false;swiped=false;
+   holdT=setTimeout(()=>{held=true;pauseAll()},220)};
+  z.onpointermove=e=>{const dy=e.clientY-startY,dx=e.clientX-startX;
+   if(dy>70&&Math.abs(dy)>Math.abs(dx)*1.4&&!swiped){swiped=true;clearTimeout(holdT);
+    closeViewer();render()}};
+  z.onpointerup=()=>{clearTimeout(holdT);if(swiped)return;
+   if(held){held=false;resumeAll();return}
+   if(z.id==='tapPrev')prev();else if(z.id==='tapNext')next();
+   else{paused?resumeAll():pauseAll()}};
+  z.onpointercancel=()=>{clearTimeout(holdT);if(held){held=false;resumeAll()}};
+ });
  v.querySelector('#vBack').onclick=()=>{closeViewer();render()};
- v.querySelector('#tapPrev').onclick=()=>idx>0?statusViewer(uid,list,idx-1):statusViewer(uid,list,0);
- v.querySelector('#tapNext').onclick=()=>idx+1<list.length?statusViewer(uid,list,idx+1):(closeViewer(),render());
  const del=v.querySelector('#vDel');
- if(del)del.onclick=async()=>{pause();await sb.from('statuses').delete().eq('id',s.id);
+ if(del)del.onclick=async()=>{pauseAll();
+  await sb.from('statuses').delete().eq('id',s.id);
   closeViewer();await loadAll();render();toast('Status delete ho gaya')};
+ const eye=v.querySelector('#vEye');
+ if(eye)eye.onclick=()=>{pauseAll();
+  sheet(`<h3>👁 Kis ne dekha?</h3>
+  ${!viewsOk?'<p class="small muted" style="line-height:1.6">Dekhne walon ki list abhi on nahi hui. Thodi dair mein aa jayegi.</p>'
+   :myViewers.length?myViewers.map(x=>{const vp=profiles[x.viewer_id];
+     return `<div class="row" style="margin:0 0 8px;width:100%">${av(vp)}<div class="grow">
+      <div class="name">${esc(vp?.name||'User')}</div>
+      <div class="preview">@${esc(vp?.username||'')} · ${agoRoman(x.viewed_at)}</div></div></div>`}).join('')
+   :'<p class="small muted" style="line-height:1.6">Abhi kisi ne nahi dekha. Status 24 ghante rahega, sab ko show ho raha hai.</p>'}
+  <button class="btn ghost" id="eyeClose" style="margin-top:12px">Band Karo</button>`,
+  ()=>{$('#eyeClose').onclick=()=>{closeSheet();resumeAll()}});};
+ const vadd=v.querySelector('#vAdd');
+ if(vadd)vadd.onclick=()=>{closeViewer();addStatusSheet()};
+ const fr=v.querySelector('#vFriend');
+ if(fr)fr.onclick=async()=>{pauseAll();
+  if(rel==='incoming'){
+   const f=allFriendships.find(x=>x.requester===uid&&x.addressee===me.id&&x.status==='pending');
+   if(f)await sb.from('friendships').update({status:'accepted'}).eq('id',f.id);
+   await loadAll();closeViewer();toast('Dost ban gaya 🎉 Ab reply kar sakte ho');openStatus(uid);return}
+  const{error}=await sb.from('friendships').insert({requester:me.id,addressee:uid});
+  if(error){toast(error.message);resumeAll();return}
+  await loadAll();fr.disabled=true;fr.textContent='⏳ Request bheji hui hai';
+  toast('Friend request bhej di ➕');resumeAll()};
  const inp=v.querySelector('#vReply');
- if(inp){inp.onfocus=pause;inp.onblur=()=>{if(vid&&paused){vid.play().catch(()=>{});paused=false}};
+ if(inp){inp.onfocus=pauseAll;inp.onblur=resumeAll;
   v.querySelector('#vSend').onclick=async()=>{
    const body=inp.value.trim();if(!body)return;
-   if(!friendIds().includes(uid)){toast('Pehle friend request accept ho, phir reply jayega');return}
    closeViewer();await openChat(uid);
    const cid=view.id;
    await sb.from('messages').insert({conversation_id:cid,sender:me.id,body:'Status par reply: '+body});
@@ -1003,7 +1125,7 @@ function renderRooms(){
 }
 /* ---------- settings tab (v10 WhatsApp style) ---------- */
 const DEFSET={
- privacy:{photo:'sab',about:'sab',online:'sab',status:'dost',requests:'sab',groups:'dost',readReceipts:true},
+ privacy:{photo:'sab',about:'sab',online:'sab',status:'sab',statusSet:false,requests:'sab',groups:'dost',readReceipts:true},
  notifications:{messages:true,groups:true,rooms:false,sound:true,tone:'default',vibration:true,preview:true,phone:false},
  chats:{theme:'dark',wallpaper:'doodle',fontSize:'normal',enterToSend:true,mediaAuto:true},
  roomsMuted:{city:false,pakistan:false,world:false}};
@@ -1025,7 +1147,11 @@ async function saveSettings(s){
 function privOf(p){return {...DEFSET.privacy,...((p&&p.settings&&p.settings.privacy)||{})}}
 function canSee(p,field){
  if(!p||!me||p.id===me.id)return true;
- const v=privOf(p)[field];
+ const pr=privOf(p);let v=pr[field];
+ /* v14 se pehle status ka default zabardasti 'dost' tha, user ne chuna nahi tha.
+    Ali ka naya rule: status sab ko show. Is liye purana 'dost' = sab,
+    jab tak user khud Settings se na chune (statusSet). 'koi' hamesha band. */
+ if(field==='status'&&v==='dost'&&!pr.statusSet)v='sab';
  if(v==='koi')return false;
  if(v==='dost')return friendIds().includes(p.id);
  return true;
@@ -1077,7 +1203,7 @@ function renderSettings(){
  <button class="setcard" id="logout"><span class="tile ti-red2">${ic('back',25)}</span>
   <span class="grow"><span class="t" style="color:#ff8fa0">Logout</span><span class="d">Dobara login karna hoga</span></span><span class="chev">›</span></button>
  </div>
- <p class="small muted" style="text-align:center;padding:16px">💬 GupShup · @${esc(me.username)} · Version 13</p>`,
+ <p class="small muted" style="text-align:center;padding:16px">💬 GupShup · @${esc(me.username)} · Version 14</p>`,
  '',{gear:true});
  $('#profHead').onclick=()=>settingsPage('profile');
  $('#profPhoto').onclick=()=>$('#profPhotoIn').click();
@@ -1184,7 +1310,7 @@ function settingsPage(k){
   +choice('privacy.online','Last seen & online','Online hona aur aakhri dafa kab aaye',privOpts,s.privacy.online)
   +choice('privacy.photo','Profile photo','Tumhari photo kaun dekh sakta hai',privOpts,s.privacy.photo)
   +choice('privacy.about','About','Tumhara about kaun dekh sakta hai',privOpts,s.privacy.about)
-  +choice('privacy.status','Status','Status sirf dost hi dekh sakte hain, yahan aur sakht kar sakte ho',[['dost',PRIVLBL.dost],['koi',PRIVLBL.koi]],s.privacy.status==='sab'?'dost':s.privacy.status)
+  +choice('privacy.status','Status','Video status sab log dekh sakte hain. Chaho to sirf dost ya koi nahi kar do',privOpts,(s.privacy.status==='dost'&&!s.privacy.statusSet)?'sab':s.privacy.status)
   +sect('Kaun rabta kar sakta hai')
   +choice('privacy.requests','Friend requests','Request kaun bhej sakta hai',privOpts,s.privacy.requests)
   +choice('privacy.groups','Groups','Group mein kaun add kar sakta hai',privOpts,s.privacy.groups)
@@ -1225,7 +1351,7 @@ function settingsPage(k){
  else body=sect('Aksar sawal (FAQ)')
   +[['Dost kaise banayen?','Upar add wale button se username (ID) likh kar dost dhoondho aur friend request bhejo. Woh Accept kare to hi private chat khulegi.'],
     ['Google se login kaise hoga?','Logout karke login screen par "Google Se Login Karo" dabao. Ek dafa login ho jaye to app seedha khulti hai.'],
-    ['Status kaun dekh sakta hai?','Sirf tumhare dost. Privacy settings se status bilkul band bhi kar sakte ho.'],
+    ['Status kaun dekh sakta hai?','GupShup ke sab log. Status sirf video hota hai aur 24 ghante baad khud hat jata hai. Privacy settings se sirf dost ya bilkul band bhi kar sakte ho.'],
     ['Koi tang kare to kya karoon?','Us ki profile khol kar Block aur Report karo. Block ke baad woh tumhein message nahi kar sakega.'],
     ['Call kab aayegi?','Voice aur video call abhi ban rahi hai, jald aa rahi hai. Abhi chat, photo, status, groups aur rooms chalte hain.']]
    .map(([q,a])=>`<details class="faq"><summary>${q}</summary><p>${a}</p></details>`).join('')
@@ -1233,7 +1359,7 @@ function settingsPage(k){
   +`<a class="setrow" href="mailto:tehsinu297@gmail.com?subject=GupShup%20madad"><span class="grow"><div class="t">Support se rabta karo</div><div class="d">Email bhejo, jawab milega</div></span><span class="chev">›</span></a>
     <a class="setrow" href="privacy.html" target="_blank" rel="noopener"><span class="grow"><div class="t">Privacy Policy</div><div class="d">Tumhara data kaise istemal hota hai</div></span><span class="chev">›</span></a>
     <a class="setrow" href="terms.html" target="_blank" rel="noopener"><span class="grow"><div class="t">Terms of Service</div><div class="d">App ke usool</div></span><span class="chev">›</span></a>`
-  +line('App version','GupShup Version 13','');
+  +line('App version','GupShup Version 14','');
  const titles={profile:'Profile',account:'Account',privacy:'Privacy',notif:'Notifications',chats:'Chats',storage:'Storage and data',block:'Blocked contacts',help:'Help'};
  app.innerHTML=`<div class="chathead"><button class="iconbtn" id="backBtn">${ic('back',23)}</button>
  <div class="grow" style="padding-left:4px"><div class="nm">${titles[k]||'Settings'}</div></div></div>
@@ -1241,6 +1367,7 @@ function settingsPage(k){
  $('#backBtn').onclick=()=>{if(k==='block'){settingsPage('privacy')}else{view=null;tab='settings';render()}};
  const setPath=async(path,val)=>{
   const[a,b]=path.split('.');const cur=settings();cur[a][b]=val;
+  if(path==='privacy.status')cur.privacy.statusSet=true; /* user ne khud chuna hai */
   await saveSettings(cur);applyLook();toast('Setting save ho gayi');
  };
  document.querySelectorAll('[data-choice]').forEach(btn=>btn.onclick=()=>{
