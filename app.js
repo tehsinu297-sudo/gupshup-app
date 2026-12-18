@@ -265,10 +265,7 @@ function renderChats(){
   <span class="badge">${requests.length}</span></button><div class="divider"></div>`:''}
  ${items.length?items.map(rowHtml).join(''):(searchQ||chatFilter!=='all'
   ?'<div class="empty"><div class="big">🔍</div>Kuch nahi mila.</div>'
-  :`<div class="hero"><div class="art">💬✨</div><h2>GupShup shuru karo!</h2>
-    <p>Dost ka username dhoondho, friend request bhejo, accept hote hi chat shuru. Ya apne sheher ke room mein sab se baat karo.</p>
-    <div class="btnrow"><button class="btn sm" id="heroFriend">🔍 Dost Dhoondho</button>
-    <button class="btn sm ghost" id="heroRoom">📍 ${esc(me.city)} Room</button></div></div>`)}
+  :'<div style="text-align:center;color:#7d93b2;font-size:13px;padding:26px 20px">Abhi koi chat nahi — upar add wale button se dost dhoondho.</div>')}
  `,
  `<button class="fab round" id="fabNew" aria-label="New chat">${ic('composechat',30)}</button>`);
  document.querySelectorAll('[data-chat]').forEach(b=>b.onclick=()=>openChat(b.dataset.chat));
@@ -287,9 +284,7 @@ function renderChats(){
   const uid=b.dataset.strip;
   const list=statuses.filter(x=>x.user_id===uid).sort((a,b2)=>new Date(a.created_at)-new Date(b2.created_at));
   statusViewer(uid,list,0)});
- const hf=$('#heroFriend');if(hf)hf.onclick=()=>{addQ='';addFriendsView()};
  document.querySelectorAll('[data-stripchat]').forEach(b=>b.onclick=()=>openChat(b.dataset.stripchat));
- const hr=$('#heroRoom');if(hr)hr.onclick=()=>{tab='rooms';render()};
 }
 /* ---------- add friends (Snapchat style) ---------- */
 function relState(id){
@@ -471,15 +466,10 @@ function renderStatus(){
  ${mine.length?`<div class="stgrid">${card([me.id,mine])}</div>`:''}
  ${fresh.length?'<div class="secttl">Recent updates 🟢</div><div class="stgrid">'+fresh.map(card).join('')+'</div>':''}
  ${old.length?'<div class="secttl">Viewed updates</div><div class="stgrid">'+old.map(card).join('')+'</div>':''}
- ${!entries.length?`<div class="hero"><div class="art">📸🌅</div><h2>Pehla status tum lagao!</h2>
-   <p>Photo ya khoobsurat text status lagao. Tumhare dost use 24 ghante tak dekhenge aur reply bhi kar sakenge.</p>
-   <div class="btnrow"><button class="btn sm" id="heroStatus">📸 Status Lagao</button>
-   <button class="btn sm ghost" id="heroFriend2">🔍 Dost Add Karo</button></div></div>`:''}`,
+ ${!entries.length&&!mine.length?'<div style="text-align:center;color:#7d93b2;font-size:13px;padding:22px 20px">Abhi koi status nahi.</div>':''}`,
  `<button class="fab" id="fabStatus" aria-label="Status lagao">${ic('camera',25)}</button>`);
  $('#myStatus').onclick=addStatusSheet;
  $('#fabStatus').onclick=addStatusSheet;
- const hs=$('#heroStatus');if(hs)hs.onclick=addStatusSheet;
- const hf2=$('#heroFriend2');if(hf2)hf2.onclick=()=>{addQ='';addFriendsView()};
  document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{
   const uid=b.dataset.view;
   const list=statuses.filter(s=>s.user_id===uid).sort((a,b2)=>new Date(a.created_at)-new Date(b2.created_at));
