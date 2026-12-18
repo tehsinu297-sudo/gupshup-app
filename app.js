@@ -664,6 +664,15 @@ function groupSubjectView(selected){
   await sb.from('group_members').insert([me.id,...selected].map(user_id=>({group_id:data.id,user_id})));
   await loadAll();view={kind:'group',id:data.id,title:name};renderView();toast('Group ban gaya')};
 }
+
+/* ---------- video status helpers (v11) ---------- */
+const VID_EXT=/\.(mp4|webm|mov|m4v)(\?|#|$)/i;
+function isVideoStatus(s){return !!(s&&s.image_url&&VID_EXT.test(s.image_url))}
+function statusMeta(s){const m={d:0,s:0,e:0};try{const h=(s.image_url||'').split('#')[1]||'';
+ new URLSearchParams(h).forEach((v,k)=>{if(k in m)m[k]=parseFloat(v)||0})}catch(e){}
+ if(!m.e&&m.d)m.e=m.d;return m}
+function statusBaseUrl(s){return (s.image_url||'').split('#')[0]}
+function fmtDur(sec){sec=Math.max(0,Math.round(sec||0));return Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0')}
 /* ---------- status tab ---------- */
 function seenSet(){try{return new Set(JSON.parse(localStorage.getItem('gupshup_seen_status')||'[]'))}catch{return new Set()}}
 function renderStatus(){
@@ -676,7 +685,7 @@ function renderStatus(){
   const latest=list[0];const allSeen=list.every(x=>seen.has(x.id));
   let h=0;for(const c of latest.id)h=(h*31+c.charCodeAt(0))%997;
   return `<button class="stcard ${allSeen?'seen':''}" data-view="${uid}" style="background:${grads[h%grads.length]}">
-   ${latest.image_url?`<img class="bg" src="${esc(latest.image_url)}" alt="">`:`<div class="txt">${esc(latest.text||'📸')}</div>`}
+   ${isVideoStatus(latest)?`<video class="bg" muted playsinline preload="metadata" src="${esc(statusBaseUrl(latest))}#t=${(statusMeta(latest).s+0.1).toFixed(1)}"></video><span class="vidbadge">▶ ${fmtDur(statusMeta(latest).e-statusMeta(latest).s||statusMeta(latest).d)}</span>`:latest.image_url?`<img class="bg" src="${esc(latest.image_url)}" alt="">`:`<div class="txt">${esc(latest.text||'📸')}</div>`}
    <div class="shade"></div>
    <div class="who">${av(p)}<span><b>${esc(p.name)}</b><span>${listTime(latest.created_at)} · ${list.length} status</span></span></div></button>`};
  const entries=Object.entries(byUser);
@@ -700,23 +709,75 @@ function renderStatus(){
   statusViewer(uid,list,0)});
 }
 function addStatusSheet(){
+ let selFile=null,selKind=null,vidDur=0,trimS=0,trimE=0,prevUrl=null;
  sheet(`<h3>📸 Status Lagao</h3>
- <p class="small muted" style="margin:-6px 0 8px">Photo lagao ya text likho — dost 24 ghante tak dekhenge.</p>
- <div class="field"><label>Photo chuno</label><input id="stFile" type="file" accept="image/*"></div>
- <div id="stPrev"></div>
- <div class="field"><label>Ya text status likho</label><input id="stText" placeholder="Aaj ka din kaisa hai? ✨"></div>
+ <p class="small muted" style="margin:-6px 0 8px">Photo, video ya text lagao — dost 24 ghante tak dekhenge. Video zyada se zyada 60 second ki hogi.</p>
+ <div style="display:flex;gap:8px;flex-wrap:wrap">
+  <label class="chip" style="cursor:pointer">🖼️ Photo Chuno<input id="stPhoto" type="file" accept="image/*" hidden></label>
+  <label class="chip" style="cursor:pointer">🎬 Video Chuno<input id="stVideo" type="file" accept="video/mp4,video/webm,video/quicktime,video/*" hidden></label>
+  <label class="chip" style="cursor:pointer">📹 Camera se Video<input id="stCam" type="file" accept="video/*" capture="environment" hidden></label>
+ </div>
+ <div id="stPrev" style="margin-top:10px"></div>
+ <div id="stTrim" style="display:none">
+  <div class="field"><label>Video ka hissa chuno (zyada se zyada 60 second)</label>
+  <div style="display:flex;align-items:center;gap:8px"><span class="small" id="trimSLbl">0:00</span>
+  <input id="trimStart" type="range" min="0" max="0" step="0.1" value="0" style="flex:1"></div>
+  <div style="display:flex;align-items:center;gap:8px"><span class="small" id="trimELbl">0:00</span>
+  <input id="trimEnd" type="range" min="0" max="0" step="0.1" value="0" style="flex:1"></div>
+  <p class="small muted" id="trimInfo" style="margin:2px 0 0"></p></div>
+ </div>
+ <div class="field"><label id="stTextLbl">Ya text status likho</label><input id="stText" placeholder="Aaj ka din kaisa hai? ✨"></div>
  <div class="chips">${['Assalamualaikum! 🌙','Alhamdulillah ❤️','Chai time ☕','Cricket time 🏏','Good morning ☀️','Good night 🌙'].map(t=>`<button class="chip" data-st="${t}">${t}</button>`).join('')}</div>
  <button class="btn" id="stGo" style="margin-top:16px">Status Lagao ✨</button>`,()=>{
   document.querySelectorAll('[data-st]').forEach(b=>b.onclick=()=>{$('#stText').value=b.dataset.st});
-  $('#stFile').onchange=e=>{const f=e.target.files[0];
-   $('#stPrev').innerHTML=f?`<img src="${URL.createObjectURL(f)}" style="width:100%;max-height:260px;object-fit:cover;border-radius:18px;margin:4px 0 8px">`:''};
+  const prev=$('#stPrev'),trimBox=$('#stTrim');
+  const clearPrev=()=>{if(prevUrl)URL.revokeObjectURL(prevUrl);prevUrl=null;prev.innerHTML='';trimBox.style.display='none'};
+  const pickPhoto=f=>{if(!f)return;selFile=f;selKind='photo';vidDur=0;clearPrev();prevUrl=URL.createObjectURL(f);
+   prev.innerHTML=`<img src="${prevUrl}" style="width:100%;max-height:300px;object-fit:cover;border-radius:18px">`;
+   $('#stTextLbl').textContent='Photo ke saath caption (chaaho to)'};
+  const pickVideo=f=>{if(!f)return;
+   if(f.size>50*1024*1024){toast('Video bohat bari hai (50MB se zyada). Choti ya halki video chuno');return}
+   selFile=f;selKind='video';clearPrev();prevUrl=URL.createObjectURL(f);
+   prev.innerHTML=`<video id="stVidPrev" src="${prevUrl}" controls playsinline style="width:100%;max-height:340px;border-radius:18px;background:#000"></video>
+   <p class="small muted" id="stVidInfo" style="margin:6px 0 0">Video check ho rahi hai…</p>`;
+   $('#stTextLbl').textContent='Video ke saath caption (chaaho to)';
+   const v=$('#stVidPrev'),info=$('#stVidInfo');
+   v.onloadedmetadata=()=>{vidDur=v.duration||0;trimS=0;trimE=Math.min(vidDur,60);
+    info.textContent='Video '+fmtDur(vidDur)+' ki hai'+(vidDur>60?' — neeche se 60 second ka hissa chuno, wahi status par chalega':'');
+    const ts=$('#trimStart'),te=$('#trimEnd');
+    ts.max=vidDur;te.max=vidDur;ts.value=0;te.value=trimE;
+    trimBox.style.display='block';updTrim();
+    v.ontimeupdate=()=>{if(v.currentTime>=trimE||v.currentTime<trimS-0.3){v.currentTime=trimS}};
+   };
+   v.onerror=()=>{info.textContent='Ye video is phone par nahi khuli. MP4 wali video try karo';selFile=null;selKind=null};
+   const updTrim=()=>{const ts=$('#trimStart'),te=$('#trimEnd');
+    trimS=parseFloat(ts.value);trimE=parseFloat(te.value);
+    if(trimE-trimS>60){if(document.activeElement===ts)trimE=trimS+60;else trimS=trimE-60;ts.value=trimS;te.value=trimE}
+    if(trimE-trimS<1){trimE=Math.min(vidDur,trimS+1);te.value=trimE}
+    $('#trimSLbl').textContent=fmtDur(trimS);$('#trimELbl').textContent=fmtDur(trimE);
+    $('#trimInfo').textContent='Status par '+fmtDur(trimS)+' se '+fmtDur(trimE)+' tak chalegi ('+fmtDur(trimE-trimS)+')';
+    const vv=$('#stVidPrev');if(vv&&(vv.currentTime<trimS||vv.currentTime>trimE))vv.currentTime=trimS};
+   $('#trimStart').oninput=updTrim;$('#trimEnd').oninput=updTrim;
+  };
+  $('#stPhoto').onchange=e=>pickPhoto(e.target.files[0]);
+  $('#stVideo').onchange=e=>pickVideo(e.target.files[0]);
+  $('#stCam').onchange=e=>pickVideo(e.target.files[0]);
   $('#stGo').onclick=async()=>{
-   let image_url=null;const f=$('#stFile').files[0];const text=$('#stText').value.trim();
-   if(!f&&!text)return toast('Photo chuno ya text likho');
-   const go=$('#stGo');go.disabled=true;go.textContent='Status lag raha hai…';
-   if(f){image_url=await uploadPhoto(f,'status-');if(!image_url){go.disabled=false;go.textContent='Status Lagao ✨';return}}
+   const text=$('#stText').value.trim();
+   if(!selFile&&!text)return toast('Photo ya video chuno, ya text likho');
+   if(selKind==='video'&&!vidDur)return toast('Video abhi check ho rahi hai, ek pal ruko');
+   const go=$('#stGo');go.disabled=true;go.textContent=selKind==='video'?'Video upload ho rahi hai…':'Status lag raha hai…';
+   let image_url=null;
+   if(selFile){let f=selFile;
+    if(selKind==='video'&&!/\.(mp4|webm|mov|m4v)$/i.test(f.name||'')){
+     const ext=(f.type||'').includes('webm')?'webm':(f.type||'').includes('quicktime')?'mov':'mp4';
+     f=new File([f],'status-video.'+ext,{type:f.type||'video/mp4'})}
+    image_url=await uploadPhoto(f,'status-');
+    if(!image_url){go.disabled=false;go.textContent='Status Lagao ✨';return}
+    if(selKind==='video')image_url+='#d='+vidDur.toFixed(1)+'&s='+trimS.toFixed(1)+'&e='+trimE.toFixed(1);
+   }
    const{error}=await sb.from('statuses').insert({user_id:me.id,image_url,text});
-   if(error)return toast(error.message);
+   if(error){go.disabled=false;go.textContent='Status Lagao ✨';return toast(error.message)}
    closeSheet();await loadAll();tab='status';view=null;render();toast('Status lag gaya')}});
 }
 let viewerTimer=null;
@@ -728,22 +789,41 @@ function statusViewer(uid,list,idx){
  const grads=['linear-gradient(160deg,#0a4d3a,#04101f)','linear-gradient(160deg,#123a6d,#04101f)','linear-gradient(160deg,#5c2e0a,#160b04)','linear-gradient(160deg,#3a0a4d,#0d0416)'];
  let h=0;for(const c of s.id)h=(h*31+c.charCodeAt(0))%997;
  const v=document.createElement('div');v.className='viewer';v.id='viewer';
+ const isVid=isVideoStatus(s),meta=statusMeta(s);
  v.style.background=s.image_url?'#000':grads[h%grads.length];
  v.innerHTML=`<div class="bars">${list.map((_,i)=>`<div class="bar"><i id="bar${i}" style="width:${i<idx?100:0}%"></i></div>`).join('')}</div>
  <div class="vhead"><button class="iconbtn" id="vBack" style="color:#fff">${ic('back',23)}</button>${av(p,'sm')}
  <div class="grow"><div style="font-weight:600">${uid===me.id?'My status':esc(p?.name||'')}</div>
  <div class="small" style="color:rgba(255,255,255,.75)">${new Date(s.created_at).toDateString()===new Date().toDateString()?time(s.created_at):listTime(s.created_at)+' '+time(s.created_at)}</div></div>
+ ${isVid?`<button class="iconbtn" id="vMute" style="color:#fff;font-size:19px">🔊</button>`:''}
  ${uid===me.id?`<button class="iconbtn" id="vDel" style="color:#fff">${ic('x',22)}</button>`:''}</div>
- <div class="vbody">${s.image_url?`<img src="${esc(s.image_url)}">`:`<div class="vtext">${esc(s.text||'')}</div>`}</div>
+ <div class="vbody">${isVid?`<video id="vVid" src="${esc(statusBaseUrl(s))}" playsinline autoplay style="max-width:100%;max-height:100%;border-radius:16px;background:#000"></video>`:s.image_url?`<img src="${esc(s.image_url)}">`:`<div class="vtext">${esc(s.text||'')}</div>`}</div>
  ${s.image_url&&s.text?`<div class="vcap">${esc(s.text)}</div>`:''}
  ${uid!==me.id?`<div class="vfoot"><input id="vReply" placeholder="Reply bhejo…">
  <button class="sendbtn" id="vSend" style="width:46px;height:46px">${ic('send',21)}</button></div>`:''}
- <div class="tapzone" id="tapPrev" style="left:0"></div><div class="tapzone" id="tapNext" style="right:0"></div>`;
+ <div class="tapzone" id="tapPrev" style="left:0"></div>${isVid?'<div class="tapzone" id="tapMid" style="left:32%;width:36%"></div>':''}<div class="tapzone" id="tapNext" style="right:0"></div>`;
  closeViewer(true);document.body.append(v);
- const dur=5000,bar=v.querySelector('#bar'+idx);
- if(bar){bar.style.transition=`width ${dur}ms linear`;requestAnimationFrame(()=>bar.style.width='100%')}
- viewerTimer=setTimeout(()=>{idx+1<list.length?statusViewer(uid,list,idx+1):(closeViewer(),render())},dur);
- const pause=()=>clearTimeout(viewerTimer);
+ const bar=v.querySelector('#bar'+idx);
+ const next=()=>{idx+1<list.length?statusViewer(uid,list,idx+1):(closeViewer(),render())};
+ let vid=v.querySelector('#vVid'),paused=false;
+ const pause=()=>{clearTimeout(viewerTimer);if(vid&&!vid.paused){vid.pause();paused=true}};
+ if(isVid&&vid){
+  const startAt=meta.s||0,endAt=meta.e||0;
+  vid.addEventListener('loadedmetadata',()=>{try{vid.currentTime=startAt}catch(e){}});
+  vid.play().catch(()=>{vid.muted=true;const mb=v.querySelector('#vMute');if(mb)mb.textContent='🔇';vid.play().catch(()=>{})});
+  vid.ontimeupdate=()=>{const end=endAt||vid.duration||0,span=Math.max(0.1,end-startAt);
+   if(bar)bar.style.width=Math.min(100,Math.max(0,(vid.currentTime-startAt)/span*100))+'%';
+   if(endAt&&vid.currentTime>=endAt){vid.pause();next()}};
+  vid.onended=()=>{if(!endAt)next()};
+  const mb=v.querySelector('#vMute');
+  if(mb)mb.onclick=e=>{e.stopPropagation();vid.muted=!vid.muted;mb.textContent=vid.muted?'🔇':'🔊'};
+  const mid=v.querySelector('#tapMid');
+  if(mid)mid.onclick=()=>{if(vid.paused){vid.play().catch(()=>{});paused=false}else{vid.pause();paused=true}};
+ }else{
+  const dur=5000;
+  if(bar){bar.style.transition=`width ${dur}ms linear`;requestAnimationFrame(()=>bar.style.width='100%')}
+  viewerTimer=setTimeout(next,dur);
+ }
  v.querySelector('#vBack').onclick=()=>{closeViewer();render()};
  v.querySelector('#tapPrev').onclick=()=>idx>0?statusViewer(uid,list,idx-1):statusViewer(uid,list,0);
  v.querySelector('#tapNext').onclick=()=>idx+1<list.length?statusViewer(uid,list,idx+1):(closeViewer(),render());
@@ -751,7 +831,7 @@ function statusViewer(uid,list,idx){
  if(del)del.onclick=async()=>{pause();await sb.from('statuses').delete().eq('id',s.id);
   closeViewer();await loadAll();render();toast('Status delete ho gaya')};
  const inp=v.querySelector('#vReply');
- if(inp){inp.onfocus=pause;
+ if(inp){inp.onfocus=pause;inp.onblur=()=>{if(vid&&paused){vid.play().catch(()=>{});paused=false}};
   v.querySelector('#vSend').onclick=async()=>{
    const body=inp.value.trim();if(!body)return;
    if(!friendIds().includes(uid)){toast('Pehle friend request accept ho, phir reply jayega');return}
