@@ -355,7 +355,7 @@ function renderStatus(){
  const fresh=entries.filter(([,l])=>!l.every(s=>seen.has(s.id)));
  const old=entries.filter(([,l])=>l.every(s=>seen.has(s.id)));
  shell(`<button class="row" id="myStatus" style="padding-top:14px">
-  <div style="position:relative">${av(me)}<span class="plus">+</span></div>
+  <div style="position:relative;width:49px;height:49px;flex:0 0 auto">${av(me)}<span class="plus">+</span></div>
   <div class="grow"><div class="name">My status</div>
   <div class="preview">${mine.length?listTime(mine[0].created_at)+' · naya status lagane ke liye tap karo':'Status lagane ke liye tap karo'}</div></div></button>
  ${mine.length?`<button class="row" data-view="${me.id}"><div class="ringwrap seen">${av(me)}</div>
@@ -397,7 +397,7 @@ function statusViewer(uid,list,idx){
  v.innerHTML=`<div class="bars">${list.map((_,i)=>`<div class="bar"><i id="bar${i}" style="width:${i<idx?100:0}%"></i></div>`).join('')}</div>
  <div class="vhead"><button class="iconbtn" id="vBack" style="color:#fff">${ic('back',23)}</button>${av(p,'sm')}
  <div class="grow"><div style="font-weight:600">${uid===me.id?'My status':esc(p?.name||'')}</div>
- <div class="small" style="color:rgba(255,255,255,.75)">${listTime(s.created_at)} ${time(s.created_at)}</div></div>
+ <div class="small" style="color:rgba(255,255,255,.75)">${new Date(s.created_at).toDateString()===new Date().toDateString()?time(s.created_at):listTime(s.created_at)+' '+time(s.created_at)}</div></div>
  ${uid===me.id?`<button class="iconbtn" id="vDel" style="color:#fff">${ic('x',22)}</button>`:''}</div>
  <div class="vbody">${s.image_url?`<img src="${esc(s.image_url)}">`:`<div class="vtext">${esc(s.text||'')}</div>`}</div>
  ${s.image_url&&s.text?`<div class="vcap">${esc(s.text)}</div>`:''}
@@ -562,7 +562,7 @@ function chatSubText(){
  if(typingName)return typingName+' likh raha hai…';
  if(v.kind==='chat'){const p=profiles[v.other];
   if(online(v.other))return 'online';
-  if(p?.last_seen)return 'last seen '+listTime(p.last_seen)+' '+time(p.last_seen);
+  if(p?.last_seen){const d=new Date(p.last_seen);return 'last seen '+(d.toDateString()===new Date().toDateString()?'aaj '+time(p.last_seen):listTime(p.last_seen)+' '+time(p.last_seen))}
   return '@'+(p?.username||'')}
  if(v.kind==='group'){const mem=(groupMembers[v.id]||[]).map(m=>profiles[m.user_id]?.name.split(' ')[0]).filter(Boolean);
   return mem.slice(0,4).join(', ')+(mem.length>4?' +'+(mem.length-4):'')}

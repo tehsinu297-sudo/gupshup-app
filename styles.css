@@ -103,7 +103,7 @@ h3{margin:4px 0 12px;font-size:18px}h4{margin:14px 4px 4px;font-size:13px;color:
 .emojipick button{font-size:24px;padding:7px 0;border-radius:10px}
 .emojipick button:active{background:#202c33}
 /* status */
-.mystatus .plus{position:absolute;bottom:0;right:0;width:20px;height:20px;border-radius:50%;background:var(--grn2);color:#0b141a;display:grid;place-items:center;font-size:15px;font-weight:700;border:2px solid var(--bg)}
+.plus{position:absolute;bottom:-1px;right:-1px;width:20px;height:20px;border-radius:50%;background:var(--grn2);color:#0b141a;display:grid;place-items:center;font-size:15px;font-weight:700;border:2px solid var(--bg)}
 .ringwrap{padding:2.5px;border-radius:50%;border:2.5px solid var(--grn2);flex:0 0 auto}
 .ringwrap.seen{border-color:#3b4a54}
 .ringwrap .av{width:46px;height:46px}
