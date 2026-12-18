@@ -73,7 +73,7 @@ function usernameError(u){u=(u||'').trim().toLowerCase();if(u.length<8)return 'U
 function suggestions(name,base){const b=(base||name||'user').toLowerCase().replace(/[^a-z]/g,'').slice(0,10)||'user';const out=[];for(const s of ['786pk','123pk','786khan','123','007pk','786','1234','pk786']){const u=(b+s).slice(0,30);if(!usernameError(u)&&!out.includes(u))out.push(u)}return out.slice(0,5)}
 const COLORS=['#f15c6d','#53bdeb','#25d366','#ffb02e','#b388ff','#ff8a65','#4dd0e1','#aed581'];
 function nameColor(id){let h=0;for(const c of String(id))h=(h*31+c.charCodeAt(0))%997;return COLORS[h%COLORS.length]}
-const APP_V='55';
+const APP_V='56';
 fetch('version.txt?ts='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(v=>{
  if(v.trim()&&v.trim()!==APP_V&&!sessionStorage.getItem('gs_vreload_'+v.trim())){
   sessionStorage.setItem('gs_vreload_'+v.trim(),'1');location.reload()}}).catch(()=>{});
@@ -260,7 +260,7 @@ if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('messag
    Chats par back dabane se app restart/login par nahi jati (guard state). */
 let navStack=[],navSuppress=false,navReady=false;
 const navSnap=()=>JSON.stringify({tab,view:view?{...view,selected:undefined}:null});
-const overlayOpen=()=>!!($('#modal')||$('#viewer')||$('#scrim')||$('#reactoverlay')||$('.cropwrap'));
+const overlayOpen=()=>!!($('#modal')||$('#viewer')||$('#scrim')||$('#reactoverlay')||$('.cropwrap')||$('.cprofile')||$('.vsearch'));
 function navInit(){
  if(navReady||!me)return;navReady=true;
  try{history.replaceState({gup:1},'',location.pathname+location.search)}catch(e){}
@@ -286,7 +286,9 @@ window.addEventListener('popstate',()=>{
  if(overlayOpen()){
   if(navStack[navStack.length-1]==='overlay')navStack.pop();
   closeMenu();$('#reactoverlay')?.remove();$('.cropwrap')?.remove();
-  if($('#modal'))closeSheet(); /* sheet viewer ke upar hai — pehle sirf sheet band */
+  if($('.cprofile'))$('.cprofile').remove(); /* profile search ke upar hai */
+  else if($('#modal'))closeSheet(); /* sheet viewer ke upar hai — pehle sirf sheet band */
+  else if($('.vsearch')){$('.vsearch').remove();maybeResumeFeed()}
   else if($('#viewer')){closeViewer();render()}
   return}
  if(navStack.length>1){
@@ -1507,7 +1509,7 @@ function maybeResumeFeed(){
  v.play().then(()=>{if(ic)ic.style.display='none'})
   .catch(()=>{v.muted=true;v.play().then(()=>{if(ic)ic.style.display='none'}).catch(()=>{})});}
 function feedOverlayCheck(){
- const open=!!document.querySelector('.modal,.cprofile,.upflow,#viewer');
+ const open=!!document.querySelector('.modal,.cprofile,.upflow,.vsearch,#viewer');
  if(open&&!feedOverlayOpen){feedOverlayOpen=true;pauseFeedForOverlay()}
  else if(!open&&feedOverlayOpen){feedOverlayOpen=false;maybeResumeFeed()}}
 new MutationObserver(feedOverlayCheck).observe(document.body,{childList:true});
@@ -1616,6 +1618,269 @@ function wireCommentButton(b){
  b.onclick=()=>{if(long){long=false;return}closeQuickReact();
   videoCommentsSheet(b.dataset.vcomment)};
 }
+
+/* ---------- v56: Videos search — poora TikTok jaisa real search page
+   Live suggestions, recent searches, asal trending hashtags,
+   tabs Videos / Users / Hashtags, video grid, follow. ---------- */
+let vsMode='home',vsTab='videos',vsQ='',vsRes=null,vsTrend=null,vsTrendAt=0,vsSeq=0,vsDeb=null;
+const vsRecentKey=()=>'gupshup_vsearch_recent_'+(me?me.id:'');
+function vsRecent(){try{return JSON.parse(localStorage.getItem(vsRecentKey())||'[]')}catch(e){return[]}}
+function vsSaveRecent(q){q=String(q||'').trim();if(!q)return;
+ let r=vsRecent().filter(x=>x.toLowerCase()!==q.toLowerCase());r.unshift(q);r=r.slice(0,10);
+ try{localStorage.setItem(vsRecentKey(),JSON.stringify(r))}catch(e){}}
+const vsClean=q=>String(q||'').trim().replace(/^[@#]+/,'').trim();
+const vsLike=q=>q.replace(/[%_\\]/g,'\\$&');
+function vsTagsOf(v){
+ const raw=((v.hashtags||'')+' '+((v.caption||'').match(/#[\w\u0600-\u06FF]+/g)||[]).join(' '));
+ return [...new Set(raw.split(/\s+/).map(t=>t.replace(/^#+/,'').trim()).filter(Boolean))];}
+function vsTagStats(vids){
+ const m=new Map();
+ (vids||[]).forEach(v=>vsTagsOf(v).forEach(t=>{
+  const k=t.toLowerCase(),e=m.get(k)||{tag:t,videos:0,views:0};
+  e.videos++;e.views+=(+v.views||0);m.set(k,e)}));
+ return [...m.values()].sort((a,b)=>b.videos-a.videos||b.views-a.views);}
+async function vsFetchTrend(){
+ if(vsTrend&&Date.now()-vsTrendAt<60000)return vsTrend;
+ try{
+  const cut=new Date(Date.now()-FEED_MS).toISOString();
+  const{data}=await sb.from('videos').select('hashtags,caption,views')
+   .gte('created_at',cut).order('created_at',{ascending:false}).limit(200);
+  vsTrend=vsTagStats(data||[]);vsTrendAt=Date.now();
+ }catch(e){vsTrend=vsTagStats(feedVideos)}
+ return vsTrend;}
+function vsMerge(vids,likes,comments){
+ (vids||[]).forEach(v=>{const i=feedVideos.findIndex(x=>x.id===v.id);
+  if(i<0)feedVideos.push(v);else feedVideos[i]={...feedVideos[i],...v}});
+ (likes||[]).forEach(l=>{if(!feedLikes.some(x=>x.video_id===l.video_id&&x.user_id===l.user_id))feedLikes.push(l)});
+ (comments||[]).forEach(c=>{if(!feedComments.some(x=>x.id===c.id))feedComments.push(c)});}
+async function vsFetch(q){
+ const clean=vsClean(q),isTag=q.trim().startsWith('#');
+ const cut=new Date(Date.now()-FEED_MS).toISOString();
+ const like='%'+vsLike(clean.replace(/[,()]/g,' '))+'%';
+ let users=[];
+ try{
+  const{data}=await sb.from('profiles').select('*')
+   .or(`name.ilike.${like},username.ilike.${like}`).limit(30);
+  users=(data||[]).filter(p=>!blocks.includes(p.id));
+  users.forEach(p=>profiles[p.id]={...(profiles[p.id]||{}),...p});
+ }catch(e){
+  users=Object.values(profiles).filter(p=>!blocks.includes(p.id)&&
+   ((p.name||'')+' '+(p.username||'')).toLowerCase().includes(clean.toLowerCase()));}
+ let vids=[];
+ try{
+  let query=sb.from('videos').select('*').gte('created_at',cut)
+   .or(`caption.ilike.${like},hashtags.ilike.${like}`)
+   .order('created_at',{ascending:false}).limit(60);
+  const{data}=await query;vids=data||[];
+  const uids=users.map(u=>u.id).filter(id=>id!==me.id);
+  if(uids.length&&!isTag){
+   const{data:uv}=await sb.from('videos').select('*').in('user_id',uids)
+    .gte('created_at',cut).order('created_at',{ascending:false}).limit(40);
+   (uv||[]).forEach(v=>{if(!vids.some(x=>x.id===v.id))vids.push(v)});}
+ }catch(e){vids=feedVideos.filter(v=>((v.caption||'')+' '+(v.hashtags||''))
+   .toLowerCase().includes(clean.toLowerCase()))}
+ vids=vids.filter(v=>!blocks.includes(v.user_id)&&(v.audience!=='onlyme'||v.user_id===me.id));
+ if(isTag)vids=vids.filter(v=>vsTagsOf(v).some(t=>t.toLowerCase()===clean.toLowerCase()));
+ const ids=vids.map(v=>v.id);
+ let likes=[],comments=[],foll={};
+ try{
+  const[l,c,f]=await Promise.all([
+   ids.length?sb.from('video_likes').select('*').in('video_id',ids):{data:[]},
+   ids.length?sb.from('video_comments').select('*').in('video_id',ids)
+     .order('created_at',{ascending:true}):{data:[]},
+   users.length?sb.from('follows').select('following_id')
+     .in('following_id',users.map(u=>u.id)):{data:[]}]);
+  likes=l.data||[];comments=c.data||[];
+  (f.data||[]).forEach(x=>foll[x.following_id]=(foll[x.following_id]||0)+1);
+ }catch(e){}
+ vsMerge(vids,likes,comments);
+ const likeN=id=>feedLikes.filter(x=>x.video_id===id).length;
+ vids.sort((a,b)=>{
+  const sc=v=>{let s=(+v.views||0)+likeN(v.id)*10;
+   if(vsTagsOf(v).some(t=>t.toLowerCase()===clean.toLowerCase()))s+=1e7;
+   if((v.caption||'').toLowerCase().includes(clean.toLowerCase()))s+=1e5;
+   return s};
+  return sc(b)-sc(a)});
+ users.sort((a,b)=>{
+  const ex=p=>(p.username||'').toLowerCase()===clean.toLowerCase()?1:0;
+  return ex(b)-ex(a)||(foll[b.id]||0)-(foll[a.id]||0)});
+ const tags=vsTagStats(vids).filter(t=>t.tag.toLowerCase().includes(clean.toLowerCase()));
+ return{videos:vids,users,tags,foll};}
+function vsGrid(vids){
+ if(!vids.length)return `<div class="vsempty"><div class="vsemptyic">🎬</div>
+  <b>Koi video nahi mili</b><p>Dusra lafz likh kar dekho, ya trending hashtag dabao.</p></div>`;
+ return `<div class="vsgrid">${vids.map(v=>{const p=profiles[v.user_id]||{};
+  return `<button class="vscell" data-vsvid="${v.id}">
+   ${v.cover_url?`<img src="${esc(v.cover_url)}" alt="" loading="lazy">`
+    :`<video src="${esc(v.video_url)}#t=0.1" muted playsinline preload="metadata"></video>`}
+   <span class="vscellgrad"></span>
+   ${v.caption?`<span class="vscap">${esc(v.caption)}</span>`:''}
+   <span class="vscellmeta"><span>▶ ${fmtN(v.views||0)}</span>
+    <span class="vscelllike">${heartSvg(true)} ${fmtN(vLikes(v.id).length)}</span></span>
+   <span class="vscelluser">@${esc(p.username||'user')}</span>
+  </button>`}).join('')}</div>`;}
+function vsUserRows(users,foll){
+ if(!users.length)return `<div class="vsempty"><div class="vsemptyic">👤</div>
+  <b>Koi banda nahi mila</b><p>Naam ya @username theek likh kar dekho.</p></div>`;
+ return users.map(p=>{const on=myFollows.includes(p.id);
+  return `<div class="vsuser">
+   <button class="vsusermain" data-vsuser="${p.id}">${av(p)}
+    <span class="grow"><b>${esc(p.name||'')}${isAdminP(p)?' 👑':''}</b>
+     <small>@${esc(p.username||'')} · ${fmtN((foll||{})[p.id]||0)} followers</small>
+     ${aboutOf(p)?`<small class="vsbio">${esc(aboutOf(p))}</small>`:''}</span></button>
+   ${p.id===me.id?'<span class="vsmine">Tum</span>'
+    :`<button class="cpfollow sm${on?' on':''}" data-followbtn="${p.id}">${on?'Following':'Follow'}</button>`}
+  </div>`}).join('');}
+function vsTagRows(tags,rank){
+ if(!tags.length)return `<div class="vsempty"><div class="vsemptyic">#</div>
+  <b>Abhi koi hashtag nahi hai</b><p>Video lagate waqt caption mein #hashtag likho, woh yahan aayega.</p></div>`;
+ return tags.map((t,i)=>`<button class="vstagrow" data-vstag="${esc(t.tag)}">
+   ${rank?`<span class="vsrank${i<3?' hot':''}">${i+1}</span>`:''}
+   <span class="vshash">#</span>
+   <span class="grow"><b>#${esc(t.tag)}</b>
+    <small>${fmtN(t.videos)} video${t.videos===1?'':'s'} · ▶ ${fmtN(t.views)} views</small></span>
+   ${i<3&&rank?'<span class="vsfire">🔥</span>':''}
+  </button>`).join('');}
+function openVideoSearch(initialQ,submitNow){
+ pauseFeedForOverlay();closeQuickReact();
+ document.querySelector('.vsearch')?.remove();
+ vsMode='home';vsTab='videos';vsQ=initialQ||'';vsRes=null;
+ const ov=document.createElement('div');ov.className='vsearch';
+ ov.innerHTML=`<div class="vshead">
+   <button class="vsback" id="vsBack" aria-label="Wapas">${ic('back',24)}</button>
+   <div class="vspill">${ic('search',19)}
+    <input id="vsIn" placeholder="Video, banda ya #hashtag dhundo" value="${esc(vsQ)}"
+     autocomplete="off" autocapitalize="none" enterkeyhint="search">
+    <button id="vsClear" aria-label="Saaf karo" style="display:${vsQ?'grid':'none'}">✕</button></div>
+   <button class="vsgo" id="vsGo">Search</button></div>
+  <div class="vsbody" id="vsBody"></div>`;
+ document.body.append(ov);
+ const inp=ov.querySelector('#vsIn'),body=ov.querySelector('#vsBody');
+ const close=()=>{ov.remove();maybeResumeFeed()};
+ ov.querySelector('#vsBack').onclick=close;
+ const wire=()=>{
+  body.querySelectorAll('[data-vsvid]').forEach(b=>b.onclick=()=>{
+   ov.remove();tab='videos';view=null;feedMode='foryou';feedQ='';
+   feedFocusId=b.dataset.vsvid;feedLoaded=true;renderVideos()});
+  body.querySelectorAll('[data-vsuser]').forEach(b=>b.onclick=()=>openCreatorProfile(b.dataset.vsuser));
+  body.querySelectorAll('[data-followbtn]').forEach(b=>b.onclick=()=>toggleFollow(b.dataset.followbtn));
+  body.querySelectorAll('[data-vstag]').forEach(b=>b.onclick=()=>submit('#'+b.dataset.vstag));
+  body.querySelectorAll('[data-vsrecent]').forEach(b=>b.onclick=()=>submit(b.dataset.vsrecent));
+  body.querySelectorAll('[data-vsrdel]').forEach(b=>b.onclick=e=>{e.stopPropagation();
+   const r=vsRecent().filter(x=>x!==b.dataset.vsrdel);
+   try{localStorage.setItem(vsRecentKey(),JSON.stringify(r))}catch(err){}
+   renderHome()});
+  const ca=body.querySelector('#vsClearAll');
+  if(ca)ca.onclick=()=>{try{localStorage.removeItem(vsRecentKey())}catch(e){}renderHome()};
+  body.querySelectorAll('[data-vstab]').forEach(b=>b.onclick=()=>{vsTab=b.dataset.vstab;renderResults()});
+  body.querySelectorAll('[data-vssug]').forEach(b=>b.onclick=()=>submit(b.dataset.vssug));
+ };
+ const renderHome=()=>{
+  vsMode='home';
+  const rec=vsRecent();
+  const trend=vsTrend||vsTagStats(feedVideos);
+  const discover=[...feedVideos]
+   .filter(v=>v.audience!=='onlyme'||v.user_id===me.id)
+   .sort((a,b)=>((+b.views||0)+vLikes(b.id).length*10)-((+a.views||0)+vLikes(a.id).length*10))
+   .slice(0,12);
+  body.innerHTML=`
+   ${rec.length?`<div class="vssec"><b>🕐 Recent searches</b>
+     <button id="vsClearAll">Sab saaf karo</button></div>
+    <div class="vsrecents">${rec.map(r=>`<span class="vsrecent">
+      <button data-vsrecent="${esc(r)}">${esc(r)}</button>
+      <button data-vsrdel="${esc(r)}" aria-label="Hatao">✕</button></span>`).join('')}</div>`:''}
+   <div class="vssec"><b>🔥 Trending hashtags</b></div>
+   ${trend.length?vsTagRows(trend.slice(0,10),true)
+    :`<div class="vsempty sm"><b>Abhi trending nahi hai</b>
+      <p>Pehli video #hashtag ke saath lagao, woh yahan chamkegi ✨</p></div>`}
+   ${discover.length?`<div class="vssec"><b>🎬 Mazay ki videos</b></div>${vsGrid(discover)}`:''}`;
+  wire();
+  vsFetchTrend().then(t=>{if(document.contains(ov)&&vsMode==='home'&&
+    JSON.stringify(t)!==JSON.stringify(trend))renderHome()});
+ };
+ const renderSuggest=()=>{
+  vsMode='suggest';
+  const q=vsQ.trim(),clean=vsClean(q).toLowerCase();
+  if(!clean)return renderHome();
+  const users=Object.values(profiles)
+   .filter(p=>!blocks.includes(p.id)&&
+    ((p.name||'')+' '+(p.username||'')).toLowerCase().includes(clean)).slice(0,5);
+  const tags=(vsTrend||vsTagStats(feedVideos))
+   .filter(t=>t.tag.toLowerCase().includes(clean)).slice(0,5);
+  const caps=[...new Set(feedVideos.map(v=>(v.caption||'').trim()).filter(Boolean))]
+   .filter(c=>c.toLowerCase().includes(clean)).slice(0,4);
+  body.innerHTML=`
+   <button class="vssug main" data-vssug="${esc(q)}">${ic('search',19)}
+    <span class="grow"><b>${esc(q)}</b></span><span class="vsarrow">↗</span></button>
+   ${users.map(p=>`<div class="vsuser sug">
+     <button class="vsusermain" data-vsuser="${p.id}">${av(p)}
+      <span class="grow"><b>${esc(p.name||'')}${isAdminP(p)?' 👑':''}</b>
+       <small>@${esc(p.username||'')}</small></span></button>
+     ${p.id===me.id?'':`<button class="cpfollow sm${myFollows.includes(p.id)?' on':''}"
+       data-followbtn="${p.id}">${myFollows.includes(p.id)?'Following':'Follow'}</button>`}
+    </div>`).join('')}
+   ${tags.map(t=>`<button class="vssug" data-vssug="#${esc(t.tag)}">
+     <span class="vshash sm">#</span><span class="grow"><b>#${esc(t.tag)}</b>
+     <small>${fmtN(t.videos)} videos</small></span><span class="vsarrow">↗</span></button>`).join('')}
+   ${caps.map(c=>`<button class="vssug" data-vssug="${esc(c)}">${ic('search',18)}
+     <span class="grow vsone">${esc(c)}</span><span class="vsarrow">↗</span></button>`).join('')}`;
+  wire();
+ };
+ const renderResults=()=>{
+  vsMode='results';
+  if(!vsRes){body.innerHTML=`<div class="vstabs">
+     ${[['videos','Videos'],['users','Users'],['tags','Hashtags']]
+       .map(([k,l])=>`<button class="${vsTab===k?'on':''}" data-vstab="${k}">${l}</button>`).join('')}
+    </div><div class="vsgrid">${'<div class="vsskel"></div>'.repeat(9)}</div>`;
+   wire();return}
+  const{videos,users,tags,foll}=vsRes;
+  body.innerHTML=`<div class="vstabs">
+    <button class="${vsTab==='videos'?'on':''}" data-vstab="videos">Videos <small>${fmtN(videos.length)}</small></button>
+    <button class="${vsTab==='users'?'on':''}" data-vstab="users">Users <small>${fmtN(users.length)}</small></button>
+    <button class="${vsTab==='tags'?'on':''}" data-vstab="tags">Hashtags <small>${fmtN(tags.length)}</small></button>
+   </div>
+   ${vsTab==='videos'?vsGrid(videos)
+     :vsTab==='users'?`<div class="vslist">${vsUserRows(users,foll)}</div>`
+     :`<div class="vslist">${vsTagRows(tags,false)}</div>`}`;
+  wire();
+ };
+ async function submit(q){
+  q=String(q||'').trim();if(!q)return;
+  vsQ=q;inp.value=q;ov.querySelector('#vsClear').style.display='grid';
+  vsSaveRecent(q);vsRes=null;
+  if(q.startsWith('#'))vsTab='videos';
+  renderResults();inp.blur();
+  const seq=++vsSeq;
+  const res=await vsFetch(q);
+  if(seq!==vsSeq||!document.contains(ov))return;
+  vsRes=res;renderResults();
+ }
+ ov.querySelector('#vsGo').onclick=()=>submit(inp.value);
+ inp.onkeydown=e=>{if(e.key==='Enter')submit(inp.value)};
+ ov.querySelector('#vsClear').onclick=()=>{vsQ='';inp.value='';vsRes=null;
+  ov.querySelector('#vsClear').style.display='none';renderHome();inp.focus()};
+ inp.oninput=()=>{
+  vsQ=inp.value;vsSeq++;
+  ov.querySelector('#vsClear').style.display=vsQ?'grid':'none';
+  if(!vsQ.trim()){renderHome();return}
+  renderSuggest();
+  clearTimeout(vsDeb);
+  const q=vsQ;
+  vsDeb=setTimeout(async()=>{
+   const clean=vsClean(q);if(clean.length<2)return;
+   try{
+    const{data}=await sb.from('profiles').select('*')
+     .or(`name.ilike.%${vsLike(clean.replace(/[,()]/g,' '))}%,username.ilike.%${vsLike(clean.replace(/[,()]/g,' '))}%`).limit(8);
+    (data||[]).forEach(p=>{if(!blocks.includes(p.id))profiles[p.id]={...(profiles[p.id]||{}),...p}});
+    if(document.contains(ov)&&vsMode==='suggest'&&inp.value===q)renderSuggest();
+   }catch(e){}
+   vsFetchTrend().then(()=>{if(document.contains(ov)&&vsMode==='suggest'&&inp.value===q)renderSuggest()});
+  },280);
+ };
+ if(submitNow&&vsQ)submit(vsQ);
+ else{renderHome();setTimeout(()=>inp.focus(),90)}
+}
+
 function renderVideos(){
  if(!feedLoaded){shell(`<div class="feedwrap"><div class="feedempty"><div class="fe-ic">🎬</div><p>Videos load ho rahi hain…</p></div></div>`);
   const h=document.querySelector('.whead');if(h)h.style.display='none';
@@ -1663,18 +1928,11 @@ function renderVideos(){
  const h=document.querySelector('.whead');if(h)h.style.display='none';
  document.querySelectorAll('[data-fmode]').forEach(b=>b.onclick=()=>{
   feedMode=b.dataset.fmode;renderVideos()});
- $('#feedSearch').onclick=()=>sheet(`<h3>🔍 Video dhundo</h3>
-  <div class="field"><label>Naam, username ya #hashtag</label>
-  <input id="fq" placeholder="jaise peshawar ya funny" value="${esc(feedQ)}"></div>
-  <button class="btn" id="fqGo" style="margin-top:14px">Dhundo</button>
-  ${feedQ?'<button class="btn ghost" id="fqClear" style="margin-top:10px">Search saaf karo</button>':''}`,()=>{
-  $('#fqGo').onclick=()=>{feedQ=$('#fq').value.trim();closeSheet();renderVideos()};
-  const c=$('#fqClear');if(c)c.onclick=()=>{feedQ='';closeSheet();renderVideos()};
-  setTimeout(()=>$('#fq')?.focus(),80)});
+ $('#feedSearch').onclick=()=>openVideoSearch(feedQ||'');
  const fup=$('#feedUpload');if(fup)fup.onclick=uploadVideoSheet;
  const fu=$('#feedUp');if(fu)fu.onclick=uploadVideoSheet;
  const fc=$('#feedClearQ');if(fc)fc.onclick=()=>{feedQ='';renderVideos()};
- document.querySelectorAll('[data-tag]').forEach(b=>b.onclick=()=>{feedQ=b.dataset.tag;renderVideos()});
+ document.querySelectorAll('[data-tag]').forEach(b=>b.onclick=()=>openVideoSearch('#'+b.dataset.tag,true));
  document.querySelectorAll('[data-vuser]').forEach(b=>b.onclick=()=>openCreatorProfile(b.dataset.vuser));
  document.querySelectorAll('[data-vlike]').forEach(b=>b.onclick=()=>toggleVideoLike(b.dataset.vlike,b));
  document.querySelectorAll('[data-vcomment]').forEach(wireCommentButton);
@@ -1745,7 +2003,7 @@ async function toggleFollow(uid){
   const{error}=await sb.from('follows').insert({follower_id:me.id,following_id:uid});
   if(error){myFollows=myFollows.filter(x=>x!==uid);paintFollow(uid);return toast('Follow nahi hua, dobara try karo')}
   toast('Follow kar liya 🎉 '+(profiles[uid]?.name||''))}
- if(feedMode==='following'&&tab==='videos'&&!document.querySelector('.cprofile'))renderVideos();
+ if(feedMode==='following'&&tab==='videos'&&!document.querySelector('.cprofile')&&!document.querySelector('.vsearch'))renderVideos();
 }
 /* ---------- v51: Creator profile (TikTok jaisa) ---------- */
 let cpTab='videos';
