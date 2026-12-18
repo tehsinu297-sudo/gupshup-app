@@ -46,6 +46,7 @@ const I={
  x:'<path d="M5 5l14 14M19 5L5 19"/>',
  key:'<circle cx="8" cy="15.5" r="4.5"/><path d="m11.2 12.3 8.3-8.3M16 7l3 3M13.5 9.5l2.5 2.5"/>',
  sliders:'<path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="12" r="2.2"/><circle cx="17" cy="17" r="2.2"/>',
+ plus:'<path d="M12 5v14M5 12h14"/>',
  composechat:'<path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5c-1.5 0-3-.4-4.2-1.1L3 20l1.1-5.3A8.5 8.5 0 1 1 21 11.5z"/><path d="m15.8 8.2-5.6 5.6-2.2.7.7-2.2 5.6-5.6a1.6 1.6 0 0 1 2.3 0l.2.2a1.6 1.6 0 0 1 0 2.3z"/>',
 };
 const ic=(n,s=24)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${I[n]||''}</svg>`;
@@ -72,7 +73,7 @@ function usernameError(u){u=(u||'').trim().toLowerCase();if(u.length<8)return 'U
 function suggestions(name,base){const b=(base||name||'user').toLowerCase().replace(/[^a-z]/g,'').slice(0,10)||'user';const out=[];for(const s of ['786pk','123pk','786khan','123','007pk','786','1234','pk786']){const u=(b+s).slice(0,30);if(!usernameError(u)&&!out.includes(u))out.push(u)}return out.slice(0,5)}
 const COLORS=['#f15c6d','#53bdeb','#25d366','#ffb02e','#b388ff','#ff8a65','#4dd0e1','#aed581'];
 function nameColor(id){let h=0;for(const c of String(id))h=(h*31+c.charCodeAt(0))%997;return COLORS[h%COLORS.length]}
-const APP_V='47';
+const APP_V='48';
 fetch('version.txt?ts='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(v=>{
  if(v.trim()&&v.trim()!==APP_V&&!sessionStorage.getItem('gs_vreload_'+v.trim())){
   sessionStorage.setItem('gs_vreload_'+v.trim(),'1');location.reload()}}).catch(()=>{});
@@ -352,9 +353,9 @@ async function routeInner(){
  /* Notification se khula hai to seedha usi chat/group mein */
  const qp=new URLSearchParams(location.search);
  const chatId=qp.get('chat'),groupId=qp.get('group');
- if(qp.get('requests')||qp.get('tab')==='status'){history.replaceState(null,'',location.pathname);
+ if(qp.get('requests')||qp.get('tab')==='status'||qp.get('tab')==='videos'){history.replaceState(null,'',location.pathname);
   if(qp.get('requests')){tab='chats';view=null;render();requestsSheet()}
-  else{tab='status';view=null;render()}}
+  else{tab=qp.get('tab')==='videos'?'videos':'status';view=null;render()}}
  else if(chatId||groupId){history.replaceState(null,'',location.pathname);
   if(chatId&&profiles[chatId]){tab='chats';await openChat(chatId)}
   else if(groupId){const g=groups.find(x=>x.id===groupId);
@@ -877,7 +878,7 @@ function subscribe(){if(channel)sb.removeChannel(channel);
   if(rtBusy){rtAgain=true;return}rtBusy=true;
   try{await loadAll();ensureActChannels();
    if(view&&(view.kind==='chat'||view.kind==='room'||view.kind==='group')){loadMessages();updateChatSub()}
-   else if(!view&&!$('#viewer')&&document.activeElement?.id!=='chatSearch')render();
+   else if(!view&&tab!=='videos'&&!$('#viewer')&&document.activeElement?.id!=='chatSearch')render();
    else if(view?.kind==='addfriends'&&document.activeElement?.id!=='afQ')addFriendsView();
   }finally{rtBusy=false;if(rtAgain){rtAgain=false;rtTimer=setTimeout(rtRefresh,600)}}};
  channel=sb.channel('gupshup-live').on('postgres_changes',{event:'*',schema:'public'},(payload)=>{
@@ -1027,15 +1028,15 @@ function totalUnread(){return Object.values(unreadByConv).reduce((a,b)=>a+b,0)}
 
 /* ---------- shell ---------- */
 function shell(inner,fab='',opts={}){
- const tabs=[['chats','chat','Chats',totalUnread()],['status','status','Status',unseenLikes().length],['rooms','rooms','Rooms',0],['settings','gear','Settings',requests.length]];
+ const tabs=[['chats','chat','Chats',totalUnread()],['videos','video','Videos',0],['upload','plus','',0],['rooms','rooms','Rooms',0],['settings','gear','Settings',requests.length]];
  app.innerHTML=`<div class="whead"><svg class="logo2" viewBox="0 0 68 50" aria-hidden="true"><defs><linearGradient id="lg1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5cff7a"/><stop offset="1" stop-color="#00b33c"/></linearGradient><linearGradient id="lg2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#37c8ff"/><stop offset="1" stop-color="#0066e0"/></linearGradient></defs><path d="M46 4c10 0 18 6.6 18 15S56 34 46 34c-2.4 0-4.7-.4-6.8-1.2L32 37l1.6-6.6C29.4 27.4 28 23.4 28 19 28 10.6 36 4 46 4z" fill="url(#lg2)"/><circle cx="41" cy="19" r="2.6" fill="#dff4ff"/><circle cx="50" cy="19" r="2.6" fill="#dff4ff"/><path d="M24 6c12.2 0 22 8 22 18S36.2 42 24 42c-3 0-5.8-.5-8.4-1.5L6 46l2-8.4C4.4 34.2 2 29.4 2 24 2 14 11.8 6 24 6z" fill="url(#lg1)"/><circle cx="15" cy="24" r="3" fill="#eaffef"/><circle cx="24" cy="24" r="3" fill="#eaffef"/><circle cx="33" cy="24" r="3" fill="#eaffef"/></svg>
  <div class="titlewrap"><div class="title">Gup<span>Shup</span></div><div class="tagline">Chat • Share • Connect <span class="heart">💚</span></div></div>
  ${opts.gear?`<button class="iconbtn headgear" id="headGear" aria-label="Settings">${ic('gear',30)}</button>`:`${opts.noAdd?'':`<button class="iconbtn" id="headAdd" aria-label="Dost add karo">${ic('adduser',26)}</button>`}
  <button class="iconbtn" id="headSearch" aria-label="Search">${ic('search',25)}</button>
  <button class="iconbtn" id="headMenu" aria-label="Menu">${ic('dots',25)}</button>`}</div>
  <div class="main" id="main">${inner}</div>${fab}
- <nav class="nav">${tabs.map(([k,i,l,b])=>`<button data-tab="${k}" class="${tab===k?'on':''}"><span class="nic">${ic(i,23)}${k==='status'?`<span class="badge likebadge" style="display:${b?'inline-grid':'none'}">${b?'❤️'+b:''}</span>`:b?`<span class="badge">${b}</span>`:''}</span>${l}</button>`).join('')}</nav>`;
- document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;view=null;searchQ='';showLocked=false;showHidden=false;render()});
+ <nav class="nav nav5">${tabs.map(([k,i,l,b])=>`<button data-tab="${k}" class="${tab===k?'on':''}${k==='upload'?' navplus':''}" aria-label="${k==='upload'?'Video upload karo':l}"><span class="nic">${ic(i,23)}${k==='status'?`<span class="badge likebadge" style="display:${b?'inline-grid':'none'}">${b?'❤️'+b:''}</span>`:b?`<span class="badge">${b}</span>`:''}</span>${l}</button>`).join('')}</nav>`;
+ document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{if(b.dataset.tab==='upload')return uploadVideoSheet();tab=b.dataset.tab;view=null;searchQ='';showLocked=false;showHidden=false;render()});
  const ha=$('#headAdd');if(ha)ha.onclick=()=>{addQ='';addFriendsView()};
  const hs=$('#headSearch');if(hs)hs.onclick=()=>{if(tab!=='chats'){tab='chats';render()}setTimeout(()=>$('#chatSearch')?.focus(),60)};
  const hm=$('#headMenu');if(hm)hm.onclick=e=>{e.stopPropagation();mainMenu()};
@@ -1073,7 +1074,7 @@ function menuAction(k){
   saveSettings(s);return toast(s.roomsMuted[key]?'Room mute ho gaya':'Room unmute ho gaya')}
 }
 function render(){closeMenu();if(view)return renderView();
- if(tab==='chats')return renderChats();if(tab==='status')return renderStatus();
+ if(tab==='chats')return renderChats();if(tab==='videos')return renderVideos();if(tab==='status')return renderStatus();
  if(tab==='rooms')return renderRooms();return renderSettings()}
 
 
@@ -1228,6 +1229,7 @@ function renderChats(){
  const strip=`<div class="statusstrip">
   <button class="stitem" id="stripMine"><span class="stwrap">${mineSt.length?segRing(me,mineSt,seenSt,true)
     :`<span class="segring plain">${av(me)}</span>`}<span class="plus blue">+</span></span><span class="nm">My Status</span></button>
+  <button class="stitem" id="stripAll"><span class="stwrap"><span class="segring plain"><span class="av" style="background:linear-gradient(140deg,#00d4ff,#0066cc)"><span>◉</span></span></span>${unseenLikes().length?'<span class="plus blue">❤️</span>':''}</span><span class="nm">Status</span></button>
   ${stripEntries.map(([uid,l])=>{const pp=profiles[uid];if(!pp)return '';
    return `<button class="stitem" data-strip="${uid}" data-uid="${uid}"><span class="stwrap">${segRing(pp,l,seenSt)}${online(uid)?'<span class="ondot2"></span>':''}</span><span class="nm">${esc(pp.name.split(' ')[0])}</span></button>`}).join('')}
  </div>`;
@@ -1269,6 +1271,7 @@ function renderChats(){
  const rr=$('#reqRow');if(rr)rr.onclick=requestsSheet;
  $('#fabNew').onclick=newChatView;
  const sm=$('#stripMine');if(sm)sm.onclick=()=>mineSt.length?openStatus(me.id):addStatusSheet();
+ const sa=$('#stripAll');if(sa)sa.onclick=()=>{tab='status';view=null;render()};
  document.querySelectorAll('[data-strip]').forEach(b=>b.onclick=()=>openStatus(b.dataset.strip));
  bindPushBanner();
 }
@@ -1481,6 +1484,282 @@ function mediaLabel(body){
  const base=md.kind==='photo'?'📷 Photo':md.kind==='video'?'🎬 Video':md.kind==='sticker'?'😊 Sticker':'🎤 Voice message'+(md.d?' ('+fmtDur(md.d)+')':'');
  return md.caption?base+' · '+md.caption:base;
 }
+/* ---------- v48: Videos tab (TikTok style feed) ---------- */
+let feedVideos=[],feedLikes=[],feedComments=[],myFollows=[],feedMode='foryou',feedQ='',feedOk=true,feedLoaded=false,feedCleaned=false,feedObs=null;
+const FEED_MS=7*864e5; /* video 7 din baad khud saaf — storage bache */
+async function loadFeed(){
+ try{
+  const cut=new Date(Date.now()-FEED_MS).toISOString();
+  if(!feedCleaned){feedCleaned=true;
+   (async()=>{try{const{data:old}=await sb.from('videos').select('id,video_url').eq('user_id',me.id).lt('created_at',cut);
+    const paths=(old||[]).map(x=>storagePathOf(x.video_url)).filter(Boolean);
+    if(paths.length)await sb.storage.from('gupshup').remove(paths);
+    if(old&&old.length)await sb.from('videos').delete().eq('user_id',me.id).lt('created_at',cut);
+   }catch(e){}})();}
+  const{data,error}=await sb.from('videos').select('*').gte('created_at',cut)
+   .order('created_at',{ascending:false}).limit(60);
+  if(error)throw error;
+  feedVideos=(data||[]).filter(v=>!blocks.includes(v.user_id));
+  feedOk=true;
+  const ids=feedVideos.map(v=>v.id);
+  const[l,c,f]=await Promise.all([
+   ids.length?sb.from('video_likes').select('*').in('video_id',ids):{data:[]},
+   ids.length?sb.from('video_comments').select('*').in('video_id',ids).order('created_at',{ascending:true}):{data:[]},
+   sb.from('follows').select('*').eq('follower_id',me.id)]);
+  feedLikes=l.data||[];feedComments=c.data||[];myFollows=(f.data||[]).map(x=>x.following_id);
+ }catch(e){feedOk=false;feedVideos=[]}
+ feedLoaded=true;
+}
+const vLikes=id=>feedLikes.filter(x=>x.video_id===id);
+const vComments=id=>feedComments.filter(x=>x.video_id===id);
+const iLikedVideo=id=>feedLikes.some(x=>x.video_id===id&&x.user_id===me.id);
+function feedList(){
+ let list=feedVideos.filter(v=>v.audience!=='onlyme'||v.user_id===me.id);
+ if(feedMode==='following')list=list.filter(v=>myFollows.includes(v.user_id)||v.user_id===me.id);
+ if(feedQ){const q=feedQ.toLowerCase().replace(/^#/,'');
+  list=list.filter(v=>{const p=profiles[v.user_id]||{};
+   return ((v.caption||'')+' '+(v.hashtags||'')+' '+(p.name||'')+' '+(p.username||'')).toLowerCase().includes(q)})}
+ return list;
+}
+function renderVideos(){
+ if(!feedLoaded){shell(`<div class="feedwrap"><div class="feedempty"><div class="fe-ic">🎬</div><p>Videos load ho rahi hain…</p></div></div>`);
+  const h=document.querySelector('.whead');if(h)h.style.display='none';
+  loadFeed().then(()=>{if(tab==='videos'&&!view)renderVideos()});return}
+ const list=feedList();
+ const slide=v=>{const p=profiles[v.user_id]||{name:'User',username:''};
+  const liked=iLikedVideo(v.id),following=myFollows.includes(v.user_id),mine=v.user_id===me.id;
+  const tags=(v.hashtags||'').split(/\s+/).filter(Boolean)
+   .map(t=>`<button class="vtag" data-tag="${esc(t.replace(/^#/,''))}">#${esc(t.replace(/^#/,''))}</button>`).join(' ');
+  return `<section class="vslide" data-vid="${v.id}">
+   <video src="${esc(v.video_url)}" loop playsinline preload="metadata" disablepictureinpicture></video>
+   <div class="vgrad"></div><div id="heartFly" class="vheartfly"></div>
+   <div class="vplayic" style="display:none">▶</div>
+   <div class="vrail">
+    <div class="vavwrap"><button class="vav" data-vuser="${v.user_id}">${av(p)}</button>
+     ${mine?'':`<button class="vfollow ${following?'on':''}" data-vfollow="${v.user_id}" aria-label="Follow">${following?'✓':'+'}</button>`}</div>
+    <button class="vact ${liked?'liked':''}" data-vlike="${v.id}"><span class="vic">❤️</span><small data-likecount="${v.id}">${vLikes(v.id).length}</small></button>
+    <button class="vact" data-vcomment="${v.id}"><span class="vic">💬</span><small data-commentcount="${v.id}">${vComments(v.id).length}</small></button>
+    <button class="vact" data-vshare="${v.id}"><span class="vic">↗️</span><small>Share</small></button>
+    ${mine||iAmAdmin()?`<button class="vact" data-vdel="${v.id}"><span class="vic">🗑️</span><small>Delete</small></button>`:''}
+    <div class="vdisc">${av(p)}</div>
+   </div>
+   <div class="vmeta">
+    <button class="vuser" data-vuser="${v.user_id}">@${esc(p.username||'user')}${isAdminP(p)?' 👑':''}</button>
+    ${v.caption?`<div class="vcap">${esc(v.caption)}</div>`:''}
+    ${tags?`<div class="vtags">${tags}</div>`:''}
+    <div class="vmusic">🎵 ${esc(p.name||'')} · asal awaaz · ${agoRoman(v.created_at)}</div>
+   </div></section>`};
+ const empty=`<div class="feedempty">
+   <div class="fe-ic">🎬</div>
+   <h3>${feedMode==='following'?'Abhi kisi ko follow nahi kiya':'Abhi koi video nahi hai'}</h3>
+   <p>${feedMode==='following'?'For You mein video dekho aur pasand aaye to + daba kar follow kar lo.':'Pehli video tum lagao! Neeche beech wala + dabao, gallery se video chuno.'}</p>
+   <button class="btn" id="feedUp" style="max-width:260px;margin:16px auto 0">+ Video Lagao</button>
+   ${feedQ?`<button class="btn ghost" id="feedClearQ" style="max-width:260px;margin:10px auto 0">Search saaf karo: ${esc(feedQ)}</button>`:''}
+  </div>`;
+ shell(`<div class="feedwrap">
+  <div class="feedtop">
+   <button class="ftab ${feedMode==='following'?'on':''}" data-fmode="following">Following</button>
+   <button class="ftab ${feedMode==='foryou'?'on':''}" data-fmode="foryou">For You</button>
+   <button class="fsearch" id="feedSearch" aria-label="Search">${ic('search',22)}</button>
+  </div>
+  <div class="feedscroll" id="feedScroll">${list.length?list.map(slide).join(''):empty}</div>
+ </div>`);
+ const h=document.querySelector('.whead');if(h)h.style.display='none';
+ document.querySelectorAll('[data-fmode]').forEach(b=>b.onclick=()=>{
+  feedMode=b.dataset.fmode;renderVideos()});
+ $('#feedSearch').onclick=()=>sheet(`<h3>🔍 Video dhundo</h3>
+  <div class="field"><label>Naam, username ya #hashtag</label>
+  <input id="fq" placeholder="jaise peshawar ya funny" value="${esc(feedQ)}"></div>
+  <button class="btn" id="fqGo" style="margin-top:14px">Dhundo</button>
+  ${feedQ?'<button class="btn ghost" id="fqClear" style="margin-top:10px">Search saaf karo</button>':''}`,()=>{
+  $('#fqGo').onclick=()=>{feedQ=$('#fq').value.trim();closeSheet();renderVideos()};
+  const c=$('#fqClear');if(c)c.onclick=()=>{feedQ='';closeSheet();renderVideos()};
+  setTimeout(()=>$('#fq')?.focus(),80)});
+ const fu=$('#feedUp');if(fu)fu.onclick=uploadVideoSheet;
+ const fc=$('#feedClearQ');if(fc)fc.onclick=()=>{feedQ='';renderVideos()};
+ document.querySelectorAll('[data-tag]').forEach(b=>b.onclick=()=>{feedQ=b.dataset.tag;renderVideos()});
+ document.querySelectorAll('[data-vuser]').forEach(b=>b.onclick=()=>userSheet(b.dataset.vuser));
+ document.querySelectorAll('[data-vlike]').forEach(b=>b.onclick=()=>toggleVideoLike(b.dataset.vlike,b));
+ document.querySelectorAll('[data-vcomment]').forEach(b=>b.onclick=()=>videoCommentsSheet(b.dataset.vcomment));
+ document.querySelectorAll('[data-vshare]').forEach(b=>b.onclick=()=>shareVideo(b.dataset.vshare));
+ document.querySelectorAll('[data-vfollow]').forEach(b=>b.onclick=()=>toggleFollow(b.dataset.vfollow));
+ document.querySelectorAll('[data-vdel]').forEach(b=>b.onclick=()=>deleteFeedVideo(b.dataset.vdel));
+ /* ek waqt mein sirf ek video chale, agli peeche tayyar */
+ const slides=[...document.querySelectorAll('.vslide')];
+ if(feedObs)feedObs.disconnect();
+ feedObs=new IntersectionObserver(es=>{
+  es.forEach(en=>{const vid=en.target.querySelector('video');if(!vid)return;
+   if(en.intersectionRatio>0.65){vid.play().catch(()=>{vid.muted=true;vid.play().catch(()=>{})});
+    const nx=slides[slides.indexOf(en.target)+1]?.querySelector('video');
+    if(nx&&nx.preload!=='auto'){nx.preload='auto';nx.load()}}
+   else{vid.pause()}});
+ },{root:$('#feedScroll'),threshold:[0.65]});
+ slides.forEach(s=>{feedObs.observe(s);
+  const vid=s.querySelector('video');let lastTap=0;
+  vid.onclick=()=>{const now=Date.now();
+   if(now-lastTap<300){ /* double tap = like, dil ude */
+    if(!iLikedVideo(s.dataset.vid))toggleVideoLike(s.dataset.vid,s.querySelector('[data-vlike]'));
+    heartBurst(s,true);return}
+   lastTap=now;
+   setTimeout(()=>{if(Date.now()-lastTap>=290){
+    const ic2=s.querySelector('.vplayic');
+    if(vid.paused){vid.muted=false;vid.play().catch(()=>{});ic2.style.display='none'}
+    else{vid.pause();ic2.style.display='grid'}}},300)};
+ });
+}
+async function toggleVideoLike(id,btn){
+ const was=iLikedVideo(id);
+ if(was){feedLikes=feedLikes.filter(x=>!(x.video_id===id&&x.user_id===me.id));
+  sb.from('video_likes').delete().eq('video_id',id).eq('user_id',me.id).then(()=>{})}
+ else{feedLikes.push({video_id:id,user_id:me.id,created_at:new Date().toISOString()});
+  if(navigator.vibrate)navigator.vibrate(25);
+  const{error}=await sb.from('video_likes').insert({video_id:id,user_id:me.id});
+  if(error){feedLikes=feedLikes.filter(x=>!(x.video_id===id&&x.user_id===me.id));
+   toast('Like nahi hua, dobara try karo')}}
+ document.querySelectorAll(`[data-likecount="${id}"]`).forEach(e=>e.textContent=vLikes(id).length);
+ document.querySelectorAll(`[data-vlike="${id}"]`).forEach(e=>e.classList.toggle('liked',iLikedVideo(id)));
+}
+async function toggleFollow(uid){
+ if(myFollows.includes(uid)){myFollows=myFollows.filter(x=>x!==uid);
+  await sb.from('follows').delete().eq('follower_id',me.id).eq('following_id',uid);
+  toast('Follow khatam kar diya')}
+ else{myFollows.push(uid);
+  const{error}=await sb.from('follows').insert({follower_id:me.id,following_id:uid});
+  if(error){myFollows=myFollows.filter(x=>x!==uid);return toast('Follow nahi hua, dobara try karo')}
+  toast('Follow kar liya 🎉 '+ (profiles[uid]?.name||''))}
+ if(tab==='videos')renderVideos();
+}
+async function shareVideo(id){
+ const url=location.origin+location.pathname+'?tab=videos';
+ const v=feedVideos.find(x=>x.id===id);
+ const text='GupShup par ye video dekho 🎬 '+(v?.caption||'');
+ try{if(navigator.share){await navigator.share({title:'GupShup',text,url});return}}catch(e){if(e.name==='AbortError')return}
+ try{await navigator.clipboard.writeText(text+'\n'+url);toast('Link copy ho gaya, dost ko bhejo 🔗')}
+ catch(e){toast(url)}
+}
+function videoCommentsSheet(id){
+ const v=feedVideos.find(x=>x.id===id);if(!v)return;
+ const rows=vComments(id);
+ sheet(`<h3>💬 Comments (${rows.length})</h3>
+  <div class="vclist">${rows.length?rows.map(c=>{const p=profiles[c.user_id]||{};
+   return `<div class="vcrow">${av(p)}<div class="grow">
+    <div class="vcname">@${esc(p.username||'user')} <span class="muted small">${agoRoman(c.created_at)}</span></div>
+    <div class="vcbody">${esc(c.body)}</div></div>
+    ${c.user_id===me.id||iAmAdmin()?`<button class="vcdel" data-cdel="${c.id}">🗑️</button>`:''}</div>`}).join('')
+   :'<p class="small muted" style="padding:14px 0">Abhi koi comment nahi. Pehla comment tum karo!</p>'}</div>
+  ${v.comments_on===false?'<p class="small muted">Is video par comments band hain.</p>'
+   :`<div class="vcform"><input id="vcIn" placeholder="Comment likho…" maxlength="300">
+     <button class="btn sm" id="vcSend">Bhejo</button></div>`}`,()=>{
+  document.querySelectorAll('[data-cdel]').forEach(b=>b.onclick=async()=>{
+   await sb.from('video_comments').delete().eq('id',b.dataset.cdel);
+   feedComments=feedComments.filter(x=>x.id!==b.dataset.cdel);
+   document.querySelectorAll(`[data-commentcount="${id}"]`).forEach(e=>e.textContent=vComments(id).length);
+   videoCommentsSheet(id)});
+  const send=$('#vcSend');if(!send)return;
+  const doSend=async()=>{const body=$('#vcIn').value.trim();if(!body)return;
+   send.disabled=true;
+   const{data,error}=await sb.from('video_comments')
+    .insert({video_id:id,user_id:me.id,body}).select().single();
+   if(error){send.disabled=false;return toast('Comment nahi gaya, dobara try karo')}
+   feedComments.push(data);
+   document.querySelectorAll(`[data-commentcount="${id}"]`).forEach(e=>e.textContent=vComments(id).length);
+   videoCommentsSheet(id)};
+  send.onclick=doSend;
+  $('#vcIn').onkeydown=e=>{if(e.key==='Enter')doSend()};
+ });
+}
+function deleteFeedVideo(id){
+ confirmSheet('Video delete karo?','Ye video sab ke liye delete ho jayegi aur storage se bhi saaf ho jayegi.','Haan, delete karo',async()=>{
+  const v=feedVideos.find(x=>x.id===id);
+  const{error}=await sb.from('videos').delete().eq('id',id);
+  if(error)return toast('Delete nahi hui: '+error.message);
+  const path=v&&storagePathOf(v.video_url);
+  if(path)try{await sb.storage.from('gupshup').remove([path])}catch(e){}
+  feedVideos=feedVideos.filter(x=>x.id!==id);
+  toast('Video delete ho gayi 🗑️');renderVideos()});
+}
+function uploadVideoSheet(picked){
+ if(!(picked instanceof File)){const inp=document.createElement('input');
+  inp.type='file';inp.accept='video/mp4,video/webm,video/quicktime,video/*';
+  inp.onchange=()=>{const f=inp.files[0];inp.remove();if(f)uploadVideoSheet(f)};
+  document.body.append(inp);inp.click();return}
+ let selFile=null,vidDur=0,trimS=0,trimE=0,prevUrl=null;
+ sheet(`<h3>🎬 Video Lagao</h3>
+ <div id="upPrev"></div>
+ <div id="upTrim" class="trimwrap" style="display:none">
+  <div class="trimbar"><div class="trimtrack"></div><div class="trimsel" id="upTrimSel"></div>
+   <input id="upTrimStart" class="trimrange" type="range" min="0" max="0" step="0.1" value="0">
+   <input id="upTrimEnd" class="trimrange" type="range" min="0" max="0" step="0.1" value="0"></div>
+  <div class="trimtimes"><span id="upTrimSLbl">0:00</span><span id="upTrimELbl">0:00</span></div>
+  <p class="small muted">Video zyada se zyada 60 second ki hogi, halki ho kar upload hogi.</p>
+ </div>
+ <div class="field"><label>Title / caption</label>
+  <input id="upCap" maxlength="150" placeholder="Video ke baare mein likho…"></div>
+ <div class="field"><label>Hashtags</label>
+  <input id="upTags" maxlength="120" placeholder="#peshawar #funny #gupshup"></div>
+ <div class="field"><label>Kon dekh sakta hai</label>
+  <select id="upAud"><option value="everyone">🌍 Sab log</option>
+   <option value="friends">👥 Sirf dost</option>
+   <option value="onlyme">🔒 Sirf main</option></select></div>
+ <label class="upcheck"><input type="checkbox" id="upComments" checked>
+  <span><b>Comments on</b><br><span class="muted small">Log is video par comment kar saken</span></span></label>
+ <button class="btn" id="upGo" style="margin-top:16px">Video Lagao 🎬</button>`,()=>{
+  const prev=$('#upPrev'),trimBox=$('#upTrim');
+  const pickVideo=f=>{
+   if(f.size>50*1024*1024)return toast('Video bohat bari hai (50MB se zyada). Choti video chuno');
+   selFile=f;vidDur=0;
+   if(prevUrl)URL.revokeObjectURL(prevUrl);
+   prevUrl=URL.createObjectURL(f);
+   prev.innerHTML=`<video id="upVidPrev" src="${prevUrl}" controls playsinline preload="auto" style="width:100%;max-height:44vh;border-radius:18px;background:#000"></video>`;
+   const v=$('#upVidPrev');applyPreviewDelay(v,audioOffset());
+   v.onloadedmetadata=()=>{vidDur=v.duration||0;trimS=0;trimE=Math.min(vidDur,60);
+    const ts=$('#upTrimStart'),te=$('#upTrimEnd');
+    ts.max=vidDur;te.max=vidDur;ts.value=0;te.value=trimE;
+    trimBox.style.display='block';upd();
+    v.ontimeupdate=()=>{if(!v.paused&&trimE&&v.currentTime>=trimE){v.pause();try{v.currentTime=trimS}catch(e){}}}};
+   v.onerror=()=>{toast('Ye video is phone par nahi khuli. MP4 wali try karo');selFile=null};
+   const upd=()=>{const ts=$('#upTrimStart'),te=$('#upTrimEnd');
+    trimS=parseFloat(ts.value);trimE=parseFloat(te.value);
+    if(trimE-trimS>60){if(document.activeElement===ts)trimE=trimS+60;else trimS=trimE-60;ts.value=trimS;te.value=trimE}
+    if(trimE-trimS<1){trimE=Math.min(vidDur,trimS+1);te.value=trimE}
+    $('#upTrimSLbl').textContent=fmtDur(trimS);$('#upTrimELbl').textContent=fmtDur(trimE);
+    const sel=$('#upTrimSel');
+    if(sel&&vidDur){sel.style.left=(trimS/vidDur*100)+'%';sel.style.width=((trimE-trimS)/vidDur*100)+'%'}};
+   $('#upTrimStart').oninput=upd;$('#upTrimEnd').oninput=upd;
+  };
+  pickVideo(picked);
+  $('#upGo').onclick=async()=>{
+   if(!selFile)return toast('Pehle video chuno 🎬');
+   if(!vidDur)return;
+   if(await mediaBlocked(selFile,true))return toast('🚫 Ye video nahi bhej sakte');
+   const btn=$('#upGo');btn.disabled=true;btn.textContent='Video tayyar ho rahi hai…';
+   const caption=$('#upCap').value.trim();
+   const hashtags=$('#upTags').value.trim().split(/\s+/).filter(Boolean)
+    .map(t=>'#'+t.replace(/^#+/,'')).join(' ');
+   const audience=$('#upAud').value,comments_on=$('#upComments').checked;
+   try{
+    let f=selFile;
+    const conv=await transcodeVideo(selFile,trimS,trimE,audioOffset(),{background:true,
+     onProgress:p=>{btn.textContent='Video halki ho rahi hai '+p+'%'}});
+    if(conv)f=conv;
+    else if(trimE-trimS<vidDur-0.2){/* convert na ho to poori video jayegi, waqt batao */}
+    btn.textContent='Upload ho rahi hai…';
+    if(!/\.(mp4|webm|mov|m4v)$/i.test(f.name||'')){
+     const ext=(f.type||'').includes('webm')?'webm':'mp4';
+     f=new File([f],'gupshup-video.'+ext,{type:f.type||'video/mp4'})}
+    const url=await uploadPhoto(f,'video-');
+    if(!url)throw new Error('upload');
+    const{error}=await sb.from('videos').insert({user_id:me.id,video_url:url,
+     caption,hashtags,audience,comments_on,duration:Math.round(trimE-trimS)});
+    if(error)throw error;
+    closeSheet();feedLoaded=false;feedMode='foryou';feedQ='';tab='videos';view=null;
+    toast('Video lag gayi 🎉');renderVideos();
+   }catch(e){btn.disabled=false;btn.textContent='Video Lagao 🎬';
+    toast(feedOk?'Video nahi lagi, dobara try karo':'Videos abhi tayyar nahi, thodi dair baad try karo')}
+  };
+ });
+}
+
 /* ---------- status tab (v14: WhatsApp style, sirf video, sab ko, 24 ghante) ---------- */
 function seenSet(){try{return new Set(JSON.parse(localStorage.getItem('gupshup_seen_status')||'[]'))}catch{return new Set()}}
 const STATUS_MS=864e5; /* 24 ghante */
