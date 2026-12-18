@@ -156,7 +156,7 @@ h3{margin:4px 0 12px;font-size:19px}h4{margin:16px 4px 6px;font-size:13px;color:
 .viewer{position:fixed;inset:0;background:#000;z-index:90;display:flex;flex-direction:column;max-width:520px;margin:0 auto}
 .viewer .bars{display:flex;gap:4px;padding:12px 10px 6px}
 .viewer .bar{flex:1;height:3.5px;border-radius:2px;background:rgba(255,255,255,.35);overflow:hidden}
-.viewer .bar i{display:block;height:100%;background:linear-gradient(90deg,#2bff6a,#00d4ff);width:0}
+.viewer .bar i{display:block;height:100%;background:linear-gradient(90deg,#2bff6a,#00d4ff);width:100%;transform:scaleX(0);transform-origin:left;will-change:transform}
 .viewer .vhead{display:flex;align-items:center;gap:10px;padding:6px 10px}
 .viewer .vbody{flex:1;display:grid;place-items:center;padding:14px;text-align:center;overflow:hidden}
 .viewer .vbody img{max-width:100%;max-height:100%;border-radius:16px;object-fit:contain;box-shadow:0 18px 50px rgba(0,0,0,.6)}
@@ -676,9 +676,9 @@ input[type=range]{accent-color:#22c55e;height:28px}
 /* v20: heart like — 3 lal dil beech se upar tak (WhatsApp jaisi mazay wali) */
 .heartfly{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:5}
 .heartfly i{position:absolute;bottom:34%;font-style:normal;line-height:1;opacity:0;
- filter:drop-shadow(0 6px 16px rgba(255,45,85,.65));will-change:transform,opacity;
+ will-change:transform,opacity;
  animation:heartFly 1.9s cubic-bezier(.22,.61,.36,1) forwards}
-.heartfly i.spark{filter:drop-shadow(0 2px 8px rgba(255,210,63,.9))}
+.heartfly i.spark{}
 @keyframes heartFly{
  0%{opacity:0;transform:translate(-50%,10px) scale(.35) rotate(-10deg)}
  12%{opacity:1;transform:translate(calc(-50% + var(--sway1)),-9vh) scale(1.18) rotate(6deg)}
@@ -841,3 +841,6 @@ input[type=range]{accent-color:#22c55e;height:28px}
 .likepill.fresh{animation:likepulse 1.6s ease-in-out infinite}
 body[data-theme="light"] .likebanner{color:#7a0f2b}
 body[data-theme="light"] .likebanner .lbsub{color:#a63a55}
+
+/* v42 smooth status video */
+.viewer video{transform:translateZ(0);backface-visibility:hidden}
