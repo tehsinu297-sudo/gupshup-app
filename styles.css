@@ -759,3 +759,26 @@ input[type=range]{accent-color:#22c55e;height:28px}
 .stickerrow span{font-size:12px;font-weight:800;color:#8fd8ff;margin-right:6px;white-space:nowrap}
 .stickerrow button{font-size:34px;background:none;border:0;padding:4px;cursor:pointer}
 .reactemo.del{background:rgba(241,92,109,.22)}
+
+/* v29 home fill */
+.homechips{padding:2px 14px 8px;gap:8px}
+.home-sect{display:flex;align-items:center;justify-content:space-between;padding-right:14px}
+.seeall{background:none;border:0;color:#2ee06f;font-weight:700;font-size:13px}
+.homerooms{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;padding:0 12px 6px}
+.homeroom{position:relative;border:0;border-radius:16px;overflow:hidden;height:104px;padding:0;background:#0a2a4a;text-align:left;color:#fff;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+.homeroom img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.hrshade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(2,16,32,.05),rgba(2,16,32,.88))}
+.hrtxt{position:absolute;left:9px;right:9px;bottom:26px;display:flex;flex-direction:column}
+.hrtxt b{font-size:14px;font-style:italic;text-shadow:0 2px 8px #000}
+.hrtxt b i{color:#ffd23e}
+.hrtxt small{font-size:10.5px;color:#dff3ff;display:flex;align-items:center;gap:3px}
+.hrtxt em{width:7px;height:7px;border-radius:50%;background:#2ee06f;display:inline-block}
+.hrjoin{position:absolute;left:9px;bottom:7px;background:#12b76a;color:#fff;font-size:11px;font-weight:800;border-radius:999px;padding:3px 9px}
+.homelog{display:flex;gap:10px;overflow-x:auto;padding:2px 12px 12px;scrollbar-width:none}
+.homelog::-webkit-scrollbar{display:none}
+.logcard{min-width:96px;background:linear-gradient(160deg,rgba(20,60,105,.75),rgba(7,28,52,.9));border:1px solid rgba(90,170,255,.22);border-radius:18px;padding:12px 8px 10px;display:flex;flex-direction:column;align-items:center;gap:2px;color:#fff}
+.logcard b{font-size:13.5px;margin-top:5px;max-width:88px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.logcard small{color:#8fb3d9;font-size:10.5px;max-width:88px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.logbtn{margin-top:7px;border:0;border-radius:999px;background:#12b76a;color:#fff;font-weight:800;font-size:12px;padding:6px 14px}
+.logbtn.sent{background:#24425f;color:#9fc3e8}
+.logbtn.friend{background:#0b6bcb}
