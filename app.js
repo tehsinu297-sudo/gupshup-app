@@ -560,7 +560,7 @@ function transcodeSupported(){
    'video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm']
    .some(m=>MediaRecorder.isTypeSupported(m))}catch(e){return false}
 }
-function transcodeVideo(file,start,end,offset){
+function transcodeVideo(file,start,end,offset,opts){opts=opts||{};
  offset=(offset==null?audioOffset():offset);
  return new Promise(resolve=>{
   if(!transcodeSupported()||!(end>start))return resolve(null);
@@ -575,6 +575,7 @@ function transcodeVideo(file,start,end,offset){
   v.style.cssText='position:fixed;width:2px;height:2px;opacity:0;pointer-events:none;left:0;bottom:0';
   document.body.append(v);
   const ov=document.createElement('div');ov.className='modal';ov.id='tcModal';
+  if(opts.background)ov.style.display='none'; /* v25: status convert background mein, koi loading screen nahi */
   ov.innerHTML=`<div class="sheet" style="text-align:center">
    <h3>🎬 Video theek ho rahi hai</h3>
    <p class="small muted">Lip-sync theek karne ke liye video convert ho rahi hai.<br>
@@ -652,7 +653,7 @@ function transcodeVideo(file,start,end,offset){
     const bar=ov.querySelector('#tcBar'),pct=ov.querySelector('#tcPct');
     timer=setInterval(()=>{
      const p=Math.max(0,Math.min(100,Math.round((v.currentTime-start)/(end-start)*100)));
-     bar.style.width=p+'%';pct.textContent=p+'%';
+     bar.style.width=p+'%';pct.textContent=p+'%';if(opts.onProgress)opts.onProgress(p);
      if(v.currentTime>=end-0.05||v.ended){clearInterval(timer);
       bar.style.width='100%';pct.textContent='100%';
       try{v.pause()}catch(e){}
@@ -1035,7 +1036,8 @@ function statusMeta(s){const m={d:0,s:0,e:0};try{const h=(s.image_url||'').split
 function statusBaseUrl(s){return (s.image_url||'').split('#')[0]}
 /* v17 lip-sync: status video pehle POORI download karke blob se chalao (WhatsApp ki tarah).
    Streaming (range requests) par phone video ki awaaz/lips alag ho jate thay. */
-const statusBlobCache=new Map(); /* statusId -> blob URL, is session ke liye */
+const statusBlobCache=new Map();
+let pendingStatuses=[]; /* v25: optimistic status — Send dabate hi nazar, upload background mein */ /* statusId -> blob URL, is session ke liye */
 let viewerAbort=null;
 async function downloadStatusBlob(s,onProgress,signal){
  const cached=statusBlobCache.get(s.id);if(cached)return cached;
@@ -1082,7 +1084,7 @@ function remainRoman(s){const left=new Date(s.created_at).getTime()+STATUS_MS-Da
  const h=Math.floor(left/36e5),m=Math.floor(left%36e5/6e4);
  if(h>=1)return h+(h===1?' ghanta ':' ghante ')+(m?m+' minute ':'')+'baqi';
  return Math.max(1,m)+' minute baqi';}
-function myStatuses(){return statuses.filter(s=>s.user_id===me.id&&statusFresh(s))
+function myStatuses(){return [...statuses.filter(s=>s.user_id===me.id&&statusFresh(s)),...pendingStatuses]
  .sort((a,b)=>new Date(a.created_at)-new Date(b.created_at))}
 function likesFor(id){return statusLikes.filter(x=>x.status_id===id)
  .sort((a,b)=>new Date(b.created_at)-new Date(a.created_at))}
@@ -1093,6 +1095,7 @@ function storagePathOf(url){try{const u=new URL((url||'').split('#')[0]);
  const m=u.pathname.match(/\/object\/public\/gupshup\/(.+)$/);
  return m?decodeURIComponent(m[1]):null}catch(e){return null}}
 async function deleteStatusRow(s){
+ if(s.pending){pendingStatuses=pendingStatuses.filter(x=>x.id!==s.id);return true}
  const path=storagePathOf(s.image_url);
  const{error}=await sb.from('statuses').delete().eq('id',s.id);
  if(error){toast(error.message);return false}
@@ -1180,7 +1183,8 @@ function renderStatus(){
    <span class="grow"><span class="waname">My Status</span>
    <span class="wasub">${mine.length
      ?agoRoman(mine[mine.length-1].created_at)+' · 👁 '+myViewers+' · ❤️ '+myLikes
-     :'Tap to add status update'}</span></span></button>
+     :'Tap to add status update'}</span></span>
+   ${pendingStatuses.length?`<span class="pendring" id="pendRing" style="--p:${pendingStatuses[0].progress||0}"><i>${pendingStatuses[0].progress||0}%</i></span>`:''}</button>
   ${mine.length?`<button class="waplus" id="myStatusAdd" aria-label="Nayi video lagao">+</button>
   <button class="wadots" id="myStatusMenu" aria-label="Menu">${ic('dots',22)}</button>`:''}
  </div>
@@ -1236,7 +1240,7 @@ function addStatusSheet(picked){
    if(prevUrl)URL.revokeObjectURL(prevUrl);
    prevUrl=URL.createObjectURL(f);
    prev.innerHTML=`<video id="stVidPrev" src="${prevUrl}" controls playsinline disablepictureinpicture preload="auto" style="width:100%;max-height:340px;border-radius:18px;background:#000"></video>
-   <p class="small muted" id="stVidInfo" style="margin:6px 0 0">Video check ho rahi hai…</p>`;
+   <p class="small muted" id="stVidInfo" style="margin:6px 0 0"></p>`;
    const v=$('#stVidPrev'),info=$('#stVidInfo');
    $('#stOffBox').style.display='block';applyPreviewDelay(v,audioOffset());
    v.playbackRate=1;v.defaultPlaybackRate=1;
@@ -1261,32 +1265,52 @@ function addStatusSheet(picked){
    $('#trimStart').oninput=updTrim;$('#trimEnd').oninput=updTrim;
   };
   pickVideo(picked);
-  $('#stGo').onclick=async()=>{
+  $('#stGo').onclick=()=>{
    if(!selFile)return toast('Pehle video chuno 🎬');
-   if(!vidDur)return toast('Video abhi check ho rahi hai, ek pal ruko');
-   const text='';
-   const go=$('#stGo');go.disabled=true;go.textContent='Video upload ho rahi hai…';
-   let f=selFile,outDur=vidDur,outS=trimS,outE=trimE;
-   const off=audioOffset();
-   if($('#stTcOn')?.checked||off!==0){
-    const pv=$('#stVidPrev');if(pv)pv.pause();
-    if(off!==0&&!transcodeSupported())
-     toast('Is phone par convert nahi hota, awaaz wali setting nahi lagegi');
-    const conv=await transcodeVideo(selFile,trimS,trimE,off);
-    if(conv){f=conv;outDur=trimE-trimS;outS=0;outE=outDur;
-     toast('Video theek ho gayi, ab upload ho rahi hai 🎬')}
-    else toast('Convert nahi hui, asal video bhej rahe hain');
-   }
-   if(!/\.(mp4|webm|mov|m4v)$/i.test(f.name||'')){
-    const ext=(f.type||'').includes('webm')?'webm':(f.type||'').includes('quicktime')?'mov':'mp4';
-    f=new File([f],'status-video.'+ext,{type:f.type||'video/mp4'})}
-   let image_url=await uploadPhoto(f,'status-');
-   if(!image_url){go.disabled=false;go.textContent='Send';return}
-   image_url+='#d='+outDur.toFixed(1)+'&s='+outS.toFixed(1)+'&e='+outE.toFixed(1);
-   const{error}=await sb.from('statuses').insert({user_id:me.id,image_url,text});
-   if(error){go.disabled=false;go.textContent='Send';return toast(error.message)}
-   closeSheet();await loadAll();tab='status';view=null;render();
-   toast('Status lag gaya 🎬')}});
+   if(!vidDur)return;
+   /* v25: Send dabate hi sheet band, status foran My Status mein.
+      Convert + upload background mein, chhoti ring progress ke saath. */
+   const file=selFile,dur=vidDur,s0=trimS,e0=trimE,off=audioOffset(),
+         doTc=!!($('#stTcOn')?.checked||off!==0);
+   const pend={id:'pending-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),
+    user_id:me.id,text:'',pending:true,progress:0,
+    created_at:new Date().toISOString(),
+    image_url:URL.createObjectURL(file)+'#d='+dur.toFixed(1)+'&s='+s0.toFixed(1)+'&e='+e0.toFixed(1)};
+   pendingStatuses.push(pend);
+   closeSheet();tab='status';view=null;render();
+   const setP=pct=>{pend.progress=Math.max(0,Math.min(100,Math.round(pct)));
+    const r=document.getElementById('pendRing');
+    if(r){r.style.setProperty('--p',pend.progress);const i=r.querySelector('i');if(i)i.textContent=pend.progress+'%'}};
+   (async()=>{
+    let f=file,outDur=dur,outS=s0,outE=e0;
+    try{
+     if(doTc){
+      if(off!==0&&!transcodeSupported())
+       toast('Is phone par convert nahi hota, awaaz wali setting nahi lagegi');
+      const conv=await transcodeVideo(file,s0,e0,off,{background:true,
+       onProgress:p=>setP(p*0.8)});
+      if(conv){f=conv;outDur=e0-s0;outS=0;outE=outDur}
+     }
+     setP(85);
+     if(!/\.(mp4|webm|mov|m4v)$/i.test(f.name||'')){
+      const ext=(f.type||'').includes('webm')?'webm':(f.type||'').includes('quicktime')?'mov':'mp4';
+      f=new File([f],'status-video.'+ext,{type:f.type||'video/mp4'})}
+     let image_url=await uploadPhoto(f,'status-');
+     if(!image_url)throw new Error('upload');
+     image_url+='#d='+outDur.toFixed(1)+'&s='+outS.toFixed(1)+'&e='+outE.toFixed(1);
+     const{error}=await sb.from('statuses').insert({user_id:me.id,image_url,text:''});
+     if(error)throw error;
+     setP(100);
+     pendingStatuses=pendingStatuses.filter(x=>x.id!==pend.id);
+     await loadAll();if(tab==='status'&&!view)render();
+    }catch(e){
+     pendingStatuses=pendingStatuses.filter(x=>x.id!==pend.id);
+     if(tab==='status'&&!view)render();
+     toast('Status nahi laga, dobara try karo');
+    }
+   })();
+  };
+ });
 }
 
 function heartBurst(v,big){
@@ -1332,7 +1356,7 @@ function statusViewer(uid,list,idx){
  <div class="small" style="color:rgba(255,255,255,.78)">${agoRoman(s.created_at)} · ${time(s.created_at)}${uid===me.id?' · '+remainRoman(s):''}</div></div>
  ${isVid?`<button class="iconbtn" id="vMute" style="color:#fff;font-size:19px">🔊</button>`:''}
  ${uid===me.id?`<button class="vdelbtn" id="vDel" aria-label="Status delete karo">🗑️ Delete</button>`:''}</div>
- <div class="vbody">${isVid?`<video id="vVid" playsinline disablepictureinpicture preload="auto" style="width:100%;height:100%;object-fit:contain;background:#000"></video><div class="vspin" id="vSpin">⏳<span id="vSpinTxt">Video load ho rahi hai…</span></div><button class="vtapplay" id="vTapPlay" style="display:none">▶<span>Awaaz ke saath chalao</span></button>`:s.image_url?`<img src="${esc(s.image_url)}">`:`<div class="vtext">${esc(s.text||'')}</div>`}</div>
+ <div class="vbody">${isVid?`<video id="vVid" playsinline disablepictureinpicture preload="auto" poster="" style="width:100%;height:100%;object-fit:contain;background:#000"></video><button class="vtapplay" id="vTapPlay" style="display:none">▶<span>Awaaz ke saath chalao</span></button>`:s.image_url?`<img src="${esc(s.image_url)}">`:`<div class="vtext">${esc(s.text||'')}</div>`}</div>
  ${s.image_url&&s.text?`<div class="vcap">${esc(s.text)}</div>`:''}
  ${uid===me.id
   ?`<div class="vfoot own"><button class="veye" id="vEye">👁 ${viewsOk?myViewers.length+' dekha':'views jald'} · ❤️ ${likesOk?myLikers.length+' like':'likes jald'}</button>
@@ -1375,19 +1399,15 @@ function statusViewer(uid,list,idx){
      phone ki VFR/HEVC video mein awaaz peeche reh jati thi. Muted-autoplay
      wala rasta bhi khatam — play na ho to bara tap-to-play button aayega. */
   const startAt=meta.s||0,endAt=meta.e||0;
-  const spin=v.querySelector('#vSpin'),spinTxt=v.querySelector('#vSpinTxt'),
-        mb=v.querySelector('#vMute'),tapBtn=v.querySelector('#vTapPlay');
+  const mb=v.querySelector('#vMute'),tapBtn=v.querySelector('#vTapPlay');
   vid.playbackRate=1;vid.defaultPlaybackRate=1;vid.muted=false;
   vid.addEventListener('ratechange',()=>{if(vid.playbackRate!==1)vid.playbackRate=1});
   let begun=false,seekDone=startAt<=0.05,srcReady=false;
-  const showSpin=(on,txt)=>{if(spin)spin.style.display=on?'grid':'none';
-   if(txt&&spinTxt)spinTxt.textContent=txt};
+  const showSpin=()=>{}; /* v25: koi loading screen nahi */
   const tryPlay=()=>{if(paused||!srcReady)return;
    vid.muted=false;if(mb)mb.textContent='🔊';
    const pr=vid.play();
-   if(pr&&pr.catch)pr.catch(()=>{ /* awaaz ke saath autoplay ruka: muted NAHI chalana,
-      warna awaaz baad mein on karne par lips se peeche lagti hai */
-    showSpin(false);if(tapBtn)tapBtn.style.display='grid'});};
+   if(pr&&pr.catch)pr.catch(()=>{if(tapBtn)tapBtn.style.display='grid'});};
   if(tapBtn)tapBtn.onclick=e=>{e.stopPropagation();tapBtn.style.display='none';
    paused=false;tryPlay()};
   const begin=()=>{if(begun||!srcReady)return;begun=true;
@@ -1399,28 +1419,18 @@ function statusViewer(uid,list,idx){
    }else tryPlay();};
   resumeVideo=()=>{begun?tryPlay():begin()};
   const setSrc=url=>{if(!document.body.contains(vid))return;
-   srcReady=true;vid.src=url;
-   if(vid.readyState>=3)begin();
-   else{vid.addEventListener('canplay',begin,{once:true});
-    setTimeout(()=>{if(!begun&&document.body.contains(vid))begin()},4000);}};
-  showSpin(true,'Video load ho rahi hai…');
-  const ac=new AbortController();viewerAbort=ac;
-  downloadStatusBlob(s,(pct,got)=>{
-    showSpin(true,pct?'Video load ho rahi hai '+pct+'%'
-      :'Video load ho rahi hai… '+(got/1048576).toFixed(1)+' MB');
-   },ac.signal)
-   .then(url=>{showSpin(false);setSrc(url);
-    /* Agli status video peeche se download kar lo taake foran chale */
-    const nx=list[idx+1];
-    if(nx&&isVideoStatus(nx)&&!statusBlobCache.has(nx.id))
-     setTimeout(()=>{if(document.body.contains(vid))
-      downloadStatusBlob(nx,null,undefined).catch(()=>{})},1500);})
-   .catch(err=>{if(err&&err.name==='AbortError')return;
-    /* Download na ho / 25MB se bari: purana streaming rasta (fallback) */
-    showSpin(true,'Video load ho rahi hai…');
-    setSrc(statusBaseUrl(s));});
-  vid.addEventListener('waiting',()=>{if(srcReady)showSpin(true,'Video load ho rahi hai…')});
-  vid.addEventListener('playing',()=>showSpin(false));
+   srcReady=true;vid.src=url;begin();};
+  /* v25 direct play: cached blob ho to woh, warna seedha stream.
+     Background mein blob cache bharo taake dobara/next instant ho. */
+  if(s.pending||statusBlobCache.has(s.id))setSrc(s.pending?statusBaseUrl(s):statusBlobCache.get(s.id));
+  else{
+   setSrc(statusBaseUrl(s));
+   downloadStatusBlob(s,null,undefined).catch(()=>{});
+  }
+  const nx=list[idx+1];
+  if(nx&&isVideoStatus(nx)&&!nx.pending&&!statusBlobCache.has(nx.id))
+   setTimeout(()=>downloadStatusBlob(nx,null,undefined).catch(()=>{}),1200);
+  /* waiting par bhi koi spinner nahi — video khud aage badhegi */
   vid.ontimeupdate=()=>{const end=endAt||vid.duration||0,span=Math.max(0.1,end-startAt);
    if(bar)bar.style.width=Math.min(100,Math.max(0,(vid.currentTime-startAt)/span*100))+'%';
    if(endAt&&vid.currentTime>=endAt){vid.pause();next()}};
@@ -1767,7 +1777,7 @@ function renderSettings(){
  <button class="setcard" id="logout"><span class="tile ti-red2">${ic('back',25)}</span>
   <span class="grow"><span class="t" style="color:#ff8fa0">Logout</span><span class="d">Dobara login karna hoga</span></span><span class="chev">›</span></button>
  </div>
- <p class="small muted" style="text-align:center;padding:16px">💬 GupShup · @${esc(me.username)} · Version 24</p>`,
+ <p class="small muted" style="text-align:center;padding:16px">💬 GupShup · @${esc(me.username)} · Version 25</p>`,
  '',{gear:true});
  $('#profHead').onclick=()=>settingsPage('profile');
  $('#profPhoto').onclick=()=>$('#profPhotoIn').click();
@@ -1925,7 +1935,7 @@ function settingsPage(k){
   +`<a class="setrow" href="mailto:tehsinu297@gmail.com?subject=GupShup%20madad"><span class="grow"><div class="t">Support se rabta karo</div><div class="d">Email bhejo, jawab milega</div></span><span class="chev">›</span></a>
     <a class="setrow" href="privacy.html" target="_blank" rel="noopener"><span class="grow"><div class="t">Privacy Policy</div><div class="d">Tumhara data kaise istemal hota hai</div></span><span class="chev">›</span></a>
     <a class="setrow" href="terms.html" target="_blank" rel="noopener"><span class="grow"><div class="t">Terms of Service</div><div class="d">App ke usool</div></span><span class="chev">›</span></a>`
-  +line('App version','GupShup Version 24','');
+  +line('App version','GupShup Version 25','');
  const titles={profile:'Profile',account:'Account',privacy:'Privacy',notif:'Notifications',chats:'Chats',storage:'Storage and data',block:'Blocked contacts',help:'Help'};
  app.innerHTML=`<div class="chathead"><button class="iconbtn" id="backBtn">${ic('back',23)}</button>
  <div class="grow" style="padding-left:4px"><div class="nm">${titles[k]||'Settings'}</div></div></div>
@@ -2256,7 +2266,7 @@ function videoPreviewSheet(f){
  const url=URL.createObjectURL(f);let dur=0;
  sheet(`<h3>🎬 Video Bhejo</h3>
  <video id="vpPrev" src="${url}" controls playsinline style="width:100%;max-height:46vh;border-radius:14px;background:#000"></video>
- <div class="small muted" id="vpInfo" style="margin:8px 2px">Video check ho rahi hai…</div>
+ <div class="small muted" id="vpInfo" style="margin:8px 2px"></div>
  ${audioOffsetHtml('vpOff')}
  <input id="vpCap" placeholder="Caption likho (marzi hai)…" maxlength="300"
   style="width:100%;box-sizing:border-box;padding:12px;border-radius:12px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:inherit;margin-bottom:10px">
