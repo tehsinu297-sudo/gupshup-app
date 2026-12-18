@@ -736,6 +736,10 @@ function subscribe(){if(channel)sb.removeChannel(channel);
   if(view&&(view.kind==='chat'||view.kind==='room'||view.kind==='group')){loadMessages();updateChatSub()}
   else if(!view&&!$('#viewer'))render(); /* status viewer khula ho to peeche dobara render nahi */
   else if(view.kind==='addfriends'&&document.activeElement?.id!=='afQ')addFriendsView()}).subscribe();
+ if(callCh)sb.removeChannel(callCh);
+ callCh=sb.channel('calls:'+me.id)
+  .on('broadcast',{event:'call'},({payload})=>handleCallSignal(payload))
+  .subscribe();
  const pres=sb.channel('presence',{config:{presence:{key:me.id}}});
  pres.on('presence',{event:'sync'},()=>{presence=pres.presenceState();if(view?.kind==='chat')updateChatSub();else if(!view&&(tab==='chats'||tab==='rooms'))render()})
   .subscribe(async s=>{if(s==='SUBSCRIBED')await pres.track({at:Date.now()})});
@@ -1771,7 +1775,7 @@ function renderSettings(){
  <button class="setcard" id="logout"><span class="tile ti-red2">${ic('back',25)}</span>
   <span class="grow"><span class="t" style="color:#ff8fa0">Logout</span><span class="d">Dobara login karna hoga</span></span><span class="chev">›</span></button>
  </div>
- <p class="small muted" style="text-align:center;padding:16px">💬 GupShup · @${esc(me.username)} · Version 21</p>`,
+ <p class="small muted" style="text-align:center;padding:16px">💬 GupShup · @${esc(me.username)} · Version 22</p>`,
  '',{gear:true});
  $('#profHead').onclick=()=>settingsPage('profile');
  $('#profPhoto').onclick=()=>$('#profPhotoIn').click();
@@ -1923,13 +1927,13 @@ function settingsPage(k){
     ['Status kaun dekh sakta hai?','Tum khud chunte ho: Status page ke upar "kis kis ko dikhana hai" wale option se sab ko, sirf doston ko, kuch logon ko chhupa kar, ya sirf chune hue logon ko. Status sirf video hota hai aur 24 ghante baad khud hat jata hai.'],
     ['Koi tang kare to kya karoon?','Us ki profile khol kar Block aur Report karo. Block ke baad woh tumhein message nahi kar sakega.'],
     ['App band ho to notification aayegi?','Haan, Settings → Notifications mein "App band ho to bhi notification" on karo aur ijazat do. App home screen par install ho to sab se acha chalta hai. Awaaz phone ki apni notification wali hogi.'],
-    ['Call kab aayegi?','Voice aur video call abhi ban rahi hai, jald aa rahi hai. Abhi chat, photo, status, groups aur rooms chalte hain.']]
+    ['Call kaise hogi?','Dost ki private chat kholo, upar 📞 voice call aur 🎥 video call ke button hain. Call ke liye dost ki app khuli ya background mein honi chahiye, app poori band ho to call nahi aayegi. Mobile data par call na lage to WiFi par try karo.']]
    .map(([q,a])=>`<details class="faq"><summary>${q}</summary><p>${a}</p></details>`).join('')
   +sect('Madad aur maloomat')
   +`<a class="setrow" href="mailto:tehsinu297@gmail.com?subject=GupShup%20madad"><span class="grow"><div class="t">Support se rabta karo</div><div class="d">Email bhejo, jawab milega</div></span><span class="chev">›</span></a>
     <a class="setrow" href="privacy.html" target="_blank" rel="noopener"><span class="grow"><div class="t">Privacy Policy</div><div class="d">Tumhara data kaise istemal hota hai</div></span><span class="chev">›</span></a>
     <a class="setrow" href="terms.html" target="_blank" rel="noopener"><span class="grow"><div class="t">Terms of Service</div><div class="d">App ke usool</div></span><span class="chev">›</span></a>`
-  +line('App version','GupShup Version 21','');
+  +line('App version','GupShup Version 22','');
  const titles={profile:'Profile',account:'Account',privacy:'Privacy',notif:'Notifications',chats:'Chats',storage:'Storage and data',block:'Blocked contacts',help:'Help'};
  app.innerHTML=`<div class="chathead"><button class="iconbtn" id="backBtn">${ic('back',23)}</button>
  <div class="grow" style="padding-left:4px"><div class="nm">${titles[k]||'Settings'}</div></div></div>
@@ -2169,8 +2173,8 @@ function renderView(){
  $('#whoBtn').onclick=()=>{if(v.kind==='chat')userSheet(v.other);
   else if(v.kind==='group')groupInfoView();
   else toast(v.title+' — sab ke liye khula room hai')};
- const callToast=()=>toast('Call jald aa rahi hai, abhi chat karo 📞');
- $('#vidBtn').onclick=callToast;$('#callBtn').onclick=callToast;
+ $('#vidBtn').onclick=()=>startCall('video');
+ $('#callBtn').onclick=()=>startCall('voice');
  $('#menuBtn').onclick=e=>{e.stopPropagation();
   if(v.kind==='chat')dropdown([['contact','Contact dekho'],['clear','Chat saaf karo'],['block','Block karo'],['report','Report karo']]);
   else if(v.kind==='group')dropdown([['groupinfo','Group info'],['clear','Chat saaf karo']]);
@@ -2295,6 +2299,257 @@ function videoPreviewSheet(f){
   };
  });
 }
+
+/* ---------- v22 asal voice/video calls (WebRTC) ----------
+   Signaling Supabase Realtime broadcast se: har user apne 'calls:<id>'
+   channel par sunta hai. STUN Google ka free hai; TURN nahi hai, is liye
+   kuch sakht network (dono taraf mobile data) par call connect na ho to
+   saaf message aata hai. App band ho to call nahi aayegi (push sirf
+   message ke liye hai) — app khuli ya background mein honi chahiye. */
+let call=null,callCh=null;const peerCallChs={};
+const CALL_ICE={iceServers:[{urls:'stun:stun.l.google.com:19302'},
+ {urls:'stun:stun1.l.google.com:19302'}]};
+function callSend(to,payload){
+ payload.from=me.id;
+ let ch=peerCallChs[to];
+ if(!ch){ch=sb.channel('calls:'+to);peerCallChs[to]=ch;ch.subscribe()}
+ try{const r=ch.send({type:'broadcast',event:'call',payload});
+  if(r&&r.catch)r.catch(()=>{})}catch(e){}
+}
+function callRingtone(incoming){
+ stopCallRingtone();
+ const beep=()=>{try{
+  call._actx=call._actx||new (window.AudioContext||window.webkitAudioContext)();
+  const ctx=call._actx;ctx.resume().catch(()=>{});
+  const o=ctx.createOscillator(),g=ctx.createGain();
+  o.frequency.value=incoming?880:440;o.type='sine';
+  g.gain.setValueAtTime(0.0001,ctx.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.12,ctx.currentTime+0.05);
+  g.gain.exponentialRampToValueAtTime(0.0001,ctx.currentTime+(incoming?0.7:0.45));
+  o.connect(g);g.connect(ctx.destination);o.start();o.stop(ctx.currentTime+0.75);
+ }catch(e){}};
+ beep();
+ call._ringInt=setInterval(()=>{beep();
+  if(incoming&&navigator.vibrate)navigator.vibrate([250,120,250])},incoming?1800:2600);
+ if(incoming&&navigator.vibrate)navigator.vibrate([250,120,250]);
+}
+function stopCallRingtone(){if(call&&call._ringInt){clearInterval(call._ringInt);call._ringInt=null}
+ if(navigator.vibrate)navigator.vibrate(0)}
+async function callMedia(kind){
+ try{return await navigator.mediaDevices.getUserMedia(kind==='video'
+  ?{audio:{echoCancellation:true,noiseSuppression:true},
+    video:{facingMode:'user',width:{ideal:1280},height:{ideal:720}}}
+  :{audio:{echoCancellation:true,noiseSuppression:true}})}
+ catch(e){
+  toast(kind==='video'
+   ?'Camera/mic ki ijazat nahi mili. Browser setting mein Camera aur Mic Allow karo 📹'
+   :'Mic ki ijazat nahi mili. Browser setting mein Mic Allow karo 🎤');
+  return null}
+}
+function callUi(){
+ document.getElementById('callUi')?.remove();
+ const p=profiles[call.peer]||{};
+ const el=document.createElement('div');el.className='callui';el.id='callUi';
+ el.innerHTML=`
+  <video id="callRemote" autoplay playsinline></video>
+  <div class="callshade"></div>
+  <div class="calltop">${av(p,'callav')}
+   <div class="callname">${esc(p.name||'Dost')}</div>
+   <div class="callstate" id="callState"></div></div>
+  <video id="callLocal" autoplay playsinline muted></video>
+  <div class="callbtns" id="callBtns"></div>`;
+ document.body.append(el);
+ if(call.stream)$('#callLocal').srcObject=call.stream;
+ if(call.remoteStream)$('#callRemote').srcObject=call.remoteStream;
+ updateCallUi();
+}
+function updateCallUi(){
+ if(!call)return;
+ const st=$('#callState'),btns=$('#callBtns');if(!st||!btns)return;
+ const kindTxt=call.kind==='video'?'🎥 Video call':'📞 Voice call';
+ if(call.state==='incoming')st.textContent=kindTxt+' aa rahi hai…';
+ else if(call.state==='ringing')st.textContent=kindTxt+' ja rahi hai…';
+ else if(call.state==='connecting')st.textContent='Connect ho rahi hai…';
+ else st.textContent=kindTxt+' · '+fmtDur((Date.now()-call.startedAt)/1000);
+ const local=$('#callLocal');
+ if(local)local.style.display=call.kind==='video'&&call.stream?'block':'none';
+ const remote=$('#callRemote');
+ if(remote)remote.style.opacity=call.kind==='video'&&call.remoteStream?'1':'0';
+ if(call.state==='incoming'){
+  btns.innerHTML=`<button class="callact reject" id="callReject" aria-label="Call reject karo">📞</button>
+   <button class="callact accept" id="callAccept" aria-label="Call uthao">📞</button>`;
+  $('#callReject').onclick=()=>{callSend(call.peer,{type:'reject',callId:call.id});
+   endCall('reject')};
+  $('#callAccept').onclick=acceptCall;
+ }else{
+  btns.innerHTML=`
+   <button class="callact" id="callMute" aria-label="Mute">${call.muted?'🔇':'🎤'}</button>
+   ${call.kind==='video'?`<button class="callact" id="callCam" aria-label="Camera band/chalu">${call.camOff?'🚫':'📹'}</button>
+   <button class="callact" id="callFlip" aria-label="Camera ghumao">🔄</button>`:''}
+   <button class="callact" id="callSpk" aria-label="Speaker">🔊</button>
+   <button class="callact reject" id="callEnd" aria-label="Call band karo">📞</button>`;
+  $('#callMute').onclick=()=>{call.muted=!call.muted;
+   call.stream?.getAudioTracks().forEach(t=>t.enabled=!call.muted);updateCallUi()};
+  const cam=$('#callCam');if(cam)cam.onclick=()=>{call.camOff=!call.camOff;
+   call.stream?.getVideoTracks().forEach(t=>t.enabled=!call.camOff);updateCallUi()};
+  const flip=$('#callFlip');if(flip)flip.onclick=flipCamera;
+  $('#callSpk').onclick=()=>toast('Awaaz phone ke speaker se aa rahi hai 🔊 Volume button se tez karo');
+  $('#callEnd').onclick=()=>{callSend(call.peer,{type:'hangup',callId:call.id});
+   endCall(call.state==='active'?'done':'cancelled')};
+ }
+}
+async function flipCamera(){
+ if(!call||call.kind!=='video')return;
+ call.facing=call.facing==='environment'?'user':'environment';
+ try{
+  const ns=await navigator.mediaDevices.getUserMedia(
+   {video:{facingMode:call.facing,width:{ideal:1280},height:{ideal:720}}});
+  const nt=ns.getVideoTracks()[0];
+  const sender=call.pc?.getSenders().find(x=>x.track&&x.track.kind==='video');
+  if(sender)await sender.replaceTrack(nt);
+  call.stream.getVideoTracks().forEach(t=>{t.stop();call.stream.removeTrack(t)});
+  call.stream.addTrack(nt);nt.enabled=!call.camOff;
+  const local=$('#callLocal');if(local)local.srcObject=call.stream;
+ }catch(e){toast('Camera nahi ghuma, dobara try karo 🔄')}
+}
+function makePc(){
+ const pc=new RTCPeerConnection(CALL_ICE);
+ call.pc=pc;
+ call.stream.getTracks().forEach(t=>pc.addTrack(t,call.stream));
+ pc.onicecandidate=e=>{if(e.candidate)
+  callSend(call.peer,{type:'ice',callId:call.id,candidate:e.candidate.toJSON()})};
+ pc.ontrack=e=>{call.remoteStream=e.streams[0];
+  const r=$('#callRemote');if(r){r.srcObject=call.remoteStream;
+   r.play().catch(()=>{})}
+  updateCallUi()};
+ pc.onconnectionstatechange=()=>{
+  if(!call||call.pc!==pc)return;
+  if(pc.connectionState==='connected'&&call.state!=='active'){
+   call.state='active';call.startedAt=Date.now();stopCallRingtone();
+   clearTimeout(call._timeout);
+   call._timer=setInterval(updateCallUi,1000);updateCallUi();
+   if(navigator.vibrate)navigator.vibrate(60);
+  }
+  if(pc.connectionState==='failed'){
+   toast('Call connect nahi hui. WiFi par try karo, mobile data par kabhi kabhi nahi lagti 📞');
+   endCall('failed')}
+  if(pc.connectionState==='disconnected'){
+   clearTimeout(call._discT);
+   call._discT=setTimeout(()=>{if(call&&call.pc===pc&&
+    pc.connectionState==='disconnected'){
+    toast('Call kat gayi, network kamzor hai 📞');endCall('done')}},12000)}
+  if(pc.connectionState==='connected')clearTimeout(call._discT);
+ };
+ return pc;
+}
+async function flushIce(){
+ if(!call||!call.pc||!call.pc.remoteDescription)return;
+ for(const c of call._iceQueue||[]){
+  try{await call.pc.addIceCandidate(c)}catch(e){}}
+ call._iceQueue=[];
+}
+async function startCall(kind){
+ if(!view||view.kind!=='chat')
+  return toast('Call sirf dost ki private chat se hoti hai 📞');
+ const peer=view.other;
+ if(call)return toast('Pehle se call chal rahi hai 📞');
+ if(blocks.includes(peer))return toast('Ye banda blocked hai, call nahi ho sakti');
+ if(!friendIds().includes(peer))
+  return toast('Call sirf dost ko hoti hai. Pehle dost banao 🤝');
+ if(!navigator.mediaDevices?.getUserMedia||typeof RTCPeerConnection==='undefined')
+  return toast('Is phone/browser par call nahi ho sakti 📞');
+ const stream=await callMedia(kind);if(!stream)return;
+ call={id:Date.now().toString(36)+Math.random().toString(36).slice(2,8),
+  peer,kind,dir:'out',state:'ringing',stream,convId:view.id,
+  muted:false,camOff:false,facing:'user',_iceQueue:[]};
+ callUi();callRingtone(false);
+ try{
+  const pc=makePc();
+  const offer=await pc.createOffer();
+  await pc.setLocalDescription(offer);
+  callSend(peer,{type:'invite',callId:call.id,kind,sdp:pc.localDescription.toJSON()});
+ }catch(e){toast('Call nahi lagi, dobara try karo 📞');return endCall('failed')}
+ call._timeout=setTimeout(()=>{if(call&&call.state==='ringing'){
+  callSend(peer,{type:'hangup',callId:call.id});
+  toast('Jawab nahi mila 📞');endCall('missed')}},45000);
+}
+async function acceptCall(){
+ if(!call||call.state!=='incoming')return;
+ stopCallRingtone();
+ const stream=await callMedia(call.kind);
+ if(!stream){callSend(call.peer,{type:'reject',callId:call.id});
+  return endCall('reject')}
+ call.stream=stream;call.state='connecting';callUi();
+ try{
+  const pc=makePc();
+  await pc.setRemoteDescription(call._offer);
+  await flushIce();
+  const ans=await pc.createAnswer();
+  await pc.setLocalDescription(ans);
+  callSend(call.peer,{type:'answer',callId:call.id,sdp:pc.localDescription.toJSON()});
+ }catch(e){toast('Call connect nahi hui. WiFi par try karo 📞');
+  callSend(call.peer,{type:'hangup',callId:call.id});endCall('failed')}
+}
+async function handleCallSignal(p){
+ if(!p||p.from===me.id)return;
+ if(p.type==='invite'){
+  if(call){callSend(p.from,{type:'busy',callId:p.callId});return}
+  if(blocks.includes(p.from)||!friendIds().includes(p.from)){
+   callSend(p.from,{type:'reject',callId:p.callId});return}
+  call={id:p.callId,peer:p.from,kind:p.kind==='video'?'video':'voice',
+   dir:'in',state:'incoming',_offer:p.sdp,_iceQueue:[],
+   muted:false,camOff:false,facing:'user'};
+  callUi();callRingtone(true);
+  call._timeout=setTimeout(()=>{if(call&&call.state==='incoming'){
+   callSend(p.from,{type:'reject',callId:p.callId});
+   toast('Missed '+(call.kind==='video'?'video':'voice')+' call 📞');
+   endCall('missed')}},45000);
+  return;
+ }
+ if(!call||p.callId!==call.id)return;
+ if(p.type==='answer'&&call.dir==='out'){
+  stopCallRingtone();call.state='connecting';updateCallUi();
+  try{await call.pc.setRemoteDescription(p.sdp);await flushIce()}
+  catch(e){toast('Call connect nahi hui. WiFi par try karo 📞');endCall('failed')}
+ }else if(p.type==='ice'&&p.candidate){
+  if(call.pc&&call.pc.remoteDescription){
+   try{await call.pc.addIceCandidate(p.candidate)}catch(e){}}
+  else{(call._iceQueue=call._iceQueue||[]).push(p.candidate)}
+ }else if(p.type==='reject'){
+  toast('Call reject ho gayi 📞');endCall('rejected');
+ }else if(p.type==='busy'){
+  toast('Banda pehle se call par hai 📞');endCall('busy');
+ }else if(p.type==='hangup'){
+  if(call.state==='incoming')toast('Missed '+(call.kind==='video'?'video':'voice')+' call 📞');
+  else if(call.state==='active')toast('Call khatam ho gayi 📞');
+  endCall(call.state==='active'?'done':'missed');
+ }
+}
+function endCall(how){
+ if(!call)return;
+ const c=call;call=null;
+ stopCallRingtone(); /* call null hai, ring interval c se band karo */
+ if(c._ringInt)clearInterval(c._ringInt);
+ if(navigator.vibrate)navigator.vibrate(0);
+ clearTimeout(c._timeout);clearTimeout(c._discT);clearInterval(c._timer);
+ try{c._actx&&c._actx.close()}catch(e){}
+ try{c.pc&&c.pc.close()}catch(e){}
+ try{c.stream&&c.stream.getTracks().forEach(t=>t.stop())}catch(e){}
+ document.getElementById('callUi')?.remove();
+ /* Call ka record chat mein — sirf call karne wala likhta hai, ek hi dafa */
+ if(c.dir==='out'&&c.convId){
+  const icon=c.kind==='video'?'🎥 Video call':'📞 Voice call';
+  let body=null;
+  if(how==='done'&&c.startedAt)
+   body=icon+' · '+fmtDur((Date.now()-c.startedAt)/1000);
+  else if(how==='rejected')body=icon+' · reject ho gayi';
+  else if(how==='busy')body=icon+' · banda busy tha';
+  else if(how==='missed'||how==='cancelled')body=icon+' · jawab nahi mila';
+  if(body)sb.from('messages').insert(
+   {conversation_id:c.convId,sender:me.id,body}).then(()=>loadMessages()).catch(()=>{});
+ }
+}
+
 /* ---------- voice notes ---------- */
 let recState=null;
 async function startVoiceNote(){
