@@ -3,7 +3,7 @@ const $=s=>document.querySelector(s), app=$('#app');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const savedCfg=JSON.parse(localStorage.getItem('gupshup_cfg')||'{}');
 const CFG={...(window.GUPSHUP_CONFIG||{}),...savedCfg};
-let sb=null,user=null,me=null,tab='chats',view=null,profiles={},friends=[],requests=[],blocks=[],convs={},groups=[],myGroups=[],statuses=[],channel=null,presence={},typeCh=null;
+let sb=null,user=null,me=null,tab='chats',view=null,profiles={},friends=[],requests=[],blocks=[],convs={},groups=[],myGroups=[],statuses=[],channel=null,presence={};
 let deliveredOk=true,heartbeatT=null,statusViews=[],viewsOk=true,statusCleanedAt=0;
 let statusLikes=[],likesOk=true;
 let msgReactions=[],reactionsOk=true;
@@ -15,7 +15,7 @@ const ownerBadge=p=>isAdminP(p)?' <span class="ownerbadge">👑 Owner</span>':''
 const banOf=(scope,sid,uid,kinds)=>adminBans.find(b=>b.scope===scope&&String(b.scope_id)===String(sid)&&b.user_id===uid&&(!kinds||kinds.includes(b.kind)));
 const iAmBanned=(scope,sid)=>!!banOf(scope,sid,me?.id,['ban','kick']);
 const iAmMuted=(scope,sid)=>!!banOf(scope,sid,me?.id,['mute']);
-let chatFilter='all',searchQ='',addQ='',allFriendships=[],lastByConv={},unreadByConv={},lastByGroup={},unreadByGroup={},groupMembers={},typingName='',groupChip='';
+let chatFilter='all',searchQ='',addQ='',allFriendships=[],lastByConv={},unreadByConv={},lastByGroup={},unreadByGroup={},groupMembers={},groupChip='';
 const CITIES=['Peshawar','Karachi','Lahore','Islamabad','Rawalpindi','Faisalabad','Multan','Quetta','Hyderabad','Gujranwala','Sialkot','Bahawalpur','Sargodha','Abbottabad','Mardan','Swat','Other'];
 const I={
  chat:'<path d="M21 11.5a8.5 8.5 0 0 1-12.4 7.5L3 21l2-5.4A8.5 8.5 0 1 1 21 11.5z"/>',
@@ -293,7 +293,7 @@ window.addEventListener('popstate',()=>{
   let prev=navStack[navStack.length-1];
   if(prev==='overlay'){navStack.pop();prev=navStack[navStack.length-1]}
   try{const o=JSON.parse(prev);tab=o.tab||'chats';view=o.view||null}catch(e){tab='chats';view=null}
-  typingName='';render();return}
+  stopActivity();render();return}
  /* Chats (root) par back: app band/restart nahi — guard dobara lagao */
  history.pushState({gup:1},'',location.pathname);
  if(tab!=='chats'||view){tab='chats';view=null;render()}
@@ -866,7 +866,7 @@ function subscribe(){if(channel)sb.removeChannel(channel);
  let rtTimer=null,rtBusy=false,rtAgain=false;
  const rtRefresh=async()=>{if($('#viewer')){clearTimeout(rtTimer);rtTimer=setTimeout(rtRefresh,2500);return}
   if(rtBusy){rtAgain=true;return}rtBusy=true;
-  try{await loadAll();
+  try{await loadAll();ensureActChannels();
    if(view&&(view.kind==='chat'||view.kind==='room'||view.kind==='group')){loadMessages();updateChatSub()}
    else if(!view&&!$('#viewer')&&document.activeElement?.id!=='chatSearch')render();
    else if(view?.kind==='addfriends'&&document.activeElement?.id!=='afQ')addFriendsView();
@@ -929,6 +929,7 @@ function subscribe(){if(channel)sb.removeChannel(channel);
  const pres=sb.channel('presence',{config:{presence:{key:me.id}}});
  pres.on('presence',{event:'sync'},()=>{presence=pres.presenceState();if($('#viewer'))return;if(view?.kind==='chat')updateChatSub();else if(!view)updateOnlineDots()})
   .subscribe(async s=>{if(s==='SUBSCRIBED')await pres.track({at:Date.now()})});
+ ensureActChannels();
 }
 function online(id){if(!presence[id])return false;if(me&&id===me.id)return true;const p=profiles[id];return !p||canSee(p,'online')}
 function updateOnlineDots(){ /* presence par sirf hari batti badlo, screen dobara nahi */
@@ -942,6 +943,75 @@ function updateOnlineDots(){ /* presence par sirf hari batti badlo, screen dobar
   const mem=el.dataset.oncount==='city'?all.filter(x=>x.city===me.city):all;
   el.textContent=mem.filter(x=>online(x.id)).length;});
 }
+
+/* ---------- v44 typing + voice recording indicator ----------
+   Har chat/group/room ka apna broadcast channel (typing:<kind>:<id>).
+   Chat list mein bhi dikhe, is liye saari apni chats/groups/rooms ke
+   channel join rehte hain. Debounce 1.5s, receiver par 3s mein khud saaf.
+   Privacy: online chhupaya ho (koi) to apna typing/record broadcast nahi
+   jata; dusre ka bhi tabhi dikhta hai jab uski online privacy ijazat de,
+   aur block kiye hue bande ka kabhi nahi. */
+let actMap={},actChans={},actTimers={},actOrig={},actSendAt={},actCurrent=null;
+const actKey=(k,id)=>k+':'+id;
+function actFor(kind,id){const a=actMap[actKey(kind,id)];
+ return a&&Date.now()<a.until?a:null}
+function actHtml(a,withName){
+ const nm=withName&&a.name?esc(a.name)+' ':'';
+ if(a.act==='recording')
+  return `<span class="actrec"><span class="actmic">🎤</span>${nm}voice record kar raha/rahi hai</span>`;
+ return `<span class="acttype">${nm}typing<span class="tdots"><i></i><i></i><i></i></span></span>`}
+function paintActivity(key){
+ if(view&&actKey(view.kind,view.id)===key)updateChatSub();
+ const a=actMap[key]&&Date.now()<actMap[key].until?actMap[key]:null;
+ document.querySelectorAll('[data-actkey]').forEach(el=>{
+  if(el.dataset.actkey!==key)return;
+  el.innerHTML=a?actHtml(a,key.startsWith('group:')):(actOrig[key]||'');
+  el.classList.toggle('actprev',!!a)});}
+function onActivity(kind,id,payload){
+ if(!payload||!me||payload.from===me.id)return;
+ if(blocks.includes(payload.from))return;
+ const key=actKey(kind,id);
+ if(payload.act==='stop'){
+  if(actMap[key]&&actMap[key].from===payload.from){
+   delete actMap[key];clearTimeout(actTimers[key]);paintActivity(key)}
+  return}
+ const p=profiles[payload.from];
+ if(p&&!canSee(p,'online'))return; /* usne online chhupaya hai */
+ actMap[key]={from:payload.from,
+  act:payload.act==='recording'?'recording':'typing',
+  name:p?.name?p.name.split(' ')[0]:'Koi',until:Date.now()+3000};
+ clearTimeout(actTimers[key]);
+ actTimers[key]=setTimeout(()=>{delete actMap[key];paintActivity(key)},3000);
+ paintActivity(key);}
+function joinAct(kind,id){
+ const key=actKey(kind,id);
+ if(!sb||!me||actChans[key])return;
+ actChans[key]=sb.channel('typing:'+kind+':'+id)
+  .on('broadcast',{event:'typing'},({payload})=>onActivity(kind,id,payload))
+  .subscribe();}
+function ensureActChannels(){
+ if(!sb||!me)return;
+ Object.keys(convs).forEach(cid=>joinAct('chat',cid));
+ myGroups.forEach(gid=>joinAct('group',gid));
+ ['pakistan','world','city:'+(me.city||'').toLowerCase()]
+  .forEach(rid=>joinAct('room',rid));
+ if(view&&['chat','group','room'].includes(view.kind))joinAct(view.kind,view.id);}
+function sendActivity(act){
+ if(!view||!['chat','group','room'].includes(view.kind)||!me)return;
+ if(settings().privacy.online==='koi')return; /* online chhupaya = typing bhi chhupa */
+ const key=actKey(view.kind,view.id),now=Date.now();
+ if(actCurrent&&actCurrent.key===key&&actCurrent.act===act
+    &&now-(actSendAt[key]||0)<1500)return; /* debounce */
+ actSendAt[key]=now;actCurrent={key,kind:view.kind,id:view.id,act};
+ joinAct(view.kind,view.id);
+ actChans[key]?.send({type:'broadcast',event:'typing',
+  payload:{from:me.id,act}});}
+function stopActivity(){
+ if(!actCurrent)return;
+ const c=actCurrent;actCurrent=null;delete actSendAt[c.key];
+ actChans[c.key]?.send({type:'broadcast',event:'typing',
+  payload:{from:me.id,act:'stop'}});}
+
 function totalUnread(){return Object.values(unreadByConv).reduce((a,b)=>a+b,0)}
 
 /* ---------- shell ---------- */
@@ -1122,17 +1192,22 @@ function renderChats(){
  if(chatFilter==='groups')items=items.filter(i=>i.type==='group');
  if(searchQ){const q=searchQ.toLowerCase();
   items=items.filter(i=>(i.type==='chat'?(i.p.name+' '+i.p.username):i.g.name).toLowerCase().includes(q))}
+ ensureActChannels();
  const rowHtml=i=>{
   if(i.type==='chat'){const p=i.p;
+   const ak=i.cid?actKey('chat',i.cid):'',aa=i.cid?actFor('chat',i.cid):null;
+   if(ak)actOrig[ak]=i.last?previewText(i.last,i.last.sender===me.id):'@'+esc(p.username);
    return `<button class="row" data-chat="${i.id}" data-uid="${i.id}"><span class="avwrap">${av(p,'ring')}${online(i.id)?'<span class="ondot2"></span>':''}</span><div class="grow">
     <div class="name">${esc(p.name)}${cp.pinned.includes(itemKey(i))?' 📌':''}${cp.muted.includes(itemKey(i))?' 🔇':''}${cp.locked.includes(itemKey(i))?' 🔒':''}</div>
-    <div class="preview">${i.last?previewText(i.last,i.last.sender===me.id):'@'+esc(p.username)}</div></div>
+    <div class="preview${aa?' actprev':''}"${ak?` data-actkey="${ak}"`:''}>${aa?actHtml(aa,false):actOrig[ak]||'@'+esc(p.username)}</div></div>
     <div class="rowmeta">${i.last?`<span class="rtime ${i.unread?'unread':''}">${listTime(i.last.created_at)}</span>`:''}
     <span class="metarow">${i.last&&i.last.sender===me.id?`${tickHtml(i.last)}`:''}${i.unread?`<span class="badge blue">${i.unread}</span>`:''}</span></div></button>`}
   const g=i.g,last=i.last;
+  const ak=actKey('group',g.id),aa=actFor('group',g.id);
+  actOrig[ak]=last?previewText(last,last.sender===me.id):esc(g.description||'Group');
   return `<button class="row" data-group="${g.id}"><span class="avwrap">${gav(g,'ring')}</span><div class="grow">
    <div class="name">${esc(g.name)}${cp.pinned.includes(itemKey(i))?' 📌':''}${cp.muted.includes(itemKey(i))?' 🔇':''}${cp.locked.includes(itemKey(i))?' 🔒':''}</div>
-   <div class="preview">${last?previewText(last,last.sender===me.id):esc(g.description||'Group')}</div></div>
+   <div class="preview${aa?' actprev':''}" data-actkey="${ak}">${aa?actHtml(aa,true):actOrig[ak]}</div></div>
    <div class="rowmeta">${last?`<span class="rtime">${listTime(last.created_at)}</span>
    <span class="metarow">${last.sender===me.id?`${tickHtml(last)}`:''}</span>`:''}</div></button>`};
  const seenSt=seenSet(),mineSt=myStatuses(),stripEntries=statusGroups()
@@ -2495,7 +2570,7 @@ async function openChat(otherId){
 }
 function chatSubText(){
  const v=view;if(!v)return '';
- if(typingName)return typingName+' likh raha hai…';
+ const aa=actFor(v.kind,v.id);if(aa)return aa.act==='recording'?'🎤 voice record kar raha/rahi hai':'typing…';
  if(v.kind==='chat'){const p=profiles[v.other];
   if(online(v.other))return 'Online ●';
   if(p?.last_seen&&canSee(p,'online')){const d=new Date(p.last_seen);return 'last seen '+(d.toDateString()===new Date().toDateString()?'aaj '+time(p.last_seen):listTime(p.last_seen)+' '+time(p.last_seen))}
@@ -2504,9 +2579,11 @@ function chatSubText(){
   return mem.slice(0,4).join(', ')+(mem.length>4?' +'+(mem.length-4):'')}
  return 'Sab log baat kar sakte hain';
 }
-function updateChatSub(){const el=$('#chatSub');if(!el)return;el.textContent=chatSubText();
+function updateChatSub(){const el=$('#chatSub');if(!el||!view)return;
+ const aa=actFor(view.kind,view.id);
+ if(aa)el.innerHTML=actHtml(aa,view.kind!=='chat');else el.textContent=chatSubText();
  const isOn=view?.kind==='chat'&&online(view.other);
- el.className='sub'+(typingName?' typing':isOn?' on':'');
+ el.className='sub'+(aa?' typing':isOn?' on':'');
  const dot=$('#headDot');if(dot)dot.style.display=isOn?'':'none'}
 function renderView(){
  const v=view;
@@ -2517,7 +2594,8 @@ function renderView(){
  if(v.kind==='groupsubject')return groupSubjectView(v.selected||[]);
  if(v.kind==='groupinfo')return groupInfoView();
  if(v.kind==='roominfo'){view={kind:'room',id:v.id,title:v.title};return roomInfoView()}
- typingName='';
+ if(actCurrent&&actCurrent.key!==actKey(v.kind,v.id))stopActivity();
+ ensureActChannels();
  let head='';
  if(v.kind==='chat'){const p=profiles[v.other];
   head=`<span class="avwrap">${av(p,'chatav')}<span class="ondot2" id="headDot" style="display:${online(v.other)?'':'none'}"></span></span><div class="grow"><div class="nm">${esc(p?.name||'')}</div><div class="sub" id="chatSub"></div></div>`}
@@ -2539,7 +2617,7 @@ function renderView(){
   <input type="file" id="photoIn" accept="image/*,video/mp4,video/webm,video/quicktime,video/*" hidden></div>
  <button class="sendbtn" id="sendBtn">${ic('mic',26)}</button></div>`;
  updateChatSub();
- $('#backBtn').onclick=()=>{view=null;typingName='';render()};
+ $('#backBtn').onclick=()=>{stopActivity();view=null;render()};
  $('#whoBtn').onclick=()=>{if(v.kind==='chat')userSheet(v.other);
   else if(v.kind==='group')groupInfoView();
   else roomInfoView()};
@@ -2552,11 +2630,11 @@ function renderView(){
  const inp=$('#msgIn'),sendBtn=$('#sendBtn');
  const syncBtn=()=>{sendBtn.innerHTML=ic(inp.value.trim()?'send':'mic',26)};
  inp.oninput=()=>{syncBtn();
-  typeCh?.send({type:'broadcast',event:'typing',payload:{from:me.id}})};
+  if(inp.value.trim())sendActivity('typing');else stopActivity()};
  inp.onkeydown=e=>{if(e.key==='Enter'&&settings().chats.enterToSend)sendMsg()};
  const sendMsg=async()=>{const body=inp.value.trim();
   if(!body)return;
-  inp.value='';syncBtn();await insertMsg(body)};
+  inp.value='';syncBtn();stopActivity();await insertMsg(body)};
  bindMicButton(sendBtn,inp,sendMsg);
  $('#emojiBtn').onclick=()=>{
   const box=$('#emojiBox');
@@ -2565,7 +2643,7 @@ function renderView(){
   const stickers=['😂','❤️','🔥','👍','🎉','😍','🙏','💚','🏏','🇵🇰','⭐','🤝'];
   box.innerHTML=`<div class="emojipick">${em.map(e=>`<button data-emo>${e}</button>`).join('')}</div>
    <div class="stickerrow"><span>Stickers</span>${stickers.map(e=>`<button data-sticker="${e}">${e}</button>`).join('')}</div>`;
-  box.querySelectorAll('[data-emo]').forEach(b=>b.onclick=()=>{inp.value+=b.textContent;syncBtn();inp.focus()});
+  box.querySelectorAll('[data-emo]').forEach(b=>b.onclick=()=>{inp.value+=b.textContent;syncBtn();sendActivity('typing');inp.focus()});
   box.querySelectorAll('[data-sticker]').forEach(b=>b.onclick=()=>{box.innerHTML='';insertMsg('[sticker]'+encodeURIComponent(b.dataset.sticker))})};
  const pickPhoto=()=>$('#photoIn').click();
  $('#camBtn').onclick=pickPhoto;
@@ -2575,10 +2653,7 @@ function renderView(){
   if(await mediaBlocked(f,false))return toast('🚫 Ye photo nahi bhej sakte');
   toast('Photo bhej raha hai…');const url=await uploadPhoto(f,'chat-');
   if(url)await insertMsg('[photo]'+url)};
- if(typeCh)sb.removeChannel(typeCh);
- typeCh=sb.channel('typing:'+v.kind+':'+v.id).on('broadcast',{event:'typing'},({payload})=>{
-  if(payload.from!==me.id){typingName=profiles[payload.from]?.name.split(' ')[0]||'Koi';updateChatSub();
-   clearTimeout(window._tt);window._tt=setTimeout(()=>{typingName='';updateChatSub()},1800)}}).subscribe();
+ joinAct(v.kind,v.id); /* v44: channel chat list ke liye bhi zinda rehta hai */
  if((v.kind==='room'||v.kind==='group')&&(iAmMuted(v.kind,v.id)||iAmBanned(v.kind,v.id))){
   inp.disabled=true;inp.placeholder=iAmBanned(v.kind,v.id)?'Tumhein yahan se nikala gaya hai 🚫':'Tumhein mute kiya gaya hai 🔇';
   sendBtn.disabled=true;sendBtn.style.opacity=.4;}
@@ -3035,7 +3110,7 @@ async function startVoiceNote(btn){
    live.append(i);while(live.children.length>34)live.firstChild.remove()}
   if(secs>=300)finish('preview');
  },100);
- const cleanup=()=>{clearInterval(tick);bar.remove();lock.remove();
+ const cleanup=()=>{clearInterval(tick);clearInterval(actInt);stopActivity();bar.remove();lock.remove();
   btn?.classList.remove('recording');btn?.style.removeProperty('transform');
   stream.getTracks().forEach(t=>t.stop());actx?.close().catch(()=>{});
   if(recState===st)recState=null};
@@ -3062,7 +3137,7 @@ async function startVoiceNote(btn){
   sendVoiceOptimistic(file,dur,peaksCode()); /* bubble foran, upload peeche */
  };
  const showPreview=dur=>{
-  mode='preview';clearInterval(tick);lock.remove();
+  mode='preview';clearInterval(tick);clearInterval(actInt);stopActivity();lock.remove();
   btn?.classList.remove('recording');
   stream.getTracks().forEach(t=>t.stop());actx?.close().catch(()=>{});
   const type=(mime||'audio/webm').split(';')[0];
@@ -3118,6 +3193,8 @@ async function startVoiceNote(btn){
   else if(mode==='preview'){bar.remove();if(recState===st)recState=null}};
  st.lockNow=()=>{if(mode==='rec')st.slide(0,-100)};
  rec.start();
+ sendActivity('recording'); /* v44: dusri taraf 🎤 voice record kar raha/rahi hai */
+ const actInt=setInterval(()=>sendActivity('recording'),1600);
  if(st.pending==='preview')setTimeout(()=>finish('preview'),450);
  else if(st.pending==='lock')setTimeout(()=>st.lockNow(),50);
 }
