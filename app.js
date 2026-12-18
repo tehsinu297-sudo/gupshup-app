@@ -689,9 +689,9 @@ function transcodeVideo(file,start,end,offset,opts){opts=opts||{};
    <p class="small" id="tcPct">0%</p>
    <button class="btn ghost" id="tcCancel" style="margin-top:8px">Cancel — asal video hi bhejo</button></div>`;
   document.body.append(ov);
-  let done=false,rec=null,timer=null,wake=null,actx=null,slave=null,tailTimer=null;
+  let done=false,rec=null,timer=null,wake=null,actx=null,slave=null,tailTimer=null,drawStop=null;
   const finish=out=>{if(done)return;done=true;
-   clearInterval(timer);clearTimeout(tailTimer);try{rec&&rec.state!=='inactive'&&rec.stop()}catch(e){}
+   clearInterval(timer);clearTimeout(tailTimer);try{drawStop&&drawStop()}catch(e){}try{rec&&rec.state!=='inactive'&&rec.stop()}catch(e){}
    try{slave&&slave.pause()}catch(e){}
    try{v.pause();v.removeAttribute('src');v.load()}catch(e){}
    try{actx&&actx.close()}catch(e){}
@@ -713,6 +713,27 @@ function transcodeVideo(file,start,end,offset,opts){opts=opts||{};
       v.currentTime=start;});}
     let stream=null;
     const cap=v.captureStream?v.captureStream():v.mozCaptureStream();
+    /* v42 smooth: convert output max 720p (lambi side 1280), 30fps cap.
+       Asal 1080p/4K HEVC seedha encode karne se phone garam/lag hota tha
+       aur status video bhi bhaari banti thi. Canvas se chhota frame record karo. */
+    let vidTrack=cap.getVideoTracks()[0];
+    try{
+     const vw=v.videoWidth||720,vh=v.videoHeight||1280;
+     const sc=Math.min(1,1280/Math.max(vw,vh),720/Math.min(vw,vh));
+     if(sc<0.99&&document.createElement('canvas').captureStream){
+      const cv=document.createElement('canvas');
+      cv.width=Math.max(2,Math.round(vw*sc/2)*2);cv.height=Math.max(2,Math.round(vh*sc/2)*2);
+      const cx=cv.getContext('2d',{alpha:false});
+      let last=0,raf=0,alive=true;
+      const draw=t=>{if(!alive)return;
+       if(!last||t-last>=33){last=t;try{cx.drawImage(v,0,0,cv.width,cv.height)}catch(e){}}
+       raf=requestAnimationFrame(draw)};
+      raf=requestAnimationFrame(draw);
+      drawStop=()=>{alive=false;cancelAnimationFrame(raf)};
+      const cs=cv.captureStream(30);
+      if(cs.getVideoTracks().length)vidTrack=cs.getVideoTracks()[0];
+     }
+    }catch(e){}
     /* Awaaz WebAudio se lo taake speaker par na baje lekin record ho jaye.
        (muted video ki captureStream mein awaaz khamosh hoti hai) */
     try{
@@ -726,7 +747,7 @@ function transcodeVideo(file,start,end,offset,opts){opts=opts||{};
      if(offset>=0){const dl=actx.createDelay(2.5);dl.delayTime.value=offset;
       src.connect(dl);dl.connect(dest)}
      const g=actx.createGain();g.gain.value=0;src.connect(g);g.connect(actx.destination);
-     stream=new MediaStream([...cap.getVideoTracks(),...dest.stream.getAudioTracks()]);
+     stream=new MediaStream([vidTrack,...dest.stream.getAudioTracks()]);
      if(offset<0){
       slave=document.createElement('video');
       slave.src=url;slave.playsInline=true;slave.preload='auto';slave.playbackRate=1;
@@ -741,10 +762,10 @@ function transcodeVideo(file,start,end,offset,opts){opts=opts||{};
       const ssrc=actx.createMediaElementSource(slave);ssrc.connect(dest);
       const sg=actx.createGain();sg.gain.value=0;ssrc.connect(sg);sg.connect(actx.destination);
      }
-    }catch(e){stream=cap}
+    }catch(e){stream=new MediaStream([vidTrack,...cap.getAudioTracks()])}
     if(!stream.getVideoTracks().length)return fail();
     const chunks=[];
-    rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:2500000,audioBitsPerSecond:128000});
+    rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:1200000,audioBitsPerSecond:96000}); /* v42: halki file, smooth play */
     rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
     rec.onerror=fail;
     rec.onstop=()=>{clearTimeout(safety);
@@ -838,7 +859,8 @@ function subscribe(){if(channel)sb.removeChannel(channel);
  heartbeatT=setInterval(beat,45000);
  document.onvisibilitychange=()=>{if(document.visibilityState==='visible'){beat();markDelivered()}};
  let rtTimer=null,rtBusy=false,rtAgain=false;
- const rtRefresh=async()=>{if(rtBusy){rtAgain=true;return}rtBusy=true;
+ const rtRefresh=async()=>{if($('#viewer')){clearTimeout(rtTimer);rtTimer=setTimeout(rtRefresh,2500);return}
+  if(rtBusy){rtAgain=true;return}rtBusy=true;
   try{await loadAll();
    if(view&&(view.kind==='chat'||view.kind==='room'||view.kind==='group')){loadMessages();updateChatSub()}
    else if(!view&&!$('#viewer')&&document.activeElement?.id!=='chatSearch')render();
@@ -861,7 +883,7 @@ function subscribe(){if(channel)sb.removeChannel(channel);
      const vw=$('#viewer');
      if(vw&&vw.dataset.statusUid===me.id&&vw.dataset.statusId===nw2.status_id){
       /* v41: apna status dekhte hue naya like aaye to dil upar udte hain */
-      heartBurst(vw,false);setTimeout(()=>{if(document.body.contains(vw))heartBurst(vw,false)},700);
+      heartBurst(vw,false);
       const eye=vw.querySelector('#vEye');
       if(eye){const vv=viewsFor(nw2.status_id).length,ll=likesFor(nw2.status_id).length;
        eye.textContent='👁 '+(viewsOk?vv+' dekha':'views jald')+' · ❤️ '+(likesOk?ll+' like':'likes jald');}
@@ -889,7 +911,7 @@ function subscribe(){if(channel)sb.removeChannel(channel);
   .on('broadcast',{event:'call'},({payload})=>handleCallSignal(payload))
   .subscribe();
  const pres=sb.channel('presence',{config:{presence:{key:me.id}}});
- pres.on('presence',{event:'sync'},()=>{presence=pres.presenceState();if(view?.kind==='chat')updateChatSub();else if(!view)updateOnlineDots()})
+ pres.on('presence',{event:'sync'},()=>{presence=pres.presenceState();if($('#viewer'))return;if(view?.kind==='chat')updateChatSub();else if(!view)updateOnlineDots()})
   .subscribe(async s=>{if(s==='SUBSCRIBED')await pres.track({at:Date.now()})});
 }
 function online(id){if(!presence[id])return false;if(me&&id===me.id)return true;const p=profiles[id];return !p||canSee(p,'online')}
@@ -1324,7 +1346,7 @@ let pendingStatuses=[]; /* v25: optimistic status — Send dabate hi nazar, uplo
 let viewerAbort=null;
 async function downloadStatusBlob(s,onProgress,signal){
  const cached=statusBlobCache.get(s.id);if(cached)return cached;
- const res=await fetch(statusBaseUrl(s),{signal,cache:'no-store'});
+ const res=await fetch(statusBaseUrl(s),{signal,cache:'force-cache'}); /* v42: dobara download nahi */
  if(!res.ok||!res.body)throw new Error('download fail');
  const total=parseInt(res.headers.get('content-length')||'0',10);
  if(total>25*1024*1024)throw new Error('too big');
@@ -1605,6 +1627,7 @@ function addStatusSheet(picked){
      const{error}=await sb.from('statuses').insert({user_id:me.id,image_url,text:''});
      if(error)throw error;
      setP(100);
+     try{statusBlobCache.set(pend.id,URL.createObjectURL(f))}catch(e){}
      pendingStatuses=pendingStatuses.filter(x=>x.id!==pend.id);
      await loadAll();if(tab==='status'&&!view)render();
     }catch(e){
@@ -1655,7 +1678,7 @@ function statusViewer(uid,list,idx){
  const reqPriv=p?.settings?.privacy?.requests||'sab';
  const myViewers=viewsFor(s.id),myLikers=likesFor(s.id),liked=iLiked(s.id);
  v.style.background=s.image_url?'#000':grads[h%grads.length];
- v.innerHTML=`<div class="bars">${list.map((_,i)=>`<div class="bar"><i id="bar${i}" style="width:${i<idx?100:0}%"></i></div>`).join('')}</div>
+ v.innerHTML=`<div class="bars">${list.map((_,i)=>`<div class="bar"><i id="bar${i}" style="transform:scaleX(${i<idx?1:0})"></i></div>`).join('')}</div>
  <div class="vhead"><button class="iconbtn" id="vBack" style="color:#fff">${ic('back',23)}</button>${av(p,'sm')}
  <div class="grow"><div style="font-weight:700">${uid===me.id?'My Status':esc(p?.name||'')}</div>
  <div class="small" style="color:rgba(255,255,255,.78)">${agoRoman(s.created_at)} · ${time(s.created_at)}${uid===me.id?' · '+remainRoman(s):''}</div></div>
@@ -1683,8 +1706,7 @@ function statusViewer(uid,list,idx){
  document.querySelectorAll('.stthumb video').forEach(tv=>{try{tv.pause();tv.removeAttribute('src');tv.load()}catch(e){}});
  /* v41: apna status kholo aur likes hon to laal dil beech se upar udte hain (v20 jaisa) */
  if(uid===me.id&&myLikers.some(x=>x.user_id!==me.id)){
-  setTimeout(()=>{if(document.body.contains(v))heartBurst(v,false)},350);
-  setTimeout(()=>{if(document.body.contains(v))heartBurst(v,false)},1250);}
+  setTimeout(()=>{if(document.body.contains(v))heartBurst(v,false)},600);}
  const bar=v.querySelector('#bar'+idx);
  const next=()=>{if(v.dataset.done)return;v.dataset.done='1';idx+1<list.length?statusViewer(uid,list,idx+1):(closeViewer(),render())};
  const prev=()=>{idx>0?statusViewer(uid,list,idx-1):statusViewer(uid,list,0)};
@@ -1692,13 +1714,13 @@ function statusViewer(uid,list,idx){
  /* Photo/text (purane status) ke liye 5 second wala timer, hold par rukta hai */
  let remain=5000,timerStart=0;
  const armTimer=()=>{if(isVid)return;timerStart=Date.now();
-  if(bar){bar.style.transition='none';bar.style.width=(100-remain/50)+'%';
-   requestAnimationFrame(()=>{bar.style.transition=`width ${remain}ms linear`;bar.style.width='100%'})}
+  if(bar){bar.style.transition='none';bar.style.transform='scaleX('+((5000-remain)/5000)+')';
+   requestAnimationFrame(()=>{bar.style.transition=`transform ${remain}ms linear`;bar.style.transform='scaleX(1)'})}
   viewerTimer=setTimeout(next,remain)};
  const pauseAll=()=>{if(paused)return;paused=true;clearTimeout(viewerTimer);
   if(!isVid)remain=Math.max(0,remain-(Date.now()-timerStart));
   if(vid&&!vid.paused)vid.pause();
-  if(bar&&!isVid){const w=getComputedStyle(bar).width;bar.style.transition='none';bar.style.width=w}};
+  if(bar&&!isVid){const m=new DOMMatrixReadOnly(getComputedStyle(bar).transform);bar.style.transition='none';bar.style.transform='scaleX('+Math.max(0,m.a)+')'}};
  let resumeVideo=null;
  const resumeAll=()=>{if(!paused)return;paused=false;
   if(vid){resumeVideo?resumeVideo():vid.play().catch(()=>{})}else armTimer()};
@@ -1731,17 +1753,17 @@ function statusViewer(uid,list,idx){
    srcReady=true;vid.src=url;begin();};
   /* v25 direct play: cached blob ho to woh, warna seedha stream.
      Background mein blob cache bharo taake dobara/next instant ho. */
+  /* v42: apna just-posted status local file se direct (pending blob URL),
+     cached ho to blob, warna sirf stream. Pehle stream + poori download
+     aik saath chalti thi — wohi lag/buffer ki bari wajah thi. */
   if(s.pending||statusBlobCache.has(s.id))setSrc(s.pending?statusBaseUrl(s):statusBlobCache.get(s.id));
-  else{
-   setSrc(statusBaseUrl(s));
-   downloadStatusBlob(s,null,undefined).catch(()=>{});
-  }
+  else setSrc(statusBaseUrl(s));
   const nx=list[idx+1];
   if(nx&&isVideoStatus(nx)&&!nx.pending&&!statusBlobCache.has(nx.id))
-   setTimeout(()=>downloadStatusBlob(nx,null,undefined).catch(()=>{}),1200);
+   setTimeout(()=>{if(document.body.contains(v))downloadStatusBlob(nx,null,undefined).catch(()=>{})},4000);
   /* waiting par bhi koi spinner nahi — video khud aage badhegi */
   vid.ontimeupdate=()=>{const end=endAt||vid.duration||0,span=Math.max(0.1,end-startAt);
-   if(bar)bar.style.width=Math.min(100,Math.max(0,(vid.currentTime-startAt)/span*100))+'%';
+   if(bar)bar.style.transform='scaleX('+Math.min(1,Math.max(0,(vid.currentTime-startAt)/span))+')';
    if(endAt&&vid.currentTime>=endAt){vid.pause();next()}};
   vid.onended=()=>{if(!endAt)next()};
   if(mb)mb.onclick=e=>{e.stopPropagation();vid.muted=!vid.muted;mb.textContent=vid.muted?'🔇':'🔊'};
