@@ -6,6 +6,7 @@ const CFG={...(window.GUPSHUP_CONFIG||{}),...savedCfg};
 let sb=null,user=null,me=null,tab='chats',view=null,profiles={},friends=[],requests=[],blocks=[],convs={},groups=[],myGroups=[],statuses=[],channel=null,presence={},typeCh=null;
 let deliveredOk=true,heartbeatT=null,statusViews=[],viewsOk=true,statusCleanedAt=0;
 let statusLikes=[],likesOk=true;
+let msgReactions=[],reactionsOk=true;
 let chatFilter='all',searchQ='',addQ='',allFriendships=[],lastByConv={},unreadByConv={},lastByGroup={},unreadByGroup={},groupMembers={},typingName='',groupChip='';
 const CITIES=['Peshawar','Karachi','Lahore','Islamabad','Rawalpindi','Faisalabad','Multan','Quetta','Hyderabad','Gujranwala','Sialkot','Bahawalpur','Sargodha','Abbottabad','Mardan','Swat','Other'];
 const I={
@@ -1775,7 +1776,7 @@ function renderSettings(){
  <button class="setcard" id="logout"><span class="tile ti-red2">${ic('back',25)}</span>
   <span class="grow"><span class="t" style="color:#ff8fa0">Logout</span><span class="d">Dobara login karna hoga</span></span><span class="chev">›</span></button>
  </div>
- <p class="small muted" style="text-align:center;padding:16px">💬 GupShup · @${esc(me.username)} · Version 22</p>`,
+ <p class="small muted" style="text-align:center;padding:16px">💬 GupShup · @${esc(me.username)} · Version 23</p>`,
  '',{gear:true});
  $('#profHead').onclick=()=>settingsPage('profile');
  $('#profPhoto').onclick=()=>$('#profPhotoIn').click();
@@ -1933,7 +1934,7 @@ function settingsPage(k){
   +`<a class="setrow" href="mailto:tehsinu297@gmail.com?subject=GupShup%20madad"><span class="grow"><div class="t">Support se rabta karo</div><div class="d">Email bhejo, jawab milega</div></span><span class="chev">›</span></a>
     <a class="setrow" href="privacy.html" target="_blank" rel="noopener"><span class="grow"><div class="t">Privacy Policy</div><div class="d">Tumhara data kaise istemal hota hai</div></span><span class="chev">›</span></a>
     <a class="setrow" href="terms.html" target="_blank" rel="noopener"><span class="grow"><div class="t">Terms of Service</div><div class="d">App ke usool</div></span><span class="chev">›</span></a>`
-  +line('App version','GupShup Version 22','');
+  +line('App version','GupShup Version 23','');
  const titles={profile:'Profile',account:'Account',privacy:'Privacy',notif:'Notifications',chats:'Chats',storage:'Storage and data',block:'Blocked contacts',help:'Help'};
  app.innerHTML=`<div class="chathead"><button class="iconbtn" id="backBtn">${ic('back',23)}</button>
  <div class="grow" style="padding-left:4px"><div class="nm">${titles[k]||'Settings'}</div></div></div>
@@ -2606,26 +2607,114 @@ async function loadMessages(){
  const cleared=+localStorage.getItem('gupshup_clear_'+v.kind+'_'+v.id)||0;
  if(!$('#msgs')||view!==v)return;
  const msgs=(data||[]).filter(m=>!blocks.includes(m.sender)&&+new Date(m.created_at)>cleared);
+ const scope=v.kind==='chat'?'private':v.kind==='room'?'room':'group';
+ msgReactions=[];
+ if(reactionsOk&&msgs.length){try{const rr=await sb.from('message_reactions').select('*').eq('scope',scope).in('message_id',msgs.map(m=>m.id));
+   if(rr.error)reactionsOk=false;else msgReactions=rr.data||[];}catch(e){reactionsOk=false}}
+ if(!$('#msgs')||view!==v)return;
  let html='',lastDay='';
  for(const m of msgs){
   const day=new Date(m.created_at).toDateString();
   if(day!==lastDay){html+=`<div class="datechip"><span>${dateLabel(m.created_at)}</span></div>`;lastDay=day}
   const mine=m.sender===me.id,p=profiles[m.sender];
   const md=msgMedia(m.body);
-  html+=`<div class="bubrow ${mine?'me':''}"><div class="bub ${mine?'me':'them'}${md&&md.kind!=='voice'?' photo-bub':''}${md&&md.kind==='voice'?' voice-bub':''}">
+  const rx=msgReactions.filter(r=>r.message_id===m.id);
+  html+=`<div class="bubrow ${mine?'me':''}${rx.length?' hasreact':''}"><div class="bub ${mine?'me':'them'}${md&&md.kind!=='voice'?' photo-bub':''}${md&&md.kind==='voice'?' voice-bub':''}" data-mid="${m.id}" data-scope="${scope}">
    ${!mine&&v.kind!=='chat'?`<div class="sender" data-user="${m.sender}" style="color:${nameColor(m.sender)}">${esc(p?.name||'User')}</div>`:''}
    ${md?mediaBubbleHtml(md,mine):esc(m.body)}
    <span class="meta">${time(m.created_at)}${mine?`${tickHtml(m)}`:''}</span>
+   ${rx.length?reactPillHtml(rx,m.id,scope):''}
    </div></div>`}
  $('#msgs').innerHTML=html||'<div class="empty">Abhi koi message nahi.<br>Pehla salaam tum karo 👋</div>';
  $('#msgs').scrollTop=$('#msgs').scrollHeight;
  document.querySelectorAll('[data-user]').forEach(el=>el.onclick=()=>userSheet(el.dataset.user));
  document.querySelectorAll('[data-photo]').forEach(el=>el.onclick=()=>{el.outerHTML=`<img class="photo" src="${esc(el.dataset.photo)}" alt="Photo">`});
  bindMediaBubbles();
+ bindReactions();
  markDelivered();
  if(v.kind==='chat'&&settings().privacy.readReceipts!==false)
   sb.from('messages').update({read_at:new Date().toISOString()})
    .eq('conversation_id',v.id).neq('sender',me.id).is('read_at',null).then(()=>{});
+}
+
+/* ---------- message emoji reactions (v23) ---------- */
+const REACT_QUICK=['❤️','😂','😮','😢','🙏','👍','🔥'];
+const REACT_MORE=['😍','🥰','😎','🤔','😡','👏','🎉','💯','😴','🤲','💚','⭐','👌','🙌','😅','🥲','😱','🤣','❤️‍🔥','🫡'];
+function reactPillHtml(rx,mid,scope){
+ const counts={};rx.forEach(r=>counts[r.emoji]=(counts[r.emoji]||0)+1);
+ const ems=Object.keys(counts);
+ const mine=rx.some(r=>r.user_id===me.id);
+ return `<button class="reactpill${mine?' mine':''}" data-reactpill="${mid}" data-scope="${scope}" aria-label="Reactions">${ems.slice(0,3).join('')}${rx.length>1?`<span>${rx.length}</span>`:''}</button>`;
+}
+function closeReactBar(){$('#reactbar')?.remove();$('#reactoverlay')?.remove()}
+function openReactBar(bub){
+ closeReactBar();
+ const mid=bub.dataset.mid,scope=bub.dataset.scope;
+ const myRx=msgReactions.find(r=>r.message_id===mid&&r.user_id===me.id);
+ const ov=document.createElement('div');ov.id='reactoverlay';ov.className='reactoverlay';
+ ov.onclick=closeReactBar;document.body.append(ov);
+ const bar=document.createElement('div');bar.id='reactbar';bar.className='reactbar';
+ bar.innerHTML=REACT_QUICK.map(e=>`<button class="reactemo${myRx?.emoji===e?' on':''}" data-emo="${e}">${e}</button>`).join('')
+  +`<button class="reactemo more" id="reactMore" aria-label="Aur emoji">➕</button>`;
+ document.body.append(bar);
+ const r=bub.getBoundingClientRect(),bw=bar.offsetWidth,bh=bar.offsetHeight;
+ let x=Math.min(Math.max(8,r.left+r.width/2-bw/2),innerWidth-bw-8);
+ let y=r.top-bh-10;if(y<70)y=r.bottom+10;
+ bar.style.left=x+'px';bar.style.top=y+'px';
+ bar.querySelectorAll('[data-emo]').forEach(b=>b.onclick=()=>{closeReactBar();setReaction(mid,scope,b.dataset.emo)});
+ bar.querySelector('#reactMore').onclick=()=>{closeReactBar();
+  sheet(`<h3>Emoji Chuno</h3><div class="reactgrid">${[...REACT_QUICK,...REACT_MORE].map(e=>
+   `<button class="reactemo big${myRx?.emoji===e?' on':''}" data-emo2="${e}">${e}</button>`).join('')}</div>`,()=>{
+   document.querySelectorAll('[data-emo2]').forEach(b=>b.onclick=()=>{closeSheet();setReaction(mid,scope,b.dataset.emo2)})})};
+}
+async function setReaction(mid,scope,emoji){
+ if(!reactionsOk)return toast('😊 Emoji reaction jald aa raha hai');
+ const prev=msgReactions.slice();
+ const myRx=msgReactions.find(r=>r.message_id===mid&&r.user_id===me.id);
+ const removing=myRx&&myRx.emoji===emoji;
+ msgReactions=msgReactions.filter(r=>!(r.message_id===mid&&r.user_id===me.id));
+ if(!removing)msgReactions.push({message_id:mid,scope,user_id:me.id,emoji,created_at:new Date().toISOString()});
+ if(navigator.vibrate)navigator.vibrate(25);
+ refreshReactPills();
+ const q=removing?sb.from('message_reactions').delete().eq('message_id',mid).eq('user_id',me.id)
+  :sb.from('message_reactions').upsert({message_id:mid,scope,user_id:me.id,emoji},{onConflict:'message_id,user_id'});
+ const{error}=await q;
+ if(error){msgReactions=prev;reactionsOk=false;refreshReactPills();toast('😊 Emoji reaction jald aa raha hai')}
+}
+function refreshReactPills(){
+ document.querySelectorAll('.bub[data-mid]').forEach(bub=>{
+  const rx=msgReactions.filter(r=>r.message_id===bub.dataset.mid);
+  bub.querySelector('.reactpill')?.remove();
+  bub.closest('.bubrow')?.classList.toggle('hasreact',!!rx.length);
+  if(rx.length)bub.insertAdjacentHTML('beforeend',reactPillHtml(rx,bub.dataset.mid,bub.dataset.scope));
+ });
+ bindReactPills();
+}
+function bindReactPills(){
+ document.querySelectorAll('[data-reactpill]').forEach(el=>el.onclick=e=>{
+  e.stopPropagation();
+  const rx=msgReactions.filter(r=>r.message_id===el.dataset.reactpill);
+  sheet(`<h3>Reactions (${rx.length})</h3>${rx.map(r=>{const p=profiles[r.user_id];
+   return `<div class="row" style="padding-left:0;padding-right:0">${av(p)}
+    <div class="grow"><div class="name">${r.user_id===me.id?'Tum':esc(p?.name||'User')}</div>
+    <div class="preview">@${esc(p?.username||'')}</div></div>
+    <span style="font-size:24px">${esc(r.emoji)}</span></div>`}).join('')}`)});
+}
+function bindReactions(){
+ bindReactPills();
+ document.querySelectorAll('.bub[data-mid]').forEach(bub=>{
+  let timer=null,sx=0,sy=0,fired=false;
+  const cancel=()=>{clearTimeout(timer);timer=null};
+  bub.addEventListener('pointerdown',e=>{
+   if(e.target.closest('.reactpill'))return;
+   sx=e.clientX;sy=e.clientY;fired=false;cancel();
+   timer=setTimeout(()=>{fired=true;if(navigator.vibrate)navigator.vibrate(35);openReactBar(bub)},450);
+  });
+  bub.addEventListener('pointermove',e=>{if(Math.hypot(e.clientX-sx,e.clientY-sy)>12)cancel()});
+  ['pointerup','pointercancel','pointerleave'].forEach(ev=>bub.addEventListener(ev,cancel));
+  bub.addEventListener('contextmenu',e=>{e.preventDefault();if(navigator.vibrate)navigator.vibrate(35);openReactBar(bub)});
+  bub.addEventListener('click',e=>{if(fired){e.preventDefault();e.stopPropagation();fired=false}},true);
+ });
 }
 /* ---------- group info ---------- */
 function groupInfoView(){
