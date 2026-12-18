@@ -1,7 +1,7 @@
 // GupShup service worker — v28
 // Har deploy par CACHE version aur index.html ke ?v= number barhao.
-const CACHE = 'gupshup-v42';
-const ASSETS = ['./', 'index.html', 'styles.css?v=42', 'app.js?v=42', 'config.js?v=42', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-192.png', 'icons/icon-maskable-512.png', 'assets/room-city.jpg', 'assets/room-pakistan.jpg', 'assets/room-world.jpg'];
+const CACHE = 'gupshup-v43';
+const ASSETS = ['./', 'index.html', 'styles.css?v=43', 'app.js?v=43', 'config.js?v=43', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-192.png', 'icons/icon-maskable-512.png', 'assets/room-city.jpg', 'assets/room-pakistan.jpg', 'assets/room-world.jpg'];
 
 self.addEventListener('install', e => {
   e.waitUntil(
@@ -54,7 +54,7 @@ self.addEventListener('push', e => {
     vibrate: [120, 60, 120],
     tag: d.tag || 'gupshup',
     renotify: true,
-    data: { url: d.url || './', chat: d.chat || '', group: d.group || '' }
+    data: { url: d.url || './', chat: d.chat || '', group: d.group || '', open: d.open || '' }
   }));
 });
 self.addEventListener('notificationclick', e => {
@@ -66,7 +66,7 @@ self.addEventListener('notificationclick', e => {
     for (const w of wins) {
       if (w.url.startsWith(self.location.origin)) {
         await w.focus();
-        w.postMessage({ type: 'open-chat', chat: d.chat, group: d.group });
+        w.postMessage({ type: 'open-chat', chat: d.chat, group: d.group, open: d.open });
         return;
       }
     }
