@@ -42,7 +42,7 @@ function toast(m){const t=document.createElement('div');t.className='toast';t.te
 const AVGRADS=['linear-gradient(140deg,#2bff6a,#00994d)','linear-gradient(140deg,#00d4ff,#0066cc)','linear-gradient(140deg,#ffb02e,#e06a00)','linear-gradient(140deg,#b388ff,#6a2ee0)','linear-gradient(140deg,#ff7eb6,#d81b60)','linear-gradient(140deg,#2ee6c8,#00897b)','linear-gradient(140deg,#ffd54f,#c49000)','linear-gradient(140deg,#64b5f6,#283593)'];
 function avGrad(id){let h=0;for(const c of String(id||''))h=(h*31+c.charCodeAt(0))%997;return AVGRADS[h%AVGRADS.length]}
 function av(p,cls=''){if(!p)return `<div class="av ${cls}">?</div>`;const ini=esc((p.name||'?')[0].toUpperCase());
- return `<div class="av ${cls}" style="background:${avGrad(p.id||p.name)}"><span>${ini}</span>${p.photo_url?`<img src="${esc(p.photo_url)}" alt="" onerror="this.remove()">`:''}</div>`}
+ return `<div class="av ${cls}" style="background:${avGrad(p.id||p.name)}"><span>${ini}</span>${p.photo_url&&canSee(p,'photo')?`<img src="${esc(p.photo_url)}" alt="" onerror="this.remove()">`:''}</div>`}
 function gav(g,cls=''){const icn=g?.icon||'👥';
  if(/^https?:\/\//.test(icn))return `<div class="av grp ${cls}"><img src="${esc(icn)}" alt="" onerror="this.remove()"></div>`;
  return `<div class="av grp ${cls}" style="background:${esc(g?.color||'#2a3942')}">${esc(icn)}</div>`}
@@ -119,7 +119,7 @@ async function routeInner(){
  if(!user){routedUserId=null;return welcome()}
  routedUserId=user.id;
  const {data}=await sb.from('profiles').select('*').eq('id',user.id).maybeSingle();me=data;
- if(!me)return profileSetup();
+ if(!me||(me.settings&&me.settings.deleted))return profileSetup();
  await loadAll();subscribe();applyLook();render();
 }
 const GOOGLE_G='<svg width="21" height="21" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.6-.4-3.9z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C36.9 39.2 44 34 44 24c0-1.3-.1-2.6-.4-3.9z"/></svg>';
@@ -182,7 +182,7 @@ function profileSetup(){
   let photo_url=user.user_metadata?.avatar_url||null;
   if(pBlob){photo_url=await uploadPhoto(pBlob);if(!photo_url)return}
   const city=$('#pCity').value;
-  const{error}=await sb.from('profiles').insert({id:user.id,name:$('#pName').value.trim(),username:$('#pUser').value.trim().toLowerCase(),city,photo_url});
+  const{error}=await sb.from('profiles').upsert({id:user.id,name:$('#pName').value.trim(),username:$('#pUser').value.trim().toLowerCase(),city,photo_url,about:'',settings:DEFSET});
   if(error)return toast(error.message);
   await sb.from('rooms').upsert({id:'city:'+city.toLowerCase(),title:city+' Room',kind:'city'});
   toast('Khush amdeed GupShup mein!');await route()};
@@ -368,7 +368,8 @@ async function loadAll(){
 }
 function friendIds(){return friends.map(f=>f.requester===me.id?f.addressee:f.requester)}
 function subscribe(){if(channel)sb.removeChannel(channel);
- channel=sb.channel('gupshup-live').on('postgres_changes',{event:'*',schema:'public'},async()=>{
+ channel=sb.channel('gupshup-live').on('postgres_changes',{event:'*',schema:'public'},async(payload)=>{
+  if(payload&&payload.eventType==='INSERT')notifyNew(payload.table,payload.new);
   await loadAll();
   if(view&&(view.kind==='chat'||view.kind==='room'||view.kind==='group')){loadMessages();updateChatSub()}
   else if(!view)render();
@@ -377,7 +378,7 @@ function subscribe(){if(channel)sb.removeChannel(channel);
  pres.on('presence',{event:'sync'},()=>{presence=pres.presenceState();if(view?.kind==='chat')updateChatSub();else if(!view&&(tab==='chats'||tab==='rooms'))render()})
   .subscribe(async s=>{if(s==='SUBSCRIBED')await pres.track({at:Date.now()})});
 }
-function online(id){return !!presence[id]}
+function online(id){if(!presence[id])return false;if(me&&id===me.id)return true;const p=profiles[id];return !p||canSee(p,'online')}
 function totalUnread(){return Object.values(unreadByConv).reduce((a,b)=>a+b,0)}
 
 /* ---------- shell ---------- */
@@ -454,14 +455,14 @@ function renderChats(){
     <div class="name">${esc(p.name)}</div>
     <div class="preview">${i.last?previewText(i.last,i.last.sender===me.id):'@'+esc(p.username)}</div></div>
     <div class="rowmeta">${i.last?`<span class="rtime ${i.unread?'unread':''}">${listTime(i.last.created_at)}</span>`:''}
-    <span class="metarow">${i.last&&i.last.sender===me.id?`<span class="ticks ${i.last.read_at?'':'grey'}">✓✓</span>`:''}${i.unread?`<span class="badge blue">${i.unread}</span>`:''}</span></div></button>`}
+    <span class="metarow">${i.last&&i.last.sender===me.id?`${tickHtml(i.last)}`:''}${i.unread?`<span class="badge blue">${i.unread}</span>`:''}</span></div></button>`}
   const g=i.g,last=i.last;
   return `<button class="row" data-group="${g.id}"><span class="avwrap">${gav(g,'ring')}</span><div class="grow">
    <div class="name">${esc(g.name)}</div>
    <div class="preview">${last?previewText(last,last.sender===me.id):esc(g.description||'Group')}</div></div>
    <div class="rowmeta">${last?`<span class="rtime">${listTime(last.created_at)}</span>
-   <span class="metarow">${last.sender===me.id?`<span class="ticks ${last.read_at?'':'grey'}">✓✓</span>`:''}</span>`:''}</div></button>`};
- const stByUser={};statuses.filter(x=>x.user_id!==me.id).forEach(x=>{(stByUser[x.user_id]??=[]).push(x)});
+   <span class="metarow">${last.sender===me.id?`${tickHtml(last)}`:''}</span>`:''}</div></button>`};
+ const stByUser={};statuses.filter(x=>x.user_id!==me.id&&canSee(profiles[x.user_id],'status')).forEach(x=>{(stByUser[x.user_id]??=[]).push(x)});
  const seenSt=seenSet();
  const strip=`<div class="statusstrip">
   <button class="stitem" id="stripMine"><span class="stwrap"><span class="ringwrap" style="display:block">${av(me)}</span><span class="plus blue">+</span></span><span class="nm">My Story</span></button>
@@ -584,7 +585,7 @@ function newChatView(){
  ${requests.length?`<span class="badge">${requests.length}</span>`:''}</button>
  <h4 style="padding-left:14px">Dost</h4>
  ${ids.map(id=>{const p=profiles[id];if(!p)return '';return `<button class="row" data-chat="${id}">${av(p)}
-  <div class="grow"><div class="name">${esc(p.name)}</div><div class="preview">${esc(p.about||'@'+p.username)}</div></div></button>`}).join('')
+  <div class="grow"><div class="name">${esc(p.name)}</div><div class="preview">${esc(aboutOf(p)||'@'+p.username)}</div></div></button>`}).join('')
   ||'<div class="empty">Abhi koi dost nahi hai.<br>Upar username likh kar dost dhoondho<br>aur friend request bhejo.</div>'}
  </div>`;
  $('#backBtn').onclick=()=>{view=null;tab='chats';render()};
@@ -611,7 +612,7 @@ function newChatView(){
 /* ---------- new group flow ---------- */
 function newGroupView(selected=[]){
  view={kind:'newgroup'};
- const ids=friendIds().filter(id=>!blocks.includes(id));
+ const ids=friendIds().filter(id=>!blocks.includes(id)&&privOf(profiles[id]).groups!=='koi');
  app.innerHTML=`<div class="chathead"><button class="iconbtn" id="backBtn">${ic('back',23)}</button>
  <div class="grow" style="padding-left:4px"><div class="nm">New group</div>
  <div class="sub">${selected.length?selected.length+' dost chune':'Dost chuno'}</div></div></div>
@@ -620,7 +621,7 @@ function newGroupView(selected=[]){
  ${ids.map(id=>{const p=profiles[id];if(!p)return '';const on=selected.includes(id);
   return `<button class="row" data-mem="${id}"><div style="position:relative">${av(p)}
   ${on?`<span class="check on" style="position:absolute;bottom:-2px;right:-2px;width:20px;height:20px;font-size:12px">✓</span>`:''}</div>
-  <div class="grow"><div class="name">${esc(p.name)}</div><div class="preview">${esc(p.about||'@'+p.username)}</div></div></button>`}).join('')
+  <div class="grow"><div class="name">${esc(p.name)}</div><div class="preview">${esc(aboutOf(p)||'@'+p.username)}</div></div></button>`}).join('')
   ||'<div class="empty"><div class="big">👥</div>Group ke liye pehle dost banao.<br>Username se dost dhoondh kar request bhejo.</div>'}
  </div>
  ${selected.length?`<button class="fab" id="ngNext" aria-label="Next">${ic('back',24)}</button>`:''}`;
@@ -668,7 +669,7 @@ function seenSet(){try{return new Set(JSON.parse(localStorage.getItem('gupshup_s
 function renderStatus(){
  const mine=statuses.filter(s=>s.user_id===me.id);
  const byUser={};
- statuses.filter(s=>s.user_id!==me.id).forEach(s=>{(byUser[s.user_id]??=[]).push(s)});
+ statuses.filter(s=>s.user_id!==me.id&&canSee(profiles[s.user_id],'status')).forEach(s=>{(byUser[s.user_id]??=[]).push(s)});
  const seen=seenSet();
  const grads=['linear-gradient(160deg,#0a6d4a,#04101f)','linear-gradient(160deg,#123a6d,#04101f)','linear-gradient(160deg,#8a4a0a,#160b04)','linear-gradient(160deg,#5c1a7a,#0d0416)','linear-gradient(160deg,#0a5c6d,#04141f)','linear-gradient(160deg,#7a1a3a,#16040c)'];
  const card=([uid,list])=>{const p=profiles[uid];if(!p)return '';
@@ -847,17 +848,48 @@ function renderRooms(){
  document.querySelectorAll('[data-gopen]').forEach(b=>b.onclick=()=>{
   view={kind:'group',id:b.dataset.gopen,title:b.dataset.gtitle};renderView()});
 }
-/* ---------- settings tab ---------- */
-function settings(){return me.settings||{}}
-async function saveSettings(s){me.settings=s;const{error}=await sb.from('profiles').update({settings:s}).eq('id',me.id);if(error)toast(error.message)}
+/* ---------- settings tab (v10 WhatsApp style) ---------- */
+const DEFSET={
+ privacy:{photo:'sab',about:'sab',online:'sab',status:'dost',requests:'sab',groups:'dost',readReceipts:true},
+ notifications:{messages:true,groups:true,rooms:false,sound:true,tone:'default',vibration:true,preview:true,phone:false},
+ chats:{theme:'dark',wallpaper:'doodle',fontSize:'normal',enterToSend:true,mediaAuto:true},
+ roomsMuted:{city:false,pakistan:false,world:false}};
+function settings(){
+ const s=(me&&me.settings)||{};
+ const out={};
+ for(const k of Object.keys(DEFSET))out[k]={...DEFSET[k],...(s[k]||{})};
+ if(s.deleted)out.deleted=true;
+ return out;
+}
+async function saveSettings(s){
+ const clean={privacy:s.privacy,notifications:s.notifications,chats:s.chats,roomsMuted:s.roomsMuted};
+ if(me)me.settings=clean;
+ const{error}=await sb.from('profiles').update({settings:clean}).eq('id',me.id);
+ if(error)toast(error.message);
+ return !error;
+}
+/* Privacy gate: dusre ki setting ke mutabiq photo/about/online/status dikhao ya chhupao */
+function privOf(p){return {...DEFSET.privacy,...((p&&p.settings&&p.settings.privacy)||{})}}
+function canSee(p,field){
+ if(!p||!me||p.id===me.id)return true;
+ const v=privOf(p)[field];
+ if(v==='koi')return false;
+ if(v==='dost')return friendIds().includes(p.id);
+ return true;
+}
+function aboutOf(p){return canSee(p,'about')?(p.about||''):''}
+function tickHtml(m){
+ const blue=m&&m.read_at&&settings().privacy.readReceipts!==false;
+ return `<span class="ticks ${blue?'':'grey'}">✓✓</span>`;
+}
+const PRIVLBL={sab:'Everyone · Sab log',dost:'My friends · Sirf dost',koi:'Nobody · Koi nahi'};
 function renderSettings(){
- const items=[['privacy','lock','Privacy','Who can see my information?','ti-blue2'],
-  ['notif','bell','Notifications','Manage sounds & alerts','ti-green2'],
-  ['chats','chatset','Chats','Chat settings & backup','ti-purple2'],
-  ['block','block','Blocked','Manage blocked contacts','ti-red2'],
-  ['help','help','Help','FAQ, support & about','ti-teal2'],
-  ['rooms','rooms','Rooms','City/Pakistan/World mute','ti-teal'],
-  ['storage','storage','Storage and data','Data aur cache','ti-purple']];
+ const items=[['account','key','Account','Email, password, delete account','ti-blue2'],
+  ['privacy','lock','Privacy','Last seen, photo, blocked contacts','ti-green2'],
+  ['notif','bell','Notifications','Message, group aur room alerts','ti-orange'],
+  ['chats','chatset','Chats','Theme, wallpaper, font size','ti-purple2'],
+  ['storage','storage','Storage and data','Cache aur data ka istemal','ti-teal2'],
+  ['help','help','Help','FAQ, support aur app info','ti-blue']];
  shell(`<div class="prof-banner">${scenicArt('city')}<div class="prof-shade"></div>
   <span class="crown">👑</span>
   <button class="prof-photo" id="profPhoto" aria-label="Photo badlo">${av(me,'profav')}<span class="cambadge">${ic('camera',17)}</span></button>
@@ -877,7 +909,7 @@ function renderSettings(){
  <button class="setcard" id="logout"><span class="tile ti-red2">${ic('back',25)}</span>
   <span class="grow"><span class="t" style="color:#ff8fa0">Logout</span><span class="d">Dobara login karna hoga</span></span><span class="chev">›</span></button>
  </div>
- <p class="small muted" style="text-align:center;padding:16px">💬 GupShup · @${esc(me.username)}</p>`,
+ <p class="small muted" style="text-align:center;padding:16px">💬 GupShup · @${esc(me.username)} · Version 10</p>`,
  '',{gear:true});
  $('#profHead').onclick=()=>settingsPage('profile');
  $('#profPhoto').onclick=()=>$('#profPhotoIn').click();
@@ -897,13 +929,61 @@ function renderSettings(){
    $('#loYes').onclick=async()=>{closeSheet();await sb.auth.signOut();
     me=null;user=null;view=null;routedUserId=null;tab='chats';welcome()}})};
 }
+/* notification sound (WebAudio, koi file nahi) */
+let _audioCtx=null;
+function playTone(tone){
+ if(!tone||tone==='none')return;
+ try{
+  _audioCtx=_audioCtx||new (window.AudioContext||window.webkitAudioContext)();
+  const ctx=_audioCtx;if(ctx.state==='suspended')ctx.resume();
+  const notes={default:[880,1174],chime:[1318,1760,2217],pop:[520],bell:[1568,2093]}[tone]||[880];
+  notes.forEach((f,i)=>{
+   const o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime+i*0.13;
+   o.type=tone==='pop'?'sine':'triangle';o.frequency.value=f;
+   g.gain.setValueAtTime(0.0001,t);
+   g.gain.exponentialRampToValueAtTime(0.16,t+0.02);
+   g.gain.exponentialRampToValueAtTime(0.0001,t+0.32);
+   o.connect(g).connect(ctx.destination);o.start(t);o.stop(t+0.36);
+  });
+ }catch(e){}
+}
+function notifyNew(table,row){
+ if(!row||!me||row.sender===me.id)return;
+ const n=settings().notifications;
+ let kind=null,title='GupShup';
+ if(table==='messages'){kind='messages';title=profiles[row.sender]?.name||'Naya message';
+  if(view&&view.kind==='chat'&&view.id===row.conversation_id)return;}
+ else if(table==='group_messages'){kind='groups';
+  const g=groups.find(x=>x.id===row.group_id);title=g?g.name:'Group';
+  const myMem=(groupMembers[row.group_id]||[]).find(m=>m.user_id===me.id);
+  if(myMem&&myMem.muted)return;
+  if(view&&view.kind==='group'&&view.id===row.group_id)return;}
+ else if(table==='room_messages'){kind='rooms';
+  const key=row.room_id==='pakistan'?'pakistan':row.room_id==='world'?'world':'city';
+  if(settings().roomsMuted[key])return;
+  title=row.room_id==='pakistan'?'Pakistan Room':row.room_id==='world'?'World Room':'Sheher Room';
+  if(view&&view.kind==='room'&&view.id===row.room_id)return;}
+ else return;
+ if(!n[kind])return;
+ const body=n.preview?(String(row.body||'').startsWith('[photo]')?'📷 Photo':String(row.body||'').slice(0,90)):'Naya message aaya hai';
+ if(n.sound)playTone(n.tone);
+ if(n.vibration&&navigator.vibrate)navigator.vibrate([60,40,60]);
+ if(n.phone&&'Notification'in window&&Notification.permission==='granted'&&document.hidden){
+  try{new Notification(title,{body,icon:'icons/icon-192.png'})}catch(e){}
+ }else if(!document.hidden){
+  toast('💬 '+title+': '+body);
+ }
+}
 function settingsPage(k){
  view={kind:'settings',page:k};
- const s=JSON.parse(JSON.stringify(settings()));s.privacy??={};s.notifications??={};s.chats??={};s.roomsMuted??={};
+ const s=settings();
  let body='';
- const seg=(path,val)=>`<div class="seg" data-path="${path}">${[['sab','Sab'],['dost','Sirf Dost'],['koi','Koi Nahi']].map(([v,l])=>`<button data-v="${v}" class="${val===v?'on':''}">${l}</button>`).join('')}</div>`;
- const sw=(path,val)=>`<button class="switch ${val?'on':''}" data-sw="${path}"></button>`;
- const line=(t,d,ctl)=>`<div class="setrow"><span class="grow"><div class="t">${t}</div><div class="d">${d}</div></span>${ctl}</div>`;
+ const sw=(path,val)=>`<button class="switch ${val?'on':''}" data-sw="${path}" aria-label="toggle"></button>`;
+ const line=(t,d,ctl)=>`<div class="setrow"><span class="grow"><div class="t">${t}</div>${d?`<div class="d">${d}</div>`:''}</span>${ctl}</div>`;
+ const choice=(path,t,d,opts,val)=>`<button class="setrow" data-choice="${path}" data-title="${esc(t)}" data-opts='${esc(JSON.stringify(opts))}'>
+  <span class="grow"><div class="t">${t}</div><div class="d">${d?esc(d)+' · ':''}<span class="green">${esc((opts.find(o=>o[0]===val)||[])[1]||val)}</span></div></span><span class="chev">›</span></button>`;
+ const sect=t=>`<div class="secttl" style="padding-top:16px">${t}</div>`;
+ const privOpts=[['sab',PRIVLBL.sab],['dost',PRIVLBL.dost],['koi',PRIVLBL.koi]];
  if(k==='profile')body=`<div style="text-align:center;padding:14px"><span id="sPrev">${av(me,'lg')}</span>
   <div class="small muted" style="margin-top:6px">@${esc(me.username)}</div></div>
   <div style="padding:0 20px"><div class="field"><label>Naam</label><input id="sName" value="${esc(me.name)}"></div>
@@ -914,35 +994,210 @@ function settingsPage(k){
  <button type="button" class="btn ghost" id="sPhotoBtn">📷 Photo Chuno aur Crop Karo</button>
  <input id="sPhoto" type="file" accept="image/*" hidden></div>
   <button class="btn" id="sSave" style="margin:14px 0">Save Karo</button></div>`;
- else if(k==='privacy')body=[['photo','Profile Photo','Photo kaun dekh sakta hai'],['about','About','About kaun dekh sakta hai'],['online','Online / Last Seen','Online hona kaun dekhe'],['status','Status','Status kaun dekh sakta hai'],['requests','Friend Requests','Request kaun bhej sakta hai']]
-  .map(([p,t,d])=>`<div style="padding:12px 16px"><div class="t" style="font-size:16px">${t}</div><div class="small muted" style="margin:2px 0 8px">${d}</div>${seg('privacy.'+p,s.privacy[p]||'sab')}</div>`).join('')
-  +line('Read Receipts (neelay tick)','Band karo to dusre ko neelay tick nahi dikhenge',sw('privacy.readReceipts',s.privacy.readReceipts!==false));
- else if(k==='notif')body=[['messages','Messages','Private chat ki notification'],['groups','Groups','Group messages'],['rooms','Rooms','City/Pakistan/World rooms'],['sound','Sound','Notification ki awaaz'],['vibration','Vibration','Phone vibrate kare']]
-  .map(([p,t,d])=>line(t,d,sw('notifications.'+p,!!s.notifications[p]))).join('');
- else if(k==='chats')body=`<div style="padding:12px 16px"><div class="t" style="font-size:16px;margin-bottom:8px">Theme</div><div class="seg" data-path="chats.theme">${[['dark','Dark'],['green','Green'],['blue','Blue']].map(([v,l])=>`<button data-v="${v}" class="${(s.chats.theme||'dark')===v?'on':''}">${l}</button>`).join('')}</div></div>
-  <div style="padding:12px 16px"><div class="t" style="font-size:16px;margin-bottom:8px">Wallpaper</div><div class="seg" data-path="chats.wallpaper">${[['default','Default'],['plain','Saada'],['dots','Dots']].map(([v,l])=>`<button data-v="${v}" class="${(s.chats.wallpaper||'default')===v?'on':''}">${l}</button>`).join('')}</div></div>
-  <div style="padding:12px 16px"><div class="t" style="font-size:16px;margin-bottom:8px">Font Size</div><div class="seg" data-path="chats.fontSize">${[['small','Chota'],['normal','Normal'],['large','Bada']].map(([v,l])=>`<button data-v="${v}" class="${(s.chats.fontSize||'normal')===v?'on':''}">${l}</button>`).join('')}</div></div>`
-  +line('Enter se message bhejo','Keyboard ka enter dabane par send',sw('chats.enterToSend',!!s.chats.enterToSend));
- else if(k==='rooms')body=[['city','Mera Sheher Room'],['pakistan','Pakistan Room'],['world','World Room']]
-  .map(([p,t])=>line(t,'Mute karo to is room ki notification nahi aayegi',sw('roomsMuted.'+p,!!s.roomsMuted[p]))).join('');
- else if(k==='storage')body=`<div class="card">Chats aur photos Supabase free plan mein save hote hain (500 MB database, 1 GB files).<br><br><button class="btn ghost" id="clearCache">Is Phone Ka Cache Saaf Karo</button></div>`;
+ else if(k==='account'){
+  const providers=(user&&user.app_metadata&&user.app_metadata.providers)||[];
+  const isGoogle=providers.includes('google');
+  body=sect('Account ki maloomat')
+   +line('Email',esc(user&&user.email||'—'),'')
+   +line('Login ka tareeqa',isGoogle?'Google se login hai':'Email aur password se login hai','')
+   +line('Username','@'+esc(me.username),'')
+   +sect('Password')
+   +(isGoogle
+     ?`<div class="card">Tumhara account <b>Google</b> se hai, is liye password yahan se nahi badlega. Password badalna ho to apne Google account ki settings se badlo.</div>`
+     :`<div style="padding:0 20px"><div class="field"><label>Naya password</label><input id="pwNew" type="password" autocomplete="new-password" placeholder="Kam se kam 6 harf"></div>
+       <div class="field"><label>Naya password dobara likho</label><input id="pwNew2" type="password" autocomplete="new-password" placeholder="Dobara wahi password"></div>
+       <button class="btn" id="pwGo" style="margin:8px 0 14px">Password Badlo</button></div>`)
+   +sect('Khatarnaak hissa')
+   +`<div class="card">Account delete karne se tumhari <b>profile, photo, status aur dost</b> khatam ho jayenge aur tum sab ki list se ghayab ho jaoge. Jo chats dusron ke paas hain woh unke paas reh sakti hain, bilkul WhatsApp ki tarah.<br><br>
+     <button class="btn danger" id="delAcc">🗑️ Mera Account Delete Karo</button></div>`;
+ }
+ else if(k==='privacy')body=sect('Kaun kya dekh sakta hai')
+  +choice('privacy.online','Last seen & online','Online hona aur aakhri dafa kab aaye',privOpts,s.privacy.online)
+  +choice('privacy.photo','Profile photo','Tumhari photo kaun dekh sakta hai',privOpts,s.privacy.photo)
+  +choice('privacy.about','About','Tumhara about kaun dekh sakta hai',privOpts,s.privacy.about)
+  +choice('privacy.status','Status','Status sirf dost hi dekh sakte hain, yahan aur sakht kar sakte ho',[['dost',PRIVLBL.dost],['koi',PRIVLBL.koi]],s.privacy.status==='sab'?'dost':s.privacy.status)
+  +sect('Kaun rabta kar sakta hai')
+  +choice('privacy.requests','Friend requests','Request kaun bhej sakta hai',privOpts,s.privacy.requests)
+  +choice('privacy.groups','Groups','Group mein kaun add kar sakta hai',privOpts,s.privacy.groups)
+  +sect('Messages')
+  +line('Read receipts (neelay tick)','Band karo to na dusre ko tumhare neelay tick dikhenge, na tumhein unke',sw('privacy.readReceipts',s.privacy.readReceipts!==false))
+  +sect('Blocked contacts')
+  +`<button class="setrow" id="goBlock"><span class="grow"><div class="t">Blocked</div><div class="d">${blocks.length?blocks.length+' log block hain':'Koi block nahi hai'}</div></span><span class="chev">›</span></button>`
+  +`<p class="small muted" style="padding:14px 20px;line-height:1.6">🔒 Note: ye settings app ke andar sab par lagti hain. Photo ka purana link kisi ke paas ho to woh link se khul sakta hai.</p>`;
+ else if(k==='notif')body=sect('Notifications')
+  +line('Message notifications','Private chat ke naye message',sw('notifications.messages',s.notifications.messages))
+  +line('Group notifications','Group ke naye message',sw('notifications.groups',s.notifications.groups))
+  +line('Room notifications','City, Pakistan aur World rooms',sw('notifications.rooms',s.notifications.rooms))
+  +line('Phone notification','App band ho to phone par notification aaye (browser ijazat mangega)',sw('notifications.phone',s.notifications.phone))
+  +line('Message preview','Notification mein message bhi dikhe',sw('notifications.preview',s.notifications.preview))
+  +sect('Awaaz aur vibration')
+  +line('Sound','Notification ki awaaz baje',sw('notifications.sound',s.notifications.sound))
+  +choice('notifications.tone','Notification tone','Pasand ki awaaz chuno',[['default','Default 🔔'],['chime','Chime ✨'],['pop','Pop 🫧'],['bell','Bell 🛎️'],['none','Koi awaaz nahi']],s.notifications.tone)
+  +line('Vibration','Message aane par phone vibrate kare',sw('notifications.vibration',s.notifications.vibration))
+  +sect('Rooms mute karo')
+  +[['city','Mera Sheher Room'],['pakistan','Pakistan Room'],['world','World Room']]
+   .map(([p,t])=>line(t,'Mute karo to is room ki notification nahi aayegi',sw('roomsMuted.'+p,!!s.roomsMuted[p]))).join('');
+ else if(k==='chats')body=sect('Dikhawat (Display)')
+  +choice('chats.theme','Theme','App ka rang',[['dark','Dark Navy 🌙'],['green','Green 💚'],['blue','Blue 💙'],['light','Light ☀️']],s.chats.theme)
+  +choice('chats.wallpaper','Chat wallpaper','Chat ke peeche ki design',[['doodle','Doodle ❤️⭐'],['dots','Dots'],['plain','Saada'],['green','Green gradient'],['blue','Blue gradient']],s.chats.wallpaper)
+  +choice('chats.fontSize','Font size','Message ke harf kitne bare hon',[['small','Chota'],['normal','Normal'],['large','Bada']],s.chats.fontSize)
+  +sect('Chat settings')
+  +line('Enter se message bhejo','Keyboard ka enter dabane par send ho',sw('chats.enterToSend',s.chats.enterToSend))
+  +line('Media auto-download','Photo khud load ho jaye. Band karo to photo tap karne par khulegi',sw('chats.mediaAuto',s.chats.mediaAuto))
+  +sect('Chat backup')
+  +`<div class="card">Apni saari private aur group chats ek file mein download kar lo, apne paas mehfooz rakhne ke liye.<br><br>
+    <button class="btn ghost" id="exportChats">⬇️ Meri Chats Download Karo</button></div>`;
+ else if(k==='storage')body=`<div class="card" id="storageInfo">Hisab ho raha hai…</div>
+  <div class="card"><b>Cache saaf karo</b><br>Phone mein save app ki purani files saaf ho jayengi. Chats aur account ko kuch nahi hoga.<br><br>
+  <button class="btn ghost" id="clearCache">Is Phone Ka Cache Saaf Karo</button></div>
+  <div class="card">Chats aur photos server (Supabase free plan) par save hote hain: 500 MB database, 1 GB files.</div>`;
  else if(k==='block')body=blocks.length?blocks.map(id=>`<div class="row">${av(profiles[id])}<div class="grow"><div class="name">${esc(profiles[id]?.name||'User')}</div><div class="preview">@${esc(profiles[id]?.username||'')}</div></div><button class="btn sm" data-unblock="${id}">Unblock</button></div>`).join('')
   :'<div class="empty"><div class="big">🚫</div>Koi block nahi hai</div>';
- else body=`<div class="card"><b>GupShup kaise kaam karta hai?</b><br><br>• Username se dost dhoondho, request bhejo. Accept ho to hi private chat khulegi.<br>• City, Pakistan aur World rooms sab ke liye khule hain.<br>• Tang karne wale ko Block aur Report karo.<br>• Kisi ka number ya email nahi dikhta.<br><br><b>Rules:</b> Gaali, spam aur kisi ko tang karna mana hai. Report hone par account band ho sakta hai.</div>`;
- const titles={profile:'Profile',privacy:'Privacy',notif:'Notifications',chats:'Chats',rooms:'Rooms',storage:'Storage and data',block:'Blocked',help:'Help'};
+ else body=sect('Aksar sawal (FAQ)')
+  +[['Dost kaise banayen?','Upar add wale button se username (ID) likh kar dost dhoondho aur friend request bhejo. Woh Accept kare to hi private chat khulegi.'],
+    ['Google se login kaise hoga?','Logout karke login screen par "Google Se Login Karo" dabao. Ek dafa login ho jaye to app seedha khulti hai.'],
+    ['Status kaun dekh sakta hai?','Sirf tumhare dost. Privacy settings se status bilkul band bhi kar sakte ho.'],
+    ['Koi tang kare to kya karoon?','Us ki profile khol kar Block aur Report karo. Block ke baad woh tumhein message nahi kar sakega.'],
+    ['Call kab aayegi?','Voice aur video call abhi ban rahi hai, jald aa rahi hai. Abhi chat, photo, status, groups aur rooms chalte hain.']]
+   .map(([q,a])=>`<details class="faq"><summary>${q}</summary><p>${a}</p></details>`).join('')
+  +sect('Madad aur maloomat')
+  +`<a class="setrow" href="mailto:tehsinu297@gmail.com?subject=GupShup%20madad"><span class="grow"><div class="t">Support se rabta karo</div><div class="d">Email bhejo, jawab milega</div></span><span class="chev">›</span></a>
+    <a class="setrow" href="privacy.html" target="_blank" rel="noopener"><span class="grow"><div class="t">Privacy Policy</div><div class="d">Tumhara data kaise istemal hota hai</div></span><span class="chev">›</span></a>
+    <a class="setrow" href="terms.html" target="_blank" rel="noopener"><span class="grow"><div class="t">Terms of Service</div><div class="d">App ke usool</div></span><span class="chev">›</span></a>`
+  +line('App version','GupShup Version 10','');
+ const titles={profile:'Profile',account:'Account',privacy:'Privacy',notif:'Notifications',chats:'Chats',storage:'Storage and data',block:'Blocked contacts',help:'Help'};
  app.innerHTML=`<div class="chathead"><button class="iconbtn" id="backBtn">${ic('back',23)}</button>
- <div class="grow" style="padding-left:4px"><div class="nm">${titles[k]}</div></div></div>
+ <div class="grow" style="padding-left:4px"><div class="nm">${titles[k]||'Settings'}</div></div></div>
  <div class="main">${body}</div>`;
- $('#backBtn').onclick=()=>{view=null;tab='settings';render()};
- const setPath=(path,val)=>{const[a,b]=path.split('.');s[a][b]=val;saveSettings(s);toast('Setting save ho gayi')};
- document.querySelectorAll('.seg').forEach(g=>g.querySelectorAll('button').forEach(b=>b.onclick=()=>{
-  g.querySelectorAll('button').forEach(x=>x.classList.remove('on'));b.classList.add('on');
-  setPath(g.dataset.path,b.dataset.v);applyLook()}));
- document.querySelectorAll('[data-sw]').forEach(b=>b.onclick=()=>{b.classList.toggle('on');setPath(b.dataset.sw,b.classList.contains('on'))});
+ $('#backBtn').onclick=()=>{if(k==='block'){settingsPage('privacy')}else{view=null;tab='settings';render()}};
+ const setPath=async(path,val)=>{
+  const[a,b]=path.split('.');const cur=settings();cur[a][b]=val;
+  await saveSettings(cur);applyLook();toast('Setting save ho gayi');
+ };
+ document.querySelectorAll('[data-choice]').forEach(btn=>btn.onclick=()=>{
+  const opts=JSON.parse(btn.dataset.opts),path=btn.dataset.choice;
+  const[a,b]=path.split('.'),cur=settings()[a][b];
+  sheet(`<h3>${esc(btn.dataset.title)}</h3>${opts.map(([v,l])=>`
+   <button class="setrow" data-opt="${esc(v)}"><span class="grow"><div class="t">${esc(l)}</div></span>
+   <span class="radio ${cur===v?'on':''}"></span></button>`).join('')}`,()=>{
+   document.querySelectorAll('[data-opt]').forEach(o=>o.onclick=async()=>{
+    closeSheet();await setPath(path,o.dataset.opt);
+    if(path==='notifications.tone')playTone(o.dataset.opt);
+    settingsPage(k);
+   });
+  });
+ });
+ document.querySelectorAll('[data-sw]').forEach(b=>b.onclick=async()=>{
+  const on=!b.classList.contains('on');
+  if(b.dataset.sw==='notifications.phone'&&on&&'Notification'in window&&Notification.permission!=='granted'){
+   const perm=await Notification.requestPermission().catch(()=>'denied');
+   if(perm!=='granted'){toast('Browser ne ijazat nahi di, phone notification on nahi hua');return}
+  }
+  b.classList.toggle('on',on);setPath(b.dataset.sw,on);
+  if(b.dataset.sw==='notifications.vibration'&&on&&navigator.vibrate)navigator.vibrate(60);
+ });
+ const gb=$('#goBlock');if(gb)gb.onclick=()=>settingsPage('block');
  document.querySelectorAll('[data-unblock]').forEach(b=>b.onclick=async()=>{
   await sb.from('blocks').delete().eq('blocker',me.id).eq('blocked',b.dataset.unblock);
   await loadAll();settingsPage('block');toast('Unblock ho gaya')});
- const cc=$('#clearCache');if(cc)cc.onclick=async()=>{const ks=await caches.keys();await Promise.all(ks.map(x=>caches.delete(x)));toast('Cache saaf ho gaya')};
+ const cc=$('#clearCache');if(cc)cc.onclick=async()=>{
+  const ks=await caches.keys();await Promise.all(ks.map(x=>caches.delete(x)));
+  toast('Cache saaf ho gaya');settingsPage('storage')};
+ const si=$('#storageInfo');
+ if(si)(async()=>{
+  let est='maloom nahi',quota='';
+  try{const e=await navigator.storage.estimate();
+   est=(e.usage/1048576).toFixed(2)+' MB';
+   if(e.quota)quota=' / '+(e.quota/1073741824).toFixed(1)+' GB jagah mili hai';
+  }catch(err){}
+  let lsBytes=0;for(const key of Object.keys(localStorage))lsBytes+=(localStorage.getItem(key)||'').length;
+  const[ph,st]=await Promise.all([
+   sb.from('messages').select('id',{count:'exact',head:true}).eq('sender',me.id).like('body','[photo]%'),
+   sb.from('statuses').select('id',{count:'exact',head:true}).eq('user_id',me.id)]);
+  si.innerHTML=`<b>Is phone par GupShup ki jagah</b><br><br>
+   📦 App ka data: <b>${est}</b>${quota}<br>
+   💾 Save settings: <b>${(lsBytes/1024).toFixed(1)} KB</b><br>
+   📷 Tumhari bheji photos: <b>${ph.count??0}</b><br>
+   📸 Tumhare status (24 ghante): <b>${st.count??0}</b>`;
+ })();
+ const ex=$('#exportChats');
+ if(ex)ex.onclick=async()=>{
+  ex.disabled=true;ex.textContent='Chats ikathi ho rahi hain…';
+  try{
+   const myConvIds=Object.keys(convs).filter(c=>convs[c].includes(me.id));
+   const lines=['GupShup Chat Backup','@'+me.username+' · '+new Date().toLocaleString(),''];
+   if(myConvIds.length){
+    const{data}=await sb.from('messages').select('*').in('conversation_id',myConvIds).order('created_at');
+    const byConv={};(data||[]).forEach(m=>{(byConv[m.conversation_id]??=[]).push(m)});
+    for(const cid of myConvIds){
+     const other=convs[cid].find(x=>x!==me.id);
+     lines.push('=== '+(profiles[other]?.name||'Chat')+' (@'+(profiles[other]?.username||'')+') ===');
+     (byConv[cid]||[]).forEach(m=>lines.push('['+new Date(m.created_at).toLocaleString()+'] '+(m.sender===me.id?'Tum':profiles[m.sender]?.name||'Dost')+': '+(m.body.startsWith('[photo]')?'📷 Photo':m.body)));
+     lines.push('');
+    }
+   }
+   if(myGroups.length){
+    const{data}=await sb.from('group_messages').select('*').in('group_id',myGroups).order('created_at');
+    const byG={};(data||[]).forEach(m=>{(byG[m.group_id]??=[]).push(m)});
+    for(const gid of myGroups){
+     const g=groups.find(x=>x.id===gid);
+     lines.push('=== Group: '+(g?g.name:gid)+' ===');
+     (byG[gid]||[]).forEach(m=>lines.push('['+new Date(m.created_at).toLocaleString()+'] '+(m.sender===me.id?'Tum':profiles[m.sender]?.name||'Member')+': '+(m.body.startsWith('[photo]')?'📷 Photo':m.body)));
+     lines.push('');
+    }
+   }
+   const blob=new Blob([lines.join('\n')],{type:'text/plain;charset=utf-8'});
+   const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+   a.download='gupshup-chats-'+me.username+'.txt';a.click();
+   setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+   toast('Chats download ho gayi');
+  }catch(err){toast('Backup nahi bana, dobara try karo')}
+  ex.disabled=false;ex.textContent='⬇️ Meri Chats Download Karo';
+ };
+ const pwGo=$('#pwGo');
+ if(pwGo)pwGo.onclick=async()=>{
+  const p1=$('#pwNew').value,p2=$('#pwNew2').value;
+  if(p1.length<6)return toast('Password kam se kam 6 harf ka rakho');
+  if(p1!==p2)return toast('Dono password ek jaise nahi hain');
+  pwGo.disabled=true;pwGo.textContent='Badal raha hai…';
+  const{error}=await sb.auth.updateUser({password:p1});
+  pwGo.disabled=false;pwGo.textContent='Password Badlo';
+  if(error)return toast('Password nahi badla: '+error.message);
+  $('#pwNew').value='';$('#pwNew2').value='';
+  toast('Password badal gaya ✓');
+ };
+ const del=$('#delAcc');
+ if(del)del.onclick=()=>{
+  sheet(`<h3>Account delete karo?</h3>
+   <p class="small muted" style="line-height:1.65">Ye wapas nahi aayega. Profile, photo, status aur dost khatam ho jayenge.<br>
+   Pakka karne ke liye neeche <b>DELETE</b> likho.</p>
+   <div class="field"><input id="delWord" placeholder="DELETE" autocapitalize="characters"></div>
+   <button class="btn danger" id="delYes" style="margin-top:8px">Haan, Account Delete Karo</button>
+   <button class="btn ghost" id="delNo" style="margin-top:10px">Nahi, Rehne Do</button>`,()=>{
+   $('#delNo').onclick=closeSheet;
+   $('#delYes').onclick=async()=>{
+    if($('#delWord').value.trim()!=='DELETE')return toast('Pehle DELETE likho');
+    const btn=$('#delYes');btn.disabled=true;btn.textContent='Delete ho raha hai…';
+    try{
+     await sb.from('statuses').delete().eq('user_id',me.id);
+     await sb.from('blocks').delete().eq('blocker',me.id);
+     await sb.from('friendships').delete().or(`requester.eq.${me.id},addressee.eq.${me.id}`);
+     await sb.from('group_members').delete().eq('user_id',me.id);
+     try{const{data:files}=await sb.storage.from('gupshup').list(me.id);
+      if(files&&files.length)await sb.storage.from('gupshup').remove(files.map(f=>me.id+'/'+f.name));}catch(e){}
+     const anon='deleted'+Math.floor(100000+Math.random()*900000);
+     const{error}=await sb.from('profiles').update({
+      name:'Deleted User',username:anon,photo_url:null,about:'',city:'Other',
+      settings:{deleted:true,privacy:{photo:'koi',about:'koi',online:'koi',status:'koi',requests:'koi',groups:'koi',readReceipts:false}}}).eq('id',me.id);
+     if(error)throw error;
+     closeSheet();await sb.auth.signOut();
+     me=null;user=null;view=null;routedUserId=null;tab='chats';welcome();
+     toast('Account delete ho gaya');
+    }catch(err){btn.disabled=false;btn.textContent='Haan, Account Delete Karo';
+     toast('Account delete nahi hua: '+err.message)}
+   };
+  });
+ };
  const ss=$('#sSave');if(ss){const check=async()=>{const u=$('#sUser').value.trim().toLowerCase();let e=usernameError(u);$('#sUSug').innerHTML='';
    if(!e&&u!==me.username){const{data}=await sb.from('profiles').select('id').eq('username',u).maybeSingle();if(data)e='Ye username pehle se liya hua hai'}
    $('#sUErr').textContent=e||'✓ Theek hai';$('#sUErr').className=e?'err':'ok';
@@ -964,8 +1219,13 @@ function settingsPage(k){
    if(error)return toast(error.message);
    await loadAll();toast('Profile save ho gayi');view=null;tab='settings';render()}}
 }
-function applyLook(){const c=settings().chats||{};
- document.body.style.fontSize=c.fontSize==='small'?'14px':c.fontSize==='large'?'17px':'15px'}
+function applyLook(){
+ const c=settings().chats;
+ document.body.dataset.theme=c.theme||'dark';
+ document.body.dataset.wallpaper=c.wallpaper||'doodle';
+ document.body.style.fontSize=c.fontSize==='small'?'14px':c.fontSize==='large'?'17px':'15px';
+ document.documentElement.style.setProperty('--chatfont',c.fontSize==='small'?'14px':c.fontSize==='large'?'18px':'16px');
+}
 function sheet(html,onReady){closeSheet();const m=document.createElement('div');m.className='modal';m.id='modal';
  m.innerHTML=`<div class="sheet">${html}</div>`;document.body.append(m);
  m.onclick=e=>{if(e.target===m)closeSheet()};if(onReady)onReady()}
@@ -998,7 +1258,7 @@ function chatSubText(){
  if(typingName)return typingName+' likh raha hai…';
  if(v.kind==='chat'){const p=profiles[v.other];
   if(online(v.other))return 'Online ●';
-  if(p?.last_seen){const d=new Date(p.last_seen);return 'last seen '+(d.toDateString()===new Date().toDateString()?'aaj '+time(p.last_seen):listTime(p.last_seen)+' '+time(p.last_seen))}
+  if(p?.last_seen&&canSee(p,'online')){const d=new Date(p.last_seen);return 'last seen '+(d.toDateString()===new Date().toDateString()?'aaj '+time(p.last_seen):listTime(p.last_seen)+' '+time(p.last_seen))}
   return '@'+(p?.username||'')}
  if(v.kind==='group'){const mem=(groupMembers[v.id]||[]).map(m=>profiles[m.user_id]?.name.split(' ')[0]).filter(Boolean);
   return mem.slice(0,4).join(', ')+(mem.length>4?' +'+(mem.length-4):'')}
@@ -1052,7 +1312,7 @@ function renderView(){
  const syncBtn=()=>{sendBtn.innerHTML=ic(inp.value.trim()?'send':'mic',26)};
  inp.oninput=()=>{syncBtn();
   typeCh?.send({type:'broadcast',event:'typing',payload:{from:me.id}})};
- inp.onkeydown=e=>{if(e.key==='Enter'&&settings().chats?.enterToSend!==false)sendMsg()};
+ inp.onkeydown=e=>{if(e.key==='Enter'&&settings().chats.enterToSend)sendMsg()};
  const sendMsg=async()=>{const body=inp.value.trim();
   if(!body)return toast('Voice note jald aa raha hai 🎤');
   inp.value='';syncBtn();await insertMsg(body)};
@@ -1098,13 +1358,14 @@ async function loadMessages(){
   const isPhoto=m.body.startsWith('[photo]');
   html+=`<div class="bubrow ${mine?'me':''}"><div class="bub ${mine?'me':'them'}${isPhoto?' photo-bub':''}">
    ${!mine&&v.kind!=='chat'?`<div class="sender" data-user="${m.sender}" style="color:${nameColor(m.sender)}">${esc(p?.name||'User')}</div>`:''}
-   ${isPhoto?`<img class="photo" src="${esc(m.body.slice(7))}" alt="Photo">`:esc(m.body)}
-   <span class="meta">${time(m.created_at)}${mine?`<span class="ticks ${m.read_at?'':'grey'}">✓✓</span>`:''}</span>
+   ${isPhoto?(settings().chats.mediaAuto?`<img class="photo" src="${esc(m.body.slice(7))}" alt="Photo">`:`<button class="photoload" data-photo="${esc(m.body.slice(7))}">📷 Photo dekho<br><span>Auto-download band hai, tap karke kholo</span></button>`):esc(m.body)}
+   <span class="meta">${time(m.created_at)}${mine?`${tickHtml(m)}`:''}</span>
    </div></div>`}
  $('#msgs').innerHTML=html||'<div class="empty">Abhi koi message nahi.<br>Pehla salaam tum karo 👋</div>';
  $('#msgs').scrollTop=$('#msgs').scrollHeight;
  document.querySelectorAll('[data-user]').forEach(el=>el.onclick=()=>userSheet(el.dataset.user));
- if(v.kind==='chat'&&settings().privacy?.readReceipts!==false)
+ document.querySelectorAll('[data-photo]').forEach(el=>el.onclick=()=>{el.outerHTML=`<img class="photo" src="${esc(el.dataset.photo)}" alt="Photo">`});
+ if(v.kind==='chat'&&settings().privacy.readReceipts!==false)
   sb.from('messages').update({read_at:new Date().toISOString()})
    .eq('conversation_id',v.id).neq('sender',me.id).is('read_at',null).then(()=>{});
 }
@@ -1127,7 +1388,7 @@ function groupInfoView(){
  ${mem.map(m=>{const p=profiles[m.user_id];if(!p)return '';
   return `<button class="row" data-user="${p.id}">${av(p)}<div class="grow">
   <div class="name">${p.id===me.id?'Tum':esc(p.name)}</div>
-  <div class="preview">${esc(p.about||'@'+p.username)}</div></div>
+  <div class="preview">${esc(aboutOf(p)||'@'+p.username)}</div></div>
   ${g.owner===p.id?'<span class="small" style="color:var(--grn)">Admin</span>':''}</button>`}).join('')}
  <div class="divider" style="margin:10px 14px"></div>
  <button class="setrow" id="gMute"><span class="ic">${ic('bell',23)}</span>
@@ -1140,7 +1401,7 @@ function groupInfoView(){
  document.querySelectorAll('[data-user]').forEach(b=>b.onclick=()=>userSheet(b.dataset.user));
  $('#addMem').onclick=()=>{
   const inGroup=new Set(mem.map(m=>m.user_id));
-  const cand=friendIds().filter(id=>!inGroup.has(id)&&!blocks.includes(id));
+  const cand=friendIds().filter(id=>!inGroup.has(id)&&!blocks.includes(id)&&privOf(profiles[id]).groups!=='koi');
   sheet(`<h3>Member Add Karo</h3>${cand.length?cand.map(id=>{const p=profiles[id];
    return `<div class="row" style="padding-left:0;padding-right:0">${av(p)}
    <div class="grow"><div class="name">${esc(p?.name||'')}</div><div class="preview">@${esc(p?.username||'')}</div></div>
@@ -1172,8 +1433,8 @@ function userSheet(id){
  sheet(`<div style="text-align:center;padding-top:6px">${av(p,'lg')}
  <h3 style="margin:10px 0 2px;font-size:21px">${esc(p.name)}</h3>
  <div class="muted">@${esc(p.username)} · 📍 ${esc(p.city)}</div>
- ${p.about?`<p style="margin:10px 0 0">${esc(p.about)}</p>`:''}
- <div class="small ${online(id)?'green':'muted'}" style="margin-top:6px">${online(id)?'● Online hai':p.last_seen?'Last seen '+listTime(p.last_seen)+' '+time(p.last_seen):''}</div></div>
+ ${aboutOf(p)?`<p style="margin:10px 0 0">${esc(aboutOf(p))}</p>`:''}
+ <div class="small ${online(id)?'green':'muted'}" style="margin-top:6px">${online(id)?'● Online hai':(p.last_seen&&canSee(p,'online'))?'Last seen '+listTime(p.last_seen)+' '+time(p.last_seen):''}</div></div>
  <div style="margin-top:18px">
  ${isF?`<button class="btn" id="uChat">Chat Karo</button>`
   :`<button class="btn" id="uReq">Friend Request Bhejo</button>`}
