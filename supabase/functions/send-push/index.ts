@@ -1,0 +1,152 @@
+// GupShup send-push — Supabase Edge Function (v43)
+// Database Webhooks isay bulate hain: messages/group_messages INSERT,
+// friendships INSERT (friend request) + UPDATE (accept), status_likes INSERT.
+// App band ho to bhi phone par notification bhejta hai (Web Push / VAPID).
+// Rooms par push NAHI bhejte — wahan bohat message hote hain, spam ho jayega.
+//
+// Secrets (Supabase Dashboard → Edge Functions → Secrets):
+//   VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT, WEBHOOK_SECRET
+// SUPABASE_URL aur SUPABASE_SERVICE_ROLE_KEY Supabase khud deta hai.
+import { createClient } from 'jsr:@supabase/supabase-js@2';
+import webpush from 'npm:web-push@3.6.7';
+
+const APP_URL = 'https://tehsinu297-sudo.github.io/gupshup-app/';
+
+function preview(body: string): string {
+  const b = String(body || '');
+  if (b.startsWith('[photo]')) return '📷 Photo bheji hai';
+  if (b.startsWith('[video]')) return '🎬 Video bheji hai';
+  if (b.startsWith('[voice]')) return '🎤 Voice note bheja hai';
+  return b.length > 90 ? b.slice(0, 90) + '…' : b;
+}
+
+Deno.serve(async (req) => {
+  // Sirf apna webhook chal sake — secret header lazmi hai
+  const secret = Deno.env.get('WEBHOOK_SECRET') || '';
+  if (!secret || req.headers.get('x-webhook-secret') !== secret) {
+    return new Response('unauthorized', { status: 401 });
+  }
+  let payload: any;
+  try { payload = await req.json(); } catch { return new Response('bad json', { status: 400 }); }
+  const table = payload.table;
+  const rec = payload.record || {};
+  const old = payload.old_record || {};
+  const okTables = ['messages','group_messages','friendships','status_likes'];
+  if (!okTables.includes(table)) return new Response('skip', { status: 200 });
+  if (table === 'friendships') {
+    const isReq = payload.type === 'INSERT' && rec.status === 'pending';
+    const isAcc = payload.type === 'UPDATE' && old.status === 'pending' && rec.status === 'accepted';
+    if (!isReq && !isAcc) return new Response('skip', { status: 200 });
+  } else if (payload.type !== 'INSERT') return new Response('skip', { status: 200 });
+  // Kis ne kiya (actor) — message bhejne wala / request karne wala / like karne wala
+  const actorId = table === 'friendships'
+    ? (payload.type === 'UPDATE' ? rec.addressee : rec.requester)
+    : table === 'status_likes' ? rec.user_id : rec.sender;
+  if (!actorId) return new Response('skip', { status: 200 });
+
+  const sb = createClient(
+    Deno.env.get('SUPABASE_URL')!,
+    Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
+  );
+
+  // Kis ko bhejna hai?
+  let recipientIds: string[] = [];
+  let title = 'GupShup';
+  let url = APP_URL;
+  let tag = 'gupshup';
+  let chat = '', group = '', open = '';
+  let bodyText = '';
+
+  const { data: sender } = await sb.from('profiles').select('name').eq('id', actorId).maybeSingle();
+  const senderName = sender?.name || 'GupShup dost';
+
+  if (table === 'friendships') {
+    const accepted = payload.type === 'UPDATE';
+    recipientIds = [accepted ? rec.requester : rec.addressee].filter(Boolean);
+    title = 'GupShup';
+    bodyText = accepted
+      ? '🎉 ' + senderName + ' ne tumhari friend request accept kar li'
+      : '👋 ' + senderName + ' ne tumhein friend request bheji hai';
+    open = 'requests';
+    url = APP_URL + '?requests=1';
+    tag = 'friend-request-' + rec.id;
+  } else if (table === 'status_likes') {
+    const { data: st } = await sb.from('statuses').select('user_id').eq('id', rec.status_id).maybeSingle();
+    if (!st?.user_id || st.user_id === actorId) return new Response('skip own like', { status: 200 });
+    recipientIds = [st.user_id];
+    title = 'GupShup';
+    bodyText = '❤️ ' + senderName + ' ne tumhara status like kiya';
+    open = 'status';
+    url = APP_URL + '?tab=status';
+    tag = 'status-like-' + rec.status_id;
+  } else if (table === 'messages') {
+    const { data: members } = await sb.from('conversation_members')
+      .select('user_id').eq('conversation_id', rec.conversation_id);
+    recipientIds = (members || []).map((m: any) => m.user_id).filter((id: string) => id !== rec.sender);
+    title = senderName;
+    chat = rec.sender;
+    url = APP_URL + '?chat=' + rec.sender;
+    tag = 'chat-' + rec.conversation_id;
+  } else {
+    const { data: members } = await sb.from('group_members')
+      .select('user_id,muted').eq('group_id', rec.group_id);
+    recipientIds = (members || [])
+      .filter((m: any) => m.user_id !== rec.sender && !m.muted)
+      .map((m: any) => m.user_id);
+    const { data: g } = await sb.from('groups').select('name').eq('id', rec.group_id).maybeSingle();
+    title = (g?.name || 'Group') + ' · ' + senderName;
+    group = rec.group_id;
+    url = APP_URL + '?group=' + rec.group_id;
+    tag = 'group-' + rec.group_id;
+  }
+  if (!recipientIds.length) return new Response('no recipients', { status: 200 });
+
+  // Jin logon ne sender ko block kiya hai, ya notification band ki hai — unhein nahi
+  const [{ data: profs }, { data: blk }] = await Promise.all([
+    sb.from('profiles').select('id,settings').in('id', recipientIds),
+    sb.from('blocks').select('blocker').eq('blocked', actorId).in('blocker', recipientIds),
+  ]);
+  const blockedBy = new Set((blk || []).map((b: any) => b.blocker));
+  const kind = table === 'messages' ? 'messages' : table === 'group_messages' ? 'groups' : table === 'friendships' ? 'requests' : 'likes';
+  recipientIds = recipientIds.filter((id) => {
+    if (blockedBy.has(id)) return false;
+    const p = (profs || []).find((x: any) => x.id === id);
+    const n = p?.settings?.notifications || {};
+    if (n.phone === false) return false;      // band-app notification off hai
+    if (n[kind] === false) return false;      // is qisam ki notification off hai
+    return true;
+  });
+  if (!recipientIds.length) return new Response('all muted/blocked', { status: 200 });
+
+  const { data: subs } = await sb.from('push_subscriptions')
+    .select('*').in('user_id', recipientIds);
+  if (!subs?.length) return new Response('no subscriptions', { status: 200 });
+
+  webpush.setVapidDetails(
+    Deno.env.get('VAPID_SUBJECT') || 'mailto:tehsinu297@gmail.com',
+    Deno.env.get('VAPID_PUBLIC_KEY')!,
+    Deno.env.get('VAPID_PRIVATE_KEY')!,
+  );
+  if (!bodyText) bodyText = preview(rec.body);
+  const note = JSON.stringify({ title, body: bodyText, tag, url, chat, group, open });
+
+  let sent = 0;
+  await Promise.all(subs.map(async (s: any) => {
+    try {
+      await webpush.sendNotification(
+        { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
+        note,
+        { TTL: 60 * 60 * 12, urgency: 'high' },
+      );
+      sent++;
+    } catch (err: any) {
+      // Subscription mar gayi (app delete / browser saaf) — saaf kar do
+      if (err?.statusCode === 404 || err?.statusCode === 410) {
+        await sb.from('push_subscriptions').delete().eq('endpoint', s.endpoint);
+      }
+    }
+  }));
+  return new Response(JSON.stringify({ sent }), {
+    status: 200, headers: { 'Content-Type': 'application/json' },
+  });
+});
