@@ -72,7 +72,7 @@ function usernameError(u){u=(u||'').trim().toLowerCase();if(u.length<8)return 'U
 function suggestions(name,base){const b=(base||name||'user').toLowerCase().replace(/[^a-z]/g,'').slice(0,10)||'user';const out=[];for(const s of ['786pk','123pk','786khan','123','007pk','786','1234','pk786']){const u=(b+s).slice(0,30);if(!usernameError(u)&&!out.includes(u))out.push(u)}return out.slice(0,5)}
 const COLORS=['#f15c6d','#53bdeb','#25d366','#ffb02e','#b388ff','#ff8a65','#4dd0e1','#aed581'];
 function nameColor(id){let h=0;for(const c of String(id))h=(h*31+c.charCodeAt(0))%997;return COLORS[h%COLORS.length]}
-const APP_V='40';
+const APP_V='45';
 fetch('version.txt?ts='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(v=>{
  if(v.trim()&&v.trim()!==APP_V&&!sessionStorage.getItem('gs_vreload_'+v.trim())){
   sessionStorage.setItem('gs_vreload_'+v.trim(),'1');location.reload()}}).catch(()=>{});
@@ -956,10 +956,12 @@ const actKey=(k,id)=>k+':'+id;
 function actFor(kind,id){const a=actMap[actKey(kind,id)];
  return a&&Date.now()<a.until?a:null}
 function actHtml(a,withName){
- const nm=withName&&a.name?esc(a.name)+' ':'';
+ /* v45 WhatsApp style: poora jumla hamesha dikhe, katay kabhi nahi.
+    Group/room mein naam chhota ho sakta hai, jumla poora rahega. */
+ const nm=withName&&a.name?`<span class="actname">${esc(a.name)}</span>`:'';
  if(a.act==='recording')
-  return `<span class="actrec"><span class="actmic">🎤</span>${nm}voice record kar raha/rahi hai</span>`;
- return `<span class="acttype">${nm}typing<span class="tdots"><i></i><i></i><i></i></span></span>`}
+  return `<span class="actrec"><span class="actmic">🎤</span>${nm}<span class="actphrase">voice record kar raha hai...</span></span>`;
+ return `<span class="acttype">${nm}<span class="actphrase">typing...</span><span class="tdots"><i></i><i></i><i></i></span></span>`}
 function paintActivity(key){
  if(view&&actKey(view.kind,view.id)===key)updateChatSub();
  const a=actMap[key]&&Date.now()<actMap[key].until?actMap[key]:null;
@@ -2570,7 +2572,7 @@ async function openChat(otherId){
 }
 function chatSubText(){
  const v=view;if(!v)return '';
- const aa=actFor(v.kind,v.id);if(aa)return aa.act==='recording'?'🎤 voice record kar raha/rahi hai':'typing…';
+ const aa=actFor(v.kind,v.id);if(aa)return aa.act==='recording'?'🎤 voice record kar raha hai...':'typing…';
  if(v.kind==='chat'){const p=profiles[v.other];
   if(online(v.other))return 'Online ●';
   if(p?.last_seen&&canSee(p,'online')){const d=new Date(p.last_seen);return 'last seen '+(d.toDateString()===new Date().toDateString()?'aaj '+time(p.last_seen):listTime(p.last_seen)+' '+time(p.last_seen))}
@@ -3193,7 +3195,7 @@ async function startVoiceNote(btn){
   else if(mode==='preview'){bar.remove();if(recState===st)recState=null}};
  st.lockNow=()=>{if(mode==='rec')st.slide(0,-100)};
  rec.start();
- sendActivity('recording'); /* v44: dusri taraf 🎤 voice record kar raha/rahi hai */
+ sendActivity('recording'); /* v44: dusri taraf 🎤 voice record kar raha hai... */
  const actInt=setInterval(()=>sendActivity('recording'),1600);
  if(st.pending==='preview')setTimeout(()=>finish('preview'),450);
  else if(st.pending==='lock')setTimeout(()=>st.lockNow(),50);
