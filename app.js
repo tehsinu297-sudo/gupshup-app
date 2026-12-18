@@ -465,6 +465,113 @@ async function cropPhoto(file,title){
   draw();
  });
 }
+
+/* v18 HEVC convert: kuch phone video HEVC (hvc1) hoti hain, browser unhein
+   theek decode nahi karta, awaaz lips se aage nikal jati hai. WhatsApp ki
+   tarah upload se pehle video ko H.264 MP4 (na mile to WebM) mein dobara
+   record/convert karte hain. Trim bhi isi mein lag jata hai.
+   Fail/cancel ho to null milta hai aur asal video hi upload hoti hai. */
+function transcodeSupported(){
+ try{return typeof MediaRecorder!=='undefined'&&
+  !!(HTMLVideoElement.prototype.captureStream||HTMLVideoElement.prototype.mozCaptureStream)&&
+  ['video/mp4;codecs=avc1.640028,mp4a.40.2','video/mp4;codecs=avc1','video/mp4',
+   'video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm']
+   .some(m=>MediaRecorder.isTypeSupported(m))}catch(e){return false}
+}
+function transcodeVideo(file,start,end){
+ return new Promise(resolve=>{
+  if(!transcodeSupported()||!(end>start))return resolve(null);
+  const mime=['video/mp4;codecs=avc1.640028,mp4a.40.2','video/mp4;codecs=avc1,mp4a.40.2',
+   'video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9,opus',
+   'video/webm;codecs=vp8,opus','video/webm']
+   .find(m=>{try{return MediaRecorder.isTypeSupported(m)}catch(e){return false}});
+  if(!mime)return resolve(null);
+  const url=URL.createObjectURL(file);
+  const v=document.createElement('video');
+  v.src=url;v.playsInline=true;v.preload='auto';v.playbackRate=1;
+  v.style.cssText='position:fixed;width:2px;height:2px;opacity:0;pointer-events:none;left:0;bottom:0';
+  document.body.append(v);
+  const ov=document.createElement('div');ov.className='modal';ov.id='tcModal';
+  ov.innerHTML=`<div class="sheet" style="text-align:center">
+   <h3>🎬 Video theek ho rahi hai</h3>
+   <p class="small muted">Lip-sync theek karne ke liye video convert ho rahi hai.<br>
+   Video jitni lambi hai, utna hi waqt lagega. <b>App band na karo.</b></p>
+   <div style="height:12px;border-radius:99px;background:rgba(255,255,255,.12);overflow:hidden;margin:16px 0 8px">
+    <div id="tcBar" style="height:100%;width:0%;border-radius:99px;background:linear-gradient(90deg,#22c55e,#06b6d4);transition:width .3s"></div></div>
+   <p class="small" id="tcPct">0%</p>
+   <button class="btn ghost" id="tcCancel" style="margin-top:8px">Cancel — asal video hi bhejo</button></div>`;
+  document.body.append(ov);
+  let done=false,rec=null,timer=null,wake=null,actx=null;
+  const finish=out=>{if(done)return;done=true;
+   clearInterval(timer);try{rec&&rec.state!=='inactive'&&rec.stop()}catch(e){}
+   try{v.pause();v.removeAttribute('src');v.load()}catch(e){}
+   try{actx&&actx.close()}catch(e){}
+   try{wake&&wake.release()}catch(e){}
+   ov.remove();v.remove();URL.revokeObjectURL(url);resolve(out)};
+  ov.querySelector('#tcCancel').onclick=()=>finish(null);
+  /* AudioContext click ke foran baad banao warna browser awaaz rok deta hai */
+  try{actx=new (window.AudioContext||window.webkitAudioContext)();actx.resume().catch(()=>{})}catch(e){actx=null}
+  try{navigator.wakeLock?.request('screen').then(w=>wake=w).catch(()=>{})}catch(e){}
+  const fail=()=>finish(null);
+  const safety=setTimeout(fail,(end-start)*1000+20000);
+  const origFinish=finish;
+  v.onerror=fail;
+  v.onloadedmetadata=async()=>{
+   try{
+    if(start>0.05){await new Promise((res,rej)=>{
+      const t=setTimeout(rej,8000);
+      v.addEventListener('seeked',()=>{clearTimeout(t);res()},{once:true});
+      v.currentTime=start;});}
+    let stream=null;
+    const cap=v.captureStream?v.captureStream():v.mozCaptureStream();
+    /* Awaaz WebAudio se lo taake speaker par na baje lekin record ho jaye.
+       (muted video ki captureStream mein awaaz khamosh hoti hai) */
+    try{
+     if(!actx)throw new Error('no audio ctx');
+     await actx.resume();
+     if(actx.state!=='running')throw new Error('audio ctx suspended');
+     const src=actx.createMediaElementSource(v);
+     const dest=actx.createMediaStreamDestination();
+     src.connect(dest);
+     const g=actx.createGain();g.gain.value=0;src.connect(g);g.connect(actx.destination);
+     stream=new MediaStream([...cap.getVideoTracks(),...dest.stream.getAudioTracks()]);
+    }catch(e){stream=cap}
+    if(!stream.getVideoTracks().length)return fail();
+    const chunks=[];
+    rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:2500000,audioBitsPerSecond:128000});
+    rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
+    rec.onerror=fail;
+    rec.onstop=()=>{clearTimeout(safety);
+     if(done)return;
+     const type=mime.split(';')[0];
+     const blob=new Blob(chunks,{type});
+     if(blob.size<10000)return fail();
+     const ext=type.includes('webm')?'webm':'mp4';
+     origFinish(new File([blob],'gupshup-video.'+ext,{type}));};
+    const bar=ov.querySelector('#tcBar'),pct=ov.querySelector('#tcPct');
+    timer=setInterval(()=>{
+     const p=Math.max(0,Math.min(100,Math.round((v.currentTime-start)/(end-start)*100)));
+     bar.style.width=p+'%';pct.textContent=p+'%';
+     if(v.currentTime>=end-0.05||v.ended){clearInterval(timer);
+      bar.style.width='100%';pct.textContent='100%';
+      try{v.pause()}catch(e){}
+      try{rec.state!=='inactive'&&rec.stop()}catch(e){fail()}}
+    },200);
+    rec.start(500);
+    await v.play();
+   }catch(e){clearTimeout(safety);fail()}
+  };
+ });
+}
+function transcodeToggleHtml(id){
+ if(!transcodeSupported())
+  return `<p class="small muted" style="margin:8px 2px">ℹ️ Is phone par video convert nahi ho sakti, asal video hi jayegi.</p>`;
+ return `<label style="display:flex;gap:10px;align-items:flex-start;margin:10px 2px;cursor:pointer">
+  <input type="checkbox" id="${id}" checked style="width:20px;height:20px;margin-top:2px;accent-color:#22c55e">
+  <span class="small"><b>Lip-sync theek karo</b> — video convert hogi (WhatsApp ki tarah).
+  <span class="muted">Video jitni lambi, utna waqt lagega. Band karne se asal video foran jayegi, lekin kuch video mein awaaz lips se aage ho sakti hai.</span></span></label>`;
+}
+
 async function uploadPhoto(f,prefix=''){
  const path=`${me?me.id:user.id}/${prefix}${Date.now()}-${(f.name||'photo.jpg').replace(/[^\w.\-]/g,'_')}`;
  const up=await sb.storage.from('gupshup').upload(path,f);
@@ -971,6 +1078,7 @@ function addStatusSheet(){
  </div>
  <div class="field"><label>Video ke saath caption (chaaho to)</label>
  <input id="stText" placeholder="Kuch likho… ✨" maxlength="120"></div>
+ <div id="stTc">${transcodeToggleHtml('stTcOn')}</div>
  <div class="chips">${['Assalamualaikum! 🌙','Alhamdulillah ❤️','Chai time ☕','Cricket time 🏏','Good morning ☀️','Good night 🌙'].map(t=>`<button class="chip" data-st="${t}">${t}</button>`).join('')}</div>
  <button class="btn" id="stGo" style="margin-top:16px">🎬 Status Lagao</button>`,()=>{
   document.querySelectorAll('[data-st]').forEach(b=>b.onclick=()=>{$('#stText').value=b.dataset.st});
@@ -1010,13 +1118,20 @@ function addStatusSheet(){
    if(!vidDur)return toast('Video abhi check ho rahi hai, ek pal ruko');
    const text=$('#stText').value.trim();
    const go=$('#stGo');go.disabled=true;go.textContent='Video upload ho rahi hai…';
-   let f=selFile;
+   let f=selFile,outDur=vidDur,outS=trimS,outE=trimE;
+   if($('#stTcOn')?.checked){
+    const pv=$('#stVidPrev');if(pv)pv.pause();
+    const conv=await transcodeVideo(selFile,trimS,trimE);
+    if(conv){f=conv;outDur=trimE-trimS;outS=0;outE=outDur;
+     toast('Video theek ho gayi, ab upload ho rahi hai 🎬')}
+    else toast('Convert nahi hui, asal video bhej rahe hain');
+   }
    if(!/\.(mp4|webm|mov|m4v)$/i.test(f.name||'')){
     const ext=(f.type||'').includes('webm')?'webm':(f.type||'').includes('quicktime')?'mov':'mp4';
     f=new File([f],'status-video.'+ext,{type:f.type||'video/mp4'})}
    let image_url=await uploadPhoto(f,'status-');
    if(!image_url){go.disabled=false;go.textContent='🎬 Status Lagao';return}
-   image_url+='#d='+vidDur.toFixed(1)+'&s='+trimS.toFixed(1)+'&e='+trimE.toFixed(1);
+   image_url+='#d='+outDur.toFixed(1)+'&s='+outS.toFixed(1)+'&e='+outE.toFixed(1);
    const{error}=await sb.from('statuses').insert({user_id:me.id,image_url,text});
    if(error){go.disabled=false;go.textContent='🎬 Status Lagao';return toast(error.message)}
    closeSheet();await loadAll();tab='status';view=null;render();
@@ -1448,7 +1563,7 @@ function renderSettings(){
  <button class="setcard" id="logout"><span class="tile ti-red2">${ic('back',25)}</span>
   <span class="grow"><span class="t" style="color:#ff8fa0">Logout</span><span class="d">Dobara login karna hoga</span></span><span class="chev">›</span></button>
  </div>
- <p class="small muted" style="text-align:center;padding:16px">💬 GupShup · @${esc(me.username)} · Version 17</p>`,
+ <p class="small muted" style="text-align:center;padding:16px">💬 GupShup · @${esc(me.username)} · Version 18</p>`,
  '',{gear:true});
  $('#profHead').onclick=()=>settingsPage('profile');
  $('#profPhoto').onclick=()=>$('#profPhotoIn').click();
@@ -1606,7 +1721,7 @@ function settingsPage(k){
   +`<a class="setrow" href="mailto:tehsinu297@gmail.com?subject=GupShup%20madad"><span class="grow"><div class="t">Support se rabta karo</div><div class="d">Email bhejo, jawab milega</div></span><span class="chev">›</span></a>
     <a class="setrow" href="privacy.html" target="_blank" rel="noopener"><span class="grow"><div class="t">Privacy Policy</div><div class="d">Tumhara data kaise istemal hota hai</div></span><span class="chev">›</span></a>
     <a class="setrow" href="terms.html" target="_blank" rel="noopener"><span class="grow"><div class="t">Terms of Service</div><div class="d">App ke usool</div></span><span class="chev">›</span></a>`
-  +line('App version','GupShup Version 17','');
+  +line('App version','GupShup Version 18','');
  const titles={profile:'Profile',account:'Account',privacy:'Privacy',notif:'Notifications',chats:'Chats',storage:'Storage and data',block:'Blocked contacts',help:'Help'};
  app.innerHTML=`<div class="chathead"><button class="iconbtn" id="backBtn">${ic('back',23)}</button>
  <div class="grow" style="padding-left:4px"><div class="nm">${titles[k]||'Settings'}</div></div></div>
@@ -1940,6 +2055,7 @@ function videoPreviewSheet(f){
  <div class="small muted" id="vpInfo" style="margin:8px 2px">Video check ho rahi hai…</div>
  <input id="vpCap" placeholder="Caption likho (marzi hai)…" maxlength="300"
   style="width:100%;box-sizing:border-box;padding:12px;border-radius:12px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:inherit;margin-bottom:10px">
+ <div id="vpTc">${transcodeToggleHtml('vpTcOn')}</div>
  <button class="btn" id="vpSend">Video Bhejo ➤</button>
  <button class="btn ghost" id="vpCancel" style="margin-top:8px">Cancel</button>`,()=>{
   const vid=$('#vpPrev');
@@ -1949,12 +2065,19 @@ function videoPreviewSheet(f){
   $('#vpCancel').onclick=()=>{URL.revokeObjectURL(url);closeSheet()};
   $('#vpSend').onclick=async()=>{
    const btn=$('#vpSend');btn.disabled=true;btn.textContent='Video upload ho rahi hai…';
-   const up=await uploadPhoto(f,'chatvid-');
+   let out=f,outDur=dur;
+   if($('#vpTcOn')?.checked&&dur>0&&dur<=180){
+    vid.pause();
+    const conv=await transcodeVideo(f,0,dur);
+    if(conv){out=conv;toast('Video theek ho gayi, ab upload ho rahi hai 🎬')}
+    else toast('Convert nahi hui, asal video bhej rahe hain');
+   }else if($('#vpTcOn')?.checked&&dur>180)toast('Video bohat lambi hai, convert kiye baghair bhej rahe hain');
+   const up=await uploadPhoto(out,'chatvid-');
    URL.revokeObjectURL(url);
    if(!up){btn.disabled=false;btn.textContent='Video Bhejo ➤';return}
    const cap=$('#vpCap').value.trim();
    closeSheet();
-   await insertMsg('[video]'+up+'#d='+dur.toFixed(1)+(cap?'\n'+cap:''));
+   await insertMsg('[video]'+up+'#d='+outDur.toFixed(1)+(cap?'\n'+cap:''));
   };
  });
 }
