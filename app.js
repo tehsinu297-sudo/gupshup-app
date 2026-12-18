@@ -51,9 +51,10 @@ function listTime(ts){const d=new Date(ts),now=new Date(),day=864e5;
  if(now-d<7*day)return d.toLocaleDateString([],{weekday:'short'});
  return d.toLocaleDateString([],{day:'2-digit',month:'2-digit',year:'2-digit'})}
 function dateLabel(ts){const d=new Date(ts),now=new Date();
- if(d.toDateString()===now.toDateString())return 'Aaj';
- if(now-d<2*864e5)return 'Kal';
- return d.toLocaleDateString([],{day:'numeric',month:'long',year:'numeric'})}
+ const md=d.toLocaleDateString('en-US',{month:'short',day:'numeric'});
+ if(d.toDateString()===now.toDateString())return 'Today, '+md;
+ if(now-d<2*864e5)return 'Yesterday, '+md;
+ return md+', '+d.getFullYear()}
 function usernameError(u){u=(u||'').trim().toLowerCase();if(u.length<8)return 'Username kam se kam 8 harf ka ho';if(!/^[a-z0-9_]+$/.test(u))return 'Sirf choti abc, 123 aur _ chalega';if(!/[a-z]/.test(u))return 'Username mein abc (harf) lazmi hai';if(!/[0-9]/.test(u))return 'Username mein 123 (number) lazmi hai';return ''}
 function suggestions(name,base){const b=(base||name||'user').toLowerCase().replace(/[^a-z]/g,'').slice(0,10)||'user';const out=[];for(const s of ['786pk','123pk','786khan','123','007pk','786','1234','pk786']){const u=(b+s).slice(0,30);if(!usernameError(u)&&!out.includes(u))out.push(u)}return out.slice(0,5)}
 const COLORS=['#f15c6d','#53bdeb','#25d366','#ffb02e','#b388ff','#ff8a65','#4dd0e1','#aed581'];
@@ -733,7 +734,7 @@ function chatSubText(){
  const v=view;if(!v)return '';
  if(typingName)return typingName+' likh raha hai…';
  if(v.kind==='chat'){const p=profiles[v.other];
-  if(online(v.other))return 'online';
+  if(online(v.other))return 'Online ●';
   if(p?.last_seen){const d=new Date(p.last_seen);return 'last seen '+(d.toDateString()===new Date().toDateString()?'aaj '+time(p.last_seen):listTime(p.last_seen)+' '+time(p.last_seen))}
   return '@'+(p?.username||'')}
  if(v.kind==='group'){const mem=(groupMembers[v.id]||[]).map(m=>profiles[m.user_id]?.name.split(' ')[0]).filter(Boolean);
@@ -741,7 +742,9 @@ function chatSubText(){
  return 'Sab log baat kar sakte hain';
 }
 function updateChatSub(){const el=$('#chatSub');if(!el)return;el.textContent=chatSubText();
- el.className='sub'+(typingName?' typing':'')}
+ const isOn=view?.kind==='chat'&&online(view.other);
+ el.className='sub'+(typingName?' typing':isOn?' on':'');
+ const dot=$('#headDot');if(dot)dot.style.display=isOn?'':'none'}
 function renderView(){
  const v=view;
  if(v.kind==='settings')return settingsPage(v.page);
@@ -753,25 +756,24 @@ function renderView(){
  typingName='';
  let head='';
  if(v.kind==='chat'){const p=profiles[v.other];
-  head=`${av(p,'sm')}<div class="grow"><div class="nm">${esc(p?.name||'')}</div><div class="sub" id="chatSub"></div></div>`}
+  head=`<span class="avwrap">${av(p,'chatav')}<span class="ondot2" id="headDot" style="display:${online(v.other)?'':'none'}"></span></span><div class="grow"><div class="nm">${esc(p?.name||'')}</div><div class="sub" id="chatSub"></div></div>`}
  else if(v.kind==='group'){const g=groups.find(x=>x.id===v.id);
-  head=`${gav(g,'sm')}<div class="grow"><div class="nm">${esc(v.title)}</div><div class="sub" id="chatSub"></div></div>`}
- else head=`<div class="av grp sm" style="font-size:19px">${v.id==='pakistan'?'🇵🇰':v.id==='world'?'🌍':'📍'}</div>
+  head=`<span class="avwrap">${gav(g,'chatav')}</span><div class="grow"><div class="nm">${esc(v.title)}</div><div class="sub" id="chatSub"></div></div>`}
+ else head=`<span class="avwrap"><div class="av grp chatav" style="font-size:26px">${v.id==='pakistan'?'🇵🇰':v.id==='world'?'🌍':'📍'}</div></span>
   <div class="grow"><div class="nm">${esc(v.title)}</div><div class="sub" id="chatSub"></div></div>`;
- app.innerHTML=`<div class="chathead"><button class="iconbtn" id="backBtn">${ic('back',23)}</button>
+ app.innerHTML=`<div class="chathead chatview"><button class="iconbtn backbtn" id="backBtn">${ic('back',26)}</button>
  <button class="who" id="whoBtn">${head}</button>
- <button class="iconbtn" id="vidBtn" aria-label="Video call">${ic('video',23)}</button>
- <button class="iconbtn" id="callBtn" aria-label="Voice call">${ic('phone',21)}</button>
- <button class="iconbtn" id="menuBtn" aria-label="Menu">${ic('dots',23)}</button></div>
+ <button class="callbtn" id="callBtn" aria-label="Voice call">${ic('phone',22)}</button>
+ <button class="callbtn" id="vidBtn" aria-label="Video call">${ic('video',24)}</button>
+ <button class="iconbtn menubtn" id="menuBtn" aria-label="Menu">${ic('dots',24)}</button></div>
  <div class="msgs" id="msgs"></div>
  <div id="emojiBox"></div>
  <div class="composer"><div class="inputpill">
-  <button class="iconbtn" id="emojiBtn">${ic('emoji',24)}</button>
-  <input id="msgIn" placeholder="Message" autocomplete="off">
-  <button class="iconbtn" id="attachBtn">${ic('clip',22)}</button>
-  <button class="iconbtn" id="camBtn">${ic('camera',23)}</button>
+  <button class="iconbtn emojibtn" id="emojiBtn">${ic('emoji',27)}</button>
+  <input id="msgIn" placeholder="Type a message..." autocomplete="off">
+  <button class="cambtn" id="camBtn" aria-label="Photo bhejo">${ic('camera',24)}</button>
   <input type="file" id="photoIn" accept="image/*" hidden></div>
- <button class="sendbtn" id="sendBtn">${ic('mic',23)}</button></div>`;
+ <button class="sendbtn" id="sendBtn">${ic('mic',26)}</button></div>`;
  updateChatSub();
  $('#backBtn').onclick=()=>{view=null;typingName='';render()};
  $('#whoBtn').onclick=()=>{if(v.kind==='chat')userSheet(v.other);
@@ -784,7 +786,7 @@ function renderView(){
   else if(v.kind==='group')dropdown([['groupinfo','Group info'],['clear','Chat saaf karo']]);
   else dropdown([['mute','Room mute / unmute'],['clear','Chat saaf karo']])};
  const inp=$('#msgIn'),sendBtn=$('#sendBtn');
- const syncBtn=()=>{sendBtn.innerHTML=ic(inp.value.trim()?'send':'mic',23)};
+ const syncBtn=()=>{sendBtn.innerHTML=ic(inp.value.trim()?'send':'mic',26)};
  inp.oninput=()=>{syncBtn();
   typeCh?.send({type:'broadcast',event:'typing',payload:{from:me.id}})};
  inp.onkeydown=e=>{if(e.key==='Enter'&&settings().chats?.enterToSend!==false)sendMsg()};
@@ -799,7 +801,7 @@ function renderView(){
   box.innerHTML=`<div class="emojipick">${em.map(e=>`<button>${e}</button>`).join('')}</div>`;
   box.querySelectorAll('button').forEach(b=>b.onclick=()=>{inp.value+=b.textContent;syncBtn();inp.focus()})};
  const pickPhoto=()=>$('#photoIn').click();
- $('#attachBtn').onclick=pickPhoto;$('#camBtn').onclick=pickPhoto;
+ $('#camBtn').onclick=pickPhoto;
  $('#photoIn').onchange=async e=>{const f=e.target.files[0];if(!f)return;
   toast('Photo bhej raha hai…');const url=await uploadPhoto(f,'chat-');
   if(url)await insertMsg('[photo]'+url);e.target.value=''};
@@ -831,7 +833,7 @@ async function loadMessages(){
   if(day!==lastDay){html+=`<div class="datechip"><span>${dateLabel(m.created_at)}</span></div>`;lastDay=day}
   const mine=m.sender===me.id,p=profiles[m.sender];
   const isPhoto=m.body.startsWith('[photo]');
-  html+=`<div class="bubrow ${mine?'me':''}"><div class="bub ${mine?'me':'them'}">
+  html+=`<div class="bubrow ${mine?'me':''}"><div class="bub ${mine?'me':'them'}${isPhoto?' photo-bub':''}">
    ${!mine&&v.kind!=='chat'?`<div class="sender" data-user="${m.sender}" style="color:${nameColor(m.sender)}">${esc(p?.name||'User')}</div>`:''}
    ${isPhoto?`<img class="photo" src="${esc(m.body.slice(7))}" alt="Photo">`:esc(m.body)}
    <span class="meta">${time(m.created_at)}${mine?`<span class="ticks ${m.read_at?'':'grey'}">✓✓</span>`:''}</span>
