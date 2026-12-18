@@ -1137,16 +1137,16 @@ function myStatusMenu(){
  const mine=myStatuses();if(!mine.length)return addStatusSheet();
  const totV=new Set(statusViews.filter(v=>mine.some(x=>x.id===v.status_id)).map(v=>v.viewer_id)).size;
  const totL=statusLikes.filter(x=>mine.some(s=>s.id===x.status_id)).length;
- sheet(`<h3>🎬 Mera Status (${mine.length})</h3>
- <p class="small muted" style="margin:-6px 0 10px">Jitni chaho utni videos lagao, koi limit nahi. 👁 ${viewsOk?totV+' logo ne dekha':'views jald'} · ❤️ ${likesOk?totL+' likes':'likes jald'} · ${esc(audienceLabel(statusAudienceOf(me)))}</p>
+ sheet(`<h3>My Status</h3>
+ <p class="small muted" style="margin:-6px 0 10px">👁 ${viewsOk?totV:'–'} · ❤️ ${likesOk?totL:'–'}</p>
  ${mine.map((st,i)=>`<div class="row" style="margin:0 0 8px;width:100%">${statusThumb(st)}
   <div class="grow"><div class="name">Video ${i+1} · ${agoRoman(st.created_at)}</div>
-  <div class="preview">👁 ${viewsFor(st.id).length} dekha · ❤️ ${likesFor(st.id).length} like · ${remainRoman(st)}</div></div>
-  <button class="btn sm danger" data-delst="${st.id}">🗑️ Delete</button></div>`).join('')}
- <button class="setrow" id="msPriv"><span class="grow"><div class="t">👁 Kis kis ko dikhana hai</div><div class="d">${esc(audienceLabel(statusAudienceOf(me)))}</div></span><span class="chev">›</span></button>
- <button class="setrow" id="msView"><span class="grow"><div class="t">▶ Mera status dekho</div></span><span class="chev">›</span></button>
- <button class="setrow" id="msAdd"><span class="grow"><div class="t">➕ Nayi video lagao (jitni chaho)</div></span><span class="chev">›</span></button>
- <button class="setrow" id="msDel"><span class="grow"><div class="t" style="color:#ff8fa0">🗑️ Saare status delete karo</div></span><span class="chev">›</span></button>`,()=>{
+  <div class="preview">👁 ${viewsFor(st.id).length} · ❤️ ${likesFor(st.id).length}</div></div>
+  <button class="btn sm danger" data-delst="${st.id}" aria-label="Delete">🗑️</button></div>`).join('')}
+ <button class="setrow" id="msPriv"><span class="grow"><div class="t">Status privacy</div><div class="d">${esc(audienceLabel(statusAudienceOf(me)))}</div></span><span class="chev">›</span></button>
+ <button class="setrow" id="msView"><span class="grow"><div class="t">▶ View</div></span><span class="chev">›</span></button>
+ <button class="setrow" id="msAdd"><span class="grow"><div class="t">➕ Add status</div></span><span class="chev">›</span></button>
+ <button class="setrow" id="msDel"><span class="grow"><div class="t" style="color:#ff8fa0">🗑️ Delete all</div></span><span class="chev">›</span></button>`,()=>{
   document.querySelectorAll('[data-delst]').forEach(b=>b.onclick=()=>{
    const st=mine.find(x=>x.id===b.dataset.delst);if(!st)return;
    confirmSheet('🗑️ Ye status delete karo?','Ye video status sab ke liye hat jayega. Wapas nahi aayega.','Haan, delete karo',async()=>{
@@ -1168,31 +1168,26 @@ function renderStatus(){
   const latest=list[list.length-1];
   return `<button class="warow" data-view="${uid}">${segRing(p,list,seen)}
    <span class="grow"><span class="waname">${esc(p.name)}</span>
-   <span class="wasub">${agoRoman(latest.created_at)}${list.length>1?' · '+list.length+' videos':''}${online(uid)?' · <span class="green">online</span>':''}</span></span>
+   <span class="wasub">${agoRoman(latest.created_at)}</span></span>
    ${statusThumb(latest)}</button>`;};
  const myAud=statusAudienceOf(me);
- shell(`<div class="sthead"><div><h2>Status</h2><p>🎬 Sirf video · 24 ghante · jitni chaho utni lagao</p></div>
-  <button class="stheadadd" id="stHeadAdd" aria-label="Video status lagao">${ic('video',24)}</button></div>
- <button class="stprivpill" id="stPriv"><span class="grow"><b>${esc(audienceLabel(myAud))}</b>
-  <span>Status kis kis ko dikhana hai — yahan se chuno</span></span><span class="chev">›</span></button>
+ shell(`<div class="sthead"><h2>Status</h2><span class="stheadbtns">
+  <button class="stheadadd" id="stHeadAdd" aria-label="Add status">${ic('video',24)}</button>
+  <button class="wadots" id="stDots" aria-label="Menu">${ic('dots',22)}</button></span></div>
  <div class="warow mine">
   <button class="wamain" id="myStatus">${mine.length?segRing(me,mine,seen,true)
     :`<span class="stwrap"><span class="segring plain">${av(me)}</span><span class="plus">+</span></span>`}
    <span class="grow"><span class="waname">My Status</span>
    <span class="wasub">${mine.length
-     ?mine.length+' video lagi hai · 👁 '+myViewers+' dekha · ❤️ '+myLikes+' like · '+remainRoman(mine[0])
-     :'24 ghante ke liye video lagao — jitni chaho utni'}</span></span></button>
+     ?agoRoman(mine[mine.length-1].created_at)+' · 👁 '+myViewers+' · ❤️ '+myLikes
+     :'Tap to add status update'}</span></span></button>
   ${mine.length?`<button class="waplus" id="myStatusAdd" aria-label="Nayi video lagao">+</button>
   <button class="wadots" id="myStatusMenu" aria-label="Menu">${ic('dots',22)}</button>`:''}
  </div>
  ${fresh.length?'<div class="secttl wa">Recent updates</div>'+fresh.map(row).join(''):''}
  ${old.length?'<div class="secttl wa">Viewed updates</div>'+old.map(row).join(''):''}
- ${!entries.length?`<div class="stempty"><div class="big">🎬</div>
-   <b>Abhi kisi ne status nahi lagaya</b>
-   <p>Pehli video tum lagao — 24 ghante tak rahegi. ${esc(audienceLabel(myAud))}.</p>
-   <button class="btn sm" id="stEmptyAdd">🎬 Video Status Lagao</button></div>`:''}
- <p class="stnote">Tumhara status: <b>${esc(audienceLabel(myAud))}</b>. 24 ghante baad khud hat jata hai.</p>`,
- `<button class="fab" id="fabStatus" aria-label="Video status lagao">${ic('video',26)}</button>`);
+ ${!entries.length?'<p class="stnote">No recent updates</p>':''}`,
+ `<button class="fab" id="fabStatus" aria-label="Add status">${ic('video',26)}</button>`);
  let longPressed=false,pressT=null;
  const myBtn=$('#myStatus');
  myBtn.onclick=()=>{if(longPressed){longPressed=false;return}
@@ -1203,37 +1198,39 @@ function renderStatus(){
  const addBtn=$('#myStatusAdd');if(addBtn)addBtn.onclick=addStatusSheet;
  const menuBtn=$('#myStatusMenu');if(menuBtn)menuBtn.onclick=myStatusMenu;
  $('#stHeadAdd').onclick=addStatusSheet;
- $('#stPriv').onclick=()=>statusAudienceSheet(()=>renderStatus());
+ $('#stDots').onclick=()=>sheet(`<h3>Status</h3>
+  <button class="setrow" id="stPriv"><span class="grow"><div class="t">Status privacy</div><div class="d">${esc(audienceLabel(myAud))}</div></span><span class="chev">›</span></button>
+  ${mine.length?'<button class="setrow" id="stMine"><span class="grow"><div class="t">My Status</div></span><span class="chev">›</span></button>':''}`,()=>{
+  $('#stPriv').onclick=()=>statusAudienceSheet(()=>renderStatus());
+  const sm=$('#stMine');if(sm)sm.onclick=myStatusMenu;});
  $('#fabStatus').onclick=addStatusSheet;
- const ea=$('#stEmptyAdd');if(ea)ea.onclick=addStatusSheet;
  document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>openStatus(b.dataset.view));
 }
 function addStatusSheet(){
  let selFile=null,vidDur=0,trimS=0,trimE=0,prevUrl=null;
- sheet(`<h3>🎬 Video Status Lagao</h3>
- <p class="small muted" style="margin:-6px 0 12px">Sirf video status lagta hai, <b>jitni chaho utni videos</b> lagao. <b>${esc(audienceLabel(statusAudienceOf(me)))}</b>. <b>24 ghante</b> baad khud hat jayega. Video beech se cut bhi kar sakte ho, status zyada se zyada 60 second ka hoga.</p>
+ sheet(`<h3>Add status</h3>
  <div class="stpick">
-  <label class="stpickbtn">🎬<b>Gallery se Video</b><span>Phone se video chuno</span>
+  <label class="stpickbtn">🎬<b>Gallery</b>
    <input id="stVideo" type="file" accept="video/mp4,video/webm,video/quicktime,video/*" hidden></label>
-  <label class="stpickbtn cam">📹<b>Camera se Video</b><span>Abhi record karo</span>
+  <label class="stpickbtn cam">📹<b>Camera</b>
    <input id="stCam" type="file" accept="video/*" capture="environment" hidden></label>
  </div>
  <div id="stPrev" style="margin-top:12px"></div>
  <div id="stTrim" style="display:none">
-  <div class="field"><label>✂️ Video cut karo — beech ka hissa bhi chalega (zyada se zyada 60 second)</label>
+  <div class="field"><label>✂️ Cut</label>
   <div style="display:flex;align-items:center;gap:8px"><span class="small" style="min-width:86px">▶ Shuru <b id="trimSLbl">0:00</b></span>
   <input id="trimStart" type="range" min="0" max="0" step="0.1" value="0" style="flex:1"></div>
   <div style="display:flex;align-items:center;gap:8px"><span class="small" style="min-width:86px">⏹ Khatam <b id="trimELbl">0:00</b></span>
   <input id="trimEnd" type="range" min="0" max="0" step="0.1" value="0" style="flex:1"></div>
   <p class="small" id="trimInfo" style="margin:4px 0 0;font-weight:700"></p>
-  <p class="small muted" style="margin:2px 0 0">Upar video chala kar dekho — sirf chuna hua hissa chalega aur status par wahi lagega.</p></div>
+</div>
  </div>
  <div id="stOffBox" style="display:none">${audioOffsetHtml('stOff')}</div>
- <div class="field"><label>Video ke saath caption (chaaho to)</label>
+ <div class="field"><label>Caption</label>
  <input id="stText" placeholder="Kuch likho… ✨" maxlength="120"></div>
  <div id="stTc">${transcodeToggleHtml('stTcOn')}</div>
  <div class="chips">${['Assalamualaikum! 🌙','Alhamdulillah ❤️','Chai time ☕','Cricket time 🏏','Good morning ☀️','Good night 🌙'].map(t=>`<button class="chip" data-st="${t}">${t}</button>`).join('')}</div>
- <button class="btn" id="stGo" style="margin-top:16px">🎬 Status Lagao</button>`,()=>{
+ <button class="btn" id="stGo" style="margin-top:16px">Send</button>`,()=>{
   document.querySelectorAll('[data-st]').forEach(b=>b.onclick=()=>{$('#stText').value=b.dataset.st});
   bindAudioOffset('stOff',()=>$('#stVidPrev'),vv=>{
    try{vv.currentTime=trimS}catch(e){}vv.play().catch(()=>{})});
@@ -1250,7 +1247,7 @@ function addStatusSheet(){
    v.playbackRate=1;v.defaultPlaybackRate=1;
    v.addEventListener('ratechange',()=>{if(v.playbackRate!==1)v.playbackRate=1});
    v.onloadedmetadata=()=>{vidDur=v.duration||0;trimS=0;trimE=Math.min(vidDur,60);
-    info.textContent='Video '+fmtDur(vidDur)+' ki hai — neeche ✂️ se jo hissa chahiye woh cut kar lo'+(vidDur>60?' (zyada se zyada 60 second)':'');
+    info.textContent=fmtDur(vidDur);
     const ts=$('#trimStart'),te=$('#trimEnd');
     ts.max=vidDur;te.max=vidDur;ts.value=0;te.value=trimE;
     trimBox.style.display='block';updTrim();
@@ -1264,7 +1261,7 @@ function addStatusSheet(){
     if(trimE-trimS>60){if(document.activeElement===ts)trimE=trimS+60;else trimS=trimE-60;ts.value=trimS;te.value=trimE}
     if(trimE-trimS<1){trimE=Math.min(vidDur,trimS+1);te.value=trimE}
     $('#trimSLbl').textContent=fmtDur(trimS);$('#trimELbl').textContent=fmtDur(trimE);
-    $('#trimInfo').textContent='Status par '+fmtDur(trimS)+' se '+fmtDur(trimE)+' tak chalegi ('+fmtDur(trimE-trimS)+')';
+    $('#trimInfo').textContent=fmtDur(trimS)+' – '+fmtDur(trimE)+' ('+fmtDur(trimE-trimS)+')';
     const vv=$('#stVidPrev');if(vv&&vv.paused&&(vv.currentTime<trimS||vv.currentTime>trimE)){try{vv.currentTime=trimS}catch(e){}}};
    $('#trimStart').oninput=updTrim;$('#trimEnd').oninput=updTrim;
   };
@@ -1776,7 +1773,7 @@ function renderSettings(){
  <button class="setcard" id="logout"><span class="tile ti-red2">${ic('back',25)}</span>
   <span class="grow"><span class="t" style="color:#ff8fa0">Logout</span><span class="d">Dobara login karna hoga</span></span><span class="chev">›</span></button>
  </div>
- <p class="small muted" style="text-align:center;padding:16px">💬 GupShup · @${esc(me.username)} · Version 23</p>`,
+ <p class="small muted" style="text-align:center;padding:16px">💬 GupShup · @${esc(me.username)} · Version 24</p>`,
  '',{gear:true});
  $('#profHead').onclick=()=>settingsPage('profile');
  $('#profPhoto').onclick=()=>$('#profPhotoIn').click();
@@ -1934,7 +1931,7 @@ function settingsPage(k){
   +`<a class="setrow" href="mailto:tehsinu297@gmail.com?subject=GupShup%20madad"><span class="grow"><div class="t">Support se rabta karo</div><div class="d">Email bhejo, jawab milega</div></span><span class="chev">›</span></a>
     <a class="setrow" href="privacy.html" target="_blank" rel="noopener"><span class="grow"><div class="t">Privacy Policy</div><div class="d">Tumhara data kaise istemal hota hai</div></span><span class="chev">›</span></a>
     <a class="setrow" href="terms.html" target="_blank" rel="noopener"><span class="grow"><div class="t">Terms of Service</div><div class="d">App ke usool</div></span><span class="chev">›</span></a>`
-  +line('App version','GupShup Version 23','');
+  +line('App version','GupShup Version 24','');
  const titles={profile:'Profile',account:'Account',privacy:'Privacy',notif:'Notifications',chats:'Chats',storage:'Storage and data',block:'Blocked contacts',help:'Help'};
  app.innerHTML=`<div class="chathead"><button class="iconbtn" id="backBtn">${ic('back',23)}</button>
  <div class="grow" style="padding-left:4px"><div class="nm">${titles[k]||'Settings'}</div></div></div>
