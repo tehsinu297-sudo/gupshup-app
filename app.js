@@ -73,7 +73,7 @@ function usernameError(u){u=(u||'').trim().toLowerCase();if(u.length<8)return 'U
 function suggestions(name,base){const b=(base||name||'user').toLowerCase().replace(/[^a-z]/g,'').slice(0,10)||'user';const out=[];for(const s of ['786pk','123pk','786khan','123','007pk','786','1234','pk786']){const u=(b+s).slice(0,30);if(!usernameError(u)&&!out.includes(u))out.push(u)}return out.slice(0,5)}
 const COLORS=['#f15c6d','#53bdeb','#25d366','#ffb02e','#b388ff','#ff8a65','#4dd0e1','#aed581'];
 function nameColor(id){let h=0;for(const c of String(id))h=(h*31+c.charCodeAt(0))%997;return COLORS[h%COLORS.length]}
-const APP_V='49';
+const APP_V='50';
 fetch('version.txt?ts='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(v=>{
  if(v.trim()&&v.trim()!==APP_V&&!sessionStorage.getItem('gs_vreload_'+v.trim())){
   sessionStorage.setItem('gs_vreload_'+v.trim(),'1');location.reload()}}).catch(()=>{});
@@ -725,7 +725,7 @@ function transcodeVideo(file,start,end,offset,opts){opts=opts||{};
     let vidTrack=cap.getVideoTracks()[0];
     try{
      const vw=v.videoWidth||720,vh=v.videoHeight||1280;
-     const sc=Math.min(1,1280/Math.max(vw,vh),720/Math.min(vw,vh));
+     const sc=Math.min(1,(opts.maxLong||1280)/Math.max(vw,vh),(opts.maxShort||720)/Math.min(vw,vh));
      if(sc<0.99&&document.createElement('canvas').captureStream){
       const cv=document.createElement('canvas');
       cv.width=Math.max(2,Math.round(vw*sc/2)*2);cv.height=Math.max(2,Math.round(vh*sc/2)*2);
@@ -771,7 +771,7 @@ function transcodeVideo(file,start,end,offset,opts){opts=opts||{};
     }catch(e){stream=new MediaStream([vidTrack,...cap.getAudioTracks()])}
     if(!stream.getVideoTracks().length)return fail();
     const chunks=[];
-    rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:1200000,audioBitsPerSecond:96000}); /* v42: halki file, smooth play */
+    rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:opts.vBitrate||1200000,audioBitsPerSecond:opts.aBitrate||96000}); /* v42 status halki; v50 Videos HD zyada bitrate */
     rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
     rec.onerror=fail;
     rec.onstop=()=>{clearTimeout(safety);
@@ -1491,8 +1491,8 @@ async function loadFeed(){
  try{
   const cut=new Date(Date.now()-FEED_MS).toISOString();
   if(!feedCleaned){feedCleaned=true;
-   (async()=>{try{const{data:old}=await sb.from('videos').select('id,video_url').eq('user_id',me.id).lt('created_at',cut);
-    const paths=(old||[]).map(x=>storagePathOf(x.video_url)).filter(Boolean);
+   (async()=>{try{const{data:old}=await sb.from('videos').select('id,video_url,cover_url').eq('user_id',me.id).lt('created_at',cut);
+    const paths=(old||[]).flatMap(x=>[storagePathOf(x.video_url),storagePathOf(x.cover_url)]).filter(Boolean);
     if(paths.length)await sb.storage.from('gupshup').remove(paths);
     if(old&&old.length)await sb.from('videos').delete().eq('user_id',me.id).lt('created_at',cut);
    }catch(e){}})();}
@@ -1531,7 +1531,7 @@ function renderVideos(){
   const tags=(v.hashtags||'').split(/\s+/).filter(Boolean)
    .map(t=>`<button class="vtag" data-tag="${esc(t.replace(/^#/,''))}">#${esc(t.replace(/^#/,''))}</button>`).join(' ');
   return `<section class="vslide" data-vid="${v.id}">
-   <video src="${esc(v.video_url)}" loop playsinline preload="metadata" disablepictureinpicture></video>
+   <video src="${esc(v.video_url)}"${v.cover_url?' poster="'+esc(v.cover_url)+'"':''} loop playsinline preload="auto" disablepictureinpicture></video>
    <div class="vgrad"></div><div id="heartFly" class="vheartfly"></div>
    <div class="vplayic" style="display:none">▶</div>
    <div class="vrail">
@@ -1675,91 +1675,327 @@ function deleteFeedVideo(id){
   const v=feedVideos.find(x=>x.id===id);
   const{error}=await sb.from('videos').delete().eq('id',id);
   if(error)return toast('Delete nahi hui: '+error.message);
-  const path=v&&storagePathOf(v.video_url);
-  if(path)try{await sb.storage.from('gupshup').remove([path])}catch(e){}
+  const paths=[v&&storagePathOf(v.video_url),v&&storagePathOf(v.cover_url)].filter(Boolean);
+  if(paths.length)try{await sb.storage.from('gupshup').remove(paths)}catch(e){}
   feedVideos=feedVideos.filter(x=>x.id!==id);
   toast('Video delete ho gayi 🗑️');renderVideos()});
 }
-function uploadVideoSheet(picked){
- if(!(picked instanceof File)){const inp=document.createElement('input');
-  inp.type='file';inp.accept='video/mp4,video/webm,video/quicktime,video/*';
-  inp.onchange=()=>{const f=inp.files[0];inp.remove();if(f)uploadVideoSheet(f)};
-  document.body.append(inp);inp.click();return}
- let selFile=null,vidDur=0,trimS=0,trimE=0,prevUrl=null;
- sheet(`<h3>🎬 Video Lagao</h3>
- <div id="upPrev"></div>
- <div id="upTrim" class="trimwrap" style="display:none">
-  <div class="trimbar"><div class="trimtrack"></div><div class="trimsel" id="upTrimSel"></div>
-   <input id="upTrimStart" class="trimrange" type="range" min="0" max="0" step="0.1" value="0">
-   <input id="upTrimEnd" class="trimrange" type="range" min="0" max="0" step="0.1" value="0"></div>
-  <div class="trimtimes"><span id="upTrimSLbl">0:00</span><span id="upTrimELbl">0:00</span></div>
-  <p class="small muted">Video zyada se zyada 60 second ki hogi, halki ho kar upload hogi.</p>
- </div>
- <div class="field"><label>Title / caption</label>
-  <input id="upCap" maxlength="150" placeholder="Video ke baare mein likho…"></div>
- <div class="field"><label>Hashtags</label>
-  <input id="upTags" maxlength="120" placeholder="#peshawar #funny #gupshup"></div>
- <div class="field"><label>Kon dekh sakta hai</label>
-  <select id="upAud"><option value="everyone">🌍 Sab log</option>
-   <option value="friends">👥 Sirf dost</option>
-   <option value="onlyme">🔒 Sirf main</option></select></div>
- <label class="upcheck"><input type="checkbox" id="upComments" checked>
-  <span><b>Comments on</b><br><span class="muted small">Log is video par comment kar saken</span></span></label>
- <button class="btn" id="upGo" style="margin-top:16px">Video Lagao 🎬</button>`,()=>{
-  const prev=$('#upPrev'),trimBox=$('#upTrim');
-  const pickVideo=f=>{
-   if(f.size>50*1024*1024)return toast('Video bohat bari hai (50MB se zyada). Choti video chuno');
-   selFile=f;vidDur=0;
-   if(prevUrl)URL.revokeObjectURL(prevUrl);
-   prevUrl=URL.createObjectURL(f);
-   prev.innerHTML=`<video id="upVidPrev" src="${prevUrl}" controls playsinline preload="auto" style="width:100%;max-height:44vh;border-radius:18px;background:#000"></video>`;
-   const v=$('#upVidPrev');applyPreviewDelay(v,audioOffset());
-   v.onloadedmetadata=()=>{vidDur=v.duration||0;trimS=0;trimE=Math.min(vidDur,60);
-    const ts=$('#upTrimStart'),te=$('#upTrimEnd');
-    ts.max=vidDur;te.max=vidDur;ts.value=0;te.value=trimE;
-    trimBox.style.display='block';upd();
-    v.ontimeupdate=()=>{if(!v.paused&&trimE&&v.currentTime>=trimE){v.pause();try{v.currentTime=trimS}catch(e){}}}};
-   v.onerror=()=>{toast('Ye video is phone par nahi khuli. MP4 wali try karo');selFile=null};
-   const upd=()=>{const ts=$('#upTrimStart'),te=$('#upTrimEnd');
-    trimS=parseFloat(ts.value);trimE=parseFloat(te.value);
-    if(trimE-trimS>60){if(document.activeElement===ts)trimE=trimS+60;else trimS=trimE-60;ts.value=trimS;te.value=trimE}
-    if(trimE-trimS<1){trimE=Math.min(vidDur,trimS+1);te.value=trimE}
-    $('#upTrimSLbl').textContent=fmtDur(trimS);$('#upTrimELbl').textContent=fmtDur(trimE);
-    const sel=$('#upTrimSel');
-    if(sel&&vidDur){sel.style.left=(trimS/vidDur*100)+'%';sel.style.width=((trimE-trimS)/vidDur*100)+'%'}};
-   $('#upTrimStart').oninput=upd;$('#upTrimEnd').oninput=upd;
-  };
-  pickVideo(picked);
-  $('#upGo').onclick=async()=>{
-   if(!selFile)return toast('Pehle video chuno 🎬');
-   if(!vidDur)return;
-   if(await mediaBlocked(selFile,true))return toast('🚫 Ye video nahi bhej sakte');
-   const btn=$('#upGo');btn.disabled=true;btn.textContent='Video tayyar ho rahi hai…';
-   const caption=$('#upCap').value.trim();
-   const hashtags=$('#upTags').value.trim().split(/\s+/).filter(Boolean)
-    .map(t=>'#'+t.replace(/^#+/,'')).join(' ');
-   const audience=$('#upAud').value,comments_on=$('#upComments').checked;
-   try{
-    let f=selFile;
-    const conv=await transcodeVideo(selFile,trimS,trimE,audioOffset(),{background:true,
-     onProgress:p=>{btn.textContent='Video halki ho rahi hai '+p+'%'}});
-    if(conv)f=conv;
-    else if(trimE-trimS<vidDur-0.2){/* convert na ho to poori video jayegi, waqt batao */}
-    btn.textContent='Upload ho rahi hai…';
-    if(!/\.(mp4|webm|mov|m4v)$/i.test(f.name||'')){
-     const ext=(f.type||'').includes('webm')?'webm':'mp4';
-     f=new File([f],'gupshup-video.'+ext,{type:f.type||'video/mp4'})}
-    const url=await uploadPhoto(f,'video-');
-    if(!url)throw new Error('upload');
-    const{error}=await sb.from('videos').insert({user_id:me.id,video_url:url,
-     caption,hashtags,audience,comments_on,duration:Math.round(trimE-trimS)});
-    if(error)throw error;
-    closeSheet();feedLoaded=false;feedMode='foryou';feedQ='';tab='videos';view=null;
-    toast('Video lag gayi 🎉');renderVideos();
-   }catch(e){btn.disabled=false;btn.textContent='Video Lagao 🎬';
-    toast(feedOk?'Video nahi lagi, dobara try karo':'Videos abhi tayyar nahi, thodi dair baad try karo')}
-  };
+/* ---------- v50: Videos upload — poora TikTok jaisa real flow + HD ----------
+   Screens: Choose/Record/Drafts -> Full-screen Preview + Trim + Quality
+   -> Post (cover, caption, hashtags, tag people, audience, toggles)
+   -> real progress (convert % phir upload %). HD 720p default saaf,
+   Full HD 1080p option zyada storage warning ke saath. */
+function uploadWithProgress(f,prefix,onProgress){
+ return new Promise(async resolve=>{
+  const path=`${me?me.id:user.id}/${prefix}${Date.now()}-${(f.name||'video.mp4').replace(/[^\w.\-]/g,'_')}`;
+  let token=CFG.SUPABASE_ANON_KEY;
+  try{const{data}=await sb.auth.getSession();if(data?.session?.access_token)token=data.session.access_token}catch(e){}
+  const xhr=new XMLHttpRequest();
+  xhr.open('POST',CFG.SUPABASE_URL+'/storage/v1/object/gupshup/'+path.split('/').map(encodeURIComponent).join('/'));
+  xhr.setRequestHeader('apikey',CFG.SUPABASE_ANON_KEY);
+  xhr.setRequestHeader('Authorization','Bearer '+token);
+  xhr.setRequestHeader('x-upsert','false');
+  if(f.type)xhr.setRequestHeader('Content-Type',f.type);
+  xhr.upload.onprogress=e=>{if(e.lengthComputable&&onProgress)onProgress(Math.round(e.loaded/e.total*100))};
+  xhr.onload=()=>{if(xhr.status>=200&&xhr.status<300)
+    resolve(sb.storage.from('gupshup').getPublicUrl(path).data.publicUrl);
+   else resolve(null)};
+  xhr.onerror=()=>resolve(null);
+  xhr.send(f);
  });
+}
+/* Drafts phone mein hi save (IndexedDB) — video file samet */
+function draftDB(){return new Promise((res,rej)=>{
+ const r=indexedDB.open('gupshup-drafts',1);
+ r.onupgradeneeded=()=>r.result.createObjectStore('drafts',{keyPath:'id'});
+ r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
+async function draftAll(){try{const db=await draftDB();
+ return await new Promise(res=>{const q=db.transaction('drafts').objectStore('drafts').getAll();
+  q.onsuccess=()=>res((q.result||[]).sort((a,b)=>b.at-a.at));q.onerror=()=>res([])})}catch(e){return[]}}
+async function draftSave(d){try{const db=await draftDB();
+ await new Promise(res=>{const q=db.transaction('drafts','readwrite').objectStore('drafts').put(d);
+  q.onsuccess=res;q.onerror=res});return true}catch(e){return false}}
+async function draftDel(id){try{const db=await draftDB();
+ db.transaction('drafts','readwrite').objectStore('drafts').delete(id)}catch(e){}}
+
+function uploadVideoSheet(picked,draft){
+ const st={file:null,url:null,dur:0,trimS:0,trimE:0,quality:'hd720',
+  caption:'',audience:'everyone',comments:true,duet:true,stitch:true,
+  tagged:[],coverBlob:null,coverUrl:'',coverAt:null,draftId:draft?.id||null,busy:false};
+ if(draft){Object.assign(st,{caption:draft.caption||'',audience:draft.audience||'everyone',
+  comments:draft.comments!==false,duet:draft.duet!==false,stitch:draft.stitch!==false,
+  tagged:draft.tagged||[],quality:draft.quality||'hd720',
+  trimS:draft.trimS||0,trimE:draft.trimE||0,coverAt:draft.coverAt,coverUrl:draft.coverUrl||''})}
+ const ov=document.createElement('div');ov.className='upflow';document.body.append(ov);
+ const close=()=>{if(st.busy)return;ov.remove();if(st.url)URL.revokeObjectURL(st.url)};
+ const q=(s,r=ov)=>r.querySelector(s), qa=(s,r=ov)=>[...r.querySelectorAll(s)];
+ const audLbl={everyone:'🌍 Sab log',friends:'👥 Sirf dost',onlyme:'🔒 Sirf main'};
+ const qualOpts={hd720:{label:'HD 720p',sub:'Saaf quality · kam storage',maxLong:1280,maxShort:720,v:2800000,a:128000},
+  fhd1080:{label:'Full HD 1080p',sub:'Sab se saaf · zyada storage lagegi ⚠️',maxLong:1920,maxShort:1080,v:5500000,a:160000}};
+
+ function setFile(f){
+  if(!f)return;
+  if(f.size>100*1024*1024)return toast('Video bohat bari hai (100MB se zyada). Choti video chuno');
+  st.file=f;if(st.url)URL.revokeObjectURL(st.url);
+  st.url=URL.createObjectURL(f);st.dur=0;
+  screenPreview();
+ }
+ /* ---- Screen 1: Choose / Record / Drafts ---- */
+ async function screenChoose(){
+  const drafts=await draftAll();
+  ov.innerHTML=`<div class="uphead"><button class="upicon" id="upX">✕</button>
+   <div class="uptitle">Video Lagao</div><span style="width:40px"></span></div>
+   <div class="upbody">
+    <button class="upbig" id="upGallery"><span class="upbigic">🖼️</span>
+     <span><b>Gallery se chuno</b><small>Phone ki videos mein se video lo</small></span><span class="upchev">›</span></button>
+    <button class="upbig" id="upRecord"><span class="upbigic rec">●</span>
+     <span><b>Camera se record karo</b><small>Abhi nayi video banao</small></span><span class="upchev">›</span></button>
+    <input type="file" id="upGalIn" accept="video/mp4,video/webm,video/quicktime,video/*" hidden>
+    <input type="file" id="upRecIn" accept="video/*" capture="environment" hidden>
+    ${drafts.length?`<h4 class="upsec">📝 Drafts (${drafts.length})</h4>
+     ${drafts.map(d=>`<div class="updraft" data-draft="${d.id}">
+       ${d.coverUrl?`<img src="${d.coverUrl}" alt="">`:'<div class="updraftic">🎬</div>'}
+       <div class="grow"><b>${esc(d.caption||'Bina title wali video')}</b>
+        <small>${new Date(d.at).toLocaleDateString()} · ${fmtDur((d.trimE||0)-(d.trimS||0))} · ${d.quality==='fhd1080'?'1080p':'720p HD'}</small></div>
+       <button class="updraftdel" data-ddel="${d.id}" aria-label="Draft delete">🗑️</button></div>`).join('')}`:''}
+    <p class="upnote">Video zyada se zyada 60 second ki hogi. HD quality mein upload hogi, 7 din baad khud delete ho jayegi taake storage bache.</p>
+   </div>`;
+  q('#upX').onclick=close;
+  q('#upGallery').onclick=()=>q('#upGalIn').click();
+  q('#upRecord').onclick=()=>q('#upRecIn').click();
+  q('#upGalIn').onchange=e=>setFile(e.target.files[0]);
+  q('#upRecIn').onchange=e=>setFile(e.target.files[0]);
+  qa('[data-draft]').forEach(el=>el.onclick=async e=>{
+   if(e.target.closest('[data-ddel]'))return;
+   const d=(await draftAll()).find(x=>x.id===el.dataset.draft);
+   if(d&&d.file){ov.remove();uploadVideoSheet(d.file,d)}});
+  qa('[data-ddel]').forEach(b=>b.onclick=async()=>{await draftDel(b.dataset.ddel);
+   toast('Draft delete ho gaya');screenChoose()});
+ }
+ /* ---- Screen 2: Full-screen preview + trim + quality ---- */
+ function screenPreview(){
+  ov.innerHTML=`<div class="upprev">
+   <video id="upVid" src="${st.url}" loop playsinline autoplay></video>
+   <div class="upprevgrad"></div>
+   <div class="uphead over"><button class="upicon" id="upBack">‹</button>
+    <div class="uptitle">Preview</div><span class="uphdchip" id="upHdChip">${st.quality==='fhd1080'?'1080p':'HD'}</span></div>
+   <div class="upplayic" id="upPlayIc" style="display:none">▶</div>
+   <div class="upprevbot">
+    <div class="uptrimrow"><span id="upTS">0:00</span>
+     <div class="trimbar grow"><div class="trimtrack"></div><div class="trimsel" id="upTrimSel"></div>
+      <input id="upTrimStart" class="trimrange" type="range" min="0" max="0" step="0.1" value="0">
+      <input id="upTrimEnd" class="trimrange" type="range" min="0" max="0" step="0.1" value="0"></div>
+     <span id="upTE">0:00</span></div>
+    <div class="upqualrow">${Object.entries(qualOpts).map(([k,o])=>
+     `<button class="upqual ${st.quality===k?'on':''}" data-qual="${k}"><b>${o.label}</b><small>${o.sub}</small></button>`).join('')}</div>
+    <div class="upbtnrow">
+     <button class="upbtn ghost" id="upDraftBtn">📝 Draft</button>
+     <button class="upbtn primary" id="upNext">Agay ›</button></div>
+   </div></div>`;
+  const v=q('#upVid');applyPreviewDelay(v,audioOffset());
+  v.play().catch(()=>{v.muted=true;v.play().catch(()=>{})});
+  v.onclick=()=>{const ic=q('#upPlayIc');
+   if(v.paused){v.muted=false;v.play().catch(()=>{});ic.style.display='none'}
+   else{v.pause();ic.style.display='grid'}};
+  q('#upBack').onclick=()=>{v.pause();screenChoose()};
+  const upd=()=>{const ts=q('#upTrimStart'),te=q('#upTrimEnd');if(!ts)return;
+   st.trimS=parseFloat(ts.value);st.trimE=parseFloat(te.value);
+   if(st.trimE-st.trimS>60){if(document.activeElement===ts)st.trimE=st.trimS+60;else st.trimS=st.trimE-60;ts.value=st.trimS;te.value=st.trimE}
+   if(st.trimE-st.trimS<1){st.trimE=Math.min(st.dur,st.trimS+1);te.value=st.trimE}
+   q('#upTS').textContent=fmtDur(st.trimS);q('#upTE').textContent=fmtDur(st.trimE);
+   const sel=q('#upTrimSel');
+   if(sel&&st.dur){sel.style.left=(st.trimS/st.dur*100)+'%';sel.style.width=((st.trimE-st.trimS)/st.dur*100)+'%'}};
+  v.onloadedmetadata=()=>{st.dur=v.duration||0;
+   if(!st.trimE||st.trimE>st.dur){st.trimS=0;st.trimE=Math.min(st.dur,60)}
+   const ts=q('#upTrimStart'),te=q('#upTrimEnd');
+   ts.max=st.dur;te.max=st.dur;ts.value=st.trimS;te.value=st.trimE;upd();
+   try{v.currentTime=st.trimS}catch(e){}
+   v.ontimeupdate=()=>{if(!v.paused&&st.trimE&&v.currentTime>=st.trimE){
+    try{v.currentTime=st.trimS}catch(e){}}}};
+  v.onerror=()=>{toast('Ye video is phone par nahi khuli. MP4 wali try karo');screenChoose()};
+  q('#upTrimStart').oninput=()=>{upd();try{v.currentTime=st.trimS}catch(e){}};
+  q('#upTrimEnd').oninput=upd;
+  qa('[data-qual]').forEach(b=>b.onclick=()=>{st.quality=b.dataset.qual;
+   qa('[data-qual]').forEach(x=>x.classList.toggle('on',x===b));
+   q('#upHdChip').textContent=st.quality==='fhd1080'?'1080p':'HD';
+   if(st.quality==='fhd1080')toast('1080p mein file bari hogi, storage zyada lagegi ⚠️')});
+  q('#upDraftBtn').onclick=()=>saveDraft(v);
+  q('#upNext').onclick=async()=>{v.pause();
+   if(!st.coverBlob)await captureCover(v,st.coverAt??Math.min(st.trimS+0.5,st.trimE));
+   screenPost()};
+ }
+ function captureCover(vidEl,at){
+  return new Promise(res=>{
+   const done=()=>{try{
+     const vw=vidEl.videoWidth||540,vh=vidEl.videoHeight||960;
+     const cv=document.createElement('canvas');cv.width=540;cv.height=960;
+     const cx=cv.getContext('2d');const sc=Math.max(540/vw,960/vh);
+     cx.drawImage(vidEl,(540-vw*sc)/2,(960-vh*sc)/2,vw*sc,vh*sc);
+     st.coverUrl=cv.toDataURL('image/jpeg',0.82);st.coverAt=at;
+     cv.toBlob(b=>{st.coverBlob=b;res()},'image/jpeg',0.85);
+    }catch(e){res()}};
+   if(Math.abs((vidEl.currentTime||0)-at)<0.15&&vidEl.readyState>=2)return done();
+   const t=setTimeout(done,2500);
+   vidEl.addEventListener('seeked',()=>{clearTimeout(t);done()},{once:true});
+   try{vidEl.currentTime=at}catch(e){clearTimeout(t);done()}
+  });
+ }
+ async function saveDraft(vidEl){
+  if(vidEl&&!st.coverBlob)await captureCover(vidEl,st.coverAt??st.trimS+0.5);
+  const id=st.draftId||('d'+Date.now());
+  const ok=await draftSave({id,file:st.file,caption:st.caption,audience:st.audience,
+   comments:st.comments,duet:st.duet,stitch:st.stitch,tagged:st.tagged,
+   quality:st.quality,trimS:st.trimS,trimE:st.trimE,coverAt:st.coverAt,
+   coverUrl:st.coverUrl,at:Date.now()});
+  toast(ok?'Draft save ho gaya 📝 Baad mein yahin se milega':'Draft save nahi hua');
+  if(ok){st.draftId=id;close()}
+ }
+ /* ---- Screen 3: Post settings (TikTok jaisa) ---- */
+ function screenPost(){
+  const city=(me?.city||'').toLowerCase().replace(/\s+/g,'');
+  const tagSug=['#gupshup','#viral','#foryou','#pakistan',city?'#'+city:'','#funny','#trending'].filter(Boolean);
+  const tog=(id,label,sub,on)=>`<div class="uprow"><div class="grow"><b>${label}</b><small>${sub}</small></div>
+   <button class="upswitch ${on?'on':''}" id="${id}" role="switch" aria-checked="${on}"><span></span></button></div>`;
+  ov.innerHTML=`<div class="uphead"><button class="upicon" id="upBack">‹</button>
+   <div class="uptitle">Post karo</div><span style="width:40px"></span></div>
+   <div class="upbody">
+    <div class="upposttop">
+     <button class="upcover" id="upCover">
+      ${st.coverUrl?`<img src="${st.coverUrl}" alt="">`:'<span class="upcoveric">🎬</span>'}
+      <span class="upcoverlbl">Cover chuno</span></button>
+     <div class="grow">
+      <textarea id="upCap" maxlength="300" rows="4" placeholder="Caption likho… #hashtag @dost">${esc(st.caption)}</textarea>
+      <div class="upcaprow"><span class="upcapbtns">
+        <button class="upmini" id="upHashBtn"># Hashtag</button>
+        <button class="upmini" id="upTagBtn">@ Dost tag karo</button></span>
+       <small id="upCapCount">${st.caption.length}/300</small></div>
+     </div></div>
+    <div class="upchips" id="upChips">${tagSug.map(t=>`<button class="upchip" data-chip="${t}">${t}</button>`).join('')}</div>
+    <div id="upTagged">${st.tagged.length?`<div class="upchips">${st.tagged.map(u=>
+      `<span class="upchip on">@${esc(u)} <button data-untag="${esc(u)}">✕</button></span>`).join('')}</div>`:''}</div>
+    <div class="upcard">
+     <button class="uprow btnrow" id="upAudRow"><div class="grow"><b>Kon dekh sakta hai</b>
+      <small id="upAudLbl">${audLbl[st.audience]}</small></div><span class="upchev">›</span></button>
+     <div id="upAudOpts" style="display:none">${Object.entries(audLbl).map(([k,l])=>
+      `<button class="uprow btnrow upaud ${st.audience===k?'on':''}" data-aud="${k}">
+       <div class="grow"><b>${l}</b></div><span class="upradio">${st.audience===k?'●':'○'}</span></button>`).join('')}</div>
+     ${tog('upTogComments','💬 Comments','Log comment kar saken',st.comments)}
+     ${tog('upTogDuet','👥 Duet','Log is video ke saath duet bana saken',st.duet)}
+     ${tog('upTogStitch','✂️ Stitch','Log is video ka hissa apni video mein le saken',st.stitch)}
+     <div class="uprow"><div class="grow"><b>Quality</b>
+      <small>${qualOpts[st.quality].label} · ${qualOpts[st.quality].sub}</small></div>
+      <span class="uphdchip dark">${st.quality==='fhd1080'?'1080p':'HD'}</span></div>
+    </div>
+    <p class="upnote">Post karne se video ${qualOpts[st.quality].label} mein upload hogi aur 7 din baad khud delete ho jayegi.</p>
+   </div>
+   <div class="upfoot">
+    <button class="upbtn ghost" id="upDraftBtn">📝 Draft</button>
+    <button class="upbtn primary" id="upPost">Post karo</button></div>`;
+  const cap=q('#upCap');
+  cap.oninput=()=>{st.caption=cap.value;q('#upCapCount').textContent=cap.value.length+'/300'};
+  q('#upBack').onclick=screenPreview;
+  q('#upCover').onclick=screenCover;
+  q('#upHashBtn').onclick=()=>{cap.focus();
+   if(!cap.value.endsWith('#')){cap.value+=(cap.value&&!cap.value.endsWith(' ')?' ':'')+'#';cap.oninput()}};
+  qa('[data-chip]').forEach(b=>b.onclick=()=>{
+   if(!cap.value.includes(b.dataset.chip)){cap.value=(cap.value.trim()+' '+b.dataset.chip+' ').trimStart();cap.oninput()}
+   b.classList.add('on')});
+  qa('[data-untag]').forEach(b=>b.onclick=()=>{st.tagged=st.tagged.filter(u=>u!==b.dataset.untag);screenPost()});
+  q('#upTagBtn').onclick=screenTag;
+  q('#upAudRow').onclick=()=>{const o=q('#upAudOpts');
+   o.style.display=o.style.display==='none'?'block':'none'};
+  qa('[data-aud]').forEach(b=>b.onclick=()=>{st.audience=b.dataset.aud;screenPost()});
+  const wireTog=(id,key)=>{q('#'+id).onclick=e=>{st[key]=!st[key];
+   e.currentTarget.classList.toggle('on',st[key]);
+   e.currentTarget.setAttribute('aria-checked',st[key])}};
+  wireTog('upTogComments','comments');wireTog('upTogDuet','duet');wireTog('upTogStitch','stitch');
+  q('#upDraftBtn').onclick=()=>saveDraft(null);
+  q('#upPost').onclick=doPost;
+ }
+ /* ---- Cover choose ---- */
+ function screenCover(){
+  ov.innerHTML=`<div class="upprev">
+   <video id="upCovVid" src="${st.url}" playsinline muted preload="auto"></video>
+   <div class="upprevgrad"></div>
+   <div class="uphead over"><button class="upicon" id="upBack">‹</button>
+    <div class="uptitle">Cover chuno</div><span style="width:40px"></span></div>
+   <div class="upprevbot">
+    <p class="upcovertip">Slider ghumao, jo frame pasand aaye wohi cover hoga</p>
+    <input id="upCovRange" class="upcovrange" type="range" min="${st.trimS}" max="${st.trimE}" step="0.1" value="${st.coverAt??st.trimS}">
+    <div class="upbtnrow"><button class="upbtn primary" id="upCovDone">Ye cover rakho ✓</button></div>
+   </div></div>`;
+  const v=q('#upCovVid');
+  v.onloadedmetadata=()=>{try{v.currentTime=st.coverAt??st.trimS}catch(e){}};
+  q('#upCovRange').oninput=e=>{try{v.currentTime=parseFloat(e.target.value)}catch(err){}};
+  q('#upBack').onclick=screenPost;
+  q('#upCovDone').onclick=async()=>{await captureCover(v,parseFloat(q('#upCovRange').value));screenPost()};
+ }
+ /* ---- Tag people ---- */
+ function screenTag(){
+  const people=Object.values(profiles).filter(p=>p.id!==me.id&&!blocks.includes(p.id));
+  ov.innerHTML=`<div class="uphead"><button class="upicon" id="upBack">‹</button>
+   <div class="uptitle">Dost tag karo</div>
+   <button class="updone" id="upTagDone">Done</button></div>
+   <div class="upbody">
+    <input id="upTagQ" class="upsearch" placeholder="Naam ya @username dhundo…">
+    <div id="upTagList"></div></div>`;
+  const renderList=()=>{
+   const query=q('#upTagQ').value.trim().toLowerCase();
+   const list=people.filter(p=>!query||(p.name+' '+p.username).toLowerCase().includes(query));
+   q('#upTagList').innerHTML=list.length?list.map(p=>`
+    <button class="uprow btnrow uptagrow ${st.tagged.includes(p.username)?'on':''}" data-taguser="${esc(p.username)}">
+     ${av(p)}<div class="grow"><b>${esc(p.name||'User')}</b><small>@${esc(p.username||'')}</small></div>
+     <span class="upcheck2">${st.tagged.includes(p.username)?'✓':''}</span></button>`).join('')
+    :'<p class="upnote">Koi banda nahi mila.</p>';
+   qa('[data-taguser]').forEach(b=>b.onclick=()=>{const u=b.dataset.taguser;
+    st.tagged=st.tagged.includes(u)?st.tagged.filter(x=>x!==u):[...st.tagged,u];renderList()});
+  };
+  q('#upTagQ').oninput=renderList;renderList();
+  q('#upBack').onclick=screenPost;q('#upTagDone').onclick=screenPost;
+ }
+ /* ---- Post: convert HD + real upload progress ---- */
+ async function doPost(){
+  if(st.busy)return;
+  if(await mediaBlocked(st.file,true))return toast('🚫 Ye video nahi bhej sakte');
+  st.busy=true;
+  const hashtags=(st.caption.match(/#[\w\u0600-\u06FF]+/g)||[]).join(' ');
+  let caption=st.caption.replace(/#[\w\u0600-\u06FF]+/g,'').replace(/\s+/g,' ').trim();
+  st.tagged.forEach(u=>{if(!caption.includes('@'+u))caption=(caption+' @'+u).trim()});
+  ov.innerHTML=`<div class="upbody upprogress">
+    ${st.coverUrl?`<img class="upprogcover" src="${st.coverUrl}" alt="">`:''}
+    <h3 id="upProgLbl">Video tayyar ho rahi hai…</h3>
+    <div class="upprogbar"><div id="upProgFill"></div></div>
+    <div class="upprogpct" id="upProgPct">0%</div>
+    <p class="upnote">${qualOpts[st.quality].label} quality · App band na karo</p></div>`;
+  const setProg=(lbl,p)=>{const l=q('#upProgLbl'),f=q('#upProgFill'),pc=q('#upProgPct');
+   if(l)l.textContent=lbl;if(f)f.style.width=p+'%';if(pc)pc.textContent=p+'%'};
+  try{
+   const qo=qualOpts[st.quality];
+   let f=await transcodeVideo(st.file,st.trimS,st.trimE,audioOffset(),
+    {background:true,maxLong:qo.maxLong,maxShort:qo.maxShort,vBitrate:qo.v,aBitrate:qo.a,
+     onProgress:p=>setProg('Video '+qo.label+' mein tayyar ho rahi hai…',p)});
+   if(!f)f=st.file; /* convert na ho sake to asal video (asal quality) */
+   if(!/\.(mp4|webm|mov|m4v)$/i.test(f.name||'')){
+    const ext=(f.type||'').includes('webm')?'webm':'mp4';
+    f=new File([f],'gupshup-video.'+ext,{type:f.type||'video/mp4'})}
+   setProg('Upload ho rahi hai…',0);
+   const url=await uploadWithProgress(f,'video-',p=>setProg('Upload ho rahi hai…',p));
+   if(!url)throw new Error('upload');
+   let cover_url=null;
+   if(st.coverBlob){setProg('Cover lag raha hai…',100);
+    cover_url=await uploadPhoto(new File([st.coverBlob],'cover.jpg',{type:'image/jpeg'}),'cover-')}
+   const base={user_id:me.id,video_url:url,caption,hashtags,audience:st.audience,
+    comments_on:st.comments,duration:Math.round(st.trimE-st.trimS)};
+   let ins=await sb.from('videos').insert({...base,cover_url,
+    allow_duet:st.duet,allow_stitch:st.stitch,tagged:st.tagged.join(' ')});
+   if(ins.error)ins=await sb.from('videos').insert(base); /* naye columns ka SQL na chala ho to bhi post ho */
+   if(ins.error)throw ins.error;
+   if(st.draftId)await draftDel(st.draftId);
+   st.busy=false;close();feedLoaded=false;feedMode='foryou';feedQ='';tab='videos';view=null;
+   toast('Video post ho gayi 🎉 '+qo.label);renderVideos();
+  }catch(e){st.busy=false;toast('Video post nahi hui, dobara try karo');screenPost()}
+ }
+ if(picked instanceof File)setFile(picked);else screenChoose();
 }
 
 /* ---------- status tab (v14: WhatsApp style, sirf video, sab ko, 24 ghante) ---------- */
