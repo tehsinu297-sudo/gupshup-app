@@ -72,7 +72,7 @@ function usernameError(u){u=(u||'').trim().toLowerCase();if(u.length<8)return 'U
 function suggestions(name,base){const b=(base||name||'user').toLowerCase().replace(/[^a-z]/g,'').slice(0,10)||'user';const out=[];for(const s of ['786pk','123pk','786khan','123','007pk','786','1234','pk786']){const u=(b+s).slice(0,30);if(!usernameError(u)&&!out.includes(u))out.push(u)}return out.slice(0,5)}
 const COLORS=['#f15c6d','#53bdeb','#25d366','#ffb02e','#b388ff','#ff8a65','#4dd0e1','#aed581'];
 function nameColor(id){let h=0;for(const c of String(id))h=(h*31+c.charCodeAt(0))%997;return COLORS[h%COLORS.length]}
-const APP_V='46';
+const APP_V='47';
 fetch('version.txt?ts='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(v=>{
  if(v.trim()&&v.trim()!==APP_V&&!sessionStorage.getItem('gs_vreload_'+v.trim())){
   sessionStorage.setItem('gs_vreload_'+v.trim(),'1');location.reload()}}).catch(()=>{});
@@ -1169,8 +1169,10 @@ function chatMenu(i){
      const c2=chatPrefs();c2.deleted[k]=Date.now();
      c2.pinned=c2.pinned.filter(x=>x!==k);saveChatPrefs(c2);
      try{
-      if(i.type==='chat'&&i.cid)await sb.from('messages').delete().eq('conversation_id',i.cid).eq('sender',me.id);
-      if(i.type==='group')await sb.from('group_messages').delete().eq('group_id',i.id).eq('sender',me.id);
+      if(i.type==='chat'&&i.cid){const{data:dm}=await sb.from('messages').select('body').eq('conversation_id',i.cid).eq('sender',me.id);
+       await sb.from('messages').delete().eq('conversation_id',i.cid).eq('sender',me.id);await removeMsgMedia(dm)}
+      if(i.type==='group'){const{data:dm}=await sb.from('group_messages').select('body').eq('group_id',i.id).eq('sender',me.id);
+       await sb.from('group_messages').delete().eq('group_id',i.id).eq('sender',me.id);await removeMsgMedia(dm)}
      }catch(e){}
      await loadAll();renderChats();toast('Chat delete ho gayi 🗑️')});}
   });});
@@ -1526,6 +1528,12 @@ function viewsFor(id){return statusViews.filter(x=>x.status_id===id)
 function storagePathOf(url){try{const u=new URL((url||'').split('#')[0]);
  const m=u.pathname.match(/\/object\/public\/gupshup\/(.+)$/);
  return m?decodeURIComponent(m[1]):null}catch(e){return null}}
+/* Delete hue message ki photo/video/voice file bhi storage se saaf karo,
+   warna file 1 GB mein pari rehti hai aur purana link bhi chalta rehta hai */
+async function removeMsgMedia(rows){
+ const paths=[...new Set((rows||[]).map(r=>{const md=msgMedia(r.body);
+  return md?storagePathOf(md.url):null}).filter(Boolean))];
+ if(paths.length)try{await sb.storage.from('gupshup').remove(paths)}catch(e){}}
 async function deleteStatusRow(s){
  if(s.pending){pendingStatuses=pendingStatuses.filter(x=>x.id!==s.id);return true}
  const path=storagePathOf(s.image_url);
@@ -3519,8 +3527,10 @@ async function adminUnban(scope,sid,uid,kinds){
 }
 async function adminDeleteMsg(mid,scope){
  const table=scope==='room'?'room_messages':scope==='group'?'group_messages':'messages';
+ const{data:dm}=await sb.from(table).select('body').eq('id',mid);
  const{error}=await sb.from(table).delete().eq('id',mid);
  if(error)return adminFail(error);
+ await removeMsgMedia(dm);
  toast('🗑️ Message delete ho gaya');loadMessages();
 }
 function adminMsgSheet(bub){
@@ -3544,8 +3554,10 @@ async function adminClearChat(){
   'Haan, sab delete karo',async()=>{
    const table=v.kind==='room'?'room_messages':'group_messages';
    const col=v.kind==='room'?'room_id':'group_id';
+   const{data:dm}=await sb.from(table).select('body').eq(col,v.id);
    const{error}=await sb.from(table).delete().eq(col,v.id);
    if(error)return adminFail(error);
+   await removeMsgMedia(dm);
    toast('🗑️ Saari chat saaf ho gayi');loadMessages();});
 }
 function roomMembersList(roomId){
@@ -3658,8 +3670,10 @@ function msgLongPress(bub){
 }
 async function deleteOwnMsg(mid,scope){
  const table=scope==='room'?'room_messages':scope==='group'?'group_messages':'messages';
+ const{data:dm}=await sb.from(table).select('body').eq('id',mid).eq('sender',me.id);
  const{error}=await sb.from(table).delete().eq('id',mid).eq('sender',me.id);
  if(error)return adminFail(error);
+ await removeMsgMedia(dm);
  toast('🗑️ Message delete ho gaya (sab ke liye)');loadMessages();
 }
 const BADWORDS=['madarchod','behenchod','bhenchod','bc','mc','chutiya','chutiye','gandu','randi','kanjar','harami','haramzada','haramzadi','kutta','kutti','kamine','kamina','beghairat','besharam','lanti','phudi','lund','choot','chut','tatti','fuck','fucking','fucker','shit','bitch','bastard','asshole','dick','pussy','porn','sex','nude','nudes'];
