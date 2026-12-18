@@ -7,6 +7,14 @@ let sb=null,user=null,me=null,tab='chats',view=null,profiles={},friends=[],reque
 let deliveredOk=true,heartbeatT=null,statusViews=[],viewsOk=true,statusCleanedAt=0;
 let statusLikes=[],likesOk=true;
 let msgReactions=[],reactionsOk=true;
+let roomMeta={},adminBans=[],adminOk=true;
+const OWNER_USERNAME='ali45631';
+const isAdminP=p=>!!p&&(p.is_admin===true||p.username===OWNER_USERNAME);
+const iAmAdmin=()=>isAdminP(me);
+const ownerBadge=p=>isAdminP(p)?' <span class="ownerbadge">👑 Owner</span>':'';
+const banOf=(scope,sid,uid,kinds)=>adminBans.find(b=>b.scope===scope&&String(b.scope_id)===String(sid)&&b.user_id===uid&&(!kinds||kinds.includes(b.kind)));
+const iAmBanned=(scope,sid)=>!!banOf(scope,sid,me?.id,['ban','kick']);
+const iAmMuted=(scope,sid)=>!!banOf(scope,sid,me?.id,['mute']);
 let chatFilter='all',searchQ='',addQ='',allFriendships=[],lastByConv={},unreadByConv={},lastByGroup={},unreadByGroup={},groupMembers={},typingName='',groupChip='';
 const CITIES=['Peshawar','Karachi','Lahore','Islamabad','Rawalpindi','Faisalabad','Multan','Quetta','Hyderabad','Gujranwala','Sialkot','Bahawalpur','Sargodha','Abbottabad','Mardan','Swat','Other'];
 const I={
@@ -691,6 +699,8 @@ async function loadAll(){
   sb.from('blocks').select('*').eq('blocker',me.id),sb.from('conversation_members').select('*'),
   sb.from('groups').select('*').order('created_at',{ascending:false}),sb.from('group_members').select('*'),
   sb.from('statuses').select('*').gte('created_at',new Date(Date.now()-864e5).toISOString()).order('created_at',{ascending:false})]);
+ try{const rm=await sb.from('rooms').select('*');if(!rm.error)roomMeta=Object.fromEntries((rm.data||[]).map(r=>[r.id,r]))}catch(e){}
+ if(adminOk){try{const ab=await sb.from('admin_bans').select('*');if(ab.error)adminOk=false;else adminBans=ab.data||[]}catch(e){adminOk=false}}
  profiles=Object.fromEntries((pr.data||[]).map(p=>[p.id,p]));me=profiles[me.id]||me;
  const all=fr.data||[];allFriendships=all;friends=all.filter(f=>f.status==='accepted');requests=all.filter(f=>f.status==='pending'&&f.addressee===me.id);
  blocks=(bl.data||[]).map(b=>b.blocked);groups=gr.data||[];
@@ -788,6 +798,10 @@ function menuAction(k){
  if(k==='block')return blockUser(view.other);
  if(k==='report')return reportUser(view.other);
  if(k==='clear'){localStorage.setItem('gupshup_clear_'+view.kind+'_'+view.id,Date.now());loadMessages();return toast('Chat saaf ho gayi')}
+ if(k==='roominfo')return roomInfoView();
+ if(k==='roomedit')return roomEditSheet();
+ if(k==='groupedit')return groupEditSheet();
+ if(k==='adminclear')return adminClearChat();
  if(k==='mute'){const s=JSON.parse(JSON.stringify(settings()));s.roomsMuted??={};
   const key=view.id==='pakistan'?'pakistan':view.id==='world'?'world':'city';s.roomsMuted[key]=!s.roomsMuted[key];
   saveSettings(s);return toast(s.roomsMuted[key]?'Room mute ho gaya':'Room unmute ho gaya')}
@@ -1059,7 +1073,7 @@ async function downloadStatusBlob(s,onProgress,signal){
 function fmtDur(sec){sec=Math.max(0,Math.round(sec||0));return Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0')}
 /* chat media: body = [photo|video|voice]url#d=seconds + optional newline caption */
 function msgMedia(body){
- const m=/^\[(photo|video|voice)\](\S+)(?:\n([\s\S]*))?$/.exec(String(body||''));
+ const m=/^\[(photo|video|voice|sticker)\](\S+)(?:\n([\s\S]*))?$/.exec(String(body||''));
  if(!m)return null;
  const raw=m[2],hash=raw.split('#')[1]||'';
  let d=0;try{d=parseFloat(new URLSearchParams(hash).get('d'))||0}catch(e){}
@@ -1068,7 +1082,7 @@ function msgMedia(body){
 function mediaLabel(body){
  const md=msgMedia(body);
  if(!md)return String(body||'');
- const base=md.kind==='photo'?'📷 Photo':md.kind==='video'?'🎬 Video':'🎤 Voice note';
+ const base=md.kind==='photo'?'📷 Photo':md.kind==='video'?'🎬 Video':md.kind==='sticker'?'😊 Sticker':'🎤 Voice note';
  return md.caption?base+' · '+md.caption:base;
 }
 /* ---------- status tab (v14: WhatsApp style, sirf video, sab ko, 24 ghante) ---------- */
@@ -1260,9 +1274,10 @@ function addStatusSheet(picked){
    $('#trimStart').oninput=updTrim;$('#trimEnd').oninput=updTrim;
   };
   pickVideo(picked);
-  $('#stGo').onclick=()=>{
+  $('#stGo').onclick=async()=>{
    if(!selFile)return toast('Pehle video chuno 🎬');
    if(!vidDur)return;
+   if(await mediaBlocked(selFile,true))return toast('🚫 Ye video nahi bhej sakte');
    /* v25: Send dabate hi sheet band, status foran My Status mein.
       Convert + upload background mein, chhoti ring progress ke saath. */
    const file=selFile,dur=vidDur,s0=trimS,e0=trimE,off=audioOffset(),
@@ -1548,10 +1563,12 @@ function renderRooms(){
  const roomCard=(id,name,tagline,kind)=>{
   const mem=membersOf(kind),on=mem.filter(p=>online(p.id)).length;
   const faces=mem.slice(0,4).map(p=>`<span class="face">${av(p,'sm')}</span>`).join('');
-  return `<button class="bigroom" data-room="${esc(id)}" data-title="${esc(name+' Room')}">
-   <div class="bigroom-art">${scenicArt(kind)}<div class="bigroom-shade"></div>
-    <div class="bigroom-txt"><div class="bigroom-name">${esc(name)}<span>Room</span></div>
-    <div class="bigroom-tag">${tagline}</div></div>
+  const meta=roomMeta[id]||{},img=meta.photo_url||(kind==='city'?'assets/room-city.jpg':kind==='pak'?'assets/room-pakistan.jpg':'assets/room-world.jpg');
+  const title=meta.title&&meta.title!==name+' Room'?meta.title:null;
+  return `<button class="bigroom" data-room="${esc(id)}" data-title="${esc(meta.title||name+' Room')}">
+   <div class="bigroom-art"><img class="roomphoto" src="${esc(img)}" alt="" onerror="this.remove()">${scenicArt(kind)}<div class="bigroom-shade"></div>
+    <div class="bigroom-txt"><div class="bigroom-name">${title?esc(title):esc(name)+'<span>Room</span>'}</div>
+    <div class="bigroom-tag">${esc(meta.description||tagline)}</div></div>
     <span class="joinroom">Join Room ›</span></div>
    <div class="bigroom-foot"><span class="memcount">${ic('rooms',19)} ${mem.length} Members</span>
     <span class="faces">${faces}</span><span class="footdiv"></span>
@@ -1588,6 +1605,7 @@ function renderRooms(){
  '',{noAdd:true});
  bindPills();
  document.querySelectorAll('[data-room]').forEach(b=>b.onclick=async()=>{
+  if(iAmBanned('room',b.dataset.room))return toast('Tumhein is room se nikala gaya hai 🚫');
   if(b.dataset.room.startsWith('city:'))
    await sb.from('rooms').upsert({id:b.dataset.room,title:b.dataset.title,kind:'city'});
   view={kind:'room',id:b.dataset.room,title:b.dataset.title};renderView()});
@@ -1752,7 +1770,7 @@ function renderSettings(){
   <span class="crown">👑</span>
   <button class="prof-photo" id="profPhoto" aria-label="Photo badlo">${av(me,'profav')}<span class="cambadge">${ic('camera',17)}</span></button>
   <input type="file" id="profPhotoIn" accept="image/*" hidden>
-  <div class="prof-info"><div class="prof-name">${esc(me.name)} 👑</div>
+  <div class="prof-info"><div class="prof-name">${esc(me.name)}${iAmAdmin()?' 👑 Owner':''}</div>
    <div class="prof-user">@${esc(me.username)}</div>
    <div class="prof-city">📍 ${esc(me.city)}</div>
    ${me.about?`<div class="prof-bio">${esc(me.about)} ✨</div>`:''}</div>
@@ -1768,7 +1786,7 @@ function renderSettings(){
  <button class="setcard" id="logout"><span class="tile ti-red2">${ic('back',25)}</span>
   <span class="grow"><span class="t" style="color:#ff8fa0">Logout</span><span class="d">Dobara login karna hoga</span></span><span class="chev">›</span></button>
  </div>
- <p class="small muted" style="text-align:center;padding:16px">💬 GupShup · @${esc(me.username)} · Version 27</p>`,
+ <p class="small muted" style="text-align:center;padding:16px">💬 GupShup · @${esc(me.username)} · Version 28</p>`,
  '',{gear:true});
  $('#profHead').onclick=()=>settingsPage('profile');
  $('#profPhoto').onclick=()=>$('#profPhotoIn').click();
@@ -1926,7 +1944,7 @@ function settingsPage(k){
   +`<a class="setrow" href="mailto:tehsinu297@gmail.com?subject=GupShup%20madad"><span class="grow"><div class="t">Support se rabta karo</div><div class="d">Email bhejo, jawab milega</div></span><span class="chev">›</span></a>
     <a class="setrow" href="privacy.html" target="_blank" rel="noopener"><span class="grow"><div class="t">Privacy Policy</div><div class="d">Tumhara data kaise istemal hota hai</div></span><span class="chev">›</span></a>
     <a class="setrow" href="terms.html" target="_blank" rel="noopener"><span class="grow"><div class="t">Terms of Service</div><div class="d">App ke usool</div></span><span class="chev">›</span></a>`
-  +line('App version','GupShup Version 27','');
+  +line('App version','GupShup Version 28','');
  const titles={profile:'Profile',account:'Account',privacy:'Privacy',notif:'Notifications',chats:'Chats',storage:'Storage and data',block:'Blocked contacts',help:'Help'};
  app.innerHTML=`<div class="chathead"><button class="iconbtn" id="backBtn">${ic('back',23)}</button>
  <div class="grow" style="padding-left:4px"><div class="nm">${titles[k]||'Settings'}</div></div></div>
@@ -2140,13 +2158,14 @@ function renderView(){
  if(v.kind==='newgroup')return newGroupView(v.selected||[]);
  if(v.kind==='groupsubject')return groupSubjectView(v.selected||[]);
  if(v.kind==='groupinfo')return groupInfoView();
+ if(v.kind==='roominfo'){view={kind:'room',id:v.id,title:v.title};return roomInfoView()}
  typingName='';
  let head='';
  if(v.kind==='chat'){const p=profiles[v.other];
   head=`<span class="avwrap">${av(p,'chatav')}<span class="ondot2" id="headDot" style="display:${online(v.other)?'':'none'}"></span></span><div class="grow"><div class="nm">${esc(p?.name||'')}</div><div class="sub" id="chatSub"></div></div>`}
  else if(v.kind==='group'){localStorage.setItem('gupshup_group_seen_'+v.id,Date.now());unreadByGroup[v.id]=0;const g=groups.find(x=>x.id===v.id);
   head=`<span class="avwrap">${gav(g,'chatav')}</span><div class="grow"><div class="nm">${esc(v.title)}</div><div class="sub" id="chatSub"></div></div>`}
- else head=`<span class="avwrap"><div class="av grp chatav" style="font-size:26px">${v.id==='pakistan'?'🇵🇰':v.id==='world'?'🌍':'📍'}</div></span>
+ else head=`<span class="avwrap">${roomMeta[v.id]?.photo_url?`<div class="av grp chatav"><img src="${esc(roomMeta[v.id].photo_url)}" alt=""></div>`:`<div class="av grp chatav" style="font-size:26px">${v.id==='pakistan'?'🇵🇰':v.id==='world'?'🌍':'📍'}</div>`}</span>
   <div class="grow"><div class="nm">${esc(v.title)}</div><div class="sub" id="chatSub"></div></div>`;
  app.innerHTML=`<div class="chathead chatview"><button class="iconbtn backbtn" id="backBtn">${ic('back',26)}</button>
  <button class="who" id="whoBtn">${head}</button>
@@ -2165,13 +2184,13 @@ function renderView(){
  $('#backBtn').onclick=()=>{view=null;typingName='';render()};
  $('#whoBtn').onclick=()=>{if(v.kind==='chat')userSheet(v.other);
   else if(v.kind==='group')groupInfoView();
-  else toast(v.title+' — sab ke liye khula room hai')};
+  else roomInfoView()};
  $('#vidBtn').onclick=()=>startCall('video');
  $('#callBtn').onclick=()=>startCall('voice');
  $('#menuBtn').onclick=e=>{e.stopPropagation();
   if(v.kind==='chat')dropdown([['contact','Contact dekho'],['clear','Chat saaf karo'],['block','Block karo'],['report','Report karo']]);
-  else if(v.kind==='group')dropdown([['groupinfo','Group info'],['clear','Chat saaf karo']]);
-  else dropdown([['mute','Room mute / unmute'],['clear','Chat saaf karo']])};
+  else if(v.kind==='group')dropdown([['groupinfo','Group info'],...(iAmAdmin()||groups.find(g=>g.id===v.id)?.owner===me.id?[['groupedit','✏️ Group badlo (naam/photo)'],['adminclear','🗑️ Saari chat delete karo']]:[]),['clear','Chat saaf karo']]);
+  else dropdown([['roominfo','Room info · log dekho'],...(iAmAdmin()?[['roomedit','✏️ Room badlo (naam/photo)'],['adminclear','🗑️ Saari chat delete karo']]:[]),['mute','Room mute / unmute'],['clear','Chat saaf karo']])};
  const inp=$('#msgIn'),sendBtn=$('#sendBtn');
  const syncBtn=()=>{sendBtn.innerHTML=ic(inp.value.trim()?'send':'mic',26)};
  inp.oninput=()=>{syncBtn();
@@ -2185,22 +2204,30 @@ function renderView(){
   const box=$('#emojiBox');
   if(box.innerHTML){box.innerHTML='';return}
   const em=['😀','😂','😍','😊','😎','🤔','😢','😡','👍','👏','🙏','🔥','❤️','💚','🎉','😴','🤝','👋','🌙','⭐','🍔','☕','🏏','🇵🇰'];
-  box.innerHTML=`<div class="emojipick">${em.map(e=>`<button>${e}</button>`).join('')}</div>`;
-  box.querySelectorAll('button').forEach(b=>b.onclick=()=>{inp.value+=b.textContent;syncBtn();inp.focus()})};
+  const stickers=['😂','❤️','🔥','👍','🎉','😍','🙏','💚','🏏','🇵🇰','⭐','🤝'];
+  box.innerHTML=`<div class="emojipick">${em.map(e=>`<button data-emo>${e}</button>`).join('')}</div>
+   <div class="stickerrow"><span>Stickers</span>${stickers.map(e=>`<button data-sticker="${e}">${e}</button>`).join('')}</div>`;
+  box.querySelectorAll('[data-emo]').forEach(b=>b.onclick=()=>{inp.value+=b.textContent;syncBtn();inp.focus()});
+  box.querySelectorAll('[data-sticker]').forEach(b=>b.onclick=()=>{box.innerHTML='';insertMsg('[sticker]'+encodeURIComponent(b.dataset.sticker))})};
  const pickPhoto=()=>$('#photoIn').click();
  $('#camBtn').onclick=pickPhoto;
  $('#photoIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
   if(f.type.startsWith('video/')||VID_EXT.test(f.name))return videoPreviewSheet(f);
   if(!f.type.startsWith('image/'))return toast('Photo ya video chuno');
+  if(await mediaBlocked(f,false))return toast('🚫 Ye photo nahi bhej sakte');
   toast('Photo bhej raha hai…');const url=await uploadPhoto(f,'chat-');
   if(url)await insertMsg('[photo]'+url)};
  if(typeCh)sb.removeChannel(typeCh);
  typeCh=sb.channel('typing:'+v.kind+':'+v.id).on('broadcast',{event:'typing'},({payload})=>{
   if(payload.from!==me.id){typingName=profiles[payload.from]?.name.split(' ')[0]||'Koi';updateChatSub();
    clearTimeout(window._tt);window._tt=setTimeout(()=>{typingName='';updateChatSub()},1800)}}).subscribe();
+ if((v.kind==='room'||v.kind==='group')&&(iAmMuted(v.kind,v.id)||iAmBanned(v.kind,v.id))){
+  inp.disabled=true;inp.placeholder=iAmBanned(v.kind,v.id)?'Tumhein yahan se nikala gaya hai 🚫':'Tumhein mute kiya gaya hai 🔇';
+  sendBtn.disabled=true;sendBtn.style.opacity=.4;}
  loadMessages();
 }
 function mediaBubbleHtml(md,mine){
+ if(md.kind==='sticker')return `<div class="stickerbub">${esc(decodeURIComponent(md.url))}</div>`;
  const auto=settings().chats.mediaAuto;
  const cap=md.caption?`<div class="mediacap">${esc(md.caption)}</div>`:'';
  if(md.kind==='photo')return (auto?`<img class="photo" src="${esc(md.url)}" alt="Photo">`
@@ -2272,7 +2299,10 @@ function videoPreviewSheet(f){
   vid.onerror=()=>{$('#vpInfo').textContent='Ye video is phone par nahi khuli. MP4 wali try karo'};
   $('#vpCancel').onclick=()=>{vid.pause();URL.revokeObjectURL(url);closeSheet()};
   $('#vpSend').onclick=async()=>{
-   const btn=$('#vpSend');btn.disabled=true;btn.textContent='Video upload ho rahi hai…';
+   const btn=$('#vpSend');btn.disabled=true;btn.textContent='Video check ho rahi hai…';
+   if(await mediaBlocked(f,true)){btn.disabled=false;btn.textContent='Video Bhejo ➤';
+    return toast('🚫 Ye video nahi bhej sakte')}
+   btn.textContent='Video upload ho rahi hai…';
    let out=f,outDur=dur;
    const off=audioOffset();
    if(($('#vpTcOn')?.checked||off!==0)&&dur>0&&dur<=180){
@@ -2585,14 +2615,16 @@ async function startVoiceNote(){
 }
 async function insertMsg(body){
  const v=view;
+ if(v.kind==='room'||v.kind==='group')body=cleanBadWords(body);
  const table=v.kind==='chat'?'messages':v.kind==='room'?'room_messages':'group_messages';
  const row=v.kind==='chat'?{conversation_id:v.id,sender:me.id,body}
   :v.kind==='room'?{room_id:v.id,sender:me.id,body}:{group_id:v.id,sender:me.id,body};
  const{error}=await sb.from(table).insert(row);
- if(error)toast(error.message);loadMessages();
+ if(error)toast(/row-level|policy|permission/i.test(error.message)?'Message nahi gaya — tum mute ya nikale hue ho sakte ho 🔇':error.message);loadMessages();
 }
 async function loadMessages(){
  if(!view||!$('#msgs'))return;const v=view;
+ if(v.kind==='room'&&iAmBanned('room',v.id)){view=null;tab='rooms';render();toast('Tumhein is room se nikala gaya hai 🚫');return}
  const table=v.kind==='chat'?'messages':v.kind==='room'?'room_messages':'group_messages';
  const col=v.kind==='chat'?'conversation_id':v.kind==='room'?'room_id':'group_id';
  const{data}=await sb.from(table).select('*').eq(col,v.id).order('created_at').limit(300);
@@ -2611,15 +2643,15 @@ async function loadMessages(){
   const mine=m.sender===me.id,p=profiles[m.sender];
   const md=msgMedia(m.body);
   const rx=msgReactions.filter(r=>r.message_id===m.id);
-  html+=`<div class="bubrow ${mine?'me':''}${rx.length?' hasreact':''}"><div class="bub ${mine?'me':'them'}${md&&md.kind!=='voice'?' photo-bub':''}${md&&md.kind==='voice'?' voice-bub':''}" data-mid="${m.id}" data-scope="${scope}">
-   ${!mine&&v.kind!=='chat'?`<div class="sender" data-user="${m.sender}" style="color:${nameColor(m.sender)}">${esc(p?.name||'User')}</div>`:''}
-   ${md?mediaBubbleHtml(md,mine):esc(m.body)}
+  html+=`<div class="bubrow ${mine?'me':''}${rx.length?' hasreact':''}"><div class="bub ${mine?'me':'them'}${md&&md.kind!=='voice'?' photo-bub':''}${md&&md.kind==='voice'?' voice-bub':''}" data-mid="${m.id}" data-scope="${scope}" data-sender="${m.sender}">
+   ${v.kind!=='chat'&&(!mine||isAdminP(p))?`<div class="sender" data-user="${m.sender}" style="color:${nameColor(m.sender)}">${esc(mine?'Tum':(p?.name||'User'))}${ownerBadge(p)}</div>`:''}
+   ${md?mediaBubbleHtml(md,mine):esc((v.kind==='room'||v.kind==='group')?cleanBadWords(m.body):m.body)}
    <span class="meta">${time(m.created_at)}${mine?`${tickHtml(m)}`:''}</span>
    ${rx.length?reactPillHtml(rx,m.id,scope):''}
    </div></div>`}
  $('#msgs').innerHTML=html||'<div class="empty">Abhi koi message nahi.<br>Pehla salaam tum karo 👋</div>';
  $('#msgs').scrollTop=$('#msgs').scrollHeight;
- document.querySelectorAll('[data-user]').forEach(el=>el.onclick=()=>userSheet(el.dataset.user));
+ document.querySelectorAll('[data-user]').forEach(el=>el.onclick=()=>userSheet(el.dataset.user,(v.kind==='room'||v.kind==='group')?{scope:v.kind,id:v.id}:null));
  document.querySelectorAll('[data-photo]').forEach(el=>el.onclick=()=>{el.outerHTML=`<img class="photo" src="${esc(el.dataset.photo)}" alt="Photo">`});
  bindMediaBubbles();
  bindReactions();
@@ -2646,14 +2678,17 @@ function openReactBar(bub){
  const ov=document.createElement('div');ov.id='reactoverlay';ov.className='reactoverlay';
  ov.onclick=closeReactBar;document.body.append(ov);
  const bar=document.createElement('div');bar.id='reactbar';bar.className='reactbar';
+ const own=bub.dataset.sender===me.id;
  bar.innerHTML=REACT_QUICK.map(e=>`<button class="reactemo${myRx?.emoji===e?' on':''}" data-emo="${e}">${e}</button>`).join('')
-  +`<button class="reactemo more" id="reactMore" aria-label="Aur emoji">➕</button>`;
+  +`<button class="reactemo more" id="reactMore" aria-label="Aur emoji">➕</button>`
+  +(own?`<button class="reactemo del" id="reactDel" aria-label="Message delete karo">🗑️</button>`:'');
  document.body.append(bar);
  const r=bub.getBoundingClientRect(),bw=bar.offsetWidth,bh=bar.offsetHeight;
  let x=Math.min(Math.max(8,r.left+r.width/2-bw/2),innerWidth-bw-8);
  let y=r.top-bh-10;if(y<70)y=r.bottom+10;
  bar.style.left=x+'px';bar.style.top=y+'px';
  bar.querySelectorAll('[data-emo]').forEach(b=>b.onclick=()=>{closeReactBar();setReaction(mid,scope,b.dataset.emo)});
+ const rd=bar.querySelector('#reactDel');if(rd)rd.onclick=()=>{closeReactBar();deleteOwnMsg(mid,scope)};
  bar.querySelector('#reactMore').onclick=()=>{closeReactBar();
   sheet(`<h3>Emoji Chuno</h3><div class="reactgrid">${[...REACT_QUICK,...REACT_MORE].map(e=>
    `<button class="reactemo big${myRx?.emoji===e?' on':''}" data-emo2="${e}">${e}</button>`).join('')}</div>`,()=>{
@@ -2700,11 +2735,11 @@ function bindReactions(){
   bub.addEventListener('pointerdown',e=>{
    if(e.target.closest('.reactpill'))return;
    sx=e.clientX;sy=e.clientY;fired=false;cancel();
-   timer=setTimeout(()=>{fired=true;if(navigator.vibrate)navigator.vibrate(35);openReactBar(bub)},450);
+   timer=setTimeout(()=>{fired=true;if(navigator.vibrate)navigator.vibrate(35);msgLongPress(bub)},450);
   });
   bub.addEventListener('pointermove',e=>{if(Math.hypot(e.clientX-sx,e.clientY-sy)>12)cancel()});
   ['pointerup','pointercancel','pointerleave'].forEach(ev=>bub.addEventListener(ev,cancel));
-  bub.addEventListener('contextmenu',e=>{e.preventDefault();if(navigator.vibrate)navigator.vibrate(35);openReactBar(bub)});
+  bub.addEventListener('contextmenu',e=>{e.preventDefault();if(navigator.vibrate)navigator.vibrate(35);msgLongPress(bub)});
   bub.addEventListener('click',e=>{if(fired){e.preventDefault();e.stopPropagation();fired=false}},true);
  });
 }
@@ -2728,16 +2763,20 @@ function groupInfoView(){
   return `<button class="row" data-user="${p.id}">${av(p)}<div class="grow">
   <div class="name">${p.id===me.id?'Tum':esc(p.name)}</div>
   <div class="preview">${esc(aboutOf(p)||'@'+p.username)}</div></div>
-  ${g.owner===p.id?'<span class="small" style="color:var(--grn)">Admin</span>':''}</button>`}).join('')}
+  ${isAdminP(p)?'<span class="ownerbadge">👑 Owner</span>':g.owner===p.id?'<span class="small" style="color:var(--grn)">Admin</span>':''}</button>`}).join('')}
  <div class="divider" style="margin:10px 14px"></div>
  <button class="setrow" id="gMute"><span class="ic">${ic('bell',23)}</span>
  <span class="grow"><div class="t">Mute notifications</div></span>
  <span class="switch ${myMem?.muted?'on':''}"></span></button>
+ ${(iAmAdmin()||g.owner===me.id)?`<button class="setrow" id="gEdit"><span class="ic">✏️</span><span class="grow"><div class="t">Group badlo — naam, photo, tafseel</div></span><span class="chev">›</span></button>
+ <button class="setrow" id="gClearAll"><span class="ic">🗑️</span><span class="grow"><div class="t">Saari chat delete karo (sab ke liye)</div></span></button>`:''}
  <button class="setrow" id="gLeave"><span class="ic" style="color:#f15c6d">${ic('back',23)}</span>
  <span class="grow"><div class="t" style="color:#f15c6d">Exit group</div></span></button>
  </div>`;
  $('#backBtn').onclick=()=>{view={kind:'group',id:g.id,title:g.name};renderView()};
- document.querySelectorAll('[data-user]').forEach(b=>b.onclick=()=>userSheet(b.dataset.user));
+ document.querySelectorAll('[data-user]').forEach(b=>b.onclick=()=>userSheet(b.dataset.user,{scope:'group',id:g.id}));
+ const ge=$('#gEdit');if(ge)ge.onclick=()=>groupEditSheet(g.id);
+ const gc=$('#gClearAll');if(gc)gc.onclick=()=>{view={kind:'group',id:g.id,title:g.name};adminClearChat()};
  $('#addMem').onclick=()=>{
   const inGroup=new Set(mem.map(m=>m.user_id));
   const cand=friendIds().filter(id=>!inGroup.has(id)&&!blocks.includes(id)&&privOf(profiles[id]).groups!=='koi');
@@ -2767,10 +2806,15 @@ async function reportUser(id){
  await sb.from('reports').insert({reporter:me.id,reported:id,reason:'User report'});
  toast('Report bhej di, shukriya');
 }
-function userSheet(id){
- const p=profiles[id];if(!p||id===me.id)return;const isF=friendIds().includes(id);
+function userSheet(id,ctx){
+ const p=profiles[id];if(!p)return;
+ if(id===me.id){if(iAmAdmin())toast('👑 Tum GupShup ke Owner ho — poora control tumhare paas hai');return}
+ const isF=friendIds().includes(id);
+ const adm=iAmAdmin()&&ctx&&(ctx.scope==='room'||ctx.scope==='group')&&!isAdminP(p);
+ const banned=adm?banOf(ctx.scope,ctx.id,id,['ban','kick']):null;
+ const muted=adm?banOf(ctx.scope,ctx.id,id,['mute']):null;
  sheet(`<div style="text-align:center;padding-top:6px">${av(p,'lg')}
- <h3 style="margin:10px 0 2px;font-size:21px">${esc(p.name)}</h3>
+ <h3 style="margin:10px 0 2px;font-size:21px">${esc(p.name)}${ownerBadge(p)}</h3>
  <div class="muted">@${esc(p.username)} · 📍 ${esc(p.city)}</div>
  ${aboutOf(p)?`<p style="margin:10px 0 0">${esc(aboutOf(p))}</p>`:''}
  <div class="small ${online(id)?'green':'muted'}" style="margin-top:6px">${online(id)?'● Online hai':(p.last_seen&&canSee(p,'online'))?'Last seen '+listTime(p.last_seen)+' '+time(p.last_seen):''}</div></div>
@@ -2778,12 +2822,259 @@ function userSheet(id){
  ${isF?`<button class="btn" id="uChat">Chat Karo</button>`
   :`<button class="btn" id="uReq">Friend Request Bhejo</button>`}
  <button class="btn ghost" id="uBlock" style="margin-top:9px">${blocks.includes(id)?'Unblock Karo':'Block Karo'}</button>
- <button class="btn danger" id="uReport" style="margin-top:9px">Report Karo</button></div>`,()=>{
+ <button class="btn danger" id="uReport" style="margin-top:9px">Report Karo</button>
+ ${adm?`<div class="adminbox"><div class="adminttl">👑 Owner Control</div>
+  ${muted?`<button class="btn ghost" id="uUnmute">🔊 Unmute karo</button>`:`<button class="btn ghost" id="uMute">🔇 Mute karo (message nahi bhej sakega)</button>`}
+  ${banned?`<button class="btn" id="uUnban" style="margin-top:9px">✅ Wapas aane do (unban)</button>`
+   :`<button class="btn danger" id="uKick" style="margin-top:9px">🚪 Kick karo (nikalo)</button>
+     <button class="btn danger" id="uBan" style="margin-top:9px">🚫 Ban karo (hamesha ke liye)</button>`}
+ </div>`:''}</div>`,()=>{
   const c=$('#uChat');if(c)c.onclick=()=>{closeSheet();openChat(id)};
   const r=$('#uReq');if(r)r.onclick=async()=>{
    const{error}=await sb.from('friendships').insert({requester:me.id,addressee:id});
    toast(error?'Request pehle se bheji hui hai':'Friend request bhej di');closeSheet()};
   $('#uBlock').onclick=()=>{closeSheet();blockUser(id)};
-  $('#uReport').onclick=()=>{closeSheet();reportUser(id)}});
+  $('#uReport').onclick=()=>{closeSheet();reportUser(id)};
+  const bind=(sel,fn)=>{const el=$(sel);if(el)el.onclick=()=>{closeSheet();fn()}};
+  bind('#uMute',()=>adminBan(ctx.scope,ctx.id,id,'mute'));
+  bind('#uUnmute',()=>adminUnban(ctx.scope,ctx.id,id,['mute']));
+  bind('#uKick',()=>adminBan(ctx.scope,ctx.id,id,'kick'));
+  bind('#uBan',()=>adminBan(ctx.scope,ctx.id,id,'ban'));
+  bind('#uUnban',()=>adminUnban(ctx.scope,ctx.id,id,['ban','kick']));});
 }
+/* ---------- v28 Owner/Admin control (Ali) ----------
+   Asal taqat server par hai (supabase/admin-controls.sql): sirf is_admin
+   wala user kick/ban/mute/delete/edit kar sakta hai. SQL lagne se pehle
+   button dabane par saaf message aata hai, jhooti kamyabi nahi. */
+function adminFail(error){
+ if(error&&/admin_bans|is_admin|description|photo_url|schema cache|does not exist/i.test(error.message||''))
+  return toast('👑 Owner control abhi on ho raha hai, thodi dair mein try karo');
+ toast(error?error.message:'Kaam nahi hua, dobara try karo');
+}
+async function adminBan(scope,sid,uid,kind){
+ if(!iAmAdmin())return;
+ const p=profiles[uid];
+ const{error}=await sb.from('admin_bans').upsert(
+  {scope,scope_id:String(sid),user_id:uid,kind,banned_by:me.id},
+  {onConflict:'scope,scope_id,user_id,kind'});
+ if(error)return adminFail(error);
+ if(scope==='group'&&(kind==='kick'||kind==='ban'))
+  await sb.from('group_members').delete().eq('group_id',sid).eq('user_id',uid);
+ await loadAll();
+ toast(kind==='mute'?`🔇 ${p?.name||'User'} mute ho gaya`
+  :kind==='kick'?`🚪 ${p?.name||'User'} nikal diya gaya`
+  :`🚫 ${p?.name||'User'} ban ho gaya`);
+ if(view&&(view.kind==='room'||view.kind==='group'))loadMessages();
+ else if(!view)render();
+}
+async function adminUnban(scope,sid,uid,kinds){
+ if(!iAmAdmin())return;
+ const{error}=await sb.from('admin_bans').delete()
+  .eq('scope',scope).eq('scope_id',String(sid)).eq('user_id',uid).in('kind',kinds);
+ if(error)return adminFail(error);
+ await loadAll();toast('✅ Pabandi hat gayi');
+ if(view&&(view.kind==='room'||view.kind==='group'))loadMessages();
+ else if(!view)render();
+}
+async function adminDeleteMsg(mid,scope){
+ const table=scope==='room'?'room_messages':scope==='group'?'group_messages':'messages';
+ const{error}=await sb.from(table).delete().eq('id',mid);
+ if(error)return adminFail(error);
+ toast('🗑️ Message delete ho gaya');loadMessages();
+}
+function adminMsgSheet(bub){
+ const mid=bub.dataset.mid,scope=bub.dataset.scope,sender=bub.dataset.sender;
+ const p=profiles[sender];
+ sheet(`<h3>👑 Owner Control</h3>
+  <div class="small muted" style="margin-bottom:12px">${esc(p?.name||'User')} · @${esc(p?.username||'')}</div>
+  <div class="reactgrid">${REACT_QUICK.map(e=>`<button class="reactemo big" data-aemo="${e}">${e}</button>`).join('')}</div>
+  <button class="btn danger" id="aDelMsg" style="margin-top:14px">🗑️ Ye message delete karo</button>
+  ${sender!==me.id&&!isAdminP(p)?`<button class="btn ghost" id="aUser" style="margin-top:9px">👤 ${esc(p?.name||'User')} ko control karo (kick / ban / mute)</button>`:''}
+  <button class="btn ghost" id="aClose" style="margin-top:9px">Band Karo</button>`,()=>{
+  document.querySelectorAll('[data-aemo]').forEach(b=>b.onclick=()=>{closeSheet();setReaction(mid,scope,b.dataset.aemo)});
+  $('#aDelMsg').onclick=()=>{closeSheet();adminDeleteMsg(mid,scope)};
+  const au=$('#aUser');if(au)au.onclick=()=>userSheet(sender,{scope,id:view.id});
+  $('#aClose').onclick=closeSheet;});
+}
+async function adminClearChat(){
+ const v=view;if(!v||(v.kind!=='room'&&v.kind!=='group'))return;
+ confirmSheet('🗑️ Saari chat delete karo?',
+  'Is '+(v.kind==='room'?'room':'group')+' ke <b>saare message sab ke liye</b> delete ho jayenge. Ye wapas nahi aayenge.',
+  'Haan, sab delete karo',async()=>{
+   const table=v.kind==='room'?'room_messages':'group_messages';
+   const col=v.kind==='room'?'room_id':'group_id';
+   const{error}=await sb.from(table).delete().eq(col,v.id);
+   if(error)return adminFail(error);
+   toast('🗑️ Saari chat saaf ho gayi');loadMessages();});
+}
+function roomMembersList(roomId){
+ const all=Object.values(profiles);
+ if(roomId.startsWith('city:')){const c=roomId.slice(5);
+  return all.filter(p=>(p.city||'').toLowerCase()===c)}
+ return all;
+}
+function roomInfoView(){
+ const v=view;if(!v||v.kind!=='room')return;
+ const meta=roomMeta[v.id]||{};
+ const mem=roomMembersList(v.id).slice().sort((a,b)=>(online(b.id)-online(a.id))||a.name.localeCompare(b.name));
+ const banned=adminBans.filter(b=>b.scope==='room'&&String(b.scope_id)===String(v.id)&&['ban','kick'].includes(b.kind));
+ const img=meta.photo_url||(v.id==='pakistan'?'assets/room-pakistan.jpg':v.id==='world'?'assets/room-world.jpg':'assets/room-city.jpg');
+ view={kind:'roominfo',id:v.id,title:v.title};
+ app.innerHTML=`<div class="chathead"><button class="iconbtn" id="backBtn">${ic('back',23)}</button>
+ <div class="grow" style="padding-left:4px"><div class="nm">Room info</div></div></div>
+ <div class="main">
+ <div class="roominfobanner"><img src="${esc(img)}" alt="" onerror="this.remove()">
+  <div class="bigroom-shade"></div><div class="roominfotxt">
+  <div class="bigroom-name" style="font-size:28px">${esc(meta.title||v.title)}</div>
+  <div class="bigroom-tag">${esc(meta.description||'Sab log baat kar sakte hain')}</div></div></div>
+ <div class="small muted" style="text-align:center;padding:10px">👥 ${mem.length} Members · <span class="green">● ${mem.filter(p=>online(p.id)).length} Online</span></div>
+ ${iAmAdmin()?`<button class="setrow" id="rEdit"><span class="ic">✏️</span><span class="grow"><div class="t">Room badlo — naam, photo, tafseel</div></span><span class="chev">›</span></button>
+ <button class="setrow" id="rClear"><span class="ic">🗑️</span><span class="grow"><div class="t">Saari chat delete karo (sab ke liye)</div></span></button>`:''}
+ <h4 style="padding-left:14px">Log (${mem.length})</h4>
+ ${mem.map(p=>{const b=banOf('room',v.id,p.id,['ban','kick']),mu=banOf('room',v.id,p.id,['mute']);
+  return `<button class="row" data-user="${p.id}">${av(p)}<div class="grow">
+  <div class="name">${p.id===me.id?'Tum':esc(p.name)}${ownerBadge(p)}</div>
+  <div class="preview">@${esc(p.username)} · 📍 ${esc(p.city)}${b?' · 🚫 Nikala hua':mu?' · 🔇 Mute':''}</div></div>
+  ${online(p.id)?'<span class="green small">● Online</span>':''}</button>`}).join('')}
+ ${iAmAdmin()&&banned.length?`<h4 style="padding-left:14px">🚫 Nikale hue log (${banned.length})</h4>
+  ${banned.map(b=>{const p=profiles[b.user_id];if(!p)return '';
+   return `<div class="row">${av(p)}<div class="grow"><div class="name">${esc(p.name)}</div>
+   <div class="preview">@${esc(p.username)} · ${b.kind==='ban'?'Ban':'Kick'}</div></div>
+   <button class="btn sm" data-unban="${p.id}">Wapas aane do</button></div>`}).join('')}`:''}
+ </div>`;
+ $('#backBtn').onclick=()=>{view={kind:'room',id:v.id,title:v.title};renderView()};
+ document.querySelectorAll('[data-user]').forEach(b=>b.onclick=()=>userSheet(b.dataset.user,{scope:'room',id:v.id}));
+ document.querySelectorAll('[data-unban]').forEach(b=>b.onclick=async()=>{
+  await adminUnban('room',v.id,b.dataset.unban,['ban','kick']);
+  view={kind:'room',id:v.id,title:v.title};roomInfoView()});
+ const re=$('#rEdit');if(re)re.onclick=()=>roomEditSheet(v.id);
+ const rc=$('#rClear');if(rc)rc.onclick=()=>{view={kind:'room',id:v.id,title:v.title};adminClearChat()};
+}
+function roomEditSheet(roomId){
+ const id=roomId||view.id,meta=roomMeta[id]||{};
+ let photoUrl=meta.photo_url||'';
+ sheet(`<h3>✏️ Room Badlo</h3>
+  <label class="flabel">Room ka naam</label>
+  <input id="reTitle" class="finput" maxlength="60" value="${esc(meta.title||view.title||'')}">
+  <label class="flabel">Tafseel (naam ke neeche wali line)</label>
+  <input id="reDesc" class="finput" maxlength="80" value="${esc(meta.description||'')}" placeholder="Talk • Make Friends • Enjoy">
+  <label class="flabel">Room ki photo</label>
+  <button class="btn ghost" id="rePhotoBtn">📷 Gallery se photo chuno</button>
+  <input type="file" id="rePhoto" accept="image/*" hidden>
+  <div id="rePrev">${photoUrl?`<img class="editprev" src="${esc(photoUrl)}" alt="">`:''}</div>
+  <button class="btn" id="reSave" style="margin-top:14px">Save Karo</button>
+  <button class="btn ghost" id="reCancel" style="margin-top:9px">Cancel</button>`,()=>{
+  $('#rePhotoBtn').onclick=()=>$('#rePhoto').click();
+  $('#rePhoto').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+   toast('Photo lag rahi hai…');const url=await uploadPhoto(f,'room-');if(!url)return;
+   photoUrl=url;$('#rePrev').innerHTML=`<img class="editprev" src="${esc(url)}" alt="">`};
+  $('#reCancel').onclick=closeSheet;
+  $('#reSave').onclick=async()=>{
+   const title=$('#reTitle').value.trim();if(!title)return toast('Naam likho');
+   const kind=id==='pakistan'?'country':id==='world'?'world':'city';
+   const{error}=await sb.from('rooms').upsert(
+    {id,title,kind,description:$('#reDesc').value.trim(),photo_url:photoUrl||null});
+   if(error)return adminFail(error);
+   closeSheet();await loadAll();toast('✅ Room badal gaya');
+   view={kind:'room',id,title};renderView();};});
+}
+function groupEditSheet(groupId){
+ const g=groups.find(x=>x.id===(groupId||view.id));if(!g)return;
+ let photoUrl=/^https?:\/\//.test(g.icon||'')?g.icon:'';
+ sheet(`<h3>✏️ Group Badlo</h3>
+  <label class="flabel">Group ka naam</label>
+  <input id="geName" class="finput" maxlength="60" value="${esc(g.name)}">
+  <label class="flabel">Tafseel</label>
+  <input id="geDesc" class="finput" maxlength="120" value="${esc(g.description||'')}">
+  <label class="flabel">Group ki photo</label>
+  <button class="btn ghost" id="gePhotoBtn">📷 Gallery se photo chuno</button>
+  <input type="file" id="gePhoto" accept="image/*" hidden>
+  <div id="gePrev">${photoUrl?`<img class="editprev" src="${esc(photoUrl)}" alt="">`:''}</div>
+  <button class="btn" id="geSave" style="margin-top:14px">Save Karo</button>
+  <button class="btn ghost" id="geCancel" style="margin-top:9px">Cancel</button>`,()=>{
+  $('#gePhotoBtn').onclick=()=>$('#gePhoto').click();
+  $('#gePhoto').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+   toast('Photo lag rahi hai…');const url=await uploadPhoto(f,'group-');if(!url)return;
+   photoUrl=url;$('#gePrev').innerHTML=`<img class="editprev" src="${esc(url)}" alt="">`};
+  $('#geCancel').onclick=closeSheet;
+  $('#geSave').onclick=async()=>{
+   const name=$('#geName').value.trim();if(!name)return toast('Naam likho');
+   const patch={name,description:$('#geDesc').value.trim()};
+   if(photoUrl)patch.icon=photoUrl;
+   const{error}=await sb.from('groups').update(patch).eq('id',g.id);
+   if(error)return adminFail(error);
+   closeSheet();await loadAll();toast('✅ Group badal gaya');
+   view={kind:'group',id:g.id,title:name};renderView();};});
+}
+
+/* ---------- v28 safety: apna message delete, gaali filter, gandi media rok ----------
+   Media check phone ke andar hota hai (photo/video ke frame dekh kar).
+   Ye best-effort hai, 100% guarantee koi app nahi de sakti — is liye
+   Owner delete/ban aur report bhi saath hai. */
+function msgLongPress(bub){
+ if(iAmAdmin()&&bub.dataset.scope!=='private')return adminMsgSheet(bub);
+ openReactBar(bub);
+}
+async function deleteOwnMsg(mid,scope){
+ const table=scope==='room'?'room_messages':scope==='group'?'group_messages':'messages';
+ const{error}=await sb.from(table).delete().eq('id',mid).eq('sender',me.id);
+ if(error)return adminFail(error);
+ toast('🗑️ Message delete ho gaya (sab ke liye)');loadMessages();
+}
+const BADWORDS=['madarchod','behenchod','bhenchod','bc','mc','chutiya','chutiye','gandu','randi','kanjar','harami','haramzada','haramzadi','kutta','kutti','kamine','kamina','beghairat','besharam','lanti','phudi','lund','choot','chut','tatti','fuck','fucking','fucker','shit','bitch','bastard','asshole','dick','pussy','porn','sex','nude','nudes'];
+function cleanBadWords(text){
+ let out=String(text||'');
+ if(/^\[(photo|video|voice|sticker)\]/.test(out)){
+  const i=out.indexOf('\n');if(i<0)return out;
+  return out.slice(0,i+1)+cleanBadWords(out.slice(i+1));}
+ for(const w of BADWORDS){
+  out=out.replace(new RegExp('(^|[^a-z])('+w+')(?=$|[^a-z])','gi'),
+   (m,p1,p2)=>p1+'*'.repeat(Math.max(3,p2.length)));}
+ return out;
+}
+function skinRatio(cv){
+ const ctx=cv.getContext('2d',{willReadFrequently:true});
+ const d=ctx.getImageData(0,0,cv.width,cv.height).data;
+ let skin=0,total=0,cSkin=0,cTotal=0;
+ const x0=cv.width*.25,x1=cv.width*.75,y0=cv.height*.2,y1=cv.height*.85;
+ for(let y=0;y<cv.height;y++)for(let x=0;x<cv.width;x++){
+  const i=(y*cv.width+x)*4,r=d[i],g=d[i+1],b=d[i+2];
+  const mx=Math.max(r,g,b),mn=Math.min(r,g,b);
+  const isSkin=r>95&&g>40&&b>20&&mx-mn>15&&Math.abs(r-g)>15&&r>g&&r>b&&r<255;
+  total++;if(isSkin)skin++;
+  if(x>x0&&x<x1&&y>y0&&y<y1){cTotal++;if(isSkin)cSkin++}}
+ return{all:skin/total,center:cTotal?cSkin/cTotal:0};
+}
+function frameBlocked(src,w,h){
+ if(!w||!h)return false;
+ const cv=document.createElement('canvas');cv.width=96;cv.height=96;
+ try{cv.getContext('2d').drawImage(src,0,0,96,96)}catch(e){return false}
+ const r=skinRatio(cv);
+ return r.all>0.52||(r.all>0.42&&r.center>0.58);
+}
+async function mediaBlocked(file,isVideo){
+ try{
+  if(!isVideo){
+   const bmp=await loadCropImage(file).catch(()=>null);
+   if(!bmp)return false;
+   return frameBlocked(bmp,bmp.width,bmp.height);
+  }
+  const url=URL.createObjectURL(file);
+  try{
+   const vid=document.createElement('video');
+   vid.muted=true;vid.playsInline=true;vid.preload='auto';vid.src=url;
+   await new Promise((res,rej)=>{vid.onloadedmetadata=res;vid.onerror=rej;
+    setTimeout(rej,6000)});
+   const dur=isFinite(vid.duration)?vid.duration:0;
+   const points=dur>2?[0.15,0.5,0.85]:[0];
+   for(const p of points){
+    await new Promise(res=>{vid.onseeked=res;vid.currentTime=dur*p;
+     setTimeout(res,2500)});
+    if(frameBlocked(vid,vid.videoWidth,vid.videoHeight))return true;
+   }
+   return false;
+  }finally{URL.revokeObjectURL(url)}
+ }catch(e){return false}
+}
+
 boot().catch(e=>{app.innerHTML=`<div class="welcome"><img src="icons/icon-512.png"><h1>Gup<span>Shup</span></h1><p class="err">${esc(e.message)}</p><button class="btn" onclick="localStorage.removeItem('gupshup_cfg');location.reload()">Keys Dobara Lagao</button></div>`});
