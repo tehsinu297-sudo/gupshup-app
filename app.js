@@ -1721,6 +1721,9 @@ async function openCreatorProfile(uid){
     :`<button class="cpfollow${isF?' on':''}" data-followbtn="${uid}">${isF?'Following':'Follow'}</button>
       <button class="cpmsg" id="cpMsg">Message</button>`}
   </div>
+  ${mine?`<button class="monstrip" id="cpMon">${(followers.length>=MON_FOLLOWERS&&totalLikes>=MON_LIKES)
+     ?'🪙 Channel monetize ho gaya 🎉'
+     :'🪙 Monetize: '+fmtN(followers.length)+' / 10K followers · '+fmtN(totalLikes)+' / 10 lakh likes 🔒'}</button>`:''}
   <div class="cptabs">
    <button class="${cpTab==='videos'?'on':''}" data-cptab="videos">▦ Videos</button>
    <button class="${cpTab==='liked'?'on':''}" data-cptab="liked">♥ Liked</button>
@@ -1733,6 +1736,8 @@ async function openCreatorProfile(uid){
  body.querySelectorAll('[data-cptab]').forEach(b=>b.onclick=()=>{cpTab=b.dataset.cptab;
   body.querySelectorAll('[data-cptab]').forEach(x=>x.classList.toggle('on',x===b));
   body.querySelector('#cpGrid').innerHTML=grid(cpTab==='liked'?likedVids:vids);wireGrid()});
+ const cm=body.querySelector('#cpMon');
+ if(cm)cm.onclick=()=>{ov.remove();tab='settings';view=null;render()};
  const fb=body.querySelector('[data-followbtn]');
  if(fb)fb.onclick=()=>toggleFollow(uid);
  const ed=body.querySelector('#cpEdit');
@@ -2896,6 +2901,37 @@ async function markDelivered(){
  }catch(e){deliveredOk=false}
 }
 const PRIVLBL={sab:'Everyone · Sab log',dost:'My friends · Sirf dost',koi:'Nobody · Koi nahi'};
+/* v51: Monetize — 10,000 followers + 10,00,000 likes par unlock */
+const MON_FOLLOWERS=10000,MON_LIKES=1000000;
+let monCache=null;
+async function monetizeStats(){
+ if(monCache&&Date.now()-monCache.at<60000)return monCache;
+ let followers=0,likes=0;
+ try{
+  const[fr,vd]=await Promise.all([
+   sb.from('follows').select('follower_id',{count:'exact',head:true}).eq('following_id',me.id),
+   sb.from('videos').select('id').eq('user_id',me.id).limit(500)]);
+  followers=fr.count||0;
+  const ids=(vd.data||[]).map(v=>v.id);
+  if(ids.length){const{count}=await sb.from('video_likes')
+   .select('video_id',{count:'exact',head:true}).in('video_id',ids);likes=count||0}
+ }catch(e){}
+ monCache={followers,likes,at:Date.now()};return monCache;
+}
+function monetizeHtml(st){
+ const fp=Math.min(100,st.followers/MON_FOLLOWERS*100),lp=Math.min(100,st.likes/MON_LIKES*100);
+ const unlocked=st.followers>=MON_FOLLOWERS&&st.likes>=MON_LIKES;
+ const bar=(label,n,target,pct)=>`<div class="monrow"><div class="monlab"><span>${label}</span>
+   <b>${fmtN(n)} / ${fmtN(target)}</b></div>
+   <div class="monbar"><i style="width:${pct.toFixed(1)}%"></i></div>
+   <div class="monleft">${n>=target?'✅ Poora ho gaya':'Abhi '+fmtN(target-n)+' aur chahiye'}</div></div>`;
+ return `<div class="monhead"><span class="moncoin">🪙</span>
+   <span class="grow"><span class="t">Kamai <em>(Monetize)</em></span>
+   <span class="d">${unlocked?'🎉 Mubarak! Tumhara channel monetize ho gaya':'10,000 followers + 10 lakh likes par channel monetize hoga'}</span></span>
+   <span class="monlock">${unlocked?'🔓 Khula':'🔒 Band'}</span></div>
+  ${bar('👥 Followers',st.followers,MON_FOLLOWERS,fp)}
+  ${bar('❤️ Likes',st.likes,MON_LIKES,lp)}`;
+}
 function renderSettings(){
  const items=[['account','key','Account','Email, password, delete account','ti-blue2'],
   ['privacy','lock','Privacy','Last seen, photo, blocked contacts','ti-green2'],
@@ -2916,6 +2952,7 @@ function renderSettings(){
  ${items.map(([k,i,t,d,c])=>`<button class="setcard" data-set="${k}"><span class="tile ${c}">${ic(i,25)}</span>
   <span class="grow"><span class="t">${t}</span><span class="d">${d}</span></span><span class="chev">›</span></button>`).join('')}
  ${installRowHtml()}
+ <button class="moncard" id="monetize"><div class="monload">🪙 Kamai (Monetize) load ho raha hai…</div></button>
  <button class="premiumcard" id="premium"><span class="prem-star">⭐</span>
   <span class="grow"><span class="t">GupShup <em>Premium</em></span>
   <span class="d">Get more features & enjoy ad-free experience!</span></span>
@@ -2923,7 +2960,7 @@ function renderSettings(){
  <button class="setcard" id="logout"><span class="tile ti-red2">${ic('back',25)}</span>
   <span class="grow"><span class="t" style="color:#ff8fa0">Logout</span><span class="d">Dobara login karna hoga</span></span><span class="chev">›</span></button>
  </div>
- <p class="small muted" style="text-align:center;padding:16px">💬 GupShup · @${esc(me.username)} · Version 43</p>`,
+ <p class="small muted" style="text-align:center;padding:16px">💬 GupShup · @${esc(me.username)} · Version ${APP_V}</p>`,
  '',{gear:true});
  $('#profHead').onclick=()=>settingsPage('profile');
  $('#profPhoto').onclick=()=>$('#profPhotoIn').click();
@@ -2934,6 +2971,16 @@ function renderSettings(){
   if(error)return toast(error.message);
   await loadAll();render();toast('Photo badal gayi')};
  $('#premium').onclick=()=>toast('Premium jald aa raha hai 👑');
+ monetizeStats().then(st=>{const mc=$('#monetize');if(mc)mc.innerHTML=monetizeHtml(st)});
+ $('#monetize').onclick=async()=>{const st=await monetizeStats();
+  const unlocked=st.followers>=MON_FOLLOWERS&&st.likes>=MON_LIKES;
+  sheet(`<h3>🪙 Kamai (Monetize)</h3>
+   <div class="moncard in">${monetizeHtml(st)}</div>
+   <p class="small muted" style="line-height:1.7;margin-top:14px">
+   ${unlocked?'🎉 Tumne dono shartein poori kar li hain. Gift aur Live wali kamai jald on hogi, phir yahin tumhari kamai aur Easypaisa/JazzCash se paisay nikalna dikhega.'
+    :'Channel monetize karne ke liye dono shartein poori karo:<br>• <b>10,000 followers</b><br>• <b>10,00,000 (10 lakh) likes</b><br><br>Roz achi videos lagao, doston ko follow karne ko kaho. Shartein poori hote hi ye khud khul jayega, phir Gift aur Live se kamai shuru hogi.'}</p>
+   <button class="btn" id="monGo" style="margin-top:14px">🎬 Videos Lagao</button>`,()=>{
+   $('#monGo').onclick=()=>{closeSheet();tab='videos';view=null;renderVideos()}})};
  const ir=$('#installRow');if(ir)ir.onclick=promptInstall;
  document.querySelectorAll('[data-set]').forEach(b=>b.onclick=()=>settingsPage(b.dataset.set));
  $('#logout').onclick=()=>{sheet(`<h3>Logout karo?</h3>
