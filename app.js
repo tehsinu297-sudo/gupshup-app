@@ -75,8 +75,61 @@ if('serviceWorker' in navigator){
     .catch(()=>{});
 }
 
+
+/* ===== v13: App Download / Install (PWA) =====
+   Login page ke upar aur Settings mein Download button.
+   Browser install prompt de to wohi chalega, warna Roman Urdu tareeqa. */
+let deferredInstall=null;
+const isStandalone=()=>window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone===true;
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstall=e;
+ document.querySelectorAll('.installwrap').forEach(el=>el.style.display='')});
+window.addEventListener('appinstalled',()=>{deferredInstall=null;
+ document.querySelectorAll('.installwrap').forEach(el=>el.remove());
+ toast('GupShup install ho gayi 🎉 Home screen se kholo')});
+function installBannerHtml(){
+ if(isStandalone())return ''; // pehle se app khuli hai, button ki zaroorat nahi
+ return `<div class="installwrap"><button class="installbtn" id="installBtn">
+  <span class="install-ic">⬇</span>
+  <span class="install-txt"><b>App Download Karo</b><small>Phone ki home screen par GupShup lagao, WhatsApp ki tarah</small></span>
+  <span class="install-go">Install ›</span></button></div>`;
+}
+function installRowHtml(){
+ if(isStandalone())return '';
+ return `<button class="setcard installwrap" id="installRow"><span class="tile ti-green2" style="font-size:24px">⬇</span>
+  <span class="grow"><span class="t">App Download Karo</span><span class="d">Home screen par GupShup app lagao</span></span><span class="chev">›</span></button>`;
+}
+async function promptInstall(){
+ if(isStandalone())return toast('GupShup pehle se install hai 🎉');
+ if(deferredInstall){
+  const ev=deferredInstall;deferredInstall=null;
+  try{ev.prompt();const r=await ev.userChoice;
+   if(r&&r.outcome==='accepted')return; // appinstalled par toast aayega
+   return toast('Install ruk gaya. Jab chaho Download button daba lena');
+  }catch(e){/* neeche tareeqa dikhao */}
+ }
+ installHelpSheet();
+}
+function installHelpSheet(){
+ const ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
+ const androidSteps=`<div class="inststep"><span>1</span><p>Upar right side par <b>⋮ (teen nuqte)</b> wala menu dabao</p></div>
+ <div class="inststep"><span>2</span><p><b>"Install app"</b> ya <b>"Add to Home screen"</b> chuno</p></div>
+ <div class="inststep"><span>3</span><p><b>Install</b> dabao — GupShup ka icon home screen par aa jayega 🎉</p></div>`;
+ const iosSteps=`<div class="inststep"><span>1</span><p>Neeche <b>Share</b> wala button dabao (chaukor dabba, upar teer)</p></div>
+ <div class="inststep"><span>2</span><p><b>"Add to Home Screen"</b> chuno</p></div>
+ <div class="inststep"><span>3</span><p><b>Add</b> dabao — GupShup ka icon home screen par aa jayega 🎉</p></div>`;
+ sheet(`<h3>⬇ GupShup App Download Karo</h3>
+ <p class="small muted" style="line-height:1.6">App phone ki home screen par lag jayegi, bilkul WhatsApp ki tarah. Phir icon dabate hi seedha khulegi.</p>
+ <p style="font-weight:800;margin:14px 0 8px">${ios?'📱 iPhone par:':'📱 Android (Chrome) par:'}</p>
+ ${ios?iosSteps:androidSteps}
+ <p style="font-weight:800;margin:16px 0 8px">${ios?'🤖 Android par:':'🍎 iPhone par:'}</p>
+ ${ios?androidSteps:iosSteps}
+ <p class="small muted" style="line-height:1.6;margin-top:14px">Agar "Install app" nazar na aaye to pehle page ko Chrome mein kholo, phir yehi tareeqa karo.</p>
+ <button class="btn" id="instOk" style="margin-top:14px">Samajh Gaya</button>`,
+ ()=>{$('#instOk').onclick=closeSheet});
+}
+
 function setupScreen(){
- app.innerHTML=`<div class="welcome"><img src="icons/icon-512.png"><h1>Gup<span>Shup</span></h1>
+ app.innerHTML=`<div class="welcome">${installBannerHtml()}<img src="icons/icon-512.png"><h1>Gup<span>Shup</span></h1>
  <p class="muted">App tayyar hai. Asal chat ke liye Supabase ki free keys lagani hain.<br>Password ya service-role key kabhi yahan mat dalna — sirf Project URL aur anon/publishable key.</p>
  <div class="field"><label>Supabase Project URL</label><input id="cfgUrl" placeholder="https://xxxx.supabase.co" value="${esc(CFG.SUPABASE_URL||'')}"></div>
  <div class="field"><label>Anon / Publishable Key</label><input id="cfgKey" placeholder="sb_publishable_..." value="${esc(CFG.SUPABASE_ANON_KEY||'')}"></div>
@@ -137,6 +190,7 @@ function welcome(){
  <button class="btn ghost" id="emNew" style="margin-top:10px">Naya Account Banao</button>
  <p class="small muted" style="margin-top:20px">🔒 Ek dafa login karo, phir app seedha khulegi.<br>Sirf naam aur username dikhega, number nahi</p></div>`;
  const creds=()=>({email:$('#em').value.trim(),password:$('#pw').value});
+ const ib=$('#installBtn');if(ib)ib.onclick=promptInstall;
  $('#emGo').onclick=async()=>{const{email,password}=creds();if(!email||!password)return toast('Email aur password likho');
   const r=await sb.auth.signInWithPassword({email,password});if(r.error)toast('Login nahi hua: email ya password ghalat hai')};
  $('#emNew').onclick=async()=>{const{email,password}=creds();if(!email||password.length<6)return toast('Email likho aur password kam se kam 6 harf ka rakho');
@@ -1015,6 +1069,7 @@ function renderSettings(){
  <div class="setcards">
  ${items.map(([k,i,t,d,c])=>`<button class="setcard" data-set="${k}"><span class="tile ${c}">${ic(i,25)}</span>
   <span class="grow"><span class="t">${t}</span><span class="d">${d}</span></span><span class="chev">›</span></button>`).join('')}
+ ${installRowHtml()}
  <button class="premiumcard" id="premium"><span class="prem-star">⭐</span>
   <span class="grow"><span class="t">GupShup <em>Premium</em></span>
   <span class="d">Get more features & enjoy ad-free experience!</span></span>
@@ -1022,7 +1077,7 @@ function renderSettings(){
  <button class="setcard" id="logout"><span class="tile ti-red2">${ic('back',25)}</span>
   <span class="grow"><span class="t" style="color:#ff8fa0">Logout</span><span class="d">Dobara login karna hoga</span></span><span class="chev">›</span></button>
  </div>
- <p class="small muted" style="text-align:center;padding:16px">💬 GupShup · @${esc(me.username)} · Version 10</p>`,
+ <p class="small muted" style="text-align:center;padding:16px">💬 GupShup · @${esc(me.username)} · Version 13</p>`,
  '',{gear:true});
  $('#profHead').onclick=()=>settingsPage('profile');
  $('#profPhoto').onclick=()=>$('#profPhotoIn').click();
@@ -1033,6 +1088,7 @@ function renderSettings(){
   if(error)return toast(error.message);
   await loadAll();render();toast('Photo badal gayi')};
  $('#premium').onclick=()=>toast('Premium jald aa raha hai 👑');
+ const ir=$('#installRow');if(ir)ir.onclick=promptInstall;
  document.querySelectorAll('[data-set]').forEach(b=>b.onclick=()=>settingsPage(b.dataset.set));
  $('#logout').onclick=()=>{sheet(`<h3>Logout karo?</h3>
   <p class="small muted" style="line-height:1.6">Logout karne ke baad dobara login karna hoga.<br>Chats aur dost kahin nahi jayenge.</p>
@@ -1177,7 +1233,7 @@ function settingsPage(k){
   +`<a class="setrow" href="mailto:tehsinu297@gmail.com?subject=GupShup%20madad"><span class="grow"><div class="t">Support se rabta karo</div><div class="d">Email bhejo, jawab milega</div></span><span class="chev">›</span></a>
     <a class="setrow" href="privacy.html" target="_blank" rel="noopener"><span class="grow"><div class="t">Privacy Policy</div><div class="d">Tumhara data kaise istemal hota hai</div></span><span class="chev">›</span></a>
     <a class="setrow" href="terms.html" target="_blank" rel="noopener"><span class="grow"><div class="t">Terms of Service</div><div class="d">App ke usool</div></span><span class="chev">›</span></a>`
-  +line('App version','GupShup Version 10','');
+  +line('App version','GupShup Version 13','');
  const titles={profile:'Profile',account:'Account',privacy:'Privacy',notif:'Notifications',chats:'Chats',storage:'Storage and data',block:'Blocked contacts',help:'Help'};
  app.innerHTML=`<div class="chathead"><button class="iconbtn" id="backBtn">${ic('back',23)}</button>
  <div class="grow" style="padding-left:4px"><div class="nm">${titles[k]||'Settings'}</div></div></div>

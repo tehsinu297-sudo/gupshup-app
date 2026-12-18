@@ -542,3 +542,18 @@ body[data-theme="light"] .toppills button{color:#33506e}
 .recbtn{border:0;border-radius:99px;padding:9px 14px;font-weight:800;cursor:pointer;flex:0 0 auto}
 .recbtn.cancel{background:rgba(255,255,255,.12);color:#fff}
 .recbtn.send{background:linear-gradient(140deg,#2bff6a,#00b33c);color:#02140a}
+
+/* ===== v13: App Download / Install ===== */
+.installwrap{margin:0 0 22px}
+.installbtn{display:flex;align-items:center;gap:13px;width:100%;text-align:left;padding:15px 16px;border-radius:22px;border:1px solid rgba(120,255,170,.65);background:linear-gradient(135deg,#2bff6a,#00b35c 55%,#0091ff);color:#02140a;box-shadow:0 14px 34px rgba(0,230,110,.45),inset 0 1px 0 rgba(255,255,255,.55);animation:installPulse 2.2s ease-in-out infinite}
+.installbtn:active{transform:scale(.98)}
+@keyframes installPulse{0%,100%{box-shadow:0 14px 34px rgba(0,230,110,.4),inset 0 1px 0 rgba(255,255,255,.55)}50%{box-shadow:0 14px 44px rgba(0,230,110,.75),inset 0 1px 0 rgba(255,255,255,.55)}}
+.install-ic{flex:0 0 auto;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font-size:24px;font-weight:900;background:rgba(2,20,10,.85);color:#2bff6a;box-shadow:inset 0 0 0 2px rgba(43,255,106,.7)}
+.install-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.install-txt b{font-size:18.5px;font-weight:900;letter-spacing:.1px}
+.install-txt small{font-size:12.5px;font-weight:700;color:rgba(2,30,16,.78);line-height:1.35}
+.install-go{flex:0 0 auto;font-weight:900;font-size:14px;background:rgba(255,255,255,.92);color:#00713c;padding:9px 13px;border-radius:18px;box-shadow:0 4px 12px rgba(0,60,30,.3)}
+.inststep{display:flex;gap:12px;align-items:flex-start;margin:10px 0}
+.inststep span{flex:0 0 auto;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-weight:900;font-size:14px;background:linear-gradient(135deg,#2bff6a,#00a8ff);color:#02140a}
+.inststep p{margin:3px 0 0;line-height:1.55;font-size:14.5px}
+.welcome{padding-top:22px}
