@@ -72,6 +72,10 @@ function usernameError(u){u=(u||'').trim().toLowerCase();if(u.length<8)return 'U
 function suggestions(name,base){const b=(base||name||'user').toLowerCase().replace(/[^a-z]/g,'').slice(0,10)||'user';const out=[];for(const s of ['786pk','123pk','786khan','123','007pk','786','1234','pk786']){const u=(b+s).slice(0,30);if(!usernameError(u)&&!out.includes(u))out.push(u)}return out.slice(0,5)}
 const COLORS=['#f15c6d','#53bdeb','#25d366','#ffb02e','#b388ff','#ff8a65','#4dd0e1','#aed581'];
 function nameColor(id){let h=0;for(const c of String(id))h=(h*31+c.charCodeAt(0))%997;return COLORS[h%COLORS.length]}
+const APP_V='38';
+fetch('version.txt?ts='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(v=>{
+ if(v.trim()&&v.trim()!==APP_V&&!sessionStorage.getItem('gs_vreload_'+v.trim())){
+  sessionStorage.setItem('gs_vreload_'+v.trim(),'1');location.reload()}}).catch(()=>{});
 if('serviceWorker' in navigator){
   // Naya version aate hi ek dafa khud reload — purana cache kabhi atke nahi.
   let swReloaded=false;
@@ -2041,7 +2045,7 @@ function renderSettings(){
  <button class="setcard" id="logout"><span class="tile ti-red2">${ic('back',25)}</span>
   <span class="grow"><span class="t" style="color:#ff8fa0">Logout</span><span class="d">Dobara login karna hoga</span></span><span class="chev">›</span></button>
  </div>
- <p class="small muted" style="text-align:center;padding:16px">💬 GupShup · @${esc(me.username)} · Version 36</p>`,
+ <p class="small muted" style="text-align:center;padding:16px">💬 GupShup · @${esc(me.username)} · Version 38</p>`,
  '',{gear:true});
  $('#profHead').onclick=()=>settingsPage('profile');
  $('#profPhoto').onclick=()=>$('#profPhotoIn').click();
@@ -2203,7 +2207,7 @@ function settingsPage(k){
   +`<a class="setrow" href="mailto:tehsinu297@gmail.com?subject=GupShup%20madad"><span class="grow"><div class="t">Support se rabta karo</div><div class="d">Email bhejo, jawab milega</div></span><span class="chev">›</span></a>
     <a class="setrow" href="privacy.html" target="_blank" rel="noopener"><span class="grow"><div class="t">Privacy Policy</div><div class="d">Tumhara data kaise istemal hota hai</div></span><span class="chev">›</span></a>
     <a class="setrow" href="terms.html" target="_blank" rel="noopener"><span class="grow"><div class="t">Terms of Service</div><div class="d">App ke usool</div></span><span class="chev">›</span></a>`
-  +line('App version','GupShup Version 36','');
+  +line('App version','GupShup Version 38','');
  const titles={profile:'Profile',account:'Account',privacy:'Privacy',notif:'Notifications',chats:'Chats',storage:'Storage and data',block:'Blocked contacts',help:'Help'};
  app.innerHTML=`<div class="chathead"><button class="iconbtn" id="backBtn">${ic('back',23)}</button>
  <div class="grow" style="padding-left:4px"><div class="nm">${titles[k]||'Settings'}</div></div></div>
@@ -2882,20 +2886,23 @@ function bindMicButton(btn,inp,sendMsg){
   if(inp.value.trim()){sendMsg();return}
   if(!holding)return;holding=false;
   if(Date.now()-downAt<350&&!recState?.locked){
-   recState?.cancel(true);
-   btn.classList.remove('micpulse');void btn.offsetWidth;btn.classList.add('micpulse');
-   toast('🎤 Mic daba kar rakho, bolo, phir chhor do — pehle suno, phir bhejo ya delete karo');
+   /* v38: sirf tap = recording lock, ⏹ dabao to preview (cancel nahi) */
+   if(recState)recState.lockNow?.();
+   toast('🎤 Recording chal rahi hai — ⏹ dabao, phir suno / delete / bhejo');
    return}
   recState?.release();};
  btn.addEventListener('pointerup',up);
- btn.addEventListener('pointercancel',()=>{holding=false;recState?.cancel(true)});
+ btn.addEventListener('pointercancel',()=>{holding=false;recState?.release?.()}); /* v38: cancel event par bhi preview, voice ghayab nahi */
  btn.addEventListener('contextmenu',e=>e.preventDefault());
 }
 async function startVoiceNote(btn){
  if(recState)return;
  if(!navigator.mediaDevices?.getUserMedia||typeof MediaRecorder==='undefined')
   return toast('Is phone par voice note record nahi ho sakta');
- const st={locked:false,dead:false};recState=st;
+ const st={locked:false,dead:false,pending:null};
+ st.slide=()=>{};st.release=()=>{st.pending='preview'};
+ st.lockNow=()=>{st.pending='lock'};st.cancel=()=>{st.dead=true;if(recState===st)recState=null};
+ recState=st;
  let stream;
  try{stream=await navigator.mediaDevices.getUserMedia({audio:true})}
  catch(e){if(recState===st)recState=null;
@@ -2912,9 +2919,11 @@ async function startVoiceNote(btn){
   analyser=actx.createAnalyser();analyser.fftSize=512;
   actx.createMediaStreamSource(stream).connect(analyser)}catch(e){}
  const bar=document.createElement('div');bar.className='recbar2';
- bar.innerHTML=`<span class="recdot"></span><span class="rectime">0:00</span>
+ bar.innerHTML=`<button class="recpbtn del" id="recCancelBtn" aria-label="Cancel">🗑️</button>
+  <span class="recdot"></span><span class="rectime">0:00</span>
   <span class="reclive" id="recLive"></span>
-  <span class="rechint" id="recHint">◀&nbsp; slide karke cancel</span>`;
+  <span class="rechint" id="recHint">Recording…</span>
+  <button class="recpbtn stop" id="recStopBtn" aria-label="Roko">⏹</button>`;
  const lock=document.createElement('div');lock.className='reclock';lock.innerHTML='🔓<span>▲</span>';
  document.body.append(bar,lock);
  btn?.classList.add('recording');
@@ -2945,8 +2954,10 @@ async function startVoiceNote(btn){
  let action='send';
  const finish=act=>{if(mode==='preview')return;action=act;
   if(rec.state!=='inactive')rec.stop();else rec.onstop&&rec.onstop()};
+ bar.querySelector('#recCancelBtn').onclick=()=>{finish('cancel');toast('Voice cancel ho gayi 🗑️')};
+ bar.querySelector('#recStopBtn').onclick=()=>finish('preview');
  rec.onstop=async()=>{
-  const dur=Math.round(secs);
+  const dur=Math.max(1,Math.round(secs));
   if(action==='preview'){return showPreview(dur)}
   cleanup();
   if(action==='cancel')return;
@@ -2964,11 +2975,14 @@ async function startVoiceNote(btn){
   const url=URL.createObjectURL(new Blob(chunks,{type}));
   const bars=[...peaksCode()].map(c=>`<i style="height:${Math.max(4,Math.round(4+parseInt(c,36)/35*24))}px"></i>`).join('');
   bar.className='recbar2 preview';
-  bar.innerHTML=`<button class="recpbtn del" id="recDel" aria-label="Delete">🗑️</button>
-   <button class="recpbtn play" id="recPlay" aria-label="Suno">▶</button>
-   <span class="reclive static">${bars}</span>
+  bar.id='voicePreviewBar';
+  bar.innerHTML=`<button class="recpbtn del" id="recDel" aria-label="Delete">🗑️<small>Delete</small></button>
+   <button class="recpbtn play" id="recPlay" aria-label="Suno">▶<small>Suno</small></button>
+   <span class="reclive static">${bars||'<i style="height:14px"></i>'.repeat(12)}</span>
    <span class="rectime">${fmtDur(dur)}</span>
-   <button class="recpbtn send" id="recSendP" aria-label="Bhejo">${ic('send',22)}</button>`;
+   <button class="recpbtn send" id="recSendP" aria-label="Bhejo">${ic('send',22)}<small>Bhejo</small></button>`;
+  const keepAlive=setInterval(()=>{if(mode!=='preview'){clearInterval(keepAlive);return}
+   if(!document.body.contains(bar))document.body.append(bar)},400);
   const audio=new Audio(url);
   const playBtn=bar.querySelector('#recPlay');
   playBtn.onclick=()=>{if(audio.paused){audio.play();playBtn.textContent='⏸'}
@@ -2983,7 +2997,7 @@ async function startVoiceNote(btn){
    bar.remove();if(recState===st)recState=null;toast('Voice delete ho gayi 🗑️')};
   bar.querySelector('#recSendP').onclick=async()=>{
    audio.pause();bar.remove();if(recState===st)recState=null;
-   if(dur<1||!chunks.length)return toast('Voice bohat choti hai 🎤');
+   if(!chunks.length)return toast('Voice record nahi hui, dobara try karo 🎤');
    const ext=type.includes('mp4')?'m4a':type.includes('ogg')?'ogg':'webm';
    const file=new File(chunks,'voice-'+Date.now()+'.'+ext,{type});
    URL.revokeObjectURL(url);
@@ -2996,11 +3010,6 @@ async function startVoiceNote(btn){
    mode='locked';st.locked=true;lock.innerHTML='🔒';lock.classList.add('on');
    btn?.classList.remove('recording');btn?.style.removeProperty('transform');
    hint.remove();
-   bar.insertAdjacentHTML('beforeend',
-    `<button class="recpbtn del" id="recDelL" aria-label="Delete">🗑️</button>
-     <button class="recpbtn stop" id="recStop" aria-label="Roko">⏹</button>`);
-   bar.querySelector('#recDelL').onclick=()=>{finish('cancel');toast('Voice delete ho gayi 🗑️')};
-   bar.querySelector('#recStop').onclick=()=>finish('preview');
    toast('🔒 Lock ho gaya — bolo, phir ⏹ dabao');
    return}
   if(btn)btn.style.transform=`translate(${Math.min(0,dx)}px,${Math.min(0,dy)}px) scale(1.25)`;
@@ -3011,7 +3020,10 @@ async function startVoiceNote(btn){
  st.cancel=silent=>{st.dead=true;
   if(mode==='rec'||mode==='locked')finish('cancel');
   else if(mode==='preview'){bar.remove();if(recState===st)recState=null}};
+ st.lockNow=()=>{if(mode==='rec')st.slide(0,-100)};
  rec.start();
+ if(st.pending==='preview')setTimeout(()=>finish('preview'),450);
+ else if(st.pending==='lock')setTimeout(()=>st.lockNow(),50);
 }
 /* v36: voice optimistic — release par bubble FORAN (🕐), upload background,
    pohanchne par tick. Koi loading screen/toast nahi. */

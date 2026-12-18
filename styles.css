@@ -787,7 +787,7 @@ input[type=range]{accent-color:#22c55e;height:28px}
 .sendbtn.recording{transform:scale(1.25);background:radial-gradient(circle at 32% 26%,#ff8a80,#e53935 55%,#b71c1c);box-shadow:0 13px 36px rgba(229,57,53,.6);z-index:95;position:relative}
 .sendbtn.micpulse{animation:micpulse .6s ease 2}
 @keyframes micpulse{40%{transform:scale(1.18)}}
-.recbar2{position:fixed;left:10px;right:86px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:94;display:flex;align-items:center;gap:9px;padding:12px 14px;border-radius:26px;background:linear-gradient(160deg,#0a2a4a,#04101f);border:1px solid rgba(43,255,106,.45);box-shadow:0 16px 44px rgba(0,0,0,.6);color:#fff;min-height:60px;box-sizing:border-box}
+.recbar2{position:fixed;left:10px;right:10px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:999;display:flex;align-items:center;gap:9px;padding:12px 14px;border-radius:26px;background:linear-gradient(160deg,#0a2a4a,#04101f);border:1px solid rgba(43,255,106,.45);box-shadow:0 16px 44px rgba(0,0,0,.6);color:#fff;min-height:60px;box-sizing:border-box}
 .recbar2.preview{right:10px}
 .recbar2 .recdot{width:12px;height:12px;border-radius:50%;background:#ff3b30;flex:0 0 auto;animation:recpulse 1s infinite}
 .reclive{flex:1;display:flex;align-items:center;justify-content:flex-end;gap:2.5px;height:30px;overflow:hidden;min-width:0}
@@ -821,3 +821,6 @@ input[type=range]{accent-color:#22c55e;height:28px}
 .bub.pending-bub{opacity:.92}
 .bub .ticks.clock{font-size:12px;letter-spacing:0}
 .bub .ticks.failed{font-size:12px;letter-spacing:0;cursor:pointer}
+
+.recpbtn small{display:block;font-size:10px;font-weight:700;margin-top:1px}
+.recbar2.preview{min-height:74px;border-width:2px}
