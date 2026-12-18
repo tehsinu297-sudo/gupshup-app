@@ -73,7 +73,7 @@ function usernameError(u){u=(u||'').trim().toLowerCase();if(u.length<8)return 'U
 function suggestions(name,base){const b=(base||name||'user').toLowerCase().replace(/[^a-z]/g,'').slice(0,10)||'user';const out=[];for(const s of ['786pk','123pk','786khan','123','007pk','786','1234','pk786']){const u=(b+s).slice(0,30);if(!usernameError(u)&&!out.includes(u))out.push(u)}return out.slice(0,5)}
 const COLORS=['#f15c6d','#53bdeb','#25d366','#ffb02e','#b388ff','#ff8a65','#4dd0e1','#aed581'];
 function nameColor(id){let h=0;for(const c of String(id))h=(h*31+c.charCodeAt(0))%997;return COLORS[h%COLORS.length]}
-const APP_V='51';
+const APP_V='52';
 fetch('version.txt?ts='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(v=>{
  if(v.trim()&&v.trim()!==APP_V&&!sessionStorage.getItem('gs_vreload_'+v.trim())){
   sessionStorage.setItem('gs_vreload_'+v.trim(),'1');location.reload()}}).catch(()=>{});
@@ -1229,7 +1229,6 @@ function renderChats(){
  const strip=`<div class="statusstrip">
   <button class="stitem" id="stripMine"><span class="stwrap">${mineSt.length?segRing(me,mineSt,seenSt,true)
     :`<span class="segring plain">${av(me)}</span>`}<span class="plus blue">+</span></span><span class="nm">My Status</span></button>
-  <button class="stitem" id="stripAll"><span class="stwrap"><span class="segring plain"><span class="av" style="background:linear-gradient(140deg,#00d4ff,#0066cc)"><span>◉</span></span></span>${unseenLikes().length?'<span class="plus blue">❤️</span>':''}</span><span class="nm">Status</span></button>
   ${stripEntries.map(([uid,l])=>{const pp=profiles[uid];if(!pp)return '';
    return `<button class="stitem" data-strip="${uid}" data-uid="${uid}"><span class="stwrap">${segRing(pp,l,seenSt)}${online(uid)?'<span class="ondot2"></span>':''}</span><span class="nm">${esc(pp.name.split(' ')[0])}</span></button>`}).join('')}
  </div>`;
@@ -1271,7 +1270,6 @@ function renderChats(){
  const rr=$('#reqRow');if(rr)rr.onclick=requestsSheet;
  $('#fabNew').onclick=newChatView;
  const sm=$('#stripMine');if(sm)sm.onclick=()=>mineSt.length?openStatus(me.id):addStatusSheet();
- const sa=$('#stripAll');if(sa)sa.onclick=()=>{tab='status';view=null;render()};
  document.querySelectorAll('[data-strip]').forEach(b=>b.onclick=()=>openStatus(b.dataset.strip));
  bindPushBanner();
 }
