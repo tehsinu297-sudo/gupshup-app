@@ -58,7 +58,18 @@ function usernameError(u){u=(u||'').trim().toLowerCase();if(u.length<8)return 'U
 function suggestions(name,base){const b=(base||name||'user').toLowerCase().replace(/[^a-z]/g,'').slice(0,10)||'user';const out=[];for(const s of ['786pk','123pk','786khan','123','007pk','786','1234','pk786']){const u=(b+s).slice(0,30);if(!usernameError(u)&&!out.includes(u))out.push(u)}return out.slice(0,5)}
 const COLORS=['#f15c6d','#53bdeb','#25d366','#ffb02e','#b388ff','#ff8a65','#4dd0e1','#aed581'];
 function nameColor(id){let h=0;for(const c of String(id))h=(h*31+c.charCodeAt(0))%997;return COLORS[h%COLORS.length]}
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator){
+  // Naya version aate hi ek dafa khud reload — purana cache kabhi atke nahi.
+  let swReloaded=false;
+  const hadController=!!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{
+    if(!hadController||swReloaded)return; // pehli install par reload nahi, loop bhi nahi
+    swReloaded=true;location.reload();
+  });
+  navigator.serviceWorker.register('sw.js',{updateViaCache:'none'})
+    .then(reg=>{reg.update().catch(()=>{});})
+    .catch(()=>{});
+}
 
 function setupScreen(){
  app.innerHTML=`<div class="welcome"><img src="icons/icon-512.png"><h1>Gup<span>Shup</span></h1>
