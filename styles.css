@@ -739,3 +739,23 @@ input[type=range]{accent-color:#22c55e;height:28px}
 .trimrange::-moz-range-track{background:transparent}
 .trimrange::-moz-range-thumb{width:22px;height:40px;border-radius:8px;background:#22c55e;border:2px solid #eaffef;pointer-events:auto;cursor:ew-resize}
 .trimtimes{display:flex;justify-content:space-between;margin-top:6px;font-size:12px;opacity:.75;font-weight:700}
+
+/* v28 real room photos + owner control */
+.bigroom-art .roomphoto{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:1}
+.bigroom-art .scenic{z-index:0}
+.bigroom-shade{z-index:2}
+.ownerbadge{display:inline-block;background:linear-gradient(140deg,#ffd91a,#f5a623);color:#4a2c00;font-size:10.5px;font-weight:800;padding:1.5px 7px;border-radius:20px;vertical-align:1px;white-space:nowrap}
+.adminbox{margin-top:16px;padding:14px;border:1.5px solid rgba(255,217,26,.55);border-radius:16px;background:rgba(255,190,0,.07)}
+.adminttl{font-weight:800;color:#ffd91a;margin-bottom:11px}
+.flabel{display:block;font-size:13px;font-weight:700;margin:13px 2px 6px;color:#bfe9ff}
+.finput{width:100%;box-sizing:border-box;padding:12px;border-radius:12px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.06);color:inherit;font-size:15px}
+.editprev{width:100%;height:130px;object-fit:cover;border-radius:14px;margin-top:11px}
+.roominfobanner{position:relative;height:170px;overflow:hidden;background:#071a30}
+.roominfobanner img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.roominfotxt{position:absolute;right:16px;top:20px;text-align:center;z-index:2}
+
+.stickerbub{font-size:64px;line-height:1.15;text-align:center;padding:2px 6px}
+.stickerrow{display:flex;align-items:center;gap:2px;overflow-x:auto;padding:6px 10px;background:rgba(6,30,54,.96);border-top:1px solid rgba(120,200,255,.18)}
+.stickerrow span{font-size:12px;font-weight:800;color:#8fd8ff;margin-right:6px;white-space:nowrap}
+.stickerrow button{font-size:34px;background:none;border:0;padding:4px;cursor:pointer}
+.reactemo.del{background:rgba(241,92,109,.22)}
