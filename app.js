@@ -72,7 +72,7 @@ function usernameError(u){u=(u||'').trim().toLowerCase();if(u.length<8)return 'U
 function suggestions(name,base){const b=(base||name||'user').toLowerCase().replace(/[^a-z]/g,'').slice(0,10)||'user';const out=[];for(const s of ['786pk','123pk','786khan','123','007pk','786','1234','pk786']){const u=(b+s).slice(0,30);if(!usernameError(u)&&!out.includes(u))out.push(u)}return out.slice(0,5)}
 const COLORS=['#f15c6d','#53bdeb','#25d366','#ffb02e','#b388ff','#ff8a65','#4dd0e1','#aed581'];
 function nameColor(id){let h=0;for(const c of String(id))h=(h*31+c.charCodeAt(0))%997;return COLORS[h%COLORS.length]}
-const APP_V='38';
+const APP_V='39';
 fetch('version.txt?ts='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(v=>{
  if(v.trim()&&v.trim()!==APP_V&&!sessionStorage.getItem('gs_vreload_'+v.trim())){
   sessionStorage.setItem('gs_vreload_'+v.trim(),'1');location.reload()}}).catch(()=>{});
@@ -851,6 +851,20 @@ function subscribe(){if(channel)sb.removeChannel(channel);
    const changed=Object.keys(payload.new).filter(k=>JSON.stringify(payload.new[k])!==JSON.stringify(payload.old[k]));
    if(changed.length&&changed.every(k=>k==='last_seen'||k==='updated_at'))return;}
   if(['push_subscriptions'].includes(payload.table))return;
+  if(payload.table==='status_likes'&&payload.new&&me){
+   const nw2=payload.new,mineSt=statuses.find(x=>x.id===nw2.status_id&&x.user_id===me.id);
+   if(mineSt&&nw2.user_id!==me.id){
+    if(payload.eventType==='INSERT'){
+     if(!statusLikes.some(x=>x.status_id===nw2.status_id&&x.user_id===nw2.user_id))
+      statusLikes.push(nw2);
+     refreshLikeBadge();
+     const nm=profiles[nw2.user_id]?.name||'Kisi';
+     toast('❤️ '+nm+' ne tumhara status like kiya');
+     if(navigator.vibrate)navigator.vibrate([60,40,60]);
+    }else if(payload.eventType==='DELETE'){
+     statusLikes=statusLikes.filter(x=>!(x.status_id===nw2.status_id&&x.user_id===nw2.user_id));
+     refreshLikeBadge();
+    }}}
   if(payload.eventType==='INSERT')notifyNew(payload.table,payload.new);
   /* v36: khuli chat mein naya message (khaas voice) FORAN — loadAll ka intezaar nahi */
   const nw=payload.new;
@@ -886,14 +900,14 @@ function totalUnread(){return Object.values(unreadByConv).reduce((a,b)=>a+b,0)}
 
 /* ---------- shell ---------- */
 function shell(inner,fab='',opts={}){
- const tabs=[['chats','chat','Chats',totalUnread()],['status','status','Status',0],['rooms','rooms','Rooms',0],['settings','gear','Settings',requests.length]];
+ const tabs=[['chats','chat','Chats',totalUnread()],['status','status','Status',unseenLikes().length],['rooms','rooms','Rooms',0],['settings','gear','Settings',requests.length]];
  app.innerHTML=`<div class="whead"><svg class="logo2" viewBox="0 0 68 50" aria-hidden="true"><defs><linearGradient id="lg1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5cff7a"/><stop offset="1" stop-color="#00b33c"/></linearGradient><linearGradient id="lg2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#37c8ff"/><stop offset="1" stop-color="#0066e0"/></linearGradient></defs><path d="M46 4c10 0 18 6.6 18 15S56 34 46 34c-2.4 0-4.7-.4-6.8-1.2L32 37l1.6-6.6C29.4 27.4 28 23.4 28 19 28 10.6 36 4 46 4z" fill="url(#lg2)"/><circle cx="41" cy="19" r="2.6" fill="#dff4ff"/><circle cx="50" cy="19" r="2.6" fill="#dff4ff"/><path d="M24 6c12.2 0 22 8 22 18S36.2 42 24 42c-3 0-5.8-.5-8.4-1.5L6 46l2-8.4C4.4 34.2 2 29.4 2 24 2 14 11.8 6 24 6z" fill="url(#lg1)"/><circle cx="15" cy="24" r="3" fill="#eaffef"/><circle cx="24" cy="24" r="3" fill="#eaffef"/><circle cx="33" cy="24" r="3" fill="#eaffef"/></svg>
  <div class="titlewrap"><div class="title">Gup<span>Shup</span></div><div class="tagline">Chat • Share • Connect <span class="heart">💚</span></div></div>
  ${opts.gear?`<button class="iconbtn headgear" id="headGear" aria-label="Settings">${ic('gear',30)}</button>`:`${opts.noAdd?'':`<button class="iconbtn" id="headAdd" aria-label="Dost add karo">${ic('adduser',26)}</button>`}
  <button class="iconbtn" id="headSearch" aria-label="Search">${ic('search',25)}</button>
  <button class="iconbtn" id="headMenu" aria-label="Menu">${ic('dots',25)}</button>`}</div>
  <div class="main" id="main">${inner}</div>${fab}
- <nav class="nav">${tabs.map(([k,i,l,b])=>`<button data-tab="${k}" class="${tab===k?'on':''}"><span class="nic">${ic(i,23)}${b?`<span class="badge">${b}</span>`:''}</span>${l}</button>`).join('')}</nav>`;
+ <nav class="nav">${tabs.map(([k,i,l,b])=>`<button data-tab="${k}" class="${tab===k?'on':''}"><span class="nic">${ic(i,23)}${k==='status'?`<span class="badge likebadge" style="display:${b?'inline-grid':'none'}">${b?'❤️'+b:''}</span>`:b?`<span class="badge">${b}</span>`:''}</span>${l}</button>`).join('')}</nav>`;
  document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;view=null;searchQ='';showLocked=false;showHidden=false;render()});
  const ha=$('#headAdd');if(ha)ha.onclick=()=>{addQ='';addFriendsView()};
  const hs=$('#headSearch');if(hs)hs.onclick=()=>{if(tab!=='chats'){tab='chats';render()}setTimeout(()=>$('#chatSearch')?.focus(),60)};
@@ -1351,6 +1365,30 @@ function myStatuses(){return [...statuses.filter(s=>s.user_id===me.id&&statusFre
 function likesFor(id){return statusLikes.filter(x=>x.status_id===id)
  .sort((a,b)=>new Date(b.created_at)-new Date(a.created_at))}
 function iLiked(id){return statusLikes.some(x=>x.status_id===id&&x.user_id===me.id)}
+/* v39: naye likes ka badge — jo like abhi dekha nahi, woh ginna hai */
+const likeKey=x=>x.status_id+':'+x.user_id;
+function myLikeRows(){const ids=new Set(statuses.filter(x=>x.user_id===me.id).map(x=>x.id));
+ return statusLikes.filter(x=>ids.has(x.status_id)&&x.user_id!==me.id)
+  .sort((a,b)=>new Date(b.created_at)-new Date(a.created_at))}
+function seenLikeKeys(){try{return new Set(JSON.parse(localStorage.getItem('gupshup_likes_seen_'+me.id)||'[]'))}catch(e){return new Set()}}
+function unseenLikes(){const seen=seenLikeKeys();return myLikeRows().filter(x=>!seen.has(likeKey(x)))}
+function markLikesSeen(){const seen=seenLikeKeys();myLikeRows().forEach(x=>seen.add(likeKey(x)));
+ localStorage.setItem('gupshup_likes_seen_'+me.id,JSON.stringify([...seen].slice(-300)));
+ refreshLikeBadge()}
+function refreshLikeBadge(){const n=me?unseenLikes().length:0;
+ document.querySelectorAll('.likebadge').forEach(b=>{
+  b.textContent=n?'❤️'+n:'';b.style.display=n?'inline-grid':'none'})}
+function showMyLikes(){ /* saare likes ki list, upar prominent — khulte hi badge clear */
+ const rows=myLikeRows();markLikesSeen();
+ const personRow=x=>{const vp=profiles[x.user_id];
+  return `<div class="row" style="margin:0 0 8px;width:100%">${av(vp)}<div class="grow">
+   <div class="name">${esc(vp?.name||'User')}</div>
+   <div class="preview">@${esc(vp?.username||'')} · ${agoRoman(x.created_at)}</div></div>
+   <span style="font-size:20px">❤️</span></div>`};
+ sheet(`<h3>❤️ ${rows.length} likes tumhare status par</h3>
+ ${rows.length?rows.map(personRow).join(''):'<p class="small muted">Abhi kisi ne like nahi kiya.</p>'}
+ <button class="btn ghost" id="lkClose" style="margin-top:12px">Band Karo</button>`,
+ ()=>{$('#lkClose').onclick=closeSheet});}
 function viewsFor(id){return statusViews.filter(x=>x.status_id===id)
  .sort((a,b)=>new Date(b.viewed_at)-new Date(a.viewed_at))}
 function storagePathOf(url){try{const u=new URL((url||'').split('#')[0]);
@@ -1431,6 +1469,8 @@ function renderStatus(){
  const old=entries.filter(([,l])=>l.every(s=>seen.has(s.id)));
  const myViewers=viewsOk?new Set(statusViews.filter(v=>mine.some(s=>s.id===v.status_id)).map(v=>v.viewer_id)).size:0;
  const myLikes=statusLikes.filter(x=>mine.some(s=>s.id===x.status_id)).length;
+ const newLikes=unseenLikes().length;
+ const likerNames=[...new Set(myLikeRows().map(x=>profiles[x.user_id]?.name).filter(Boolean))].slice(0,3);
  const row=([uid,list])=>{const p=profiles[uid];if(!p)return '';
   const latest=list[list.length-1];
   return `<button class="warow" data-view="${uid}">${segRing(p,list,seen)}
@@ -1438,7 +1478,11 @@ function renderStatus(){
    <span class="wasub">${agoRoman(latest.created_at)}</span></span>
    ${statusThumb(latest)}</button>`;};
  const myAud=statusAudienceOf(me);
- shell(`<div class="sthead"><h2>Status</h2><span class="stheadbtns">
+ shell(`${myLikes?`<button class="likebanner" id="likeBanner"><span class="lbheart">❤️</span>
+  <span class="grow"><span class="lbtitle">${myLikes} like${myLikes>1?'s':''} tumhare status par${newLikes?' · '+newLikes+' naye':''}</span>
+  <span class="lbsub">${esc(likerNames.join(', '))}${likerNames.length?' ne like kiya · ':''}dekhne ke liye tap karo</span></span>
+  <span class="chev">›</span></button>`:''}
+ <div class="sthead"><h2>Status</h2><span class="stheadbtns">
   <button class="stheadadd" id="stHeadAdd" aria-label="Add status">${ic('video',24)}</button>
   <button class="wadots" id="stDots" aria-label="Menu">${ic('dots',22)}</button></span></div>
  <div class="warow mine">
@@ -1448,6 +1492,7 @@ function renderStatus(){
    <span class="wasub">${mine.length
      ?agoRoman(mine[mine.length-1].created_at)+' · 👁 '+myViewers+' · ❤️ '+myLikes
      :'Tap to add status update'}</span></span>
+   ${myLikes?`<span class="likepill${newLikes?' fresh':''}">❤️ ${myLikes}</span>`:''}
    ${pendingStatuses.length?`<span class="pendring" id="pendRing" style="--p:${pendingStatuses[0].progress||0}"><i>${pendingStatuses[0].progress||0}%</i></span>`:''}</button>
   ${mine.length?`<button class="waplus" id="myStatusAdd" aria-label="Nayi video lagao">+</button>
   <button class="wadots" id="myStatusMenu" aria-label="Menu">${ic('dots',22)}</button>`:''}
@@ -1472,6 +1517,7 @@ function renderStatus(){
   $('#stPriv').onclick=()=>statusAudienceSheet(()=>renderStatus());
   const sm=$('#stMine');if(sm)sm.onclick=myStatusMenu;});
  $('#fabStatus').onclick=()=>addStatusSheet();
+ const lb=$('#likeBanner');if(lb)lb.onclick=showMyLikes;
  document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>openStatus(b.dataset.view));
 }
 function addStatusSheet(picked){
@@ -1744,6 +1790,7 @@ function statusViewer(uid,list,idx){
    if(!vs.error){statusViews=statusViews.filter(x=>x.status_id!==s.id).concat(vs.data||[]);viewsOk=true}
    if(!ls.error){statusLikes=statusLikes.filter(x=>x.status_id!==s.id).concat(ls.data||[]);likesOk=true}
   }catch(e){}
+  markLikesSeen(); /* list dekh li, ❤️ badge clear */
   const viewers=viewsFor(s.id),likers=likesFor(s.id);
   const likerIds=new Set(likers.map(x=>x.user_id));
   const onlySeen=viewers.filter(x=>!likerIds.has(x.viewer_id));
@@ -2045,7 +2092,7 @@ function renderSettings(){
  <button class="setcard" id="logout"><span class="tile ti-red2">${ic('back',25)}</span>
   <span class="grow"><span class="t" style="color:#ff8fa0">Logout</span><span class="d">Dobara login karna hoga</span></span><span class="chev">›</span></button>
  </div>
- <p class="small muted" style="text-align:center;padding:16px">💬 GupShup · @${esc(me.username)} · Version 38</p>`,
+ <p class="small muted" style="text-align:center;padding:16px">💬 GupShup · @${esc(me.username)} · Version 39</p>`,
  '',{gear:true});
  $('#profHead').onclick=()=>settingsPage('profile');
  $('#profPhoto').onclick=()=>$('#profPhotoIn').click();
@@ -2207,7 +2254,7 @@ function settingsPage(k){
   +`<a class="setrow" href="mailto:tehsinu297@gmail.com?subject=GupShup%20madad"><span class="grow"><div class="t">Support se rabta karo</div><div class="d">Email bhejo, jawab milega</div></span><span class="chev">›</span></a>
     <a class="setrow" href="privacy.html" target="_blank" rel="noopener"><span class="grow"><div class="t">Privacy Policy</div><div class="d">Tumhara data kaise istemal hota hai</div></span><span class="chev">›</span></a>
     <a class="setrow" href="terms.html" target="_blank" rel="noopener"><span class="grow"><div class="t">Terms of Service</div><div class="d">App ke usool</div></span><span class="chev">›</span></a>`
-  +line('App version','GupShup Version 38','');
+  +line('App version','GupShup Version 39','');
  const titles={profile:'Profile',account:'Account',privacy:'Privacy',notif:'Notifications',chats:'Chats',storage:'Storage and data',block:'Blocked contacts',help:'Help'};
  app.innerHTML=`<div class="chathead"><button class="iconbtn" id="backBtn">${ic('back',23)}</button>
  <div class="grow" style="padding-left:4px"><div class="nm">${titles[k]||'Settings'}</div></div></div>

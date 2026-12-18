@@ -824,3 +824,20 @@ input[type=range]{accent-color:#22c55e;height:28px}
 
 .recpbtn small{display:block;font-size:10px;font-weight:700;margin-top:1px}
 .recbar2.preview{min-height:74px;border-width:2px}
+
+/* v39: status like alert — badge, banner, pill */
+.badge.likebadge{background:linear-gradient(135deg,#ff5c7a,#e01e4f);color:#fff;box-shadow:0 3px 12px rgba(255,60,100,.65);animation:likepulse 1.6s ease-in-out infinite}
+@keyframes likepulse{0%,100%{transform:scale(1)}50%{transform:scale(1.18)}}
+.likebanner{display:flex;align-items:center;gap:13px;width:calc(100% - 24px);margin:12px 12px 2px;padding:14px 16px;text-align:left;cursor:pointer;
+ background:linear-gradient(135deg,rgba(255,60,100,.28),rgba(255,60,100,.10));border:1.5px solid rgba(255,92,122,.75);border-radius:18px;color:#fff;
+ box-shadow:0 8px 26px rgba(255,60,100,.30)}
+.likebanner:active{transform:scale(.985)}
+.likebanner .lbheart{font-size:32px;animation:likepulse 1.6s ease-in-out infinite}
+.likebanner .lbtitle{display:block;font-size:16.5px;font-weight:800}
+.likebanner .lbsub{display:block;font-size:13px;color:#ffd3dd;margin-top:2px}
+.likebanner .chev{font-size:24px;color:#ff8fa8}
+.likepill{display:inline-grid;place-items:center;min-width:52px;height:34px;padding:0 10px;border-radius:999px;font-size:15px;font-weight:800;color:#fff;
+ background:linear-gradient(135deg,#ff5c7a,#e01e4f);box-shadow:0 4px 14px rgba(255,60,100,.55)}
+.likepill.fresh{animation:likepulse 1.6s ease-in-out infinite}
+body[data-theme="light"] .likebanner{color:#7a0f2b}
+body[data-theme="light"] .likebanner .lbsub{color:#a63a55}
