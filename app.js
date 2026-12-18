@@ -273,7 +273,7 @@ function newChatView(){
   ||'<div class="empty">Abhi koi dost nahi hai.<br>Upar username likh kar dost dhoondho<br>aur friend request bhejo.</div>'}
  </div>`;
  $('#backBtn').onclick=()=>{view=null;tab='chats';render()};
- $('#ncGroup').onclick=newGroupView;
+ $('#ncGroup').onclick=()=>newGroupView();
  $('#ncReq').onclick=requestsSheet;
  $('#ncSearchBtn').onclick=()=>$('#ncQ').focus();
  document.querySelectorAll('[data-chat]').forEach(b=>b.onclick=()=>openChat(b.dataset.chat));
@@ -650,6 +650,7 @@ async function loadMessages(){
  const col=v.kind==='chat'?'conversation_id':v.kind==='room'?'room_id':'group_id';
  const{data}=await sb.from(table).select('*').eq(col,v.id).order('created_at').limit(300);
  const cleared=+localStorage.getItem('gupshup_clear_'+v.kind+'_'+v.id)||0;
+ if(!$('#msgs')||view!==v)return;
  const msgs=(data||[]).filter(m=>!blocks.includes(m.sender)&&+new Date(m.created_at)>cleared);
  let html='',lastDay='';
  for(const m of msgs){
