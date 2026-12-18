@@ -37,7 +37,9 @@ const I={
 };
 const ic=(n,s=24)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${I[n]||''}</svg>`;
 function toast(m){const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.append(t);setTimeout(()=>t.remove(),2800)}
-function av(p,cls=''){if(!p)return `<div class="av ${cls}">?</div>`;return p.photo_url?`<div class="av ${cls}"><img src="${esc(p.photo_url)}" alt=""></div>`:`<div class="av ${cls}">${esc((p.name||'?')[0].toUpperCase())}</div>`}
+const AVGRADS=['linear-gradient(140deg,#2bff6a,#00994d)','linear-gradient(140deg,#00d4ff,#0066cc)','linear-gradient(140deg,#ffb02e,#e06a00)','linear-gradient(140deg,#b388ff,#6a2ee0)','linear-gradient(140deg,#ff7eb6,#d81b60)','linear-gradient(140deg,#2ee6c8,#00897b)','linear-gradient(140deg,#ffd54f,#c49000)','linear-gradient(140deg,#64b5f6,#283593)'];
+function avGrad(id){let h=0;for(const c of String(id||''))h=(h*31+c.charCodeAt(0))%997;return AVGRADS[h%AVGRADS.length]}
+function av(p,cls=''){if(!p)return `<div class="av ${cls}">?</div>`;return p.photo_url?`<div class="av ${cls}"><img src="${esc(p.photo_url)}" alt=""></div>`:`<div class="av ${cls}" style="background:${avGrad(p.id||p.name)}">${esc((p.name||'?')[0].toUpperCase())}</div>`}
 function gav(g,cls=''){return `<div class="av grp ${cls}" style="background:${esc(g?.color||'#2a3942')}">${esc(g?.icon||'👥')}</div>`}
 function time(ts){return new Date(ts).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}
 function listTime(ts){const d=new Date(ts),now=new Date(),day=864e5;
@@ -80,7 +82,8 @@ async function route(){
 function welcome(){
  app.innerHTML=`<div class="welcome"><img src="icons/icon-512.png"><h1>Gup<span>Shup</span></h1>
  <p style="font-size:19px;font-weight:600;margin:14px 0 4px">GupShup mein khush amdeed</p>
- <p class="muted" style="margin:0 0 10px">Doston se chat karo, status lagao, apne sheher se juro</p>
+ <p class="muted" style="margin:0 0 4px">Doston se chat karo, status lagao, apne sheher se juro</p>
+ <div class="featpills"><span>💬 Chat</span><span>📸 Status</span><span>👥 Groups</span><span>📍 City Rooms</span></div>
  <div class="field"><label>Email</label><input id="em" type="email" autocomplete="email" placeholder="tumhara@email.com"></div>
  <div class="field"><label>Password</label><input id="pw" type="password" autocomplete="current-password" placeholder="Password"></div>
  <button class="btn" id="emGo" style="margin-top:16px">Login Karo</button>
@@ -163,7 +166,7 @@ function totalUnread(){return Object.values(unreadByConv).reduce((a,b)=>a+b,0)}
 /* ---------- shell ---------- */
 function shell(inner,fab=''){
  const tabs=[['chats','chat','Chats',totalUnread()],['status','status','Status',0],['rooms','rooms','Rooms',0],['settings','gear','Settings',requests.length]];
- app.innerHTML=`<div class="whead"><div class="title">Gup<span>Shup</span></div>
+ app.innerHTML=`<div class="whead"><img class="logo" src="icons/icon-192.png" alt=""><div class="title">Gup<span>Shup</span></div>
  <button class="iconbtn" id="headSearch" aria-label="Search">${ic('search',23)}</button>
  <button class="iconbtn" id="headMenu" aria-label="Menu">${ic('dots',23)}</button></div>
  <div class="main" id="main">${inner}</div>${fab}
@@ -234,13 +237,32 @@ function renderChats(){
    <div class="name">${esc(g.name)}</div>
    <div class="preview">${last?previewText(last,last.sender===me.id):esc(g.description||'Group')}</div></div>
    <div class="rowmeta">${last?`<span class="rtime">${listTime(last.created_at)}</span>`:''}</div></button><div class="divider"></div>`};
- shell(`<div class="searchwrap"><div class="searchbar">${ic('search',19)}<input id="chatSearch" placeholder="Search" value="${esc(searchQ)}"></div></div>
+ const stByUser={};statuses.filter(x=>x.user_id!==me.id).forEach(x=>{(stByUser[x.user_id]??=[]).push(x)});
+ const seenSt=seenSet();
+ const strip=`<div class="statusstrip">
+  <button class="stitem" id="stripMine"><span style="position:relative;display:block"><span class="ringwrap" style="display:block">${av(me)}</span><span class="plus">+</span></span><span class="nm">My Status</span></button>
+  ${Object.entries(stByUser).map(([uid,l])=>{const pp=profiles[uid];if(!pp)return '';
+   const allSeen=l.every(x=>seenSt.has(x.id));
+   return `<button class="stitem" data-strip="${uid}"><span class="ringwrap ${allSeen?'seen':''}" style="display:block">${av(pp)}</span><span class="nm">${esc(pp.name.split(' ')[0])}</span></button>`}).join('')}
+  ${!Object.keys(stByUser).length?`<button class="stpromo" id="stripPromo"><span style="font-size:30px">📸</span><span><b>Status lagao</b><span>Photo ya text, dost dekhenge</span></span></button>`:''}
+ </div>`;
+ const quick=`<div class="secttl">Jaldi shuru karo ✨</div><div class="quickgrid">
+  <button class="qcard q1" id="qStatus"><span class="qi">📸</span><b>Status Lagao</b><span>Photo ya text share karo</span></button>
+  <button class="qcard q2" id="qGroup"><span class="qi">👥</span><b>Group Banao</b><span>Doston ko ek jagah lao</span></button>
+  <button class="qcard q3" id="qRoom"><span class="qi">🇵🇰</span><b>Pakistan Room</b><span>Poore mulk se baat karo</span></button>
+  <button class="qcard q4" id="qFriend"><span class="qi">🔍</span><b>Dost Dhoondho</b><span>Username se request bhejo</span></button></div>`;
+ shell(strip+`<div class="searchwrap"><div class="searchbar">${ic('search',19)}<input id="chatSearch" placeholder="Search" value="${esc(searchQ)}"></div></div>
  <div class="chipsrow">${[['all','All'],['unread','Unread'],['groups','Groups']].map(([k,l])=>`<button class="fchip ${chatFilter===k?'on':''}" data-f="${k}">${l}</button>`).join('')}</div>
  ${requests.length?`<button class="row" id="reqRow"><div class="av grp" style="color:#7ee8c7">${ic('adduser',24)}</div>
   <div class="grow"><div class="name">Friend requests</div><div class="preview">${requests.length} nayi request aayi hai</div></div>
   <span class="badge">${requests.length}</span></button><div class="divider"></div>`:''}
- ${items.map(rowHtml).join('')||`<div class="empty"><div class="big">💬</div>
-  ${searchQ||chatFilter!=='all'?'Kuch nahi mila.':'Abhi koi chat nahi hai.<br>Neeche wale button se dost ka username<br>dhoondh kar friend request bhejo.'}</div>`}`,
+ ${items.length?items.map(rowHtml).join(''):(searchQ||chatFilter!=='all'
+  ?'<div class="empty"><div class="big">🔍</div>Kuch nahi mila.</div>'
+  :`<div class="hero"><div class="art">💬✨</div><h2>GupShup shuru karo!</h2>
+    <p>Dost ka username dhoondho, friend request bhejo, accept hote hi chat shuru. Ya apne sheher ke room mein sab se baat karo.</p>
+    <div class="btnrow"><button class="btn sm" id="heroFriend">🔍 Dost Dhoondho</button>
+    <button class="btn sm ghost" id="heroRoom">📍 ${esc(me.city)} Room</button></div></div>`)}
+ ${!searchQ&&chatFilter==='all'&&items.length<4?quick:''}`,
  `<button class="fab" id="fabNew" aria-label="New chat">${ic('compose',25)}</button>`);
  document.querySelectorAll('[data-chat]').forEach(b=>b.onclick=()=>openChat(b.dataset.chat));
  document.querySelectorAll('[data-group]').forEach(b=>b.onclick=()=>{const g=groups.find(x=>x.id===b.dataset.group);
@@ -251,6 +273,18 @@ function renderChats(){
   const n=$('#chatSearch');n.focus();n.setSelectionRange(pos,pos)};
  const rr=$('#reqRow');if(rr)rr.onclick=requestsSheet;
  $('#fabNew').onclick=newChatView;
+ const sm=$('#stripMine');if(sm)sm.onclick=addStatusSheet;
+ const sp=$('#stripPromo');if(sp)sp.onclick=addStatusSheet;
+ document.querySelectorAll('[data-strip]').forEach(b=>b.onclick=()=>{
+  const uid=b.dataset.strip;
+  const list=statuses.filter(x=>x.user_id===uid).sort((a,b2)=>new Date(a.created_at)-new Date(b2.created_at));
+  statusViewer(uid,list,0)});
+ const hf=$('#heroFriend');if(hf)hf.onclick=newChatView;
+ const hr=$('#heroRoom');if(hr)hr.onclick=()=>{tab='rooms';render()};
+ const qs=$('#qStatus');if(qs)qs.onclick=addStatusSheet;
+ const qg=$('#qGroup');if(qg)qg.onclick=()=>newGroupView();
+ const qr=$('#qRoom');if(qr)qr.onclick=()=>{tab='rooms';render()};
+ const qf=$('#qFriend');if(qf)qf.onclick=newChatView;
 }
 /* ---------- new chat ---------- */
 function newChatView(){
@@ -346,40 +380,55 @@ function renderStatus(){
  const byUser={};
  statuses.filter(s=>s.user_id!==me.id).forEach(s=>{(byUser[s.user_id]??=[]).push(s)});
  const seen=seenSet();
- const entry=([uid,list])=>{const p=profiles[uid];if(!p)return '';
-  const allSeen=list.every(s=>seen.has(s.id));
-  return `<button class="row" data-view="${uid}"><div class="ringwrap ${allSeen?'seen':''}">${av(p)}</div>
-  <div class="grow"><div class="name">${esc(p.name)}</div>
-  <div class="preview">${listTime(list[0].created_at)} · ${list.length} status</div></div></button>`};
+ const grads=['linear-gradient(160deg,#0a6d4a,#04101f)','linear-gradient(160deg,#123a6d,#04101f)','linear-gradient(160deg,#8a4a0a,#160b04)','linear-gradient(160deg,#5c1a7a,#0d0416)','linear-gradient(160deg,#0a5c6d,#04141f)','linear-gradient(160deg,#7a1a3a,#16040c)'];
+ const card=([uid,list])=>{const p=profiles[uid];if(!p)return '';
+  const latest=list[0];const allSeen=list.every(x=>seen.has(x.id));
+  let h=0;for(const c of latest.id)h=(h*31+c.charCodeAt(0))%997;
+  return `<button class="stcard ${allSeen?'seen':''}" data-view="${uid}" style="background:${grads[h%grads.length]}">
+   ${latest.image_url?`<img class="bg" src="${esc(latest.image_url)}" alt="">`:`<div class="txt">${esc(latest.text||'📸')}</div>`}
+   <div class="shade"></div>
+   <div class="who">${av(p)}<span><b>${esc(p.name)}</b><span>${listTime(latest.created_at)} · ${list.length} status</span></span></div></button>`};
  const entries=Object.entries(byUser);
  const fresh=entries.filter(([,l])=>!l.every(s=>seen.has(s.id)));
  const old=entries.filter(([,l])=>l.every(s=>seen.has(s.id)));
- shell(`<button class="row" id="myStatus" style="padding-top:14px">
-  <div style="position:relative;width:49px;height:49px;flex:0 0 auto">${av(me)}<span class="plus">+</span></div>
-  <div class="grow"><div class="name">My status</div>
-  <div class="preview">${mine.length?listTime(mine[0].created_at)+' · naya status lagane ke liye tap karo':'Status lagane ke liye tap karo'}</div></div></button>
- ${mine.length?`<button class="row" data-view="${me.id}"><div class="ringwrap seen">${av(me)}</div>
-  <div class="grow"><div class="name">Mera status dekho</div><div class="preview">${mine.length} status laga hai</div></div></button>`:''}
- ${fresh.length?'<h4 style="padding-left:14px">Recent updates</h4>'+fresh.map(entry).join(''):''}
- ${old.length?'<h4 style="padding-left:14px">Viewed updates</h4>'+old.map(entry).join(''):''}
- ${!entries.length&&!mine.length?'<div class="empty"><div class="big">📸</div>Abhi koi status nahi hai.<br>Pehla status tum lagao!</div>':''}`,
+ shell(`<button class="mystatus" id="myStatus">
+  <span style="position:relative;display:block"><span class="ringwrap" style="display:block">${av(me)}</span><span class="plus">+</span></span>
+  <span class="grow"><span style="font-size:20px;font-weight:800;display:block">Mera Status</span>
+  <span style="font-size:13px;color:#c9e6ff">${mine.length?mine.length+' status laga hai · naya lagane ke liye tap karo':'Apni zindagi ke lamhe share karo'}</span></span>
+  <span class="addbtn">+</span></button>
+ ${mine.length?`<div class="stgrid">${card([me.id,mine])}</div>`:''}
+ ${fresh.length?'<div class="secttl">Recent updates 🟢</div><div class="stgrid">'+fresh.map(card).join('')+'</div>':''}
+ ${old.length?'<div class="secttl">Viewed updates</div><div class="stgrid">'+old.map(card).join('')+'</div>':''}
+ ${!entries.length?`<div class="hero"><div class="art">📸🌅</div><h2>Pehla status tum lagao!</h2>
+   <p>Photo ya khoobsurat text status lagao. Tumhare dost use 24 ghante tak dekhenge aur reply bhi kar sakenge.</p>
+   <div class="btnrow"><button class="btn sm" id="heroStatus">📸 Status Lagao</button>
+   <button class="btn sm ghost" id="heroFriend2">🔍 Dost Add Karo</button></div></div>`:''}`,
  `<button class="fab" id="fabStatus" aria-label="Status lagao">${ic('camera',25)}</button>`);
  $('#myStatus').onclick=addStatusSheet;
  $('#fabStatus').onclick=addStatusSheet;
+ const hs=$('#heroStatus');if(hs)hs.onclick=addStatusSheet;
+ const hf2=$('#heroFriend2');if(hf2)hf2.onclick=newChatView;
  document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{
   const uid=b.dataset.view;
   const list=statuses.filter(s=>s.user_id===uid).sort((a,b2)=>new Date(a.created_at)-new Date(b2.created_at));
   statusViewer(uid,list,0)});
 }
 function addStatusSheet(){
- sheet(`<h3>Status Lagao</h3>
- <div class="field"><label>Photo</label><input id="stFile" type="file" accept="image/*"></div>
- <div class="field"><label>Ya text likho</label><input id="stText" placeholder="Aaj ka din kaisa hai?"></div>
- <button class="btn" id="stGo" style="margin-top:10px">Status Lagao</button>`,()=>{
+ sheet(`<h3>📸 Status Lagao</h3>
+ <p class="small muted" style="margin:-6px 0 8px">Photo lagao ya text likho — dost 24 ghante tak dekhenge.</p>
+ <div class="field"><label>Photo chuno</label><input id="stFile" type="file" accept="image/*"></div>
+ <div id="stPrev"></div>
+ <div class="field"><label>Ya text status likho</label><input id="stText" placeholder="Aaj ka din kaisa hai? ✨"></div>
+ <div class="chips">${['Assalamualaikum! 🌙','Alhamdulillah ❤️','Chai time ☕','Cricket time 🏏','Good morning ☀️','Good night 🌙'].map(t=>`<button class="chip" data-st="${t}">${t}</button>`).join('')}</div>
+ <button class="btn" id="stGo" style="margin-top:16px">Status Lagao ✨</button>`,()=>{
+  document.querySelectorAll('[data-st]').forEach(b=>b.onclick=()=>{$('#stText').value=b.dataset.st});
+  $('#stFile').onchange=e=>{const f=e.target.files[0];
+   $('#stPrev').innerHTML=f?`<img src="${URL.createObjectURL(f)}" style="width:100%;max-height:260px;object-fit:cover;border-radius:18px;margin:4px 0 8px">`:''};
   $('#stGo').onclick=async()=>{
    let image_url=null;const f=$('#stFile').files[0];const text=$('#stText').value.trim();
    if(!f&&!text)return toast('Photo chuno ya text likho');
-   if(f){image_url=await uploadPhoto(f,'status-');if(!image_url)return}
+   const go=$('#stGo');go.disabled=true;go.textContent='Status lag raha hai…';
+   if(f){image_url=await uploadPhoto(f,'status-');if(!image_url){go.disabled=false;go.textContent='Status Lagao ✨';return}}
    const{error}=await sb.from('statuses').insert({user_id:me.id,image_url,text});
    if(error)return toast(error.message);
    closeSheet();await loadAll();tab='status';view=null;render();toast('Status lag gaya')}});
@@ -429,15 +478,18 @@ function closeViewer(keep){clearTimeout(viewerTimer);$('#viewer')?.remove()}
 /* ---------- rooms tab ---------- */
 function renderRooms(){
  const city=me.city;
- const card=(id,title,desc,cls,emoji)=>`<button class="roomcard" data-room="${esc(id)}" data-title="${esc(title)}">
-  <div class="banner ${cls}"></div><div class="rbody"><div class="av grp" style="font-size:24px">${emoji}</div>
+ const card=(id,title,desc,cls,emoji,tag)=>`<button class="roomcard" data-room="${esc(id)}" data-title="${esc(title)}">
+  <div class="banner ${cls}"><span class="bigemoji">${emoji}</span><span class="rtag">${tag}</span></div>
+  <div class="rbody"><div class="av grp" style="font-size:24px;background:${avGrad(id)}">${emoji}</div>
   <div class="grow"><div class="rname">${esc(title)}</div><div class="rdesc">${esc(desc)}</div></div>
-  <span style="color:var(--mut);font-size:20px">›</span></div></button>`;
- shell(`<h4 style="padding:12px 14px 0;font-size:15px;color:var(--txt)">Rooms</h4>
- <p class="small muted" style="padding:0 14px 4px">Sheher, mulk aur duniya ke logon se khuli baat karo. Private chat sirf friend request accept hone par hogi.</p>
- ${card('city:'+city.toLowerCase(),city+' Room','Mere sheher ke log','citybg','📍')}
- ${card('pakistan','Pakistan Room','Pakistan ki baat, Pakistan ke logon ke saath','pakbg','🇵🇰')}
- ${card('world','World Room','Duniya bhar ke dost','worldbg','🌍')}`);
+  <span class="join">Join Karo</span></div></button>`;
+ shell(`<div class="secttl" style="padding-top:16px;font-size:19px">Rooms 🌍</div>
+ <p class="small muted" style="padding:0 16px 14px;line-height:1.55">Sheher, mulk aur duniya ke logon se khuli baat karo. Private chat sirf friend request accept hone par hogi.</p>
+ ${card('city:'+city.toLowerCase(),city+' Room','Mere sheher ke log, mere apne log','citybg','📍','Mera Sheher')}
+ ${card('pakistan','Pakistan Room','Pakistan ki baat, Pakistan ke logon ke saath','pakbg','🇵🇰','Mera Mulk')}
+ ${card('world','World Room','Duniya bhar ke naye dost banao','worldbg','🌍','Poori Duniya')}
+ <div class="hero" style="margin-top:2px"><div class="art">🤝💬</div><h2>Room mein salaam karo!</h2>
+ <p>Room kholo, apna taaruf karao aur naye dost banao. Tang karne wale ko block/report kar sakte ho.</p></div>`);
  document.querySelectorAll('[data-room]').forEach(b=>b.onclick=async()=>{
   if(b.dataset.room.startsWith('city:'))
    await sb.from('rooms').upsert({id:b.dataset.room,title:b.dataset.title,kind:'city'});
@@ -447,24 +499,25 @@ function renderRooms(){
 function settings(){return me.settings||{}}
 async function saveSettings(s){me.settings=s;const{error}=await sb.from('profiles').update({settings:s}).eq('id',me.id);if(error)toast(error.message)}
 function renderSettings(){
- const items=[['privacy','lock','Privacy','Photo, online, status kaun dekhe'],
-  ['notif','bell','Notifications','Message aur group alerts'],
-  ['chats','chatset','Chats','Theme, wallpaper, font size'],
-  ['rooms','rooms','Rooms','City/Pakistan/World mute'],
-  ['storage','storage','Storage and data','Data aur cache'],
-  ['block','block','Blocked','Block kiye hue log'],
-  ['help','help','Help','Madad aur rules']];
- shell(`<button class="row" id="profHead" style="padding:16px 14px">${av(me,'lg')}
-  <div class="grow"><div class="name" style="font-size:20px">${esc(me.name)}</div>
-  <div class="preview" style="font-size:14px">${esc(me.about||'@'+me.username+' · 📍 '+me.city)}</div></div>
-  <span style="color:var(--grn)">${ic('compose',21)}</span></button>
- <div class="divider" style="margin-left:14px"></div>
- ${items.map(([k,i,t,d])=>`<button class="setrow" data-set="${k}"><span class="ic">${ic(i,23)}</span>
-  <span class="grow"><div class="t">${t}</div><div class="d">${d}</div></span></button>`).join('')}
- <div class="divider" style="margin-left:14px"></div>
- <button class="setrow" id="logout"><span class="ic" style="color:#f15c6d">${ic('back',23)}</span>
- <span class="grow"><div class="t" style="color:#f15c6d">Logout</div></span></button>
- <p class="small muted" style="text-align:center;padding:16px">GupShup · @${esc(me.username)}</p>`);
+ const items=[['privacy','lock','Privacy','Photo, online, status kaun dekhe','ti-green'],
+  ['notif','bell','Notifications','Message aur group alerts','ti-orange'],
+  ['chats','chatset','Chats','Theme, wallpaper, font size','ti-blue'],
+  ['rooms','rooms','Rooms','City/Pakistan/World mute','ti-teal'],
+  ['storage','storage','Storage and data','Data aur cache','ti-purple'],
+  ['block','block','Blocked','Block kiye hue log','ti-red'],
+  ['help','help','Help','Madad aur rules','ti-gold']];
+ shell(`<button class="profcard" id="profHead">${av(me,'lg')}
+  <span class="grow"><span style="font-size:21px;font-weight:800;display:block">${esc(me.name)}</span>
+  <span style="font-size:13.5px;color:#c9e6ff">${esc(me.about||'@'+me.username+' · 📍 '+me.city)}</span></span>
+  <span style="color:var(--grn2)">${ic('compose',22)}</span></button>
+ <div class="setlist">
+ ${items.map(([k,i,t,d,c])=>`<button class="setrow" data-set="${k}"><span class="ic ${c}">${ic(i,22)}</span>
+  <span class="grow"><div class="t">${t}</div><div class="d">${d}</div></span><span class="chev">›</span></button>`).join('')}
+ </div>
+ <div class="setlist" style="margin-top:14px">
+ <button class="setrow" id="logout"><span class="ic ti-red">${ic('back',22)}</span>
+ <span class="grow"><div class="t" style="color:#ff8fa0">Logout</div></span></button></div>
+ <p class="small muted" style="text-align:center;padding:18px">💬 GupShup · @${esc(me.username)}</p>`);
  $('#profHead').onclick=()=>settingsPage('profile');
  document.querySelectorAll('[data-set]').forEach(b=>b.onclick=()=>settingsPage(b.dataset.set));
  $('#logout').onclick=async()=>{await sb.auth.signOut();me=null;user=null;view=null;welcome()};
