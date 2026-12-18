@@ -811,6 +811,27 @@ function statusMeta(s){const m={d:0,s:0,e:0};try{const h=(s.image_url||'').split
  new URLSearchParams(h).forEach((v,k)=>{if(k in m)m[k]=parseFloat(v)||0})}catch(e){}
  if(!m.e&&m.d)m.e=m.d;return m}
 function statusBaseUrl(s){return (s.image_url||'').split('#')[0]}
+/* v17 lip-sync: status video pehle POORI download karke blob se chalao (WhatsApp ki tarah).
+   Streaming (range requests) par phone video ki awaaz/lips alag ho jate thay. */
+const statusBlobCache=new Map(); /* statusId -> blob URL, is session ke liye */
+let viewerAbort=null;
+async function downloadStatusBlob(s,onProgress,signal){
+ const cached=statusBlobCache.get(s.id);if(cached)return cached;
+ const res=await fetch(statusBaseUrl(s),{signal,cache:'no-store'});
+ if(!res.ok||!res.body)throw new Error('download fail');
+ const total=parseInt(res.headers.get('content-length')||'0',10);
+ if(total>25*1024*1024)throw new Error('too big');
+ const reader=res.body.getReader(),chunks=[];let got=0;
+ for(;;){const{done,value}=await reader.read();if(done)break;
+  chunks.push(value);got+=value.length;
+  if(got>25*1024*1024){try{await reader.cancel()}catch(e){}throw new Error('too big')}
+  if(onProgress)onProgress(total?Math.min(99,Math.round(got/total*100)):0,got);}
+ const type=res.headers.get('content-type')||'video/mp4';
+ const url=URL.createObjectURL(new Blob(chunks,{type}));
+ statusBlobCache.set(s.id,url);
+ while(statusBlobCache.size>6){const k=statusBlobCache.keys().next().value;
+  if(k===s.id)break;URL.revokeObjectURL(statusBlobCache.get(k));statusBlobCache.delete(k);}
+ return url;}
 function fmtDur(sec){sec=Math.max(0,Math.round(sec||0));return Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0')}
 /* chat media: body = [photo|video|voice]url#d=seconds + optional newline caption */
 function msgMedia(body){
@@ -959,9 +980,11 @@ function addStatusSheet(){
    selFile=f;vidDur=0;
    if(prevUrl)URL.revokeObjectURL(prevUrl);
    prevUrl=URL.createObjectURL(f);
-   prev.innerHTML=`<video id="stVidPrev" src="${prevUrl}" controls playsinline preload="auto" style="width:100%;max-height:340px;border-radius:18px;background:#000"></video>
+   prev.innerHTML=`<video id="stVidPrev" src="${prevUrl}" controls playsinline disablepictureinpicture preload="auto" style="width:100%;max-height:340px;border-radius:18px;background:#000"></video>
    <p class="small muted" id="stVidInfo" style="margin:6px 0 0">Video check ho rahi hai…</p>`;
    const v=$('#stVidPrev'),info=$('#stVidInfo');
+   v.playbackRate=1;v.defaultPlaybackRate=1;
+   v.addEventListener('ratechange',()=>{if(v.playbackRate!==1)v.playbackRate=1});
    v.onloadedmetadata=()=>{vidDur=v.duration||0;trimS=0;trimE=Math.min(vidDur,60);
     info.textContent='Video '+fmtDur(vidDur)+' ki hai'+(vidDur>60?' — neeche se 60 second ka hissa chuno, wahi status par chalega':'');
     const ts=$('#trimStart'),te=$('#trimEnd');
@@ -1024,7 +1047,7 @@ function statusViewer(uid,list,idx){
  <div class="small" style="color:rgba(255,255,255,.78)">${agoRoman(s.created_at)} · ${time(s.created_at)}${uid===me.id?' · '+remainRoman(s):''}</div></div>
  ${isVid?`<button class="iconbtn" id="vMute" style="color:#fff;font-size:19px">🔊</button>`:''}
  ${uid===me.id?`<button class="iconbtn" id="vDel" style="color:#fff" aria-label="Status delete karo">${ic('x',22)}</button>`:''}</div>
- <div class="vbody">${isVid?`<video id="vVid" src="${esc(statusBaseUrl(s))}" playsinline preload="auto" style="width:100%;height:100%;object-fit:contain;background:#000"></video><div class="vspin" id="vSpin">⏳<span>Video load ho rahi hai…</span></div>`:s.image_url?`<img src="${esc(s.image_url)}">`:`<div class="vtext">${esc(s.text||'')}</div>`}</div>
+ <div class="vbody">${isVid?`<video id="vVid" playsinline disablepictureinpicture preload="auto" style="width:100%;height:100%;object-fit:contain;background:#000"></video><div class="vspin" id="vSpin">⏳<span id="vSpinTxt">Video load ho rahi hai…</span></div><button class="vtapplay" id="vTapPlay" style="display:none">▶<span>Awaaz ke saath chalao</span></button>`:s.image_url?`<img src="${esc(s.image_url)}">`:`<div class="vtext">${esc(s.text||'')}</div>`}</div>
  ${s.image_url&&s.text?`<div class="vcap">${esc(s.text)}</div>`:''}
  ${uid===me.id
   ?`<div class="vfoot own"><button class="veye" id="vEye">👁 ${viewsOk?myViewers.length+' logo ne dekha':'Dekhne walon ki list jald'}</button>
@@ -1059,33 +1082,57 @@ function statusViewer(uid,list,idx){
  const resumeAll=()=>{if(!paused)return;paused=false;
   if(vid){resumeVideo?resumeVideo():vid.play().catch(()=>{})}else armTimer()};
  if(isVid&&vid){
-  /* Lip-sync fix (v15): pehle video foran play hoti thi aur phir seek hota tha,
-     is liye awaaz aage aur lips peeche lagte thay. Ab: pehle buffer, phir
-     (trim ho to) seek mukammal, us ke baad hi play — awaaz aur video saath. */
+  /* Lip-sync fix v17 (WhatsApp wala tareeqa): video pehle POORI download
+     (progress % ke saath), phir blob se awaaz ke saath play. Streaming par
+     phone ki VFR/HEVC video mein awaaz peeche reh jati thi. Muted-autoplay
+     wala rasta bhi khatam — play na ho to bara tap-to-play button aayega. */
   const startAt=meta.s||0,endAt=meta.e||0;
-  const spin=v.querySelector('#vSpin'),mb=v.querySelector('#vMute');
-  vid.playbackRate=1;vid.defaultPlaybackRate=1;
-  let begun=false,seekDone=startAt<=0.05;
-  const showSpin=on=>{if(spin)spin.style.display=on?'grid':'none'};
-  const tryPlay=()=>{if(paused)return;
+  const spin=v.querySelector('#vSpin'),spinTxt=v.querySelector('#vSpinTxt'),
+        mb=v.querySelector('#vMute'),tapBtn=v.querySelector('#vTapPlay');
+  vid.playbackRate=1;vid.defaultPlaybackRate=1;vid.muted=false;
+  vid.addEventListener('ratechange',()=>{if(vid.playbackRate!==1)vid.playbackRate=1});
+  let begun=false,seekDone=startAt<=0.05,srcReady=false;
+  const showSpin=(on,txt)=>{if(spin)spin.style.display=on?'grid':'none';
+   if(txt&&spinTxt)spinTxt.textContent=txt};
+  const tryPlay=()=>{if(paused||!srcReady)return;
+   vid.muted=false;if(mb)mb.textContent='🔊';
    const pr=vid.play();
-   if(pr&&pr.catch)pr.catch(()=>{ /* browser awaaz ke saath autoplay roke to muted shuru, button se awaaz on */
-    vid.muted=true;if(mb)mb.textContent='🔇';vid.play().catch(()=>{})});};
-  const begin=()=>{if(begun)return;begun=true;
+   if(pr&&pr.catch)pr.catch(()=>{ /* awaaz ke saath autoplay ruka: muted NAHI chalana,
+      warna awaaz baad mein on karne par lips se peeche lagti hai */
+    showSpin(false);if(tapBtn)tapBtn.style.display='grid'});};
+  if(tapBtn)tapBtn.onclick=e=>{e.stopPropagation();tapBtn.style.display='none';
+   paused=false;tryPlay()};
+  const begin=()=>{if(begun||!srcReady)return;begun=true;
    if(!seekDone){
     const onSeeked=()=>{vid.removeEventListener('seeked',onSeeked);seekDone=true;tryPlay()};
     vid.addEventListener('seeked',onSeeked);
     try{vid.currentTime=startAt}catch(e){seekDone=true;tryPlay()}
-    setTimeout(()=>{if(!seekDone){seekDone=true;tryPlay()}},2500); /* seek atak jaye to bhi chalao */
+    setTimeout(()=>{if(!seekDone){seekDone=true;tryPlay()}},2500);
    }else tryPlay();};
   resumeVideo=()=>{begun?tryPlay():begin()};
-  vid.addEventListener('waiting',showSpin.bind(null,true));
-  vid.addEventListener('stalled',showSpin.bind(null,true));
+  const setSrc=url=>{if(!document.body.contains(vid))return;
+   srcReady=true;vid.src=url;
+   if(vid.readyState>=3)begin();
+   else{vid.addEventListener('canplay',begin,{once:true});
+    setTimeout(()=>{if(!begun&&document.body.contains(vid))begin()},4000);}};
+  showSpin(true,'Video load ho rahi hai…');
+  const ac=new AbortController();viewerAbort=ac;
+  downloadStatusBlob(s,(pct,got)=>{
+    showSpin(true,pct?'Video load ho rahi hai '+pct+'%'
+      :'Video load ho rahi hai… '+(got/1048576).toFixed(1)+' MB');
+   },ac.signal)
+   .then(url=>{showSpin(false);setSrc(url);
+    /* Agli status video peeche se download kar lo taake foran chale */
+    const nx=list[idx+1];
+    if(nx&&isVideoStatus(nx)&&!statusBlobCache.has(nx.id))
+     setTimeout(()=>{if(document.body.contains(vid))
+      downloadStatusBlob(nx,null,undefined).catch(()=>{})},1500);})
+   .catch(err=>{if(err&&err.name==='AbortError')return;
+    /* Download na ho / 25MB se bari: purana streaming rasta (fallback) */
+    showSpin(true,'Video load ho rahi hai…');
+    setSrc(statusBaseUrl(s));});
+  vid.addEventListener('waiting',()=>{if(srcReady)showSpin(true,'Video load ho rahi hai…')});
   vid.addEventListener('playing',()=>showSpin(false));
-  vid.addEventListener('canplay',()=>{if(vid.paused&&!paused)showSpin(false)});
-  if(vid.readyState>=3)begin();
-  else{vid.addEventListener('canplay',begin,{once:true});
-   setTimeout(()=>{if(!begun&&document.body.contains(vid))begin()},4000);} /* slow net par hamesha intezaar nahi */
   vid.ontimeupdate=()=>{const end=endAt||vid.duration||0,span=Math.max(0.1,end-startAt);
    if(bar)bar.style.width=Math.min(100,Math.max(0,(vid.currentTime-startAt)/span*100))+'%';
    if(endAt&&vid.currentTime>=endAt){vid.pause();next()}};
@@ -1143,6 +1190,7 @@ function statusViewer(uid,list,idx){
    loadMessages()}}
 }
 function closeViewer(keep){clearTimeout(viewerTimer);
+ if(viewerAbort){try{viewerAbort.abort()}catch(e){}viewerAbort=null}
  const vv=$('#viewer video');if(vv){try{vv.pause();vv.removeAttribute('src');vv.load()}catch(e){}}
  $('#viewer')?.remove()}
 /* ---------- rooms tab (v8 reference style) ---------- */
@@ -1400,7 +1448,7 @@ function renderSettings(){
  <button class="setcard" id="logout"><span class="tile ti-red2">${ic('back',25)}</span>
   <span class="grow"><span class="t" style="color:#ff8fa0">Logout</span><span class="d">Dobara login karna hoga</span></span><span class="chev">›</span></button>
  </div>
- <p class="small muted" style="text-align:center;padding:16px">💬 GupShup · @${esc(me.username)} · Version 16</p>`,
+ <p class="small muted" style="text-align:center;padding:16px">💬 GupShup · @${esc(me.username)} · Version 17</p>`,
  '',{gear:true});
  $('#profHead').onclick=()=>settingsPage('profile');
  $('#profPhoto').onclick=()=>$('#profPhotoIn').click();
@@ -1558,7 +1606,7 @@ function settingsPage(k){
   +`<a class="setrow" href="mailto:tehsinu297@gmail.com?subject=GupShup%20madad"><span class="grow"><div class="t">Support se rabta karo</div><div class="d">Email bhejo, jawab milega</div></span><span class="chev">›</span></a>
     <a class="setrow" href="privacy.html" target="_blank" rel="noopener"><span class="grow"><div class="t">Privacy Policy</div><div class="d">Tumhara data kaise istemal hota hai</div></span><span class="chev">›</span></a>
     <a class="setrow" href="terms.html" target="_blank" rel="noopener"><span class="grow"><div class="t">Terms of Service</div><div class="d">App ke usool</div></span><span class="chev">›</span></a>`
-  +line('App version','GupShup Version 16','');
+  +line('App version','GupShup Version 17','');
  const titles={profile:'Profile',account:'Account',privacy:'Privacy',notif:'Notifications',chats:'Chats',storage:'Storage and data',block:'Blocked contacts',help:'Help'};
  app.innerHTML=`<div class="chathead"><button class="iconbtn" id="backBtn">${ic('back',23)}</button>
  <div class="grow" style="padding-left:4px"><div class="nm">${titles[k]||'Settings'}</div></div></div>
