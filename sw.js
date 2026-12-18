@@ -1,7 +1,7 @@
 // GupShup service worker — v28
 // Har deploy par CACHE version aur index.html ke ?v= number barhao.
-const CACHE = 'gupshup-v31';
-const ASSETS = ['./', 'index.html', 'styles.css?v=31', 'app.js?v=31', 'config.js?v=31', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-192.png', 'icons/icon-maskable-512.png', 'assets/room-city.jpg', 'assets/room-pakistan.jpg', 'assets/room-world.jpg'];
+const CACHE = 'gupshup-v32';
+const ASSETS = ['./', 'index.html', 'styles.css?v=32', 'app.js?v=32', 'config.js?v=32', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-192.png', 'icons/icon-maskable-512.png', 'assets/room-city.jpg', 'assets/room-pakistan.jpg', 'assets/room-world.jpg'];
 
 self.addEventListener('install', e => {
   e.waitUntil(
@@ -71,5 +71,15 @@ self.addEventListener('notificationclick', e => {
       }
     }
     await clients.openWindow(target);
+  })());
+});
+
+// Subscription browser khud badal de to nayi bana lo (app khulne par save ho jayegi)
+self.addEventListener('pushsubscriptionchange', e => {
+  e.waitUntil((async () => {
+    try {
+      const opts = e.oldSubscription && e.oldSubscription.options;
+      if (opts) await self.registration.pushManager.subscribe(opts);
+    } catch (err) {}
   })());
 });
