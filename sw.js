@@ -1,6 +1,6 @@
-// GupShup service worker — v15
+// GupShup service worker — v16
 // Har deploy par CACHE version aur index.html ke ?v= number barhao.
-const CACHE = 'gupshup-v15';
+const CACHE = 'gupshup-v16';
 const ASSETS = ['./', 'index.html', 'styles.css?v=15', 'app.js?v=15', 'config.js?v=15', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-192.png', 'icons/icon-maskable-512.png'];
 
 self.addEventListener('install', e => {
@@ -40,4 +40,36 @@ self.addEventListener('fetch', e => {
       .catch(() => caches.match(req, { ignoreSearch: true })
         .then(hit => hit || (req.mode === 'navigate' ? caches.match('index.html') : Response.error())))
   );
+});
+
+// v16: app band ho to bhi notification (Web Push)
+self.addEventListener('push', e => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch (err) { d = { body: e.data ? e.data.text() : '' }; }
+  const title = d.title || 'GupShup';
+  e.waitUntil(self.registration.showNotification(title, {
+    body: d.body || 'Naya message aaya hai',
+    icon: 'icons/icon-192.png',
+    badge: 'icons/icon-192.png',
+    vibrate: [120, 60, 120],
+    tag: d.tag || 'gupshup',
+    renotify: true,
+    data: { url: d.url || './', chat: d.chat || '', group: d.group || '' }
+  }));
+});
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  const d = e.notification.data || {};
+  const target = new URL(d.url || './', self.location.href).href;
+  e.waitUntil((async () => {
+    const wins = await clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const w of wins) {
+      if (w.url.startsWith(self.location.origin)) {
+        await w.focus();
+        w.postMessage({ type: 'open-chat', chat: d.chat, group: d.group });
+        return;
+      }
+    }
+    await clients.openWindow(target);
+  })());
 });
