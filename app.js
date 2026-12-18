@@ -1217,50 +1217,43 @@ function addStatusSheet(picked){
   inp.onchange=()=>{const f=inp.files[0];inp.remove();if(f)addStatusSheet(f)};
   document.body.append(inp);inp.click();return}
  let selFile=null,vidDur=0,trimS=0,trimE=0,prevUrl=null;
- sheet(`<h3>Add status</h3>
- <div id="stPrev"></div>
- <div id="stTrim" style="display:none">
-  <div class="field"><label>✂️ Cut</label>
-  <div style="display:flex;align-items:center;gap:8px"><span class="small" style="min-width:86px">▶ Shuru <b id="trimSLbl">0:00</b></span>
-  <input id="trimStart" type="range" min="0" max="0" step="0.1" value="0" style="flex:1"></div>
-  <div style="display:flex;align-items:center;gap:8px"><span class="small" style="min-width:86px">⏹ Khatam <b id="trimELbl">0:00</b></span>
-  <input id="trimEnd" type="range" min="0" max="0" step="0.1" value="0" style="flex:1"></div>
-  <p class="small" id="trimInfo" style="margin:4px 0 0;font-weight:700"></p>
-</div>
+ sheet(`<div id="stPrev"></div>
+ <div id="stTrim" class="trimwrap" style="display:none">
+  <div class="trimbar">
+   <div class="trimtrack"></div><div class="trimsel" id="trimSel"></div>
+   <input id="trimStart" class="trimrange" type="range" min="0" max="0" step="0.1" value="0" aria-label="Cut start">
+   <input id="trimEnd" class="trimrange" type="range" min="0" max="0" step="0.1" value="0" aria-label="Cut end">
+  </div>
+  <div class="trimtimes"><span id="trimSLbl">0:00</span><span id="trimELbl">0:00</span></div>
  </div>
- <div id="stOffBox" style="display:none">${audioOffsetHtml('stOff')}</div>
- <div id="stTc">${transcodeToggleHtml('stTcOn')}</div>
- <button class="btn" id="stGo" style="margin-top:16px">Send</button>`,()=>{
-  bindAudioOffset('stOff',()=>$('#stVidPrev'),vv=>{
-   try{vv.currentTime=trimS}catch(e){}vv.play().catch(()=>{})});
+ <button class="btn" id="stGo" style="margin-top:14px">Send</button>`,()=>{
   const prev=$('#stPrev'),trimBox=$('#stTrim');
   const pickVideo=f=>{if(!f)return;
    if(f.size>50*1024*1024){toast('Video bohat bari hai (50MB se zyada). Choti ya halki video chuno');return}
    selFile=f;vidDur=0;
    if(prevUrl)URL.revokeObjectURL(prevUrl);
    prevUrl=URL.createObjectURL(f);
-   prev.innerHTML=`<video id="stVidPrev" src="${prevUrl}" controls playsinline disablepictureinpicture preload="auto" style="width:100%;max-height:340px;border-radius:18px;background:#000"></video>
-   <p class="small muted" id="stVidInfo" style="margin:6px 0 0"></p>`;
-   const v=$('#stVidPrev'),info=$('#stVidInfo');
-   $('#stOffBox').style.display='block';applyPreviewDelay(v,audioOffset());
+   prev.innerHTML=`<video id="stVidPrev" src="${prevUrl}" controls playsinline disablepictureinpicture preload="auto" style="width:100%;max-height:56vh;border-radius:18px;background:#000"></video>`;
+   const v=$('#stVidPrev');
+   applyPreviewDelay(v,audioOffset()); /* v26: lip-sync khamoshi se, koi UI nahi */
    v.playbackRate=1;v.defaultPlaybackRate=1;
    v.addEventListener('ratechange',()=>{if(v.playbackRate!==1)v.playbackRate=1});
    v.onloadedmetadata=()=>{vidDur=v.duration||0;trimS=0;trimE=Math.min(vidDur,60);
-    info.textContent=fmtDur(vidDur);
     const ts=$('#trimStart'),te=$('#trimEnd');
     ts.max=vidDur;te.max=vidDur;ts.value=0;te.value=trimE;
     trimBox.style.display='block';updTrim();
-    /* Trim ke end par ruk jao; chalte hue seek karne se awaaz/lips alag ho jate hain */
     v.ontimeupdate=()=>{if(!v.paused&&trimE&&v.currentTime>=trimE){v.pause();try{v.currentTime=trimS}catch(e){}}};
     v.onplay=()=>{if(v.currentTime<trimS||v.currentTime>=trimE){try{v.currentTime=trimS}catch(e){}}};
    };
-   v.onerror=()=>{info.textContent='Ye video is phone par nahi khuli. MP4 wali video try karo';selFile=null};
+   v.onerror=()=>{toast('Ye video is phone par nahi khuli. MP4 wali video try karo');selFile=null};
    const updTrim=()=>{const ts=$('#trimStart'),te=$('#trimEnd');
     trimS=parseFloat(ts.value);trimE=parseFloat(te.value);
     if(trimE-trimS>60){if(document.activeElement===ts)trimE=trimS+60;else trimS=trimE-60;ts.value=trimS;te.value=trimE}
     if(trimE-trimS<1){trimE=Math.min(vidDur,trimS+1);te.value=trimE}
     $('#trimSLbl').textContent=fmtDur(trimS);$('#trimELbl').textContent=fmtDur(trimE);
-    $('#trimInfo').textContent=fmtDur(trimS)+' – '+fmtDur(trimE)+' ('+fmtDur(trimE-trimS)+')';
+    const sel=$('#trimSel');
+    if(sel&&vidDur){sel.style.left=(trimS/vidDur*100)+'%';sel.style.width=((trimE-trimS)/vidDur*100)+'%'}
+    ts.style.zIndex=trimS>vidDur-5?5:3;te.style.zIndex=4;
     const vv=$('#stVidPrev');if(vv&&vv.paused&&(vv.currentTime<trimS||vv.currentTime>trimE)){try{vv.currentTime=trimS}catch(e){}}};
    $('#trimStart').oninput=updTrim;$('#trimEnd').oninput=updTrim;
   };
@@ -1271,7 +1264,7 @@ function addStatusSheet(picked){
    /* v25: Send dabate hi sheet band, status foran My Status mein.
       Convert + upload background mein, chhoti ring progress ke saath. */
    const file=selFile,dur=vidDur,s0=trimS,e0=trimE,off=audioOffset(),
-         doTc=!!($('#stTcOn')?.checked||off!==0);
+         doTc=true; /* v26: convert + saved offset khamoshi se, koi UI nahi */
    const pend={id:'pending-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),
     user_id:me.id,text:'',pending:true,progress:0,
     created_at:new Date().toISOString(),
@@ -1285,8 +1278,6 @@ function addStatusSheet(picked){
     let f=file,outDur=dur,outS=s0,outE=e0;
     try{
      if(doTc){
-      if(off!==0&&!transcodeSupported())
-       toast('Is phone par convert nahi hota, awaaz wali setting nahi lagegi');
       const conv=await transcodeVideo(file,s0,e0,off,{background:true,
        onProgress:p=>setP(p*0.8)});
       if(conv){f=conv;outDur=e0-s0;outS=0;outE=outDur}
@@ -1777,7 +1768,7 @@ function renderSettings(){
  <button class="setcard" id="logout"><span class="tile ti-red2">${ic('back',25)}</span>
   <span class="grow"><span class="t" style="color:#ff8fa0">Logout</span><span class="d">Dobara login karna hoga</span></span><span class="chev">›</span></button>
  </div>
- <p class="small muted" style="text-align:center;padding:16px">💬 GupShup · @${esc(me.username)} · Version 25</p>`,
+ <p class="small muted" style="text-align:center;padding:16px">💬 GupShup · @${esc(me.username)} · Version 26</p>`,
  '',{gear:true});
  $('#profHead').onclick=()=>settingsPage('profile');
  $('#profPhoto').onclick=()=>$('#profPhotoIn').click();
@@ -1935,7 +1926,7 @@ function settingsPage(k){
   +`<a class="setrow" href="mailto:tehsinu297@gmail.com?subject=GupShup%20madad"><span class="grow"><div class="t">Support se rabta karo</div><div class="d">Email bhejo, jawab milega</div></span><span class="chev">›</span></a>
     <a class="setrow" href="privacy.html" target="_blank" rel="noopener"><span class="grow"><div class="t">Privacy Policy</div><div class="d">Tumhara data kaise istemal hota hai</div></span><span class="chev">›</span></a>
     <a class="setrow" href="terms.html" target="_blank" rel="noopener"><span class="grow"><div class="t">Terms of Service</div><div class="d">App ke usool</div></span><span class="chev">›</span></a>`
-  +line('App version','GupShup Version 25','');
+  +line('App version','GupShup Version 26','');
  const titles={profile:'Profile',account:'Account',privacy:'Privacy',notif:'Notifications',chats:'Chats',storage:'Storage and data',block:'Blocked contacts',help:'Help'};
  app.innerHTML=`<div class="chathead"><button class="iconbtn" id="backBtn">${ic('back',23)}</button>
  <div class="grow" style="padding-left:4px"><div class="nm">${titles[k]||'Settings'}</div></div></div>
