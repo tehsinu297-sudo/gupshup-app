@@ -1,7 +1,7 @@
-// GupShup service worker — v14
+// GupShup service worker — v15
 // Har deploy par CACHE version aur index.html ke ?v= number barhao.
-const CACHE = 'gupshup-v14';
-const ASSETS = ['./', 'index.html', 'styles.css?v=14', 'app.js?v=14', 'config.js?v=14', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-192.png', 'icons/icon-maskable-512.png'];
+const CACHE = 'gupshup-v15';
+const ASSETS = ['./', 'index.html', 'styles.css?v=15', 'app.js?v=15', 'config.js?v=15', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-192.png', 'icons/icon-maskable-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(
@@ -23,7 +23,9 @@ self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  if (url.hostname.endsWith('supabase.co')) return; // backend hamesha live
+  if (url.hostname.endsWith('supabase.co')) return; // backend + status/chat video hamesha seedha network se
+  // Video streaming (range requests) kabhi cache se nahi — warna video rukti hai aur awaaz peeche reh jati hai
+  if (req.headers.get('range') || /\.(mp4|webm|mov|m4v|mp3|ogg|m4a)$/i.test(url.pathname)) return;
   if (url.origin !== self.location.origin) return;
   // Network-first: pehle internet se taaza file, cache sirf offline fallback.
   e.respondWith(
