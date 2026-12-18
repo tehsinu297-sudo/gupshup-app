@@ -73,7 +73,7 @@ function usernameError(u){u=(u||'').trim().toLowerCase();if(u.length<8)return 'U
 function suggestions(name,base){const b=(base||name||'user').toLowerCase().replace(/[^a-z]/g,'').slice(0,10)||'user';const out=[];for(const s of ['786pk','123pk','786khan','123','007pk','786','1234','pk786']){const u=(b+s).slice(0,30);if(!usernameError(u)&&!out.includes(u))out.push(u)}return out.slice(0,5)}
 const COLORS=['#f15c6d','#53bdeb','#25d366','#ffb02e','#b388ff','#ff8a65','#4dd0e1','#aed581'];
 function nameColor(id){let h=0;for(const c of String(id))h=(h*31+c.charCodeAt(0))%997;return COLORS[h%COLORS.length]}
-const APP_V='54';
+const APP_V='55';
 fetch('version.txt?ts='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(v=>{
  if(v.trim()&&v.trim()!==APP_V&&!sessionStorage.getItem('gs_vreload_'+v.trim())){
   sessionStorage.setItem('gs_vreload_'+v.trim(),'1');location.reload()}}).catch(()=>{});
@@ -1556,6 +1556,66 @@ function feedList(){
    return ((v.caption||'')+' '+(v.hashtags||'')+' '+(p.name||'')+' '+(p.username||'')).toLowerCase().includes(q)})}
  return list;
 }
+
+/* v55: comment button long-press = side emoji quick react/comment.
+   Emoji tap = wohi emoji comment ban kar post. Neeche input bhi hai.
+   Normal tap = comments sheet khulti hai (pehle jaisa). */
+async function postVideoComment(id,body){
+ body=String(body||'').trim();if(!body)return false;
+ const v=feedVideos.find(x=>x.id===id);
+ if(v&&v.comments_on===false){toast('Is video par comments band hain');return false}
+ const{data,error}=await sb.from('video_comments')
+  .insert({video_id:id,user_id:me.id,body}).select().single();
+ if(error){toast('Comment nahi gaya, dobara try karo');return false}
+ feedComments.push(data);
+ document.querySelectorAll(`[data-commentcount="${id}"]`)
+  .forEach(e=>e.textContent=fmtN(vComments(id).length));
+ if(navigator.vibrate)navigator.vibrate(25);
+ return true;
+}
+function closeQuickReact(){document.querySelector('.vqreact')?.remove()}
+function openQuickReact(btn,id){
+ closeQuickReact();
+ const v=feedVideos.find(x=>x.id===id);
+ if(v&&v.comments_on===false)return toast('Is video par comments band hain');
+ if(navigator.vibrate)navigator.vibrate(35);
+ const r=btn.getBoundingClientRect();
+ const panel=document.createElement('div');panel.className='vqreact';
+ panel.innerHTML=`<div class="vqemos">${['❤️','😂','🔥','👏','😍','🙏','💯','😮']
+   .map(e=>`<button data-vqemo="${e}" aria-label="Emoji comment">${e}</button>`).join('')}</div>
+  <div class="vqform"><input id="vqIn" placeholder="Comment likho…" maxlength="300" autocomplete="off">
+   <button id="vqSend" aria-label="Bhejo">${ic('send',20)}</button></div>`;
+ document.body.append(panel);
+ const pw=panel.offsetWidth,ph=panel.offsetHeight;
+ panel.style.right=Math.max(8,innerWidth-r.left+10)+'px';
+ panel.style.top=Math.min(Math.max(70,r.top+r.height/2-ph/2),innerHeight-ph-90)+'px';
+ const fly=emo=>{const f=document.createElement('div');f.className='vqfly';f.textContent=emo;
+  f.style.right=(innerWidth-r.left+6)+'px';f.style.top=(r.top-6)+'px';
+  document.body.append(f);setTimeout(()=>f.remove(),1100)};
+ panel.querySelectorAll('[data-vqemo]').forEach(b=>b.onclick=async()=>{
+  const emo=b.dataset.vqemo;fly(emo);closeQuickReact();
+  if(await postVideoComment(id,emo))toast('Comment ho gaya '+emo)});
+ const inp=panel.querySelector('#vqIn');
+ const send=async()=>{const body=inp.value.trim();if(!body)return;
+  closeQuickReact();if(await postVideoComment(id,body))toast('Comment ho gaya 💬')};
+ panel.querySelector('#vqSend').onclick=send;
+ inp.onkeydown=e=>{if(e.key==='Enter')send()};
+ setTimeout(()=>{const off=e=>{if(!panel.contains(e.target)){closeQuickReact();
+   document.removeEventListener('pointerdown',off,true)}};
+  document.addEventListener('pointerdown',off,true)},60);
+}
+function wireCommentButton(b){
+ let timer=null,long=false,sx=0,sy=0;
+ const cancel=()=>{if(timer){clearTimeout(timer);timer=null}};
+ b.addEventListener('pointerdown',e=>{long=false;sx=e.clientX;sy=e.clientY;cancel();
+  timer=setTimeout(()=>{long=true;openQuickReact(b,b.dataset.vcomment)},450)});
+ b.addEventListener('pointermove',e=>{
+  if(Math.abs(e.clientX-sx)>12||Math.abs(e.clientY-sy)>12)cancel()});
+ ['pointerup','pointercancel','pointerleave'].forEach(ev=>b.addEventListener(ev,cancel));
+ b.addEventListener('contextmenu',e=>e.preventDefault());
+ b.onclick=()=>{if(long){long=false;return}closeQuickReact();
+  videoCommentsSheet(b.dataset.vcomment)};
+}
 function renderVideos(){
  if(!feedLoaded){shell(`<div class="feedwrap"><div class="feedempty"><div class="fe-ic">🎬</div><p>Videos load ho rahi hain…</p></div></div>`);
   const h=document.querySelector('.whead');if(h)h.style.display='none';
@@ -1617,11 +1677,12 @@ function renderVideos(){
  document.querySelectorAll('[data-tag]').forEach(b=>b.onclick=()=>{feedQ=b.dataset.tag;renderVideos()});
  document.querySelectorAll('[data-vuser]').forEach(b=>b.onclick=()=>openCreatorProfile(b.dataset.vuser));
  document.querySelectorAll('[data-vlike]').forEach(b=>b.onclick=()=>toggleVideoLike(b.dataset.vlike,b));
- document.querySelectorAll('[data-vcomment]').forEach(b=>b.onclick=()=>videoCommentsSheet(b.dataset.vcomment));
+ document.querySelectorAll('[data-vcomment]').forEach(wireCommentButton);
  document.querySelectorAll('[data-vshare]').forEach(b=>b.onclick=()=>shareVideo(b.dataset.vshare));
  document.querySelectorAll('[data-vfollow]').forEach(b=>b.onclick=()=>toggleFollow(b.dataset.vfollow));
  document.querySelectorAll('[data-vdel]').forEach(b=>b.onclick=()=>deleteFeedVideo(b.dataset.vdel));
  /* ek waqt mein sirf ek video chale, agli peeche tayyar */
+ $('#feedScroll')?.addEventListener('scroll',closeQuickReact,{passive:true});
  const slides=[...document.querySelectorAll('.vslide')];
  if(feedObs)feedObs.disconnect();
  feedObs=new IntersectionObserver(es=>{
