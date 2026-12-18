@@ -1181,6 +1181,26 @@ function addStatusSheet(){
    closeSheet();await loadAll();tab='status';view=null;render();
    toast('Video status lag gaya 🎬 24 ghante show hoga')}});
 }
+
+function heartBurst(v,big){
+ const box=v&&v.querySelector('#heartFly');if(!box)return;
+ const hearts=[['42%','46px','0s','18px','30px'],['50%','62px','.16s','-22px','-34px'],['58%','40px','.32s','14px','24px']];
+ if(big){const b=document.createElement('i');b.className='bigheart';b.textContent='❤️';
+  b.style.left='50%';b.style.fontSize='110px';box.append(b);setTimeout(()=>b.remove(),1050)}
+ hearts.forEach(([left,size,delay,sw1,sw2])=>{
+  const h=document.createElement('i');h.textContent='❤️';
+  h.style.left=left;h.style.fontSize=size;h.style.animationDelay=delay;
+  h.style.setProperty('--sway1',sw1);h.style.setProperty('--sway2',sw2);
+  box.append(h);setTimeout(()=>h.remove(),2600)});
+ ['38%','47%','56%','63%'].forEach((left,i)=>{
+  const sp=document.createElement('i');sp.className='spark';sp.textContent='✨';
+  sp.style.left=left;sp.style.fontSize=(16+i*3)+'px';
+  sp.style.animationDelay=(.1+i*.14)+'s';
+  sp.style.setProperty('--sway1',(i%2?-16:16)+'px');
+  sp.style.setProperty('--sway2',(i%2?22:-22)+'px');
+  box.append(sp);setTimeout(()=>sp.remove(),2600)});
+ if(navigator.vibrate)navigator.vibrate(35);
+}
 let viewerTimer=null;
 function statusViewer(uid,list,idx){
  clearTimeout(viewerTimer);
@@ -1219,6 +1239,7 @@ function statusViewer(uid,list,idx){
     ${rel==='sent'?'⏳ Request bheji hui hai':rel==='incoming'?'✅ Dost banao — request aayi hai'
      :reqPriv==='koi'?'🔒 Ye banda request nahi leta':reqPriv==='dost'?'🔒 Sirf doston ke liye'
      :'➕ Dost banao, phir reply karo'}</button></div>`}
+ <div class="heartfly" id="heartFly"></div>
  <div class="tapzone" id="tapPrev" style="left:0"></div><div class="tapzone" id="tapMid" style="left:32%;width:36%"></div><div class="tapzone" id="tapNext" style="right:0"></div>`;
  closeViewer(true);document.body.append(v);
  /* Viewer khulte hi peeche walay thumbnail videos ki download band karo,
@@ -1309,7 +1330,16 @@ function statusViewer(uid,list,idx){
   z.onpointerup=()=>{clearTimeout(holdT);if(swiped)return;
    if(held){held=false;resumeAll();return}
    if(z.id==='tapPrev')prev();else if(z.id==='tapNext')next();
-   else{paused?resumeAll():pauseAll()}};
+   else{ /* beech mein double-tap = like + bara heart; single tap = pause/play */
+    const nowT=Date.now();
+    if(uid!==me.id&&nowT-(v._lastMidTap||0)<320){
+     v._lastMidTap=0;clearTimeout(v._midTapT);
+     heartBurst(v,true);
+     const hb=v.querySelector('#vHeart');
+     if(hb&&!iLiked(s.id)){v._fromDouble=1;hb.click();v._fromDouble=0}
+    }else{v._lastMidTap=nowT;
+     clearTimeout(v._midTapT);
+     v._midTapT=setTimeout(()=>{paused?resumeAll():pauseAll()},330)}}};
   z.onpointercancel=()=>{clearTimeout(holdT);if(held){held=false;resumeAll()}};
  });
  v.querySelector('#vBack').onclick=()=>{closeViewer();render()};
@@ -1327,6 +1357,7 @@ function statusViewer(uid,list,idx){
   else statusLikes.push({status_id:s.id,user_id:me.id,created_at:new Date().toISOString()});
   const now=iLiked(s.id),cnt=likesFor(s.id).length;
   heart.classList.toggle('on',now);heart.classList.remove('pop');void heart.offsetWidth;heart.classList.add('pop');
+  if(now&&!v._fromDouble)heartBurst(v,false);
   heart.innerHTML=(now?'❤️':'🤍')+'<span>'+(cnt||'')+'</span>';
   const q=was?sb.from('status_likes').delete().eq('status_id',s.id).eq('user_id',me.id)
              :sb.from('status_likes').insert({status_id:s.id,user_id:me.id});
@@ -1629,7 +1660,7 @@ function renderSettings(){
  <button class="setcard" id="logout"><span class="tile ti-red2">${ic('back',25)}</span>
   <span class="grow"><span class="t" style="color:#ff8fa0">Logout</span><span class="d">Dobara login karna hoga</span></span><span class="chev">›</span></button>
  </div>
- <p class="small muted" style="text-align:center;padding:16px">💬 GupShup · @${esc(me.username)} · Version 19</p>`,
+ <p class="small muted" style="text-align:center;padding:16px">💬 GupShup · @${esc(me.username)} · Version 20</p>`,
  '',{gear:true});
  $('#profHead').onclick=()=>settingsPage('profile');
  $('#profPhoto').onclick=()=>$('#profPhotoIn').click();
@@ -1787,7 +1818,7 @@ function settingsPage(k){
   +`<a class="setrow" href="mailto:tehsinu297@gmail.com?subject=GupShup%20madad"><span class="grow"><div class="t">Support se rabta karo</div><div class="d">Email bhejo, jawab milega</div></span><span class="chev">›</span></a>
     <a class="setrow" href="privacy.html" target="_blank" rel="noopener"><span class="grow"><div class="t">Privacy Policy</div><div class="d">Tumhara data kaise istemal hota hai</div></span><span class="chev">›</span></a>
     <a class="setrow" href="terms.html" target="_blank" rel="noopener"><span class="grow"><div class="t">Terms of Service</div><div class="d">App ke usool</div></span><span class="chev">›</span></a>`
-  +line('App version','GupShup Version 19','');
+  +line('App version','GupShup Version 20','');
  const titles={profile:'Profile',account:'Account',privacy:'Privacy',notif:'Notifications',chats:'Chats',storage:'Storage and data',block:'Blocked contacts',help:'Help'};
  app.innerHTML=`<div class="chathead"><button class="iconbtn" id="backBtn">${ic('back',23)}</button>
  <div class="grow" style="padding-left:4px"><div class="nm">${titles[k]||'Settings'}</div></div></div>
