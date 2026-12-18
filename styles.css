@@ -1004,3 +1004,67 @@ body[data-theme="light"] .likebanner .lbsub{color:#a63a55}
 .upprogbar{width:min(320px,86%);height:12px;border-radius:99px;background:rgba(255,255,255,.13);overflow:hidden;margin:18px 0 10px}
 #upProgFill{height:100%;width:0%;border-radius:99px;background:linear-gradient(90deg,#ff2e63,#ff9100,#2bff6a);transition:width .25s}
 .upprogpct{font-size:30px;font-weight:900}
+
+/* v51: creator profile + TikTok comment sheet (adult pro) */
+.vact .vic{display:grid;place-items:center;filter:drop-shadow(0 2px 7px rgba(0,0,0,.65))}
+.vact.liked .vic{animation:heartpop .45s ease;filter:drop-shadow(0 0 10px rgba(254,44,85,.8))}
+.cprofile{position:fixed;inset:0;z-index:92;background:linear-gradient(180deg,#071a30,#030c18);color:#eef6ff;display:flex;flex-direction:column;animation:upin .25s ease both}
+.cphead{display:flex;align-items:center;justify-content:space-between;padding:calc(10px + env(safe-area-inset-top)) 12px 8px;flex:none}
+.cpback{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:#fff;background:rgba(255,255,255,.08)}
+.cptitle{font-size:17px;font-weight:800}
+.cpbody{flex:1;overflow-y:auto;min-height:0;padding-bottom:26px}
+.cpload{text-align:center;color:#93a9c2;padding:60px 20px}
+.cpav{display:flex;justify-content:center;margin-top:10px}
+.cpav .av{width:96px;height:96px;font-size:38px;border:3px solid rgba(43,255,106,.65);box-shadow:0 10px 34px rgba(0,0,0,.5)}
+.cpname{text-align:center;font-size:21px;font-weight:800;margin-top:12px}
+.cpuser{text-align:center;color:#93a9c2;font-size:14px;margin-top:2px}
+.cpbio{text-align:center;color:#c7d8ea;font-size:14px;line-height:1.5;padding:10px 42px 0}
+.cpstats{display:flex;justify-content:center;gap:44px;margin:20px 0 4px}
+.cpstats button,.cpstats>div{display:flex;flex-direction:column;align-items:center;gap:2px;color:#fff}
+.cpstats b{font-size:18px}.cpstats span{font-size:13px;color:#93a9c2}
+.cpactions{display:flex;gap:10px;padding:16px 44px 4px}
+.cpfollow{flex:1.4;background:#fe2c55;color:#fff;font-weight:800;font-size:15px;padding:13px 18px;border-radius:12px;box-shadow:0 8px 22px rgba(254,44,85,.35)}
+.cpfollow.on{background:rgba(255,255,255,.1);color:#eef6ff;box-shadow:none;border:1px solid rgba(255,255,255,.18)}
+.cpfollow.sm{flex:none;padding:9px 16px;font-size:13px;border-radius:10px}
+.cpmsg{flex:1;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);color:#fff;font-weight:700;font-size:15px;padding:13px 14px;border-radius:12px}
+.cptabs{display:flex;margin:18px 0 0;border-bottom:1px solid rgba(255,255,255,.1)}
+.cptabs button{flex:1;padding:13px;color:#8fa9c4;font-size:15px;font-weight:700;position:relative}
+.cptabs button.on{color:#fff}
+.cptabs button.on:after{content:"";position:absolute;left:32%;right:32%;bottom:-1px;height:2.5px;background:#fff;border-radius:3px}
+.cpgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;margin-top:2px}
+.cpcell{position:relative;aspect-ratio:3/4;background:#0a243f;overflow:hidden;padding:0}
+.cpcell img,.cpcell video{width:100%;height:100%;object-fit:cover;display:block}
+.cpviews{position:absolute;left:7px;bottom:7px;color:#fff;font-size:12px;font-weight:700;text-shadow:0 1px 6px rgba(0,0,0,.9)}
+.cplikes{position:absolute;right:7px;bottom:7px;color:#fff;font-size:12px;font-weight:700;display:flex;align-items:center;gap:3px;text-shadow:0 1px 6px rgba(0,0,0,.9)}
+.cplikes svg{width:13px;height:13px}
+.cpempty{text-align:center;color:#93a9c2;padding:44px 30px;line-height:1.6}
+.flrow{display:flex;align-items:center;gap:10px;padding:9px 2px}
+.flmain{flex:1;display:flex;align-items:center;gap:12px;text-align:left;color:#fff;min-width:0}
+.flmain .av{width:46px;height:46px;flex:none}
+.flmain .grow{flex:1;min-width:0;display:flex;flex-direction:column}
+.flmain small{color:#93a9c2}
+.modal:has(.vcsheet){place-items:end center}
+.modal:has(.vcsheet) .sheet{background:#0b1c30;border-top:1px solid rgba(255,255,255,.12);padding:10px 16px calc(14px + env(safe-area-inset-bottom));max-height:82dvh;display:flex;flex-direction:column}
+.vcsheet{display:flex;flex-direction:column;min-height:0;color:#eef6ff}
+.vchead{display:flex;align-items:center;justify-content:space-between;padding:4px 0 10px;font-size:15px}
+.vchead span{width:34px}
+.vcx{width:34px;height:34px;border-radius:50%;color:#c7d8ea;font-size:16px;display:grid;place-items:center}
+.vcsheet .vclist{max-height:none;flex:1;overflow-y:auto;margin:0;padding-right:2px}
+.vcsheet .vcrow{display:flex;gap:11px;padding:11px 0;align-items:flex-start}
+.vcsheet .vcrow.sub{padding:8px 0 2px}
+.vcsheet .vcrow.sub .av{width:28px;height:28px}
+.vcav{flex:none;padding:0}.vcav .av{width:36px;height:36px}
+.vcsheet .grow{flex:1;min-width:0}
+.vcsheet .vcname{color:#93a9c2;font-weight:700;font-size:13px;padding:0;text-align:left}
+.vcsheet .vcbody{font-size:15px;line-height:1.45;margin-top:2px;word-break:break-word;color:#f2f7fd}
+.vcmeta{display:flex;gap:16px;margin-top:6px;color:#7d94ad;font-size:12.5px;align-items:center}
+.vcmeta button{color:#7d94ad;font-size:12.5px;font-weight:700;padding:0}
+.vclike{display:flex;flex-direction:column;align-items:center;gap:1px;padding:2px 0 0 6px;color:#8fa9c4}
+.vclike small{font-size:11px;font-weight:700}
+.vcemoji{display:flex;justify-content:space-between;padding:10px 4px 2px;border-top:1px solid rgba(255,255,255,.08)}
+.vcemoji button{font-size:23px;padding:2px}
+.vcreplying{display:flex;justify-content:space-between;align-items:center;background:rgba(255,255,255,.07);border-radius:10px;padding:8px 12px;font-size:13px;color:#c7d8ea;margin-top:6px}
+.vcsheet .vcform{display:flex;gap:10px;align-items:center;padding-top:10px}
+.vcsheet .vcform .av{width:36px;height:36px;flex:none}
+.vcsheet .vcform input{flex:1;background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.1);border-radius:99px;padding:12px 16px;color:#fff;outline:none;font-size:15px;min-width:0}
+.vcsend{width:44px;height:44px;flex:none;border-radius:50%;background:#fe2c55;color:#fff;display:grid;place-items:center;box-shadow:0 6px 18px rgba(254,44,85,.4)}
