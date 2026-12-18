@@ -72,7 +72,7 @@ function usernameError(u){u=(u||'').trim().toLowerCase();if(u.length<8)return 'U
 function suggestions(name,base){const b=(base||name||'user').toLowerCase().replace(/[^a-z]/g,'').slice(0,10)||'user';const out=[];for(const s of ['786pk','123pk','786khan','123','007pk','786','1234','pk786']){const u=(b+s).slice(0,30);if(!usernameError(u)&&!out.includes(u))out.push(u)}return out.slice(0,5)}
 const COLORS=['#f15c6d','#53bdeb','#25d366','#ffb02e','#b388ff','#ff8a65','#4dd0e1','#aed581'];
 function nameColor(id){let h=0;for(const c of String(id))h=(h*31+c.charCodeAt(0))%997;return COLORS[h%COLORS.length]}
-const APP_V='45';
+const APP_V='46';
 fetch('version.txt?ts='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(v=>{
  if(v.trim()&&v.trim()!==APP_V&&!sessionStorage.getItem('gs_vreload_'+v.trim())){
   sessionStorage.setItem('gs_vreload_'+v.trim(),'1');location.reload()}}).catch(()=>{});
@@ -829,8 +829,17 @@ async function loadAll(){
  statuses=(st.data||[]).filter(s=>Date.now()-new Date(s.created_at).getTime()<864e5);
  /* Apne 24 ghante purane status server se bhi saaf karo (ghante mein ek dafa koshish) */
  if(Date.now()-statusCleanedAt>36e5){statusCleanedAt=Date.now();
-  sb.from('statuses').delete().eq('user_id',me.id)
-   .lt('created_at',new Date(Date.now()-864e5).toISOString()).then(()=>{}).catch(()=>{});}
+  (async()=>{try{
+   const cut=new Date(Date.now()-864e5).toISOString();
+   const{data:old}=await sb.from('statuses').select('id,image_url').eq('user_id',me.id).lt('created_at',cut);
+   const paths=(old||[]).map(x=>storagePathOf(x.image_url)).filter(Boolean);
+   try{const{data:files}=await sb.storage.from('gupshup').list(me.id,{limit:1000});
+    const live=new Set(statuses.map(x=>storagePathOf(x.image_url)).filter(Boolean));
+    (files||[]).forEach(f=>{const m=f.name.match(/^status-(\d+)-/);
+     if(m&&Date.now()-Number(m[1])>864e5&&!live.has(me.id+'/'+f.name))paths.push(me.id+'/'+f.name)});}catch(e){}
+   if(paths.length)await sb.storage.from('gupshup').remove([...new Set(paths)]);
+   await sb.from('statuses').delete().eq('user_id',me.id).lt('created_at',cut);
+  }catch(e){}})();}
  /* Dekhne walon ki list (status_views table SQL ke baad; pehle khamoshi se band) */
  if(viewsOk){const myIds=statuses.filter(s=>s.user_id===me.id).map(s=>s.id);
   if(myIds.length){try{const vr=await sb.from('status_views').select('*').in('status_id',myIds);
