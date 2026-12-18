@@ -153,24 +153,30 @@ function urlB64ToU8(b64){const pad='='.repeat((4-b64.length%4)%4);
  const raw=atob((b64+pad).replace(/-/g,'+').replace(/_/g,'/'));
  return Uint8Array.from(raw,c=>c.charCodeAt(0));}
 function pushSupported(){return 'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window}
+async function subscribePush(){
+ const reg=await navigator.serviceWorker.ready;
+ let sub=await reg.pushManager.getSubscription();
+ if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:urlB64ToU8(VAPID_PUBLIC_KEY)});
+ const j=sub.toJSON();
+ const{error}=await sb.from('push_subscriptions').upsert(
+  {user_id:me.id,endpoint:j.endpoint,p256dh:j.keys.p256dh,auth:j.keys.auth},
+  {onConflict:'endpoint'});
+ if(error)throw error;
+ return sub;
+}
 async function enablePush(){
  if(!pushSupported()){toast('Is browser mein band-app notification nahi chalta. App home screen par install karke Chrome mein kholo');return false}
  const perm=await Notification.requestPermission().catch(()=>'denied');
- if(perm!=='granted'){toast('Notification ki ijazat nahi mili. Phone settings se GupShup ki notification on karo');return false}
+ if(perm!=='granted'){toast('Notification ki ijazat nahi mili. Phone Settings → Apps → GupShup/Chrome → Notifications on karo');return false}
  try{
-  const reg=await navigator.serviceWorker.ready;
-  let sub=await reg.pushManager.getSubscription();
-  if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:urlB64ToU8(VAPID_PUBLIC_KEY)});
-  const j=sub.toJSON();
-  const{error}=await sb.from('push_subscriptions').upsert(
-   {user_id:me.id,endpoint:j.endpoint,p256dh:j.keys.p256dh,auth:j.keys.auth},
-   {onConflict:'endpoint'});
-  if(error){toast('Notification save nahi hui, thodi dair baad dobara try karo');return false}
+  await subscribePush();
+  localStorage.removeItem('gupshup_push_off');
   toast('Notification on ho gayi 🔔 App band ho to bhi message ki khabar milegi');
   return true;
- }catch(e){toast('Notification on nahi hui. App install karke dobara try karo');return false}
+ }catch(e){toast('Notification save nahi hui. Internet check karke dobara try karo');return false}
 }
 async function disablePush(){
+ localStorage.setItem('gupshup_push_off','1');
  try{
   const reg=await navigator.serviceWorker.ready;
   const sub=await reg.pushManager.getSubscription();
@@ -178,34 +184,60 @@ async function disablePush(){
  }catch(e){}
  toast('Band-app notification band kar di');
 }
-/* Login ke baad: ijazat pehle se hai aur setting on hai to subscription taaza rakho */
+/* v32 fix: ijazat pehle se mili ho to subscription KHUD banao+save karo.
+   Pehle sirf maujooda subscription save hoti thi — install karke ijazat
+   dene wale ka subscription banta hi nahi tha, is liye notification nahi aati thi. */
 async function syncPush(){
  try{
-  if(!pushSupported()||Notification.permission!=='granted')return;
-  if(!settings().notifications.phone)return;
-  const reg=await navigator.serviceWorker.ready;
-  const sub=await reg.pushManager.getSubscription();
-  if(sub){const j=sub.toJSON();
-   await sb.from('push_subscriptions').upsert(
-    {user_id:me.id,endpoint:j.endpoint,p256dh:j.keys.p256dh,auth:j.keys.auth},
-    {onConflict:'endpoint'});}
+  if(!me||!pushSupported()||Notification.permission!=='granted')return;
+  if(localStorage.getItem('gupshup_push_off')==='1')return; // user ne khud band ki hai
+  await subscribePush();
+  if(!settings().notifications.phone){
+   const cur=settings();cur.notifications.phone=true;await saveSettings(cur);}
  }catch(e){}
 }
+async function pushStatusText(){
+ if(!pushSupported())return '❌ Is browser mein band-app notification nahi chalta — app install karke kholo';
+ if(Notification.permission==='denied')return '❌ Ijazat band hai — Phone Settings → Apps → GupShup/Chrome → Notifications ON karo, phir yahan test karo';
+ if(Notification.permission!=='granted')return '⚠️ Ijazat nahi di — neeche Test dabao, ijazat do';
+ try{
+  const reg=await navigator.serviceWorker.ready;
+  const sub=await reg.pushManager.getSubscription();
+  if(!sub)return '⚠️ Ijazat hai lekin subscription nahi bani — Test dabao, ban jayegi';
+  const{data}=await sb.from('push_subscriptions').select('endpoint').eq('user_id',me.id).eq('endpoint',sub.endpoint);
+  return data&&data.length?'✅ Notification ON hai — app band ho to bhi message ki khabar milegi':'⚠️ Phone par on hai lekin server par save nahi — Test dabao';
+ }catch(e){return '⚠️ Check nahi ho saka — Test dabao'}
+}
+async function testPush(){
+ if(!await enablePush())return;
+ const cur=settings();cur.notifications.phone=true;await saveSettings(cur);
+ try{
+  const reg=await navigator.serviceWorker.ready;
+  await reg.showNotification('GupShup 🔔',{body:'Test notification — app band karke dost se message karwao, aisi hi khabar aayegi',
+   icon:'icons/icon-192.png',badge:'icons/icon-192.png',vibrate:[120,60,120],tag:'gupshup-test'});
+ }catch(e){}
+ const el=$('#pushStatus');if(el)el.textContent=await pushStatusText();
+}
 function pushBannerHtml(){
- if(!pushSupported()||Notification.permission!=='default')return '';
- if(localStorage.getItem('gupshup_push_banner')==='band')return '';
- return `<div class="pushbanner"><span class="grow"><b>🔔 Message ki notification chahiye?</b>
-  <span>App band ho to bhi WhatsApp ki tarah awaaz ke saath khabar milegi</span></span>
-  <button class="pushgo" id="pushGo">On Karo</button>
+ if(!pushSupported())return '';
+ if(localStorage.getItem('gupshup_push_off')==='1')return '';
+ const perm=Notification.permission;
+ if(perm==='granted'&&settings().notifications.phone)return '';
+ if(localStorage.getItem('gupshup_push_banner32')==='band'&&perm!=='denied')return '';
+ const txt=perm==='denied'
+  ?'<b>🔔 Notification band hai</b><span>Phone Settings se GupShup ki notification on karo, warna band app mein message ki khabar nahi milegi</span>'
+  :'<b>🔔 Message ki notification chahiye?</b><span>App band ho to bhi WhatsApp ki tarah awaaz ke saath khabar milegi</span>';
+ return `<div class="pushbanner"><span class="grow">${txt}</span>
+  <button class="pushgo" id="pushGo">${perm==='denied'?'Tareeqa':'On Karo'}</button>
   <button class="pushx" id="pushX" aria-label="Band karo">✕</button></div>`;
 }
 function bindPushBanner(){
  const go=$('#pushGo'),x=$('#pushX');
- if(x)x.onclick=()=>{localStorage.setItem('gupshup_push_banner','band');renderChats()};
+ if(x)x.onclick=()=>{localStorage.setItem('gupshup_push_banner32','band');renderChats()};
  if(go)go.onclick=async()=>{
+  if(Notification.permission==='denied'){tab='settings';view=null;render();settingsPage('notif');return}
   if(await enablePush()){
-   const cur=settings();cur.notifications.phone=true;await saveSettings(cur);
-   localStorage.setItem('gupshup_push_banner','band');}
+   const cur=settings();cur.notifications.phone=true;await saveSettings(cur);}
   renderChats();};
 }
 /* Notification tap: app khuli ho to seedha usi chat mein jao */
@@ -215,6 +247,63 @@ if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('messag
  else if(d.group){const g=groups.find(x=>x.id===d.group);
   if(g){tab='rooms';view={kind:'group',id:g.id,title:g.name};renderView()}}
 });
+
+/* ---------- v32: Android back button WhatsApp jaisa ----------
+   Back: pehle sheet/viewer/menu band, phir chat se list, tab se Chats.
+   Chats par back dabane se app restart/login par nahi jati (guard state). */
+let navStack=[],navSuppress=false,navReady=false;
+const navSnap=()=>JSON.stringify({tab,view:view?{...view,selected:undefined}:null});
+const overlayOpen=()=>!!($('#modal')||$('#viewer')||$('#scrim')||$('#reactoverlay')||$('.cropwrap'));
+function navInit(){
+ if(navReady||!me)return;navReady=true;
+ try{history.replaceState({gup:1},'',location.pathname+location.search)}catch(e){}
+ navStack=[navSnap()];
+ try{history.pushState({gup:1},'',location.pathname)}catch(e){}
+ setInterval(navWatch,250);
+}
+function navWatch(){
+ if(!me||navSuppress)return;
+ const cur=navSnap(),ov=overlayOpen();
+ const top=navStack[navStack.length-1];
+ if(ov&&top!=='overlay'){navStack.push('overlay');history.pushState({gup:1},'',location.pathname);return}
+ if(!ov&&top==='overlay'){navStack.pop();navSuppress=true;history.back();setTimeout(()=>navSuppress=false,60);return}
+ if(cur===top)return;
+ localStorage.setItem('gupshup_last_nav',cur);
+ if(navStack.length>1&&cur===navStack[navStack.length-2]){
+  navStack.pop();navSuppress=true;history.back();setTimeout(()=>navSuppress=false,60);return}
+ navStack.push(cur);if(navStack.length>60)navStack.shift();
+ history.pushState({gup:1},'',location.pathname);
+}
+window.addEventListener('popstate',()=>{
+ if(navSuppress||!me)return;
+ if(overlayOpen()){
+  if(navStack[navStack.length-1]==='overlay')navStack.pop();
+  closeMenu();$('#reactoverlay')?.remove();$('.cropwrap')?.remove();
+  if($('#viewer')){closeViewer();render()}else closeSheet();
+  return}
+ if(navStack.length>1){
+  navStack.pop();
+  let prev=navStack[navStack.length-1];
+  if(prev==='overlay'){navStack.pop();prev=navStack[navStack.length-1]}
+  try{const o=JSON.parse(prev);tab=o.tab||'chats';view=o.view||null}catch(e){tab='chats';view=null}
+  typingName='';render();return}
+ /* Chats (root) par back: app band/restart nahi — guard dobara lagao */
+ history.pushState({gup:1},'',location.pathname);
+ if(tab!=='chats'||view){tab='chats';view=null;render()}
+});
+function restoreLastNav(){
+ try{
+  const o=JSON.parse(localStorage.getItem('gupshup_last_nav')||'null');if(!o)return false;
+  if(o.view){
+   const v=o.view;
+   if(v.kind==='chat'&&profiles[v.other]){tab='chats';view=v;renderView();return true}
+   if(v.kind==='group'&&groups.some(g=>g.id===v.id)){tab=o.tab||'rooms';view=v;renderView();return true}
+   if(v.kind==='room'){tab='rooms';view=v;renderView();return true}
+   return false}
+  if(['chats','status','rooms','settings'].includes(o.tab)){tab=o.tab;view=null;render();return true}
+ }catch(e){}
+ return false;
+}
 let routedUserId=null,routing=false;
 async function boot(){
  if(!CFG.SUPABASE_URL||!CFG.SUPABASE_ANON_KEY)return setupScreen();
@@ -260,6 +349,8 @@ async function routeInner(){
   if(chatId&&profiles[chatId]){tab='chats';await openChat(chatId)}
   else if(groupId){const g=groups.find(x=>x.id===groupId);
    if(g){tab='rooms';view={kind:'group',id:g.id,title:g.name};renderView()}}}
+ else restoreLastNav();
+ navInit();
 }
 const GOOGLE_G='<svg width="21" height="21" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.6-.4-3.9z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C36.9 39.2 44 34 44 24c0-1.3-.1-2.6-.4-3.9z"/></svg>';
 function welcome(){
@@ -1806,7 +1897,7 @@ function renderSettings(){
  <button class="setcard" id="logout"><span class="tile ti-red2">${ic('back',25)}</span>
   <span class="grow"><span class="t" style="color:#ff8fa0">Logout</span><span class="d">Dobara login karna hoga</span></span><span class="chev">›</span></button>
  </div>
- <p class="small muted" style="text-align:center;padding:16px">💬 GupShup · @${esc(me.username)} · Version 31</p>`,
+ <p class="small muted" style="text-align:center;padding:16px">💬 GupShup · @${esc(me.username)} · Version 32</p>`,
  '',{gear:true});
  $('#profHead').onclick=()=>settingsPage('profile');
  $('#profPhoto').onclick=()=>$('#profPhotoIn').click();
@@ -1928,6 +2019,8 @@ function settingsPage(k){
   +line('Group notifications','Group ke naye message',sw('notifications.groups',s.notifications.groups))
   +line('Room notifications','City, Pakistan aur World rooms',sw('notifications.rooms',s.notifications.rooms))
   +line('App band ho to bhi notification','Message aaye to phone par awaaz ke saath notification aaye, app band ho tab bhi. Pehli dafa ijazat mangega',sw('notifications.phone',s.notifications.phone))
+  +`<div class="card"><b>Notification ki haalat</b><br><span id="pushStatus">Check ho raha hai…</span><br><br>
+    <button class="btn ghost" id="pushTest">🔔 Notification Test Karo</button></div>`
   +line('Message preview','Notification mein message bhi dikhe',sw('notifications.preview',s.notifications.preview))
   +sect('Awaaz aur vibration')
   +line('Sound','Notification ki awaaz baje',sw('notifications.sound',s.notifications.sound))
@@ -1964,7 +2057,7 @@ function settingsPage(k){
   +`<a class="setrow" href="mailto:tehsinu297@gmail.com?subject=GupShup%20madad"><span class="grow"><div class="t">Support se rabta karo</div><div class="d">Email bhejo, jawab milega</div></span><span class="chev">›</span></a>
     <a class="setrow" href="privacy.html" target="_blank" rel="noopener"><span class="grow"><div class="t">Privacy Policy</div><div class="d">Tumhara data kaise istemal hota hai</div></span><span class="chev">›</span></a>
     <a class="setrow" href="terms.html" target="_blank" rel="noopener"><span class="grow"><div class="t">Terms of Service</div><div class="d">App ke usool</div></span><span class="chev">›</span></a>`
-  +line('App version','GupShup Version 31','');
+  +line('App version','GupShup Version 32','');
  const titles={profile:'Profile',account:'Account',privacy:'Privacy',notif:'Notifications',chats:'Chats',storage:'Storage and data',block:'Blocked contacts',help:'Help'};
  app.innerHTML=`<div class="chathead"><button class="iconbtn" id="backBtn">${ic('back',23)}</button>
  <div class="grow" style="padding-left:4px"><div class="nm">${titles[k]||'Settings'}</div></div></div>
@@ -1997,6 +2090,7 @@ function settingsPage(k){
   b.classList.toggle('on',on);setPath(b.dataset.sw,on);
   if(b.dataset.sw==='notifications.vibration'&&on&&navigator.vibrate)navigator.vibrate(60);
  });
+ const pt=$('#pushTest');if(pt){pushStatusText().then(t=>{const el=$('#pushStatus');if(el)el.textContent=t});pt.onclick=testPush}
  const spr=$('#statusPrivRow');if(spr)spr.onclick=()=>statusAudienceSheet(()=>settingsPage('privacy'));
  const gb=$('#goBlock');if(gb)gb.onclick=()=>settingsPage('block');
  document.querySelectorAll('[data-unblock]').forEach(b=>b.onclick=async()=>{
