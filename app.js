@@ -80,37 +80,77 @@ function setupScreen(){
  $('#cfgSave').onclick=()=>{const u=$('#cfgUrl').value.trim(),k=$('#cfgKey').value.trim();if(!u||!k)return toast('URL aur key dono dalo');
   localStorage.setItem('gupshup_cfg',JSON.stringify({SUPABASE_URL:u,SUPABASE_ANON_KEY:k}));location.reload()};
 }
+let routedUserId=null,routing=false;
 async function boot(){
  if(!CFG.SUPABASE_URL||!CFG.SUPABASE_ANON_KEY)return setupScreen();
- sb=createClient(CFG.SUPABASE_URL,CFG.SUPABASE_ANON_KEY);
+ // Session phone/browser mein save rehti hai: ek dafa login, phir jab tak
+ // khud Logout na karo app seedha khulti hai, login screen nahi aati.
+ sb=createClient(CFG.SUPABASE_URL,CFG.SUPABASE_ANON_KEY,{auth:{
+  persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,
+  storage:window.localStorage}});
+ // Google se wapas aane par agar error aaya ho to saaf batao, URL saaf karo.
+ const hp=new URLSearchParams(location.hash.replace(/^#/,''));
+ const qp=new URLSearchParams(location.search);
+ const oauthErr=hp.get('error_description')||qp.get('error_description')||hp.get('error')||qp.get('error');
+ if(oauthErr){history.replaceState(null,'',location.pathname);
+  setTimeout(()=>toast('Google login nahi hua, email se login kar lo'),600)}
+ // Splash (logo) tab tak dikhta hai jab tak session check na ho jaye —
+ // login screen ki jhalak kabhi nahi aati.
  const {data}=await sb.auth.getSession();user=data.session?.user||null;
- sb.auth.onAuthStateChange(async(_e,s)=>{user=s?.user||null;await route()});
+ if(location.hash.includes('access_token'))history.replaceState(null,'',location.pathname);
+ sb.auth.onAuthStateChange(async(ev,s)=>{
+  const uid=s?.user?.id||null;
+  if(ev==='TOKEN_REFRESHED'||ev==='USER_UPDATED'){user=s?.user||user;return}
+  if(uid===routedUserId&&ev!=='SIGNED_OUT')return; // wahi banda, dobara route nahi
+  user=s?.user||null;
+  if(ev==='SIGNED_OUT'){routedUserId=null;me=null;view=null;tab='chats';return welcome()}
+  await route();
+ });
  await route();
 }
 async function route(){
- if(!user)return welcome();
+ if(routing)return;routing=true;
+ try{await routeInner()}finally{routing=false}
+}
+async function routeInner(){
+ if(!user){routedUserId=null;return welcome()}
+ routedUserId=user.id;
  const {data}=await sb.from('profiles').select('*').eq('id',user.id).maybeSingle();me=data;
  if(!me)return profileSetup();
  await loadAll();subscribe();applyLook();render();
 }
+const GOOGLE_G='<svg width="21" height="21" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.6-.4-3.9z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C36.9 39.2 44 34 44 24c0-1.3-.1-2.6-.4-3.9z"/></svg>';
 function welcome(){
  app.innerHTML=`<div class="welcome"><img src="icons/icon-512.png"><h1>Gup<span>Shup</span></h1>
  <p style="font-size:19px;font-weight:600;margin:14px 0 4px">GupShup mein khush amdeed</p>
  <p class="muted" style="margin:0 0 4px">Doston se chat karo, status lagao, apne sheher se juro</p>
  <div class="featpills"><span>💬 Chat</span><span>📸 Status</span><span>👥 Groups</span><span>📍 City Rooms</span></div>
+ <button class="btn googlebtn" id="google" style="margin-top:18px">${GOOGLE_G} Google Se Login Karo</button>
+ <div class="ordiv"><span>ya email se</span></div>
  <div class="field"><label>Email</label><input id="em" type="email" autocomplete="email" placeholder="tumhara@email.com"></div>
  <div class="field"><label>Password</label><input id="pw" type="password" autocomplete="current-password" placeholder="Password"></div>
  <button class="btn" id="emGo" style="margin-top:16px">Login Karo</button>
  <button class="btn ghost" id="emNew" style="margin-top:10px">Naya Account Banao</button>
- <button class="btn ghost" id="google" style="margin-top:10px">Google Se Login</button>
- <p class="small muted" style="margin-top:20px">🔒 Sirf naam aur username dikhega, number nahi</p></div>`;
+ <p class="small muted" style="margin-top:20px">🔒 Ek dafa login karo, phir app seedha khulegi.<br>Sirf naam aur username dikhega, number nahi</p></div>`;
  const creds=()=>({email:$('#em').value.trim(),password:$('#pw').value});
  $('#emGo').onclick=async()=>{const{email,password}=creds();if(!email||!password)return toast('Email aur password likho');
   const r=await sb.auth.signInWithPassword({email,password});if(r.error)toast('Login nahi hua: email ya password ghalat hai')};
  $('#emNew').onclick=async()=>{const{email,password}=creds();if(!email||password.length<6)return toast('Email likho aur password kam se kam 6 harf ka rakho');
   const r=await sb.auth.signUp({email,password});if(r.error)return toast(r.error.message);
   if(!r.data.session)toast('Account ban gaya, ab Login Karo dabao')};
- $('#google').onclick=async()=>{const{error}=await sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname}});if(error)toast('Google login abhi on nahi hai, email se login karo')};
+ $('#google').onclick=async()=>{
+  const b=$('#google');b.disabled=true;b.style.opacity=.65;
+  try{ // Pehle check karo Google login on hai ya nahi, warna error page par na bhejo
+   const r=await fetch(CFG.SUPABASE_URL+'/auth/v1/settings',{headers:{apikey:CFG.SUPABASE_ANON_KEY}});
+   const st=await r.json().catch(()=>null);
+   if(st&&st.external&&st.external.google===false){
+    b.disabled=false;b.style.opacity=1;
+    return toast('Google login abhi on nahi hua, email se login kar lo')}
+  }catch(e){/* check na ho sake to seedha koshish karo */}
+  const{error}=await sb.auth.signInWithOAuth({provider:'google',
+   options:{redirectTo:location.origin+location.pathname}});
+  if(error){b.disabled=false;b.style.opacity=1;
+   toast('Google login nahi hua, email se login kar lo')}};
 }
 function profileSetup(){
  const gname=user.user_metadata?.full_name||user.user_metadata?.name||'';
@@ -593,7 +633,13 @@ function renderSettings(){
  <p class="small muted" style="text-align:center;padding:18px">💬 GupShup · @${esc(me.username)}</p>`);
  $('#profHead').onclick=()=>settingsPage('profile');
  document.querySelectorAll('[data-set]').forEach(b=>b.onclick=()=>settingsPage(b.dataset.set));
- $('#logout').onclick=async()=>{await sb.auth.signOut();me=null;user=null;view=null;welcome()};
+ $('#logout').onclick=()=>{sheet(`<h3>Logout karo?</h3>
+  <p class="small muted" style="line-height:1.6">Logout karne ke baad dobara login karna hoga.<br>Chats aur dost kahin nahi jayenge.</p>
+  <button class="btn danger" id="loYes" style="margin-top:14px">Haan, Logout Karo</button>
+  <button class="btn ghost" id="loNo" style="margin-top:10px">Nahi, Rehne Do</button>`,()=>{
+   $('#loNo').onclick=closeSheet;
+   $('#loYes').onclick=async()=>{closeSheet();await sb.auth.signOut();
+    me=null;user=null;view=null;routedUserId=null;tab='chats';welcome()}})};
 }
 function settingsPage(k){
  view={kind:'settings',page:k};
