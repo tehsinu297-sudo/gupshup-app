@@ -73,7 +73,7 @@ function usernameError(u){u=(u||'').trim().toLowerCase();if(u.length<8)return 'U
 function suggestions(name,base){const b=(base||name||'user').toLowerCase().replace(/[^a-z]/g,'').slice(0,10)||'user';const out=[];for(const s of ['786pk','123pk','786khan','123','007pk','786','1234','pk786']){const u=(b+s).slice(0,30);if(!usernameError(u)&&!out.includes(u))out.push(u)}return out.slice(0,5)}
 const COLORS=['#f15c6d','#53bdeb','#25d366','#ffb02e','#b388ff','#ff8a65','#4dd0e1','#aed581'];
 function nameColor(id){let h=0;for(const c of String(id))h=(h*31+c.charCodeAt(0))%997;return COLORS[h%COLORS.length]}
-const APP_V='53';
+const APP_V='54';
 fetch('version.txt?ts='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(v=>{
  if(v.trim()&&v.trim()!==APP_V&&!sessionStorage.getItem('gs_vreload_'+v.trim())){
   sessionStorage.setItem('gs_vreload_'+v.trim(),'1');location.reload()}}).catch(()=>{});
@@ -719,8 +719,8 @@ function transcodeVideo(file,start,end,offset,opts){opts=opts||{};
       v.currentTime=start;});}
     let stream=null;
     const cap=v.captureStream?v.captureStream():v.mozCaptureStream();
-    /* v42 smooth: convert output max 720p (lambi side 1280), 30fps cap.
-       Asal 1080p/4K HEVC seedha encode karne se phone garam/lag hota tha
+    /* v42 smooth: convert output halka (lambi side 1280), 30fps cap.
+       Asal bari HEVC seedha encode karne se phone garam/lag hota tha
        aur status video bhi bhaari banti thi. Canvas se chhota frame record karo. */
     let vidTrack=cap.getVideoTracks()[0];
     try{
@@ -771,7 +771,7 @@ function transcodeVideo(file,start,end,offset,opts){opts=opts||{};
     }catch(e){stream=new MediaStream([vidTrack,...cap.getAudioTracks()])}
     if(!stream.getVideoTracks().length)return fail();
     const chunks=[];
-    rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:opts.vBitrate||1200000,audioBitsPerSecond:opts.aBitrate||96000}); /* v42 status halki; v50 Videos HD zyada bitrate */
+    rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:opts.vBitrate||1200000,audioBitsPerSecond:opts.aBitrate||96000}); /* v42 status halki; v50 Videos zyada bitrate */
     rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
     rec.onerror=fail;
     rec.onstop=()=>{clearTimeout(safety);
@@ -1893,11 +1893,11 @@ function deleteFeedVideo(id){
   feedVideos=feedVideos.filter(x=>x.id!==id);
   toast('Video delete ho gayi 🗑️');renderVideos()});
 }
-/* ---------- v50: Videos upload — poora TikTok jaisa real flow + HD ----------
-   Screens: Choose/Record/Drafts -> Full-screen Preview + Trim + Quality
-   -> Post (cover, caption, hashtags, tag people, audience, toggles)
-   -> real progress (convert % phir upload %). HD 720p default saaf,
-   Full HD 1080p option zyada storage warning ke saath. */
+/* ---------- v50/v54: Videos upload — poora TikTok jaisa real flow
+   Screens: Choose/Record/Drafts -> Full-screen Preview + Trim
+   -> Post (cover, caption, hashtags, tag people, audience, toggles,
+   sab se neeche High quality toggle) -> real progress.
+   High quality OFF = normal saaf, ON = sab se saaf (bari file). */
 function uploadWithProgress(f,prefix,onProgress){
  return new Promise(async resolve=>{
   const path=`${me?me.id:user.id}/${prefix}${Date.now()}-${(f.name||'video.mp4').replace(/[^\w.\-]/g,'_')}`;
@@ -1932,19 +1932,20 @@ async function draftDel(id){try{const db=await draftDB();
  db.transaction('drafts','readwrite').objectStore('drafts').delete(id)}catch(e){}}
 
 function uploadVideoSheet(picked,draft){pauseFeedForOverlay();
- const st={file:null,url:null,dur:0,trimS:0,trimE:0,quality:'hd720',
+ const st={file:null,url:null,dur:0,trimS:0,trimE:0,highQuality:false,
   caption:'',audience:'everyone',comments:true,duet:true,stitch:true,
   tagged:[],coverBlob:null,coverUrl:'',coverAt:null,draftId:draft?.id||null,busy:false};
  if(draft){Object.assign(st,{caption:draft.caption||'',audience:draft.audience||'everyone',
   comments:draft.comments!==false,duet:draft.duet!==false,stitch:draft.stitch!==false,
-  tagged:draft.tagged||[],quality:draft.quality||'hd720',
+  tagged:draft.tagged||[],highQuality:draft.highQuality??(draft.quality==='fhd1080'),
   trimS:draft.trimS||0,trimE:draft.trimE||0,coverAt:draft.coverAt,coverUrl:draft.coverUrl||''})}
  const ov=document.createElement('div');ov.className='upflow';document.body.append(ov);
  const close=()=>{if(st.busy)return;ov.remove();if(st.url)URL.revokeObjectURL(st.url)};
  const q=(s,r=ov)=>r.querySelector(s), qa=(s,r=ov)=>[...r.querySelectorAll(s)];
  const audLbl={everyone:'🌍 Sab log',friends:'👥 Sirf dost',onlyme:'🔒 Sirf main'};
- const qualOpts={hd720:{label:'HD 720p',sub:'Saaf quality · kam storage',maxLong:1280,maxShort:720,v:2800000,a:128000},
-  fhd1080:{label:'Full HD 1080p',sub:'Sab se saaf · zyada storage lagegi ⚠️',maxLong:1920,maxShort:1080,v:5500000,a:160000}};
+ const qualOpt=()=>st.highQuality
+  ?{maxLong:1920,maxShort:1080,v:5500000,a:160000}
+  :{maxLong:1280,maxShort:720,v:2800000,a:128000};
 
  function setFile(f){
   if(!f)return;
@@ -1969,9 +1970,9 @@ function uploadVideoSheet(picked,draft){pauseFeedForOverlay();
      ${drafts.map(d=>`<div class="updraft" data-draft="${d.id}">
        ${d.coverUrl?`<img src="${d.coverUrl}" alt="">`:'<div class="updraftic">🎬</div>'}
        <div class="grow"><b>${esc(d.caption||'Bina title wali video')}</b>
-        <small>${new Date(d.at).toLocaleDateString()} · ${fmtDur((d.trimE||0)-(d.trimS||0))} · ${d.quality==='fhd1080'?'1080p':'720p HD'}</small></div>
+        <small>${new Date(d.at).toLocaleDateString()} · ${fmtDur((d.trimE||0)-(d.trimS||0))}${(d.highQuality??(d.quality==='fhd1080'))?' · High quality':''}</small></div>
        <button class="updraftdel" data-ddel="${d.id}" aria-label="Draft delete">🗑️</button></div>`).join('')}`:''}
-    <p class="upnote">Video zyada se zyada 60 second ki hogi. HD quality mein upload hogi, 7 din baad khud delete ho jayegi taake storage bache.</p>
+    <p class="upnote">Video zyada se zyada 60 second ki hogi, 7 din baad khud delete ho jayegi taake storage bache.</p>
    </div>`;
   q('#upX').onclick=close;
   q('#upGallery').onclick=()=>q('#upGalIn').click();
@@ -1985,13 +1986,13 @@ function uploadVideoSheet(picked,draft){pauseFeedForOverlay();
   qa('[data-ddel]').forEach(b=>b.onclick=async()=>{await draftDel(b.dataset.ddel);
    toast('Draft delete ho gaya');screenChoose()});
  }
- /* ---- Screen 2: Full-screen preview + trim + quality ---- */
+ /* ---- Screen 2: Full-screen preview + trim ---- */
  function screenPreview(){
   ov.innerHTML=`<div class="upprev">
    <video id="upVid" src="${st.url}" loop playsinline autoplay></video>
    <div class="upprevgrad"></div>
    <div class="uphead over"><button class="upicon" id="upBack">‹</button>
-    <div class="uptitle">Preview</div><span class="uphdchip" id="upHdChip">${st.quality==='fhd1080'?'1080p':'HD'}</span></div>
+    <div class="uptitle">Preview</div><span style="width:40px"></span></div>
    <div class="upplayic" id="upPlayIc" style="display:none">▶</div>
    <div class="upprevbot">
     <div class="uptrimrow"><span id="upTS">0:00</span>
@@ -1999,8 +2000,6 @@ function uploadVideoSheet(picked,draft){pauseFeedForOverlay();
       <input id="upTrimStart" class="trimrange" type="range" min="0" max="0" step="0.1" value="0">
       <input id="upTrimEnd" class="trimrange" type="range" min="0" max="0" step="0.1" value="0"></div>
      <span id="upTE">0:00</span></div>
-    <div class="upqualrow">${Object.entries(qualOpts).map(([k,o])=>
-     `<button class="upqual ${st.quality===k?'on':''}" data-qual="${k}"><b>${o.label}</b><small>${o.sub}</small></button>`).join('')}</div>
     <div class="upbtnrow">
      <button class="upbtn ghost" id="upDraftBtn">📝 Draft</button>
      <button class="upbtn primary" id="upNext">Agay ›</button></div>
@@ -2028,10 +2027,6 @@ function uploadVideoSheet(picked,draft){pauseFeedForOverlay();
   v.onerror=()=>{toast('Ye video is phone par nahi khuli. MP4 wali try karo');screenChoose()};
   q('#upTrimStart').oninput=()=>{upd();try{v.currentTime=st.trimS}catch(e){}};
   q('#upTrimEnd').oninput=upd;
-  qa('[data-qual]').forEach(b=>b.onclick=()=>{st.quality=b.dataset.qual;
-   qa('[data-qual]').forEach(x=>x.classList.toggle('on',x===b));
-   q('#upHdChip').textContent=st.quality==='fhd1080'?'1080p':'HD';
-   if(st.quality==='fhd1080')toast('1080p mein file bari hogi, storage zyada lagegi ⚠️')});
   q('#upDraftBtn').onclick=()=>saveDraft(v);
   q('#upNext').onclick=async()=>{v.pause();
    if(!st.coverBlob)await captureCover(v,st.coverAt??Math.min(st.trimS+0.5,st.trimE));
@@ -2058,7 +2053,7 @@ function uploadVideoSheet(picked,draft){pauseFeedForOverlay();
   const id=st.draftId||('d'+Date.now());
   const ok=await draftSave({id,file:st.file,caption:st.caption,audience:st.audience,
    comments:st.comments,duet:st.duet,stitch:st.stitch,tagged:st.tagged,
-   quality:st.quality,trimS:st.trimS,trimE:st.trimE,coverAt:st.coverAt,
+   highQuality:st.highQuality,trimS:st.trimS,trimE:st.trimE,coverAt:st.coverAt,
    coverUrl:st.coverUrl,at:Date.now()});
   toast(ok?'Draft save ho gaya 📝 Baad mein yahin se milega':'Draft save nahi hua');
   if(ok){st.draftId=id;close()}
@@ -2095,11 +2090,9 @@ function uploadVideoSheet(picked,draft){pauseFeedForOverlay();
      ${tog('upTogComments','💬 Comments','Log comment kar saken',st.comments)}
      ${tog('upTogDuet','👥 Duet','Log is video ke saath duet bana saken',st.duet)}
      ${tog('upTogStitch','✂️ Stitch','Log is video ka hissa apni video mein le saken',st.stitch)}
-     <div class="uprow"><div class="grow"><b>Quality</b>
-      <small>${qualOpts[st.quality].label} · ${qualOpts[st.quality].sub}</small></div>
-      <span class="uphdchip dark">${st.quality==='fhd1080'?'1080p':'HD'}</span></div>
+     ${tog('upTogHigh','✨ High quality','On karo to video sab se saaf quality mein upload hogi, file bari hogi aur storage zyada lagegi',st.highQuality)}
     </div>
-    <p class="upnote">Post karne se video ${qualOpts[st.quality].label} mein upload hogi aur 7 din baad khud delete ho jayegi.</p>
+    <p class="upnote">Post karne se video upload ho jayegi aur 7 din baad khud delete ho jayegi.</p>
    </div>
    <div class="upfoot">
     <button class="upbtn ghost" id="upDraftBtn">📝 Draft</button>
@@ -2121,7 +2114,7 @@ function uploadVideoSheet(picked,draft){pauseFeedForOverlay();
   const wireTog=(id,key)=>{q('#'+id).onclick=e=>{st[key]=!st[key];
    e.currentTarget.classList.toggle('on',st[key]);
    e.currentTarget.setAttribute('aria-checked',st[key])}};
-  wireTog('upTogComments','comments');wireTog('upTogDuet','duet');wireTog('upTogStitch','stitch');
+  wireTog('upTogComments','comments');wireTog('upTogDuet','duet');wireTog('upTogStitch','stitch');wireTog('upTogHigh','highQuality');
   q('#upDraftBtn').onclick=()=>saveDraft(null);
   q('#upPost').onclick=doPost;
  }
@@ -2166,7 +2159,7 @@ function uploadVideoSheet(picked,draft){pauseFeedForOverlay();
   q('#upTagQ').oninput=renderList;renderList();
   q('#upBack').onclick=screenPost;q('#upTagDone').onclick=screenPost;
  }
- /* ---- Post: convert HD + real upload progress ---- */
+ /* ---- Post: convert + real upload progress ---- */
  async function doPost(){
   if(st.busy)return;
   if(await mediaBlocked(st.file,true))return toast('🚫 Ye video nahi bhej sakte');
@@ -2179,14 +2172,14 @@ function uploadVideoSheet(picked,draft){pauseFeedForOverlay();
     <h3 id="upProgLbl">Video tayyar ho rahi hai…</h3>
     <div class="upprogbar"><div id="upProgFill"></div></div>
     <div class="upprogpct" id="upProgPct">0%</div>
-    <p class="upnote">${qualOpts[st.quality].label} quality · App band na karo</p></div>`;
+    <p class="upnote">App band na karo</p></div>`;
   const setProg=(lbl,p)=>{const l=q('#upProgLbl'),f=q('#upProgFill'),pc=q('#upProgPct');
    if(l)l.textContent=lbl;if(f)f.style.width=p+'%';if(pc)pc.textContent=p+'%'};
   try{
-   const qo=qualOpts[st.quality];
+   const qo=qualOpt();
    let f=await transcodeVideo(st.file,st.trimS,st.trimE,audioOffset(),
     {background:true,maxLong:qo.maxLong,maxShort:qo.maxShort,vBitrate:qo.v,aBitrate:qo.a,
-     onProgress:p=>setProg('Video '+qo.label+' mein tayyar ho rahi hai…',p)});
+     onProgress:p=>setProg('Video tayyar ho rahi hai…',p)});
    if(!f)f=st.file; /* convert na ho sake to asal video (asal quality) */
    if(!/\.(mp4|webm|mov|m4v)$/i.test(f.name||'')){
     const ext=(f.type||'').includes('webm')?'webm':'mp4';
@@ -2205,7 +2198,7 @@ function uploadVideoSheet(picked,draft){pauseFeedForOverlay();
    if(ins.error)throw ins.error;
    if(st.draftId)await draftDel(st.draftId);
    st.busy=false;close();feedLoaded=false;feedMode='foryou';feedQ='';tab='videos';view=null;
-   toast('Video post ho gayi 🎉 '+qo.label);renderVideos();
+   toast('Video post ho gayi 🎉');renderVideos();
   }catch(e){st.busy=false;toast('Video post nahi hui, dobara try karo');screenPost()}
  }
  if(picked instanceof File)setFile(picked);else screenChoose();
