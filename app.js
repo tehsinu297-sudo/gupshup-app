@@ -73,7 +73,7 @@ function usernameError(u){u=(u||'').trim().toLowerCase();if(u.length<8)return 'U
 function suggestions(name,base){const b=(base||name||'user').toLowerCase().replace(/[^a-z]/g,'').slice(0,10)||'user';const out=[];for(const s of ['786pk','123pk','786khan','123','007pk','786','1234','pk786']){const u=(b+s).slice(0,30);if(!usernameError(u)&&!out.includes(u))out.push(u)}return out.slice(0,5)}
 const COLORS=['#f15c6d','#53bdeb','#25d366','#ffb02e','#b388ff','#ff8a65','#4dd0e1','#aed581'];
 function nameColor(id){let h=0;for(const c of String(id))h=(h*31+c.charCodeAt(0))%997;return COLORS[h%COLORS.length]}
-const APP_V='52';
+const APP_V='53';
 fetch('version.txt?ts='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(v=>{
  if(v.trim()&&v.trim()!==APP_V&&!sessionStorage.getItem('gs_vreload_'+v.trim())){
   sessionStorage.setItem('gs_vreload_'+v.trim(),'1');location.reload()}}).catch(()=>{});
@@ -1073,7 +1073,7 @@ function menuAction(k){
   const key=view.id==='pakistan'?'pakistan':view.id==='world'?'world':'city';s.roomsMuted[key]=!s.roomsMuted[key];
   saveSettings(s);return toast(s.roomsMuted[key]?'Room mute ho gaya':'Room unmute ho gaya')}
 }
-function render(){closeMenu();if(view)return renderView();
+function render(){closeMenu();if(tab!=='videos'||view)document.querySelectorAll('.vslide video').forEach(x=>x.pause());if(view)return renderView();
  if(tab==='chats')return renderChats();if(tab==='videos')return renderVideos();if(tab==='status')return renderStatus();
  if(tab==='rooms')return renderRooms();return renderSettings()}
 
@@ -1485,6 +1485,36 @@ function mediaLabel(body){
 /* ---------- v48: Videos tab (TikTok style feed) ---------- */
 let feedVideos=[],feedLikes=[],feedComments=[],myFollows=[],feedMode='foryou',feedQ='',feedOk=true,feedLoaded=false,feedCleaned=false,feedObs=null;
 let feedCommentLikes=[],feedFocusId=null;const feedViewed=new Set();
+/* v53: upload/profile/comments/sheet khule, dusra tab, ya app background
+   jaye to feed video khud ruk jaye; wapas aane par wahin se chale
+   (sirf agar pehle chal rahi thi — khud pause ki ho to nahi chalegi). */
+let feedResumeVid=null,feedOverlayOpen=false,feedBgHold=false,feedUserPausedId=null;
+function pauseFeedForOverlay(){
+ const v=[...document.querySelectorAll('.vslide video')].find(x=>!x.paused&&!x.ended);
+ if(v)feedResumeVid=v;
+ document.querySelectorAll('.vslide video').forEach(x=>x.pause());}
+function maybeResumeFeed(){
+ if(feedOverlayOpen||feedBgHold||document.visibilityState!=='visible')return;
+ if(tab!=='videos'||view)return;
+ const v=feedResumeVid;feedResumeVid=null;
+ if(!v||!document.contains(v))return;
+ const slide=v.closest('.vslide');if(!slide||feedUserPausedId===slide.dataset.vid)return;
+ const sc=$('#feedScroll');
+ if(sc){const r=slide.getBoundingClientRect(),sr=sc.getBoundingClientRect();
+  const vis=Math.min(r.bottom,sr.bottom)-Math.max(r.top,sr.top);
+  if(vis<r.height*0.5)return}
+ const ic=slide.querySelector('.vplayic');
+ v.play().then(()=>{if(ic)ic.style.display='none'})
+  .catch(()=>{v.muted=true;v.play().then(()=>{if(ic)ic.style.display='none'}).catch(()=>{})});}
+function feedOverlayCheck(){
+ const open=!!document.querySelector('.modal,.cprofile,.upflow,#viewer');
+ if(open&&!feedOverlayOpen){feedOverlayOpen=true;pauseFeedForOverlay()}
+ else if(!open&&feedOverlayOpen){feedOverlayOpen=false;maybeResumeFeed()}}
+new MutationObserver(feedOverlayCheck).observe(document.body,{childList:true});
+document.addEventListener('visibilitychange',()=>{
+ if(document.visibilityState==='hidden'){feedBgHold=true;pauseFeedForOverlay()}
+ else{feedBgHold=false;maybeResumeFeed()}});
+window.addEventListener('pagehide',()=>pauseFeedForOverlay());
 const fmtN=n=>{n=+n||0;return n>=1e6?(n/1e6).toFixed(1).replace(/\.0$/,'')+'M':n>=1e3?(n/1e3).toFixed(1).replace(/\.0$/,'')+'K':String(n)};
 const heartSvg=f=>`<svg viewBox="0 0 24 24" width="34" height="34" fill="${f?'#fe2c55':'none'}" stroke="${f?'#fe2c55':'#fff'}" stroke-width="1.9" stroke-linejoin="round"><path d="M12 20.7C6.4 17 3 13.6 3 9.9 3 7.2 5 5 7.6 5c1.7 0 3.4.9 4.4 2.4C13 5.9 14.7 5 16.4 5 19 5 21 7.2 21 9.9c0 3.7-3.4 7.1-9 10.8z"/></svg>`;
 const cmtSvg=`<svg viewBox="0 0 24 24" width="33" height="33" fill="#fff"><path d="M12 3C6.5 3 2 6.9 2 11.8c0 2.7 1.4 5.2 3.7 6.7-.2 1.2-.7 2.6-1.5 3.7 2-.2 4-1 5.4-2 .8.2 1.6.3 2.4.3 5.5 0 10-3.9 10-8.7S17.5 3 12 3z"/></svg>`;
@@ -1596,8 +1626,9 @@ function renderVideos(){
  if(feedObs)feedObs.disconnect();
  feedObs=new IntersectionObserver(es=>{
   es.forEach(en=>{const vid=en.target.querySelector('video');if(!vid)return;
-   if(en.intersectionRatio>0.65){vid.play().catch(()=>{vid.muted=true;vid.play().catch(()=>{})});
-    const vidId=en.target.dataset.vid;
+   if(en.intersectionRatio>0.65){const vidId=en.target.dataset.vid;
+    if(feedOverlayOpen||feedBgHold){if(feedUserPausedId!==vidId)feedResumeVid=vid;vid.pause()}
+    else if(feedUserPausedId!==vidId)vid.play().catch(()=>{vid.muted=true;vid.play().catch(()=>{})});
     if(vidId&&!feedViewed.has(vidId)){feedViewed.add(vidId);
      const vv=feedVideos.find(x=>x.id===vidId);if(vv)vv.views=(+vv.views||0)+1;
      sb.rpc('increment_video_views',{vid:vidId}).then(()=>{},()=>{})}
@@ -1616,8 +1647,8 @@ function renderVideos(){
    lastTap=now;
    setTimeout(()=>{if(Date.now()-lastTap>=290){
     const ic2=s.querySelector('.vplayic');
-    if(vid.paused){vid.muted=false;vid.play().catch(()=>{});ic2.style.display='none'}
-    else{vid.pause();ic2.style.display='grid'}}},300)};
+    if(vid.paused){feedUserPausedId=null;vid.muted=false;vid.play().catch(()=>{});ic2.style.display='none'}
+    else{feedUserPausedId=s.dataset.vid;if(feedResumeVid===vid)feedResumeVid=null;vid.pause();ic2.style.display='grid'}}},300)};
  });
 }
 async function toggleVideoLike(id,btn){
@@ -1657,8 +1688,8 @@ async function toggleFollow(uid){
 }
 /* ---------- v51: Creator profile (TikTok jaisa) ---------- */
 let cpTab='videos';
-async function openCreatorProfile(uid){
- const p=profiles[uid];if(!p)return;
+async function openCreatorProfile(uid){pauseFeedForOverlay();
+ const p=profiles[uid];if(!p){maybeResumeFeed();return}
  document.querySelector('.cprofile')?.remove();
  const ov=document.createElement('div');ov.className='cprofile';ov.id='cprofile';
  ov.innerHTML=`<div class="cphead"><button class="cpback" id="cpBack" aria-label="Wapas">${ic('back',24)}</button>
@@ -1692,7 +1723,10 @@ async function openCreatorProfile(uid){
  [...vids,...likedVids].forEach(v=>{if(!feedVideos.some(x=>x.id===v.id))feedVideos.push(v)});
  likes.forEach(l=>{if(!feedLikes.some(x=>x.video_id===l.video_id&&x.user_id===l.user_id))feedLikes.push(l)});
  const likeCount=id=>likes.filter(x=>x.video_id===id).length;
- const totalLikes=vids.reduce((a,v)=>a+likeCount(v.id),0);
+ let totalLikes=vids.reduce((a,v)=>a+likeCount(v.id),0);
+ try{const{count,error}=await sb.from('creator_video_likes')
+   .select('video_id',{count:'exact',head:true}).eq('owner_id',uid);
+  if(!error&&count!=null)totalLikes=count}catch(e){}
  const mine=uid===me.id,isF=myFollows.includes(uid);
  const grid=list=>list.length?`<div class="cpgrid">${list.map(v=>`
    <button class="cpcell" data-cpvid="${v.id}">
@@ -1767,12 +1801,13 @@ async function shareVideo(id){
  const url=location.origin+location.pathname+'?tab=videos';
  const v=feedVideos.find(x=>x.id===id);
  const text='GupShup par ye video dekho 🎬 '+(v?.caption||'');
- try{if(navigator.share){await navigator.share({title:'GupShup',text,url});return}}catch(e){if(e.name==='AbortError')return}
+ pauseFeedForOverlay();
+ try{if(navigator.share){await navigator.share({title:'GupShup',text,url});maybeResumeFeed();return}}catch(e){maybeResumeFeed();if(e.name==='AbortError')return}
  try{await navigator.clipboard.writeText(text+'\n'+url);toast('Link copy ho gaya, dost ko bhejo 🔗')}
  catch(e){toast(url)}
 }
-function videoCommentsSheet(id,replyTo){
- const v=feedVideos.find(x=>x.id===id);if(!v)return;
+function videoCommentsSheet(id,replyTo){pauseFeedForOverlay();
+ const v=feedVideos.find(x=>x.id===id);if(!v){maybeResumeFeed();return}
  const rows=vComments(id);
  const tops=rows.filter(c=>!c.parent_id);
  const repliesOf=pid=>rows.filter(c=>c.parent_id===pid);
@@ -1896,7 +1931,7 @@ async function draftSave(d){try{const db=await draftDB();
 async function draftDel(id){try{const db=await draftDB();
  db.transaction('drafts','readwrite').objectStore('drafts').delete(id)}catch(e){}}
 
-function uploadVideoSheet(picked,draft){
+function uploadVideoSheet(picked,draft){pauseFeedForOverlay();
  const st={file:null,url:null,dur:0,trimS:0,trimE:0,quality:'hd720',
   caption:'',audience:'everyone',comments:true,duet:true,stitch:true,
   tagged:[],coverBlob:null,coverUrl:'',coverAt:null,draftId:draft?.id||null,busy:false};
@@ -2910,9 +2945,12 @@ async function monetizeStats(){
    sb.from('follows').select('follower_id',{count:'exact',head:true}).eq('following_id',me.id),
    sb.from('videos').select('id').eq('user_id',me.id).limit(500)]);
   followers=fr.count||0;
-  const ids=(vd.data||[]).map(v=>v.id);
-  if(ids.length){const{count}=await sb.from('video_likes')
-   .select('video_id',{count:'exact',head:true}).in('video_id',ids);likes=count||0}
+  const lt=await sb.from('creator_video_likes')
+   .select('video_id',{count:'exact',head:true}).eq('owner_id',me.id);
+  if(!lt.error&&lt.count!=null)likes=lt.count;
+  else{const ids=(vd.data||[]).map(v=>v.id);
+   if(ids.length){const{count}=await sb.from('video_likes')
+    .select('video_id',{count:'exact',head:true}).in('video_id',ids);likes=count||0}}
  }catch(e){}
  monCache={followers,likes,at:Date.now()};return monCache;
 }
