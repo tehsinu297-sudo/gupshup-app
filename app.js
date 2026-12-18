@@ -858,8 +858,16 @@ function subscribe(){if(channel)sb.removeChannel(channel);
      if(!statusLikes.some(x=>x.status_id===nw2.status_id&&x.user_id===nw2.user_id))
       statusLikes.push(nw2);
      refreshLikeBadge();
-     const nm=profiles[nw2.user_id]?.name||'Kisi';
-     toast('❤️ '+nm+' ne tumhara status like kiya');
+     const vw=$('#viewer');
+     if(vw&&vw.dataset.statusUid===me.id&&vw.dataset.statusId===nw2.status_id){
+      /* v41: apna status dekhte hue naya like aaye to dil upar udte hain */
+      heartBurst(vw,false);setTimeout(()=>{if(document.body.contains(vw))heartBurst(vw,false)},700);
+      const eye=vw.querySelector('#vEye');
+      if(eye){const vv=viewsFor(nw2.status_id).length,ll=likesFor(nw2.status_id).length;
+       eye.textContent='👁 '+(viewsOk?vv+' dekha':'views jald')+' · ❤️ '+(likesOk?ll+' like':'likes jald');}
+     }else{
+      const nm=profiles[nw2.user_id]?.name||'Kisi';
+      toast('❤️ '+nm+' ne tumhara status like kiya');}
      if(navigator.vibrate)navigator.vibrate([60,40,60]);
     }else if(payload.eventType==='DELETE'){
      statusLikes=statusLikes.filter(x=>!(x.status_id===nw2.status_id&&x.user_id===nw2.user_id));
@@ -1478,11 +1486,7 @@ function renderStatus(){
    <span class="wasub">${agoRoman(latest.created_at)}</span></span>
    ${statusThumb(latest)}</button>`;};
  const myAud=statusAudienceOf(me);
- shell(`${myLikes?`<button class="likebanner" id="likeBanner"><span class="lbheart">❤️</span>
-  <span class="grow"><span class="lbtitle">${myLikes} like${myLikes>1?'s':''} tumhare status par${newLikes?' · '+newLikes+' naye':''}</span>
-  <span class="lbsub">${esc(likerNames.join(', '))}${likerNames.length?' ne like kiya · ':''}dekhne ke liye tap karo</span></span>
-  <span class="chev">›</span></button>`:''}
- <div class="sthead"><h2>Status</h2><span class="stheadbtns">
+ shell(` <div class="sthead"><h2>Status</h2><span class="stheadbtns">
   <button class="stheadadd" id="stHeadAdd" aria-label="Add status">${ic('video',24)}</button>
   <button class="wadots" id="stDots" aria-label="Menu">${ic('dots',22)}</button></span></div>
  <div class="warow mine">
@@ -1492,7 +1496,6 @@ function renderStatus(){
    <span class="wasub">${mine.length
      ?agoRoman(mine[mine.length-1].created_at)+' · 👁 '+myViewers+' · ❤️ '+myLikes
      :'Tap to add status update'}</span></span>
-   ${myLikes?`<span class="likepill${newLikes?' fresh':''}">❤️ ${myLikes}</span>`:''}
    ${pendingStatuses.length?`<span class="pendring" id="pendRing" style="--p:${pendingStatuses[0].progress||0}"><i>${pendingStatuses[0].progress||0}%</i></span>`:''}</button>
   ${mine.length?`<button class="waplus" id="myStatusAdd" aria-label="Nayi video lagao">+</button>
   <button class="wadots" id="myStatusMenu" aria-label="Menu">${ic('dots',22)}</button>`:''}
@@ -1517,7 +1520,6 @@ function renderStatus(){
   $('#stPriv').onclick=()=>statusAudienceSheet(()=>renderStatus());
   const sm=$('#stMine');if(sm)sm.onclick=myStatusMenu;});
  $('#fabStatus').onclick=()=>addStatusSheet();
- const lb=$('#likeBanner');if(lb)lb.onclick=showMyLikes;
  document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>openStatus(b.dataset.view));
 }
 function addStatusSheet(picked){
@@ -1647,6 +1649,7 @@ function statusViewer(uid,list,idx){
  const grads=['linear-gradient(160deg,#0a4d3a,#04101f)','linear-gradient(160deg,#123a6d,#04101f)','linear-gradient(160deg,#5c2e0a,#160b04)','linear-gradient(160deg,#3a0a4d,#0d0416)'];
  let h=0;for(const c of s.id)h=(h*31+c.charCodeAt(0))%997;
  const v=document.createElement('div');v.className='viewer';v.id='viewer';
+ v.dataset.statusId=s.id;v.dataset.statusUid=uid;
  const isVid=isVideoStatus(s),meta=statusMeta(s),isFriend=friendIds().includes(uid);
  const rel=uid===me.id?'mine':relState(uid);
  const reqPriv=p?.settings?.privacy?.requests||'sab';
@@ -1678,6 +1681,10 @@ function statusViewer(uid,list,idx){
  /* Viewer khulte hi peeche walay thumbnail videos ki download band karo,
     taake poori speed asal status video ko mile (lip-sync/buffering fix) */
  document.querySelectorAll('.stthumb video').forEach(tv=>{try{tv.pause();tv.removeAttribute('src');tv.load()}catch(e){}});
+ /* v41: apna status kholo aur likes hon to laal dil beech se upar udte hain (v20 jaisa) */
+ if(uid===me.id&&myLikers.some(x=>x.user_id!==me.id)){
+  setTimeout(()=>{if(document.body.contains(v))heartBurst(v,false)},350);
+  setTimeout(()=>{if(document.body.contains(v))heartBurst(v,false)},1250);}
  const bar=v.querySelector('#bar'+idx);
  const next=()=>{if(v.dataset.done)return;v.dataset.done='1';idx+1<list.length?statusViewer(uid,list,idx+1):(closeViewer(),render())};
  const prev=()=>{idx>0?statusViewer(uid,list,idx-1):statusViewer(uid,list,0)};
