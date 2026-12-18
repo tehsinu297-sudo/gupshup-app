@@ -258,7 +258,7 @@ function requestsSheet(){
 }
 async function openChat(otherId){
  let cid=Object.keys(convs).find(c=>convs[c].includes(me.id)&&convs[c].includes(otherId));
- if(!cid){const{data,error}=await sb.from('conversations').insert({}).select().single();if(error)return toast(error.message);cid=data.id;
+ if(!cid){cid=crypto.randomUUID();const{error}=await sb.from('conversations').insert({id:cid});if(error)return toast(error.message);
   await sb.from('conversation_members').insert([{conversation_id:cid,user_id:me.id},{conversation_id:cid,user_id:otherId}]);await loadAll()}
  view={kind:'chat',id:cid,other:otherId,title:profiles[otherId]?.name||'Chat'};renderView();
 }
