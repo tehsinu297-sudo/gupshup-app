@@ -4,7 +4,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const savedCfg=JSON.parse(localStorage.getItem('gupshup_cfg')||'{}');
 const CFG={...(window.GUPSHUP_CONFIG||{}),...savedCfg};
 let sb=null,user=null,me=null,tab='chats',view=null,profiles={},friends=[],requests=[],blocks=[],convs={},groups=[],myGroups=[],statuses=[],channel=null,presence={},typeCh=null;
-let chatFilter='all',searchQ='',addQ='',allFriendships=[],lastByConv={},unreadByConv={},lastByGroup={},groupMembers={},typingName='';
+let chatFilter='all',searchQ='',addQ='',allFriendships=[],lastByConv={},unreadByConv={},lastByGroup={},unreadByGroup={},groupMembers={},typingName='',groupChip='';
 const CITIES=['Peshawar','Karachi','Lahore','Islamabad','Rawalpindi','Faisalabad','Multan','Quetta','Hyderabad','Gujranwala','Sialkot','Bahawalpur','Sargodha','Abbottabad','Mardan','Swat','Other'];
 const I={
  chat:'<path d="M21 11.5a8.5 8.5 0 0 1-12.4 7.5L3 21l2-5.4A8.5 8.5 0 1 1 21 11.5z"/>',
@@ -195,13 +195,15 @@ async function loadAll(){
  myGroups=Object.keys(groupMembers).filter(g=>groupMembers[g].some(m=>m.user_id===me.id));
  convs={};(cm.data||[]).forEach(m=>{(convs[m.conversation_id]??=[]).push(m.user_id)});
  const myConvIds=Object.keys(convs).filter(c=>convs[c].includes(me.id));
- lastByConv={};unreadByConv={};lastByGroup={};
+ lastByConv={};unreadByConv={};lastByGroup={};unreadByGroup={};
  const jobs=[];
  if(myConvIds.length)jobs.push(sb.from('messages').select('*').in('conversation_id',myConvIds).order('created_at',{ascending:false}).limit(600)
   .then(({data})=>{(data||[]).forEach(m=>{if(!lastByConv[m.conversation_id])lastByConv[m.conversation_id]=m;
    if(m.sender!==me.id&&!m.read_at)unreadByConv[m.conversation_id]=(unreadByConv[m.conversation_id]||0)+1})}));
  if(myGroups.length)jobs.push(sb.from('group_messages').select('*').in('group_id',myGroups).order('created_at',{ascending:false}).limit(400)
-  .then(({data})=>{(data||[]).forEach(m=>{if(!lastByGroup[m.group_id])lastByGroup[m.group_id]=m})}));
+  .then(({data})=>{(data||[]).forEach(m=>{if(!lastByGroup[m.group_id])lastByGroup[m.group_id]=m;
+   const seenAt=+localStorage.getItem('gupshup_group_seen_'+m.group_id)||0;
+   if(m.sender!==me.id&&new Date(m.created_at).getTime()>seenAt)unreadByGroup[m.group_id]=(unreadByGroup[m.group_id]||0)+1})}));
  await Promise.all(jobs);
  sb.from('profiles').update({last_seen:new Date().toISOString()}).eq('id',me.id).then(()=>{});
 }
@@ -213,26 +215,27 @@ function subscribe(){if(channel)sb.removeChannel(channel);
   else if(!view)render();
   else if(view.kind==='addfriends'&&document.activeElement?.id!=='afQ')addFriendsView()}).subscribe();
  const pres=sb.channel('presence',{config:{presence:{key:me.id}}});
- pres.on('presence',{event:'sync'},()=>{presence=pres.presenceState();if(view?.kind==='chat')updateChatSub();else if(!view&&tab==='chats')render()})
+ pres.on('presence',{event:'sync'},()=>{presence=pres.presenceState();if(view?.kind==='chat')updateChatSub();else if(!view&&(tab==='chats'||tab==='rooms'))render()})
   .subscribe(async s=>{if(s==='SUBSCRIBED')await pres.track({at:Date.now()})});
 }
 function online(id){return !!presence[id]}
 function totalUnread(){return Object.values(unreadByConv).reduce((a,b)=>a+b,0)}
 
 /* ---------- shell ---------- */
-function shell(inner,fab=''){
+function shell(inner,fab='',opts={}){
  const tabs=[['chats','chat','Chats',totalUnread()],['status','status','Status',0],['rooms','rooms','Rooms',0],['settings','gear','Settings',requests.length]];
  app.innerHTML=`<div class="whead"><svg class="logo2" viewBox="0 0 68 50" aria-hidden="true"><defs><linearGradient id="lg1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5cff7a"/><stop offset="1" stop-color="#00b33c"/></linearGradient><linearGradient id="lg2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#37c8ff"/><stop offset="1" stop-color="#0066e0"/></linearGradient></defs><path d="M46 4c10 0 18 6.6 18 15S56 34 46 34c-2.4 0-4.7-.4-6.8-1.2L32 37l1.6-6.6C29.4 27.4 28 23.4 28 19 28 10.6 36 4 46 4z" fill="url(#lg2)"/><circle cx="41" cy="19" r="2.6" fill="#dff4ff"/><circle cx="50" cy="19" r="2.6" fill="#dff4ff"/><path d="M24 6c12.2 0 22 8 22 18S36.2 42 24 42c-3 0-5.8-.5-8.4-1.5L6 46l2-8.4C4.4 34.2 2 29.4 2 24 2 14 11.8 6 24 6z" fill="url(#lg1)"/><circle cx="15" cy="24" r="3" fill="#eaffef"/><circle cx="24" cy="24" r="3" fill="#eaffef"/><circle cx="33" cy="24" r="3" fill="#eaffef"/></svg>
  <div class="titlewrap"><div class="title">Gup<span>Shup</span></div><div class="tagline">Chat • Share • Connect <span class="heart">💚</span></div></div>
- <button class="iconbtn" id="headAdd" aria-label="Dost add karo">${ic('adduser',26)}</button>
+ ${opts.gear?`<button class="iconbtn headgear" id="headGear" aria-label="Settings">${ic('gear',30)}</button>`:`${opts.noAdd?'':`<button class="iconbtn" id="headAdd" aria-label="Dost add karo">${ic('adduser',26)}</button>`}
  <button class="iconbtn" id="headSearch" aria-label="Search">${ic('search',25)}</button>
- <button class="iconbtn" id="headMenu" aria-label="Menu">${ic('dots',25)}</button></div>
+ <button class="iconbtn" id="headMenu" aria-label="Menu">${ic('dots',25)}</button>`}</div>
  <div class="main" id="main">${inner}</div>${fab}
  <nav class="nav">${tabs.map(([k,i,l,b])=>`<button data-tab="${k}" class="${tab===k?'on':''}"><span class="nic">${ic(i,23)}${b?`<span class="badge">${b}</span>`:''}</span>${l}</button>`).join('')}</nav>`;
  document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;view=null;searchQ='';render()});
- $('#headAdd').onclick=()=>{addQ='';addFriendsView()};
- $('#headSearch').onclick=()=>{if(tab!=='chats'){tab='chats';render()}setTimeout(()=>$('#chatSearch')?.focus(),60)};
- $('#headMenu').onclick=e=>{e.stopPropagation();mainMenu()};
+ const ha=$('#headAdd');if(ha)ha.onclick=()=>{addQ='';addFriendsView()};
+ const hs=$('#headSearch');if(hs)hs.onclick=()=>{if(tab!=='chats'){tab='chats';render()}setTimeout(()=>$('#chatSearch')?.focus(),60)};
+ const hm=$('#headMenu');if(hm)hm.onclick=e=>{e.stopPropagation();mainMenu()};
+ const hg=$('#headGear');if(hg)hg.onclick=()=>{tab='settings';view=null;render()};
 }
 function dropdown(items){
  closeMenu();
@@ -589,50 +592,133 @@ function statusViewer(uid,list,idx){
    loadMessages()}}
 }
 function closeViewer(keep){clearTimeout(viewerTimer);$('#viewer')?.remove()}
-/* ---------- rooms tab ---------- */
+/* ---------- rooms tab (v8 reference style) ---------- */
+function scenicArt(kind){
+ const sky='<defs><linearGradient id="sk'+kind+'" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1e9bff"/><stop offset=".55" stop-color="#7fd4ff"/><stop offset="1" stop-color="#dff6ff"/></linearGradient><linearGradient id="gr'+kind+'" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#37d95f"/><stop offset="1" stop-color="#067a33"/></linearGradient></defs><rect width="400" height="150" fill="url(#sk'+kind+')"/><g fill="#ffffff" opacity=".92"><ellipse cx="52" cy="28" rx="34" ry="11"/><ellipse cx="78" cy="22" rx="24" ry="10"/><ellipse cx="330" cy="24" rx="38" ry="11"/><ellipse cx="356" cy="18" rx="24" ry="9"/></g>';
+ const hills='<path d="M0 118 Q70 88 150 112 T400 104 V150 H0z" fill="url(#gr'+kind+')"/><path d="M0 134 Q110 112 220 130 T400 126 V150 H0z" fill="#045c28" opacity=".75"/>';
+ if(kind==='city')return `<svg class="scenic" viewBox="0 0 400 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${sky}
+  <path d="M215 96 L292 34 L345 82 L378 52 L400 78 V150 H215z" fill="#5b7fa6" opacity=".8"/><path d="M292 34 L312 56 L292 62 L276 50z" fill="#fff"/>
+  <g><rect x="34" y="52" width="30" height="76" rx="4" fill="#b5793f"/><rect x="104" y="52" width="30" height="76" rx="4" fill="#b5793f"/>
+  <path d="M30 54h38l-5-14H35zM100 54h38l-5-14h-28z" fill="#8a5527"/><rect x="60" y="66" width="48" height="62" fill="#c98d4b"/>
+  <path d="M58 66h52l-6-12H64z" fill="#8a5527"/><path d="M72 128v-30a12 14 0 0 1 24 0v30z" fill="#3a2412"/>
+  <g fill="#5e3c1c"><rect x="44" y="66" width="9" height="14" rx="4"/><rect x="115" y="66" width="9" height="14" rx="4"/><rect x="78" y="72" width="12" height="9"/></g></g>
+  <g fill="#0a8a3c"><circle cx="18" cy="116" r="17"/><circle cx="152" cy="118" r="19"/><circle cx="182" cy="126" r="14"/></g>${hills}</svg>`;
+ if(kind==='pak')return `<svg class="scenic" viewBox="0 0 400 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${sky}
+  <g><rect x="26" y="18" width="5" height="112" fill="#e8eef4"/><path d="M31 20 Q78 8 122 24 V76 Q78 60 31 72z" fill="#046a38"/><path d="M31 20 Q48 15 58 17 V66 Q44 66 31 72z" fill="#fff"/>
+  <path d="M94 34a17 17 0 1 0 10 30 13.5 13.5 0 1 1-10-30z" fill="#fff"/><path d="M108 36l2.4 5.4 5.8.6-4.3 3.9 1.2 5.7-5.1-3-5.1 3 1.2-5.7-4.3-3.9 5.8-.6z" fill="#fff"/></g>
+  <g fill="#d9c9a8"><path d="M168 128 L184 34 L192 16 L200 34 L216 128z"/><path d="M158 128h68l-8-12h-52z"/><path d="M184 62h16M180 88h24" stroke="#a98f5f" stroke-width="4"/></g>
+  <g fill="#0a8a3c"><circle cx="238" cy="118" r="20"/><circle cx="372" cy="112" r="24"/><circle cx="338" cy="126" r="16"/></g>${hills}</svg>`;
+ return `<svg class="scenic" viewBox="0 0 400 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${sky}
+  <circle cx="86" cy="76" r="58" fill="#1b9be0"/><path d="M40 52q24-18 44-4-8 16-30 14-18 12-24 2 2-8 10-12zM96 92q26-8 34 10-14 20-36 12-12-10 2-22zM52 104q14 16 34 12-10 12-26 4z" fill="#35c759"/>
+  <ellipse cx="86" cy="76" rx="58" ry="20" fill="none" stroke="#bfe9ff" stroke-width="2" opacity=".7"/><ellipse cx="86" cy="76" rx="22" ry="58" fill="none" stroke="#bfe9ff" stroke-width="2" opacity=".55"/>
+  <g fill="#274b73"><path d="M150 128 L168 62 L186 128h-10l-8-34-8 34z"/><path d="M164 96h8M160 112h16" stroke="#7fd4ff" stroke-width="3"/>
+  <rect x="206" y="58" width="17" height="70"/><path d="M203 58h23l-11-20z"/><circle cx="214" cy="72" r="6" fill="#fff"/>
+  <path d="M238 128a26 20 0 0 1 52 0z"/><rect x="246" y="104" width="36" height="24"/></g>
+  <path d="M322 34l34-12-8 10 14 3-16 6-6 12-5-11-18 4 12-9z" fill="#fff" opacity=".95"/>${hills}</svg>`;
+}
+function topPills(active){
+ const t=[['chats','chat','Chats'],['status','status','Status'],['rooms','rooms','Rooms'],['settings','gear','Settings']];
+ return `<div class="toppills">${t.map(([k,i,l])=>`<button data-pill="${k}" class="${active===k?'on':''}">${ic(i,20)}<span>${l}</span></button>`).join('')}</div>`;
+}
+function bindPills(){document.querySelectorAll('[data-pill]').forEach(b=>b.onclick=()=>{tab=b.dataset.pill;view=null;render()})}
 function renderRooms(){
- const city=me.city;
- const card=(id,title,desc,cls,emoji,tag)=>`<button class="roomcard" data-room="${esc(id)}" data-title="${esc(title)}">
-  <div class="banner ${cls}"><span class="bigemoji">${emoji}</span><span class="rtag">${tag}</span></div>
-  <div class="rbody"><div class="av grp" style="font-size:24px;background:${avGrad(id)}">${emoji}</div>
-  <div class="grow"><div class="rname">${esc(title)}</div><div class="rdesc">${esc(desc)}</div></div>
-  <span class="join">Join Karo</span></div></button>`;
- shell(`<div class="secttl" style="padding-top:16px;font-size:19px">Rooms 🌍</div>
- <p class="small muted" style="padding:0 16px 14px;line-height:1.55">Sheher, mulk aur duniya ke logon se khuli baat karo. Private chat sirf friend request accept hone par hogi.</p>
- ${card('city:'+city.toLowerCase(),city+' Room','Mere sheher ke log, mere apne log','citybg','📍','Mera Sheher')}
- ${card('pakistan','Pakistan Room','Pakistan ki baat, Pakistan ke logon ke saath','pakbg','🇵🇰','Mera Mulk')}
- ${card('world','World Room','Duniya bhar ke naye dost banao','worldbg','🌍','Poori Duniya')}
- <div class="hero" style="margin-top:2px"><div class="art">🤝💬</div><h2>Room mein salaam karo!</h2>
- <p>Room kholo, apna taaruf karao aur naye dost banao. Tang karne wale ko block/report kar sakte ho.</p></div>`);
+ const city=me.city,all=Object.values(profiles);
+ const membersOf=kind=>kind==='city'?all.filter(p=>p.city===city):all;
+ const roomCard=(id,name,tagline,kind)=>{
+  const mem=membersOf(kind),on=mem.filter(p=>online(p.id)).length;
+  const faces=mem.slice(0,4).map(p=>`<span class="face">${av(p,'sm')}</span>`).join('');
+  return `<button class="bigroom" data-room="${esc(id)}" data-title="${esc(name+' Room')}">
+   <div class="bigroom-art">${scenicArt(kind)}<div class="bigroom-shade"></div>
+    <div class="bigroom-txt"><div class="bigroom-name">${esc(name)}<span>Room</span></div>
+    <div class="bigroom-tag">${tagline}</div></div>
+    <span class="joinroom">Join Room ›</span></div>
+   <div class="bigroom-foot"><span class="memcount">${ic('rooms',19)} ${mem.length} Members</span>
+    <span class="faces">${faces}</span><span class="footdiv"></span>
+    <span class="onnow"><i></i>Online Now <b>${on}</b></span></div></button>`};
+ const chips=[['trending','🏆 Trending'],['friends','❤️ Friends'],['gaming','🎮 Gaming'],['music','🎵 Music'],['fun','😊 Fun']];
+ const myG=groups.filter(g=>myGroups.includes(g.id));
+ const kw={trending:'',friends:'friend dost',gaming:'gaming game cricket',music:'music gana',fun:'fun maza'};
+ const shown=!groupChip?myG:myG.filter(g=>{const hay=(g.name+' '+(g.description||'')).toLowerCase();
+   return kw[groupChip].split(' ').some(w=>w&&hay.includes(w))});
+ const coverGrads=['linear-gradient(140deg,#0a7a4a,#063a5c)','linear-gradient(140deg,#7a2e8a,#1a0b3a)','linear-gradient(140deg,#0b4a9a,#041a3a)','linear-gradient(140deg,#b35c0a,#3a1604)','linear-gradient(140deg,#0a6d6d,#042a2a)','linear-gradient(140deg,#8a1a3a,#2a0412)'];
+ const gcard=g=>{const last=lastByGroup[g.id],mem=(groupMembers[g.id]||[]).length,un=unreadByGroup[g.id]||0;
+  let h=0;for(const c of g.id)h=(h*31+c.charCodeAt(0))%997;
+  const sender=last?(last.sender===me.id?'Tum':(profiles[last.sender]?.name||'').split(' ')[0]):'';
+  return `<button class="gcard" data-gopen="${g.id}" data-gtitle="${esc(g.name)}">
+   <div class="gcover" style="background:${g.color?`linear-gradient(140deg,${esc(g.color)},#04101f)`:coverGrads[h%coverGrads.length]}">
+    <span class="gcover-ic">${esc(g.icon||'👥')}</span><span class="gcover-dots"></span></div>
+   <div class="gbody"><span class="gav">${gav(g)}</span>
+    <span class="gmeta"><span class="gname">${esc(g.name)}</span>
+    <span class="gmemrow"><span class="gmem">👥 ${mem} Members</span>${last?`<span class="gtime">${listTime(last.created_at)}</span>`:''}</span>
+    <span class="glastrow"><span class="glast">${last?esc(sender+': ')+(last.body.startsWith('[photo]')?'📷 Photo':esc(last.body)):'Abhi koi message nahi'}</span>${un?`<span class="gbadge">${un}</span>`:''}</span></span>
+   </div></button>`};
+ shell(`${topPills('rooms')}
+ ${roomCard('city:'+city.toLowerCase(),city,'Talk • Make Friends • Enjoy','city')}
+ ${roomCard('pakistan','Pakistan','Unity • Friendship • Fun','pak')}
+ ${roomCard('world','World','Global Friends • Real Talk • Fun','world')}
+ <div class="pophead"><span>🔥 Popular Rooms</span><button id="seeAll">See All ›</button></div>
+ <div class="popchips">${chips.map(([k,l])=>`<button data-chip="${k}" class="${groupChip===k?'on':''}">${l}</button>`).join('')}</div>
+ <button class="newgroupbanner" id="createGroup"><span class="ngic">${ic('rooms',30)}<i>+</i></span>
+  <span class="grow"><b>Create New Group</b><span>Start a new group with friends</span></span>
+  <span class="joinroom">Create Group ›</span></button>
+ <div class="secttl" id="groupsSect">Groups 👥</div>
+ ${shown.length?`<div class="ggrid">${shown.map(gcard).join('')}</div>`
+  :`<div class="small muted" style="text-align:center;padding:6px 20px 16px">${myG.length?'Is qisam ka koi group nahi hai.':'Abhi koi group nahi — upar se pehla group banao.'}</div>`}`,
+ '',{noAdd:true});
+ bindPills();
  document.querySelectorAll('[data-room]').forEach(b=>b.onclick=async()=>{
   if(b.dataset.room.startsWith('city:'))
    await sb.from('rooms').upsert({id:b.dataset.room,title:b.dataset.title,kind:'city'});
   view={kind:'room',id:b.dataset.room,title:b.dataset.title};renderView()});
+ document.querySelectorAll('[data-chip]').forEach(b=>b.onclick=()=>{
+  groupChip=groupChip===b.dataset.chip?'':b.dataset.chip;renderRooms();
+  setTimeout(()=>$('#groupsSect')?.scrollIntoView({behavior:'smooth'}),60)});
+ $('#seeAll').onclick=()=>{groupChip='';renderRooms();
+  setTimeout(()=>$('#groupsSect')?.scrollIntoView({behavior:'smooth'}),60)};
+ $('#createGroup').onclick=()=>newGroupView([]);
+ document.querySelectorAll('[data-gopen]').forEach(b=>b.onclick=()=>{
+  view={kind:'group',id:b.dataset.gopen,title:b.dataset.gtitle};renderView()});
 }
 /* ---------- settings tab ---------- */
 function settings(){return me.settings||{}}
 async function saveSettings(s){me.settings=s;const{error}=await sb.from('profiles').update({settings:s}).eq('id',me.id);if(error)toast(error.message)}
 function renderSettings(){
- const items=[['privacy','lock','Privacy','Photo, online, status kaun dekhe','ti-green'],
-  ['notif','bell','Notifications','Message aur group alerts','ti-orange'],
-  ['chats','chatset','Chats','Theme, wallpaper, font size','ti-blue'],
+ const items=[['privacy','lock','Privacy','Who can see my information?','ti-blue2'],
+  ['notif','bell','Notifications','Manage sounds & alerts','ti-green2'],
+  ['chats','chatset','Chats','Chat settings & backup','ti-purple2'],
+  ['block','block','Blocked','Manage blocked contacts','ti-red2'],
+  ['help','help','Help','FAQ, support & about','ti-teal2'],
   ['rooms','rooms','Rooms','City/Pakistan/World mute','ti-teal'],
-  ['storage','storage','Storage and data','Data aur cache','ti-purple'],
-  ['block','block','Blocked','Block kiye hue log','ti-red'],
-  ['help','help','Help','Madad aur rules','ti-gold']];
- shell(`<button class="profcard" id="profHead">${av(me,'lg')}
-  <span class="grow"><span style="font-size:21px;font-weight:800;display:block">${esc(me.name)}</span>
-  <span style="font-size:13.5px;color:#c9e6ff">${esc(me.about||'@'+me.username+' · 📍 '+me.city)}</span></span>
-  <span style="color:var(--grn2)">${ic('compose',22)}</span></button>
- <div class="setlist">
- ${items.map(([k,i,t,d,c])=>`<button class="setrow" data-set="${k}"><span class="ic ${c}">${ic(i,22)}</span>
-  <span class="grow"><div class="t">${t}</div><div class="d">${d}</div></span><span class="chev">›</span></button>`).join('')}
+  ['storage','storage','Storage and data','Data aur cache','ti-purple']];
+ shell(`<div class="prof-banner">${scenicArt('city')}<div class="prof-shade"></div>
+  <span class="crown">👑</span>
+  <button class="prof-photo" id="profPhoto" aria-label="Photo badlo">${av(me,'profav')}<span class="cambadge">${ic('camera',17)}</span></button>
+  <input type="file" id="profPhotoIn" accept="image/*" hidden>
+  <div class="prof-info"><div class="prof-name">${esc(me.name)} 👑</div>
+   <div class="prof-user">@${esc(me.username)}</div>
+   <div class="prof-city">📍 ${esc(me.city)}</div>
+   ${me.about?`<div class="prof-bio">${esc(me.about)} ✨</div>`:''}</div>
+  <button class="editprof" id="profHead">${ic('compose',16)} Edit Profile</button></div>
+ <div class="setcards">
+ ${items.map(([k,i,t,d,c])=>`<button class="setcard" data-set="${k}"><span class="tile ${c}">${ic(i,25)}</span>
+  <span class="grow"><span class="t">${t}</span><span class="d">${d}</span></span><span class="chev">›</span></button>`).join('')}
+ <button class="premiumcard" id="premium"><span class="prem-star">⭐</span>
+  <span class="grow"><span class="t">GupShup <em>Premium</em></span>
+  <span class="d">Get more features & enjoy ad-free experience!</span></span>
+  <span class="upgrade">👑 Upgrade</span></button>
+ <button class="setcard" id="logout"><span class="tile ti-red2">${ic('back',25)}</span>
+  <span class="grow"><span class="t" style="color:#ff8fa0">Logout</span><span class="d">Dobara login karna hoga</span></span><span class="chev">›</span></button>
  </div>
- <div class="setlist" style="margin-top:14px">
- <button class="setrow" id="logout"><span class="ic ti-red">${ic('back',22)}</span>
- <span class="grow"><div class="t" style="color:#ff8fa0">Logout</div></span></button></div>
- <p class="small muted" style="text-align:center;padding:18px">💬 GupShup · @${esc(me.username)}</p>`);
+ <p class="small muted" style="text-align:center;padding:16px">💬 GupShup · @${esc(me.username)}</p>`,
+ '',{gear:true});
  $('#profHead').onclick=()=>settingsPage('profile');
+ $('#profPhoto').onclick=()=>$('#profPhotoIn').click();
+ $('#profPhotoIn').onchange=async e=>{const f=e.target.files[0];if(!f)return;
+  toast('Photo lag rahi hai…');const url=await uploadPhoto(f);if(!url)return;
+  const{error}=await sb.from('profiles').update({photo_url:url}).eq('id',me.id);
+  if(error)return toast(error.message);
+  await loadAll();render();toast('Photo badal gayi')};
+ $('#premium').onclick=()=>toast('Premium jald aa raha hai 👑');
  document.querySelectorAll('[data-set]').forEach(b=>b.onclick=()=>settingsPage(b.dataset.set));
  $('#logout').onclick=()=>{sheet(`<h3>Logout karo?</h3>
   <p class="small muted" style="line-height:1.6">Logout karne ke baad dobara login karna hoga.<br>Chats aur dost kahin nahi jayenge.</p>
@@ -757,7 +843,7 @@ function renderView(){
  let head='';
  if(v.kind==='chat'){const p=profiles[v.other];
   head=`<span class="avwrap">${av(p,'chatav')}<span class="ondot2" id="headDot" style="display:${online(v.other)?'':'none'}"></span></span><div class="grow"><div class="nm">${esc(p?.name||'')}</div><div class="sub" id="chatSub"></div></div>`}
- else if(v.kind==='group'){const g=groups.find(x=>x.id===v.id);
+ else if(v.kind==='group'){localStorage.setItem('gupshup_group_seen_'+v.id,Date.now());unreadByGroup[v.id]=0;const g=groups.find(x=>x.id===v.id);
   head=`<span class="avwrap">${gav(g,'chatav')}</span><div class="grow"><div class="nm">${esc(v.title)}</div><div class="sub" id="chatSub"></div></div>`}
  else head=`<span class="avwrap"><div class="av grp chatav" style="font-size:26px">${v.id==='pakistan'?'🇵🇰':v.id==='world'?'🌍':'📍'}</div></span>
   <div class="grow"><div class="nm">${esc(v.title)}</div><div class="sub" id="chatSub"></div></div>`;
