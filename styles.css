@@ -449,3 +449,54 @@ a{color:#7ee8c7}
 .cropprev{width:56px;height:56px;border-radius:50%;flex:0 0 auto;display:grid;place-items:center;font-size:24px;background-color:#123a5c;background-size:cover;background-position:center;border:2.5px solid #1ee06a;box-shadow:0 0 16px rgba(43,255,106,.5)}
 .cropprev.big{width:72px;height:72px;font-size:30px}
 .gcover-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+
+/* ===== v10 settings: WhatsApp style options, themes, wallpaper ===== */
+.bub{font-size:var(--chatfont,16px)}
+.radio{width:24px;height:24px;border-radius:50%;border:2px solid #5b7d9e;flex:0 0 auto;position:relative}
+.radio.on{border-color:#1ee06a}
+.radio.on:after{content:"";position:absolute;inset:4px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#7dff9a,#00b35c)}
+.faq{margin:0 14px 10px;background:linear-gradient(150deg,rgba(18,54,94,.95),rgba(7,28,52,.97));border:1px solid rgba(80,180,255,.35);border-radius:18px;padding:14px 16px}
+.faq summary{font-weight:700;font-size:15.5px;cursor:pointer;list-style:none}
+.faq summary:after{content:"›";float:right;color:#2bff6a;font-size:20px}
+.faq[open] summary:after{transform:rotate(90deg);display:inline-block}
+.faq p{color:#bcd6f2;line-height:1.6;margin:10px 0 2px;font-size:14px}
+a.setrow{text-decoration:none;color:inherit}
+.photoload{display:block;width:190px;padding:20px 12px;border-radius:14px;background:rgba(4,20,38,.55);border:1.5px dashed rgba(43,255,106,.65);color:#d9ffe6;font-weight:800;font-size:15px;line-height:1.5}
+.photoload span{font-size:11.5px;font-weight:600;color:#bcd6f2}
+/* wallpaper choices */
+body[data-wallpaper="plain"] .msgs{background:linear-gradient(180deg,#06182c,#04101f)}
+body[data-wallpaper="dots"] .msgs{background:radial-gradient(rgba(255,255,255,.09) 1.4px,transparent 1.5px),linear-gradient(180deg,#06182c,#04101f);background-size:22px 22px,auto}
+body[data-wallpaper="green"] .msgs{background:radial-gradient(430px 300px at 100% 0%,rgba(43,255,106,.35),transparent 62%),linear-gradient(180deg,#06301e,#041a10)}
+body[data-wallpaper="blue"] .msgs{background:radial-gradient(430px 300px at 0% 0%,rgba(0,170,255,.4),transparent 62%),linear-gradient(180deg,#06264a,#041426)}
+/* theme choices */
+body[data-theme="green"] #app{background:radial-gradient(620px 300px at 88% -90px,rgba(43,255,106,.45),transparent 62%),linear-gradient(180deg,#06301e 0%,#041a10 40%,#02120a 100%)}
+body[data-theme="blue"] #app{background:radial-gradient(620px 300px at 88% -90px,rgba(0,170,255,.5),transparent 62%),linear-gradient(180deg,#06264a 0%,#041426 40%,#020c18 100%)}
+body[data-theme="light"]{color:#10233a;background:#dfe9f2}
+body[data-theme="light"] #app{background:linear-gradient(180deg,#eaf4ff,#d7e8f5)}
+body[data-theme="light"] .whead .title,body[data-theme="light"] .whead .iconbtn{color:#0a2a4a}
+body[data-theme="light"] .whead .tagline{color:#33506e}
+body[data-theme="light"] .row,body[data-theme="light"] .setcard,body[data-theme="light"] .card,body[data-theme="light"] .faq{background:linear-gradient(150deg,#ffffff,#eef6fd);border-color:rgba(10,80,140,.2);color:#10233a}
+body[data-theme="light"] .preview,body[data-theme="light"] .muted,body[data-theme="light"] .setcard .d,body[data-theme="light"] .setrow .d,body[data-theme="light"] .faq p{color:#4a6480}
+body[data-theme="light"] .searchbar,body[data-theme="light"] .filterbtn{background:#fff;border-color:rgba(10,80,140,.25);color:#4a6480}
+body[data-theme="light"] .searchbar input{color:#10233a}
+body[data-theme="light"] .nav{background:linear-gradient(180deg,#ffffff,#e8f2fa)}
+body[data-theme="light"] .nav button{color:#4a6480}
+body[data-theme="light"] .nav button.on,body[data-theme="light"] .nav button.on .nic{color:#008a3c}
+body[data-theme="light"] .msgs{background:linear-gradient(180deg,#e8f2e9,#dcead9)}
+body[data-theme="light"] .bub.them{background:#fff;color:#10233a;border-color:rgba(10,80,140,.15)}
+body[data-theme="light"] .bub.them:after{background:#fff}
+body[data-theme="light"] .bub.them .meta{color:#6a8299}
+body[data-theme="light"] .chathead,body[data-theme="light"] .chathead.chatview{background:linear-gradient(180deg,#ffffff,#e8f2fa)}
+body[data-theme="light"] .chathead .nm{color:#10233a}
+body[data-theme="light"] .chathead .sub{color:#4a6480}
+body[data-theme="light"] .inputpill{background:#fff;border-color:rgba(10,80,140,.25)}
+body[data-theme="light"] .inputpill input{color:#10233a}
+body[data-theme="light"] .sheet{background:linear-gradient(170deg,#ffffff,#eef6fd);color:#10233a}
+body[data-theme="light"] .field input,body[data-theme="light"] .field select{background:#fff;color:#10233a;border-color:rgba(10,80,140,.3)}
+body[data-theme="light"] .seg{background:#e2edf7}
+body[data-theme="light"] .seg button{color:#33506e}
+body[data-theme="light"] .setrow{border-bottom-color:rgba(10,80,140,.12)}
+body[data-theme="light"] .stitem{color:#10233a}
+body[data-theme="light"] .secttl{color:#10233a}
+body[data-theme="light"] .toppills{background:#fff}
+body[data-theme="light"] .toppills button{color:#33506e}
