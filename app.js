@@ -73,7 +73,7 @@ function usernameError(u){u=(u||'').trim().toLowerCase();if(u.length<8)return 'U
 function suggestions(name,base){const b=(base||name||'user').toLowerCase().replace(/[^a-z]/g,'').slice(0,10)||'user';const out=[];for(const s of ['786pk','123pk','786khan','123','007pk','786','1234','pk786']){const u=(b+s).slice(0,30);if(!usernameError(u)&&!out.includes(u))out.push(u)}return out.slice(0,5)}
 const COLORS=['#f15c6d','#53bdeb','#25d366','#ffb02e','#b388ff','#ff8a65','#4dd0e1','#aed581'];
 function nameColor(id){let h=0;for(const c of String(id))h=(h*31+c.charCodeAt(0))%997;return COLORS[h%COLORS.length]}
-const APP_V='48';
+const APP_V='49';
 fetch('version.txt?ts='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(v=>{
  if(v.trim()&&v.trim()!==APP_V&&!sessionStorage.getItem('gs_vreload_'+v.trim())){
   sessionStorage.setItem('gs_vreload_'+v.trim(),'1');location.reload()}}).catch(()=>{});
@@ -1028,15 +1028,15 @@ function totalUnread(){return Object.values(unreadByConv).reduce((a,b)=>a+b,0)}
 
 /* ---------- shell ---------- */
 function shell(inner,fab='',opts={}){
- const tabs=[['chats','chat','Chats',totalUnread()],['videos','video','Videos',0],['upload','plus','',0],['rooms','rooms','Rooms',0],['settings','gear','Settings',requests.length]];
+ const tabs=[['chats','chat','Chats',totalUnread()],['status','status','Status',unseenLikes().length],['videos','video','Videos',0],['rooms','rooms','Rooms',0],['settings','gear','Settings',requests.length]];
  app.innerHTML=`<div class="whead"><svg class="logo2" viewBox="0 0 68 50" aria-hidden="true"><defs><linearGradient id="lg1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5cff7a"/><stop offset="1" stop-color="#00b33c"/></linearGradient><linearGradient id="lg2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#37c8ff"/><stop offset="1" stop-color="#0066e0"/></linearGradient></defs><path d="M46 4c10 0 18 6.6 18 15S56 34 46 34c-2.4 0-4.7-.4-6.8-1.2L32 37l1.6-6.6C29.4 27.4 28 23.4 28 19 28 10.6 36 4 46 4z" fill="url(#lg2)"/><circle cx="41" cy="19" r="2.6" fill="#dff4ff"/><circle cx="50" cy="19" r="2.6" fill="#dff4ff"/><path d="M24 6c12.2 0 22 8 22 18S36.2 42 24 42c-3 0-5.8-.5-8.4-1.5L6 46l2-8.4C4.4 34.2 2 29.4 2 24 2 14 11.8 6 24 6z" fill="url(#lg1)"/><circle cx="15" cy="24" r="3" fill="#eaffef"/><circle cx="24" cy="24" r="3" fill="#eaffef"/><circle cx="33" cy="24" r="3" fill="#eaffef"/></svg>
  <div class="titlewrap"><div class="title">Gup<span>Shup</span></div><div class="tagline">Chat • Share • Connect <span class="heart">💚</span></div></div>
  ${opts.gear?`<button class="iconbtn headgear" id="headGear" aria-label="Settings">${ic('gear',30)}</button>`:`${opts.noAdd?'':`<button class="iconbtn" id="headAdd" aria-label="Dost add karo">${ic('adduser',26)}</button>`}
  <button class="iconbtn" id="headSearch" aria-label="Search">${ic('search',25)}</button>
  <button class="iconbtn" id="headMenu" aria-label="Menu">${ic('dots',25)}</button>`}</div>
  <div class="main" id="main">${inner}</div>${fab}
- <nav class="nav nav5">${tabs.map(([k,i,l,b])=>`<button data-tab="${k}" class="${tab===k?'on':''}${k==='upload'?' navplus':''}" aria-label="${k==='upload'?'Video upload karo':l}"><span class="nic">${ic(i,23)}${k==='status'?`<span class="badge likebadge" style="display:${b?'inline-grid':'none'}">${b?'❤️'+b:''}</span>`:b?`<span class="badge">${b}</span>`:''}</span>${l}</button>`).join('')}</nav>`;
- document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{if(b.dataset.tab==='upload')return uploadVideoSheet();tab=b.dataset.tab;view=null;searchQ='';showLocked=false;showHidden=false;render()});
+ <nav class="nav nav5">${tabs.map(([k,i,l,b])=>`<button data-tab="${k}" class="${tab===k?'on':''}" aria-label="${l}"><span class="nic">${ic(i,23)}${k==='status'?`<span class="badge likebadge" style="display:${b?'inline-grid':'none'}">${b?'❤️'+b:''}</span>`:b?`<span class="badge">${b}</span>`:''}</span>${l}</button>`).join('')}</nav>`;
+ document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;view=null;searchQ='';showLocked=false;showHidden=false;render()});
  const ha=$('#headAdd');if(ha)ha.onclick=()=>{addQ='';addFriendsView()};
  const hs=$('#headSearch');if(hs)hs.onclick=()=>{if(tab!=='chats'){tab='chats';render()}setTimeout(()=>$('#chatSearch')?.focus(),60)};
  const hm=$('#headMenu');if(hm)hm.onclick=e=>{e.stopPropagation();mainMenu()};
@@ -1552,7 +1552,7 @@ function renderVideos(){
  const empty=`<div class="feedempty">
    <div class="fe-ic">🎬</div>
    <h3>${feedMode==='following'?'Abhi kisi ko follow nahi kiya':'Abhi koi video nahi hai'}</h3>
-   <p>${feedMode==='following'?'For You mein video dekho aur pasand aaye to + daba kar follow kar lo.':'Pehli video tum lagao! Neeche beech wala + dabao, gallery se video chuno.'}</p>
+   <p>${feedMode==='following'?'For You mein video dekho aur pasand aaye to + daba kar follow kar lo.':'Pehli video tum lagao! Upar + dabao, gallery se video chuno.'}</p>
    <button class="btn" id="feedUp" style="max-width:260px;margin:16px auto 0">+ Video Lagao</button>
    ${feedQ?`<button class="btn ghost" id="feedClearQ" style="max-width:260px;margin:10px auto 0">Search saaf karo: ${esc(feedQ)}</button>`:''}
   </div>`;
@@ -1560,6 +1560,7 @@ function renderVideos(){
   <div class="feedtop">
    <button class="ftab ${feedMode==='following'?'on':''}" data-fmode="following">Following</button>
    <button class="ftab ${feedMode==='foryou'?'on':''}" data-fmode="foryou">For You</button>
+   <button class="fupload" id="feedUpload" aria-label="Video upload karo">${ic('plus',24)}</button>
    <button class="fsearch" id="feedSearch" aria-label="Search">${ic('search',22)}</button>
   </div>
   <div class="feedscroll" id="feedScroll">${list.length?list.map(slide).join(''):empty}</div>
@@ -1575,6 +1576,7 @@ function renderVideos(){
   $('#fqGo').onclick=()=>{feedQ=$('#fq').value.trim();closeSheet();renderVideos()};
   const c=$('#fqClear');if(c)c.onclick=()=>{feedQ='';closeSheet();renderVideos()};
   setTimeout(()=>$('#fq')?.focus(),80)});
+ const fup=$('#feedUpload');if(fup)fup.onclick=uploadVideoSheet;
  const fu=$('#feedUp');if(fu)fu.onclick=uploadVideoSheet;
  const fc=$('#feedClearQ');if(fc)fc.onclick=()=>{feedQ='';renderVideos()};
  document.querySelectorAll('[data-tag]').forEach(b=>b.onclick=()=>{feedQ=b.dataset.tag;renderVideos()});
