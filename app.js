@@ -4,7 +4,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const savedCfg=JSON.parse(localStorage.getItem('gupshup_cfg')||'{}');
 const CFG={...(window.GUPSHUP_CONFIG||{}),...savedCfg};
 let sb=null,user=null,me=null,tab='chats',view=null,profiles={},friends=[],requests=[],blocks=[],convs={},groups=[],myGroups=[],statuses=[],channel=null,presence={},typeCh=null;
-let chatFilter='all',searchQ='',lastByConv={},unreadByConv={},lastByGroup={},groupMembers={},typingName='';
+let chatFilter='all',searchQ='',addQ='',allFriendships=[],lastByConv={},unreadByConv={},lastByGroup={},groupMembers={},typingName='';
 const CITIES=['Peshawar','Karachi','Lahore','Islamabad','Rawalpindi','Faisalabad','Multan','Quetta','Hyderabad','Gujranwala','Sialkot','Bahawalpur','Sargodha','Abbottabad','Mardan','Swat','Other'];
 const I={
  chat:'<path d="M21 11.5a8.5 8.5 0 0 1-12.4 7.5L3 21l2-5.4A8.5 8.5 0 1 1 21 11.5z"/>',
@@ -34,12 +34,15 @@ const I={
  check:'<path d="m4.5 12.5 5 5L19.5 7"/>',
  x:'<path d="M5 5l14 14M19 5L5 19"/>',
  key:'<circle cx="8" cy="15.5" r="4.5"/><path d="m11.2 12.3 8.3-8.3M16 7l3 3M13.5 9.5l2.5 2.5"/>',
+ sliders:'<path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="12" r="2.2"/><circle cx="17" cy="17" r="2.2"/>',
+ composechat:'<path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5c-1.5 0-3-.4-4.2-1.1L3 20l1.1-5.3A8.5 8.5 0 1 1 21 11.5z"/><path d="m15.8 8.2-5.6 5.6-2.2.7.7-2.2 5.6-5.6a1.6 1.6 0 0 1 2.3 0l.2.2a1.6 1.6 0 0 1 0 2.3z"/>',
 };
 const ic=(n,s=24)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${I[n]||''}</svg>`;
 function toast(m){const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.append(t);setTimeout(()=>t.remove(),2800)}
 const AVGRADS=['linear-gradient(140deg,#2bff6a,#00994d)','linear-gradient(140deg,#00d4ff,#0066cc)','linear-gradient(140deg,#ffb02e,#e06a00)','linear-gradient(140deg,#b388ff,#6a2ee0)','linear-gradient(140deg,#ff7eb6,#d81b60)','linear-gradient(140deg,#2ee6c8,#00897b)','linear-gradient(140deg,#ffd54f,#c49000)','linear-gradient(140deg,#64b5f6,#283593)'];
 function avGrad(id){let h=0;for(const c of String(id||''))h=(h*31+c.charCodeAt(0))%997;return AVGRADS[h%AVGRADS.length]}
-function av(p,cls=''){if(!p)return `<div class="av ${cls}">?</div>`;return p.photo_url?`<div class="av ${cls}"><img src="${esc(p.photo_url)}" alt=""></div>`:`<div class="av ${cls}" style="background:${avGrad(p.id||p.name)}">${esc((p.name||'?')[0].toUpperCase())}</div>`}
+function av(p,cls=''){if(!p)return `<div class="av ${cls}">?</div>`;const ini=esc((p.name||'?')[0].toUpperCase());
+ return `<div class="av ${cls}" style="background:${avGrad(p.id||p.name)}"><span>${ini}</span>${p.photo_url?`<img src="${esc(p.photo_url)}" alt="" onerror="this.remove()">`:''}</div>`}
 function gav(g,cls=''){return `<div class="av grp ${cls}" style="background:${esc(g?.color||'#2a3942')}">${esc(g?.icon||'👥')}</div>`}
 function time(ts){return new Date(ts).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}
 function listTime(ts){const d=new Date(ts),now=new Date(),day=864e5;
@@ -134,7 +137,7 @@ async function loadAll(){
   sb.from('groups').select('*').order('created_at',{ascending:false}),sb.from('group_members').select('*'),
   sb.from('statuses').select('*').gte('created_at',new Date(Date.now()-864e5).toISOString()).order('created_at',{ascending:false})]);
  profiles=Object.fromEntries((pr.data||[]).map(p=>[p.id,p]));me=profiles[me.id]||me;
- const all=fr.data||[];friends=all.filter(f=>f.status==='accepted');requests=all.filter(f=>f.status==='pending'&&f.addressee===me.id);
+ const all=fr.data||[];allFriendships=all;friends=all.filter(f=>f.status==='accepted');requests=all.filter(f=>f.status==='pending'&&f.addressee===me.id);
  blocks=(bl.data||[]).map(b=>b.blocked);groups=gr.data||[];statuses=st.data||[];
  groupMembers={};(gm.data||[]).forEach(m=>{(groupMembers[m.group_id]??=[]).push(m)});
  myGroups=Object.keys(groupMembers).filter(g=>groupMembers[g].some(m=>m.user_id===me.id));
@@ -155,7 +158,8 @@ function subscribe(){if(channel)sb.removeChannel(channel);
  channel=sb.channel('gupshup-live').on('postgres_changes',{event:'*',schema:'public'},async()=>{
   await loadAll();
   if(view&&(view.kind==='chat'||view.kind==='room'||view.kind==='group')){loadMessages();updateChatSub()}
-  else if(!view)render()}).subscribe();
+  else if(!view)render();
+  else if(view.kind==='addfriends'&&document.activeElement?.id!=='afQ')addFriendsView()}).subscribe();
  const pres=sb.channel('presence',{config:{presence:{key:me.id}}});
  pres.on('presence',{event:'sync'},()=>{presence=pres.presenceState();if(view?.kind==='chat')updateChatSub();else if(!view&&tab==='chats')render()})
   .subscribe(async s=>{if(s==='SUBSCRIBED')await pres.track({at:Date.now()})});
@@ -166,12 +170,15 @@ function totalUnread(){return Object.values(unreadByConv).reduce((a,b)=>a+b,0)}
 /* ---------- shell ---------- */
 function shell(inner,fab=''){
  const tabs=[['chats','chat','Chats',totalUnread()],['status','status','Status',0],['rooms','rooms','Rooms',0],['settings','gear','Settings',requests.length]];
- app.innerHTML=`<div class="whead"><img class="logo" src="icons/icon-192.png" alt=""><div class="title">Gup<span>Shup</span></div>
- <button class="iconbtn" id="headSearch" aria-label="Search">${ic('search',23)}</button>
- <button class="iconbtn" id="headMenu" aria-label="Menu">${ic('dots',23)}</button></div>
+ app.innerHTML=`<div class="whead"><svg class="logo2" viewBox="0 0 68 50" aria-hidden="true"><defs><linearGradient id="lg1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5cff7a"/><stop offset="1" stop-color="#00b33c"/></linearGradient><linearGradient id="lg2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#37c8ff"/><stop offset="1" stop-color="#0066e0"/></linearGradient></defs><path d="M46 4c10 0 18 6.6 18 15S56 34 46 34c-2.4 0-4.7-.4-6.8-1.2L32 37l1.6-6.6C29.4 27.4 28 23.4 28 19 28 10.6 36 4 46 4z" fill="url(#lg2)"/><circle cx="41" cy="19" r="2.6" fill="#dff4ff"/><circle cx="50" cy="19" r="2.6" fill="#dff4ff"/><path d="M24 6c12.2 0 22 8 22 18S36.2 42 24 42c-3 0-5.8-.5-8.4-1.5L6 46l2-8.4C4.4 34.2 2 29.4 2 24 2 14 11.8 6 24 6z" fill="url(#lg1)"/><circle cx="15" cy="24" r="3" fill="#eaffef"/><circle cx="24" cy="24" r="3" fill="#eaffef"/><circle cx="33" cy="24" r="3" fill="#eaffef"/></svg>
+ <div class="titlewrap"><div class="title">Gup<span>Shup</span></div><div class="tagline">Chat • Share • Connect <span class="heart">💚</span></div></div>
+ <button class="iconbtn" id="headAdd" aria-label="Dost add karo">${ic('adduser',26)}</button>
+ <button class="iconbtn" id="headSearch" aria-label="Search">${ic('search',25)}</button>
+ <button class="iconbtn" id="headMenu" aria-label="Menu">${ic('dots',25)}</button></div>
  <div class="main" id="main">${inner}</div>${fab}
  <nav class="nav">${tabs.map(([k,i,l,b])=>`<button data-tab="${k}" class="${tab===k?'on':''}"><span class="nic">${ic(i,23)}${b?`<span class="badge">${b}</span>`:''}</span>${l}</button>`).join('')}</nav>`;
  document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;view=null;searchQ='';render()});
+ $('#headAdd').onclick=()=>{addQ='';addFriendsView()};
  $('#headSearch').onclick=()=>{if(tab!=='chats'){tab='chats';render()}setTimeout(()=>$('#chatSearch')?.focus(),60)};
  $('#headMenu').onclick=e=>{e.stopPropagation();mainMenu()};
 }
@@ -184,9 +191,11 @@ function dropdown(items){
 }
 function closeMenu(){$('#scrim')?.remove()}
 function mainMenu(){
- dropdown([['newgroup','New group'],['requests',`Friend requests${requests.length?` (${requests.length})`:''}`],['newchat','New chat'],['settings','Settings']]);
+ dropdown([['addfriends','Dost add karo'],['newgroup','New group'],['requests',`Friend requests${requests.length?` (${requests.length})`:''}`],['newchat','New chat'],['settings','Settings']]);
 }
 function menuAction(k){
+ if(k==='addfriends'){addQ='';return addFriendsView()}
+ if(k==='fall'||k==='funread'||k==='fgroups'){chatFilter=k==='fall'?'all':k==='funread'?'unread':'groups';tab='chats';view=null;return render()}
  if(k==='newgroup')return newGroupView();
  if(k==='requests')return requestsSheet();
  if(k==='newchat')return newChatView();
@@ -208,7 +217,7 @@ function render(){closeMenu();if(view)return renderView();
 function previewText(m,mine){
  if(!m)return '';
  const body=m.body.startsWith('[photo]')?'📷 Photo':m.body;
- return (mine?`<span class="ticks ${m.read_at?'':'grey'}">✓✓</span> `:'')+esc(body);
+ return esc(body);
 }
 function renderChats(){
  const ids=friendIds().filter(id=>!blocks.includes(id));
@@ -227,32 +236,30 @@ function renderChats(){
   items=items.filter(i=>(i.type==='chat'?(i.p.name+' '+i.p.username):i.g.name).toLowerCase().includes(q))}
  const rowHtml=i=>{
   if(i.type==='chat'){const p=i.p;
-   return `<button class="row" data-chat="${i.id}">${av(p)}<div class="grow">
-    <div class="name">${esc(p.name)}${online(i.id)?'<span class="ondot"></span>':''}</div>
+   return `<button class="row" data-chat="${i.id}"><span class="avwrap">${av(p,'ring')}${online(i.id)?'<span class="ondot2"></span>':''}</span><div class="grow">
+    <div class="name">${esc(p.name)}</div>
     <div class="preview">${i.last?previewText(i.last,i.last.sender===me.id):'@'+esc(p.username)}</div></div>
     <div class="rowmeta">${i.last?`<span class="rtime ${i.unread?'unread':''}">${listTime(i.last.created_at)}</span>`:''}
-    ${i.unread?`<span class="badge">${i.unread}</span>`:''}</div></button><div class="divider"></div>`}
+    <span class="metarow">${i.last&&i.last.sender===me.id?`<span class="ticks ${i.last.read_at?'':'grey'}">✓✓</span>`:''}${i.unread?`<span class="badge blue">${i.unread}</span>`:''}</span></div></button>`}
   const g=i.g,last=i.last;
-  return `<button class="row" data-group="${g.id}">${gav(g)}<div class="grow">
+  return `<button class="row" data-group="${g.id}"><span class="avwrap">${gav(g,'ring')}</span><div class="grow">
    <div class="name">${esc(g.name)}</div>
    <div class="preview">${last?previewText(last,last.sender===me.id):esc(g.description||'Group')}</div></div>
-   <div class="rowmeta">${last?`<span class="rtime">${listTime(last.created_at)}</span>`:''}</div></button><div class="divider"></div>`};
+   <div class="rowmeta">${last?`<span class="rtime">${listTime(last.created_at)}</span>
+   <span class="metarow">${last.sender===me.id?`<span class="ticks ${last.read_at?'':'grey'}">✓✓</span>`:''}</span>`:''}</div></button>`};
  const stByUser={};statuses.filter(x=>x.user_id!==me.id).forEach(x=>{(stByUser[x.user_id]??=[]).push(x)});
  const seenSt=seenSet();
  const strip=`<div class="statusstrip">
-  <button class="stitem" id="stripMine"><span style="position:relative;display:block"><span class="ringwrap" style="display:block">${av(me)}</span><span class="plus">+</span></span><span class="nm">My Status</span></button>
+  <button class="stitem" id="stripMine"><span class="stwrap"><span class="ringwrap" style="display:block">${av(me)}</span><span class="plus blue">+</span></span><span class="nm">My Story</span></button>
   ${Object.entries(stByUser).map(([uid,l])=>{const pp=profiles[uid];if(!pp)return '';
    const allSeen=l.every(x=>seenSt.has(x.id));
-   return `<button class="stitem" data-strip="${uid}"><span class="ringwrap ${allSeen?'seen':''}" style="display:block">${av(pp)}</span><span class="nm">${esc(pp.name.split(' ')[0])}</span></button>`}).join('')}
-  ${!Object.keys(stByUser).length?`<button class="stpromo" id="stripPromo"><span style="font-size:30px">📸</span><span><b>Status lagao</b><span>Photo ya text, dost dekhenge</span></span></button>`:''}
+   return `<button class="stitem" data-strip="${uid}"><span class="stwrap"><span class="ringwrap ${allSeen?'seen':''}" style="display:block">${av(pp)}</span>${online(uid)?'<span class="ondot2"></span>':''}</span><span class="nm">${esc(pp.name.split(' ')[0])}</span></button>`}).join('')}
+  ${friendIds().filter(id=>!stByUser[id]&&!blocks.includes(id)).slice(0,8).map(id=>{const pp=profiles[id];if(!pp)return '';
+   return `<button class="stitem" data-stripchat="${id}"><span class="stwrap"><span class="ringwrap seen" style="display:block">${av(pp)}</span>${online(id)?'<span class="ondot2"></span>':''}</span><span class="nm">${esc(pp.name.split(' ')[0])}</span></button>`}).join('')}
  </div>`;
- const quick=`<div class="secttl">Jaldi shuru karo ✨</div><div class="quickgrid">
-  <button class="qcard q1" id="qStatus"><span class="qi">📸</span><b>Status Lagao</b><span>Photo ya text share karo</span></button>
-  <button class="qcard q2" id="qGroup"><span class="qi">👥</span><b>Group Banao</b><span>Doston ko ek jagah lao</span></button>
-  <button class="qcard q3" id="qRoom"><span class="qi">🇵🇰</span><b>Pakistan Room</b><span>Poore mulk se baat karo</span></button>
-  <button class="qcard q4" id="qFriend"><span class="qi">🔍</span><b>Dost Dhoondho</b><span>Username se request bhejo</span></button></div>`;
- shell(strip+`<div class="searchwrap"><div class="searchbar">${ic('search',19)}<input id="chatSearch" placeholder="Search" value="${esc(searchQ)}"></div></div>
- <div class="chipsrow">${[['all','All'],['unread','Unread'],['groups','Groups']].map(([k,l])=>`<button class="fchip ${chatFilter===k?'on':''}" data-f="${k}">${l}</button>`).join('')}</div>
+ shell(strip+`<div class="searchrow"><div class="searchbar">${ic('search',20)}<input id="chatSearch" placeholder="Search chats..." value="${esc(searchQ)}"></div>
+ <button class="filterbtn ${chatFilter!=='all'?'on':''}" id="filterBtn" aria-label="Filter">${ic('sliders',22)}</button></div>
+ ${chatFilter!=='all'?`<div class="chipsrow"><button class="fchip on" id="clearFilter">${chatFilter==='unread'?'Unread':'Groups'} ✕</button></div>`:''}
  ${requests.length?`<button class="row" id="reqRow"><div class="av grp" style="color:#7ee8c7">${ic('adduser',24)}</div>
   <div class="grow"><div class="name">Friend requests</div><div class="preview">${requests.length} nayi request aayi hai</div></div>
   <span class="badge">${requests.length}</span></button><div class="divider"></div>`:''}
@@ -262,29 +269,94 @@ function renderChats(){
     <p>Dost ka username dhoondho, friend request bhejo, accept hote hi chat shuru. Ya apne sheher ke room mein sab se baat karo.</p>
     <div class="btnrow"><button class="btn sm" id="heroFriend">🔍 Dost Dhoondho</button>
     <button class="btn sm ghost" id="heroRoom">📍 ${esc(me.city)} Room</button></div></div>`)}
- ${!searchQ&&chatFilter==='all'&&items.length<4?quick:''}`,
- `<button class="fab" id="fabNew" aria-label="New chat">${ic('compose',25)}</button>`);
+ `,
+ `<button class="fab round" id="fabNew" aria-label="New chat">${ic('composechat',30)}</button>`);
  document.querySelectorAll('[data-chat]').forEach(b=>b.onclick=()=>openChat(b.dataset.chat));
  document.querySelectorAll('[data-group]').forEach(b=>b.onclick=()=>{const g=groups.find(x=>x.id===b.dataset.group);
   view={kind:'group',id:g.id,title:g.name};renderView()});
- document.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{chatFilter=b.dataset.f;renderChats()});
+ const fb=$('#filterBtn');if(fb)fb.onclick=e=>{e.stopPropagation();
+  dropdown([['fall','Sab chats'],['funread','Unread'],['fgroups','Groups']])};
+ const cf=$('#clearFilter');if(cf)cf.onclick=()=>{chatFilter='all';renderChats()};
  const si=$('#chatSearch');
  si.oninput=()=>{searchQ=si.value;const pos=si.selectionStart;renderChats();
   const n=$('#chatSearch');n.focus();n.setSelectionRange(pos,pos)};
  const rr=$('#reqRow');if(rr)rr.onclick=requestsSheet;
  $('#fabNew').onclick=newChatView;
  const sm=$('#stripMine');if(sm)sm.onclick=addStatusSheet;
- const sp=$('#stripPromo');if(sp)sp.onclick=addStatusSheet;
  document.querySelectorAll('[data-strip]').forEach(b=>b.onclick=()=>{
   const uid=b.dataset.strip;
   const list=statuses.filter(x=>x.user_id===uid).sort((a,b2)=>new Date(a.created_at)-new Date(b2.created_at));
   statusViewer(uid,list,0)});
- const hf=$('#heroFriend');if(hf)hf.onclick=newChatView;
+ const hf=$('#heroFriend');if(hf)hf.onclick=()=>{addQ='';addFriendsView()};
+ document.querySelectorAll('[data-stripchat]').forEach(b=>b.onclick=()=>openChat(b.dataset.stripchat));
  const hr=$('#heroRoom');if(hr)hr.onclick=()=>{tab='rooms';render()};
- const qs=$('#qStatus');if(qs)qs.onclick=addStatusSheet;
- const qg=$('#qGroup');if(qg)qg.onclick=()=>newGroupView();
- const qr=$('#qRoom');if(qr)qr.onclick=()=>{tab='rooms';render()};
- const qf=$('#qFriend');if(qf)qf.onclick=newChatView;
+}
+/* ---------- add friends (Snapchat style) ---------- */
+function relState(id){
+ const f=allFriendships.find(x=>(x.requester===me.id&&x.addressee===id)||(x.requester===id&&x.addressee===me.id));
+ if(!f)return 'none';
+ if(f.status==='accepted')return 'friend';
+ if(f.status==='pending')return f.requester===me.id?'sent':'incoming';
+ return 'none';
+}
+function addFriendsView(){
+ view={kind:'addfriends'};
+ const q=addQ.trim().toLowerCase().replace(/^@/,'');
+ let users=Object.values(profiles).filter(p=>p.id!==me.id&&!blocks.includes(p.id));
+ if(q)users=users.filter(p=>(p.name+' '+p.username+' '+(p.city||'')).toLowerCase().includes(q));
+ const rank=p=>({incoming:0,friend:1,sent:2,none:3}[relState(p.id)]);
+ users.sort((a,b)=>rank(a)-rank(b)||a.name.localeCompare(b.name));
+ const incoming=users.filter(p=>relState(p.id)==='incoming');
+ const rest=users.filter(p=>relState(p.id)!=='incoming');
+ const btnFor=p=>{
+  const st=relState(p.id);
+  if(st==='friend')return `<button class="addbtn friend" data-afchat="${p.id}">💬 Dost Hai</button>`;
+  if(st==='sent')return `<button class="addbtn sent" data-afcancel="${p.id}">Request Bheji ✕</button>`;
+  if(st==='incoming')return `<span class="afpair"><button class="addbtn" data-afacc="${p.id}">Accept</button><button class="addbtn rej" data-afrej="${p.id}">Reject</button></span>`;
+  const priv=p.settings?.privacy?.requests||'sab';
+  if(priv==='koi')return `<button class="addbtn off" disabled>Request Band Hai</button>`;
+  if(priv==='dost')return `<button class="addbtn off" disabled>Sirf Doston Ke Liye</button>`;
+  return `<button class="addbtn" data-afreq="${p.id}">➕ Request Bhejo</button>`};
+ const rowFor=p=>`<div class="row afrow"><span class="avwrap">${av(p,'ring')}${online(p.id)?'<span class="ondot2"></span>':''}</span>
+  <div class="grow"><div class="name">${esc(p.name)}</div>
+  <div class="preview">@${esc(p.username)} · 📍 ${esc(p.city||'Pakistan')}${online(p.id)?' · <span class="green">online</span>':''}</div></div>
+  ${btnFor(p)}</div>`;
+ app.innerHTML=`<div class="chathead afhead"><button class="iconbtn" id="backBtn">${ic('back',23)}</button>
+ <div class="grow" style="padding-left:4px"><div class="nm">Dost Add Karo</div>
+ <div class="sub">ID se dhoondho, request bhejo, dost banao</div></div>
+ <span class="afheadic">${ic('adduser',24)}</span></div>
+ <div class="main">
+ <div class="searchrow"><div class="searchbar">${ic('search',20)}<input id="afQ" placeholder="Naam ya username (ID) likho..." value="${esc(addQ)}" autocapitalize="none"></div></div>
+ ${incoming.length?`<div class="secttl">📩 Requests aayi hain (${incoming.length})</div>${incoming.map(rowFor).join('')}`:''}
+ <div class="secttl">${q?'🔍 Search results':'🌟 Sab Log — GupShup par'}</div>
+ ${rest.length?rest.map(rowFor).join(''):''}
+ ${!users.length?`<div class="hero"><div class="art">👥🔍</div><h2>${q?'Koi nahi mila':'Abhi koi user nahi'}</h2>
+  <p>${q?'Username theek se likho, maslan ali786pk. Naam se bhi dhoondh sakte ho.':'Jaise hi log GupShup par account banayenge, woh yahan nazar aayenge.'}</p></div>`:''}
+ <p class="small muted" style="text-align:center;padding:14px 26px;line-height:1.6">🔒 Request accept hone par hi private chat khulegi.<br>Kisi ka number ya email nahi dikhta.</p>
+ </div>`;
+ $('#backBtn').onclick=()=>{view=null;tab='chats';render()};
+ const inp=$('#afQ');
+ inp.oninput=()=>{addQ=inp.value;const pos=inp.selectionStart;addFriendsView();
+  const n=$('#afQ');n.focus();n.setSelectionRange(pos,pos)};
+ const refresh=async msg=>{await loadAll();if(msg)toast(msg);addFriendsView()};
+ document.querySelectorAll('[data-afreq]').forEach(b=>b.onclick=async()=>{
+  b.disabled=true;b.textContent='Bhej raha hai…';
+  const old=allFriendships.find(x=>x.requester===me.id&&x.addressee===b.dataset.afreq);
+  const{error}=old
+   ?await sb.from('friendships').update({status:'pending'}).eq('id',old.id)
+   :await sb.from('friendships').insert({requester:me.id,addressee:b.dataset.afreq});
+  if(error){toast(error.message);await loadAll();return addFriendsView()}
+  refresh('Friend request bhej di ✓')});
+ document.querySelectorAll('[data-afcancel]').forEach(b=>b.onclick=async()=>{
+  await sb.from('friendships').delete().eq('requester',me.id).eq('addressee',b.dataset.afcancel).eq('status','pending');
+  refresh('Request wapas le li')});
+ document.querySelectorAll('[data-afacc]').forEach(b=>b.onclick=async()=>{
+  await sb.from('friendships').update({status:'accepted'}).eq('requester',b.dataset.afacc).eq('addressee',me.id);
+  refresh('Dost ban gaya, ab chat kar sakte ho 🎉')});
+ document.querySelectorAll('[data-afrej]').forEach(b=>b.onclick=async()=>{
+  await sb.from('friendships').update({status:'rejected'}).eq('requester',b.dataset.afrej).eq('addressee',me.id);
+  refresh('Request reject kar di')});
+ document.querySelectorAll('[data-afchat]').forEach(b=>b.onclick=()=>openChat(b.dataset.afchat));
 }
 /* ---------- new chat ---------- */
 function newChatView(){
@@ -407,7 +479,7 @@ function renderStatus(){
  $('#myStatus').onclick=addStatusSheet;
  $('#fabStatus').onclick=addStatusSheet;
  const hs=$('#heroStatus');if(hs)hs.onclick=addStatusSheet;
- const hf2=$('#heroFriend2');if(hf2)hf2.onclick=newChatView;
+ const hf2=$('#heroFriend2');if(hf2)hf2.onclick=()=>{addQ='';addFriendsView()};
  document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{
   const uid=b.dataset.view;
   const list=statuses.filter(s=>s.user_id===uid).sort((a,b2)=>new Date(a.created_at)-new Date(b2.created_at));
@@ -626,6 +698,7 @@ function updateChatSub(){const el=$('#chatSub');if(!el)return;el.textContent=cha
 function renderView(){
  const v=view;
  if(v.kind==='settings')return settingsPage(v.page);
+ if(v.kind==='addfriends')return addFriendsView();
  if(v.kind==='newchat')return newChatView();
  if(v.kind==='newgroup')return newGroupView(v.selected||[]);
  if(v.kind==='groupsubject')return groupSubjectView(v.selected||[]);
