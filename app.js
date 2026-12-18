@@ -4,6 +4,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const savedCfg=JSON.parse(localStorage.getItem('gupshup_cfg')||'{}');
 const CFG={...(window.GUPSHUP_CONFIG||{}),...savedCfg};
 let sb=null,user=null,me=null,tab='chats',view=null,profiles={},friends=[],requests=[],blocks=[],convs={},groups=[],myGroups=[],statuses=[],channel=null,presence={},typeCh=null;
+let deliveredOk=true,heartbeatT=null;
 let chatFilter='all',searchQ='',addQ='',allFriendships=[],lastByConv={},unreadByConv={},lastByGroup={},unreadByGroup={},groupMembers={},typingName='',groupChip='';
 const CITIES=['Peshawar','Karachi','Lahore','Islamabad','Rawalpindi','Faisalabad','Multan','Quetta','Hyderabad','Gujranwala','Sialkot','Bahawalpur','Sargodha','Abbottabad','Mardan','Swat','Other'];
 const I={
@@ -364,10 +365,15 @@ async function loadAll(){
    const seenAt=+localStorage.getItem('gupshup_group_seen_'+m.group_id)||0;
    if(m.sender!==me.id&&new Date(m.created_at).getTime()>seenAt)unreadByGroup[m.group_id]=(unreadByGroup[m.group_id]||0)+1})}));
  await Promise.all(jobs);
+ markDelivered();
  sb.from('profiles').update({last_seen:new Date().toISOString()}).eq('id',me.id).then(()=>{});
 }
 function friendIds(){return friends.map(f=>f.requester===me.id?f.addressee:f.requester)}
 function subscribe(){if(channel)sb.removeChannel(channel);
+ clearInterval(heartbeatT);
+ const beat=()=>{if(me&&document.visibilityState==='visible')sb.from('profiles').update({last_seen:new Date().toISOString()}).eq('id',me.id).then(()=>{})};
+ heartbeatT=setInterval(beat,45000);
+ document.onvisibilitychange=()=>{if(document.visibilityState==='visible'){beat();markDelivered()}};
  channel=sb.channel('gupshup-live').on('postgres_changes',{event:'*',schema:'public'},async(payload)=>{
   if(payload&&payload.eventType==='INSERT')notifyNew(payload.table,payload.new);
   await loadAll();
@@ -431,8 +437,7 @@ function render(){closeMenu();if(view)return renderView();
 /* ---------- chats tab ---------- */
 function previewText(m,mine){
  if(!m)return '';
- const body=m.body.startsWith('[photo]')?'📷 Photo':m.body;
- return esc(body);
+ return esc(mediaLabel(m.body));
 }
 function renderChats(){
  const ids=friendIds().filter(id=>!blocks.includes(id));
@@ -673,6 +678,20 @@ function statusMeta(s){const m={d:0,s:0,e:0};try{const h=(s.image_url||'').split
  if(!m.e&&m.d)m.e=m.d;return m}
 function statusBaseUrl(s){return (s.image_url||'').split('#')[0]}
 function fmtDur(sec){sec=Math.max(0,Math.round(sec||0));return Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0')}
+/* chat media: body = [photo|video|voice]url#d=seconds + optional newline caption */
+function msgMedia(body){
+ const m=/^\[(photo|video|voice)\](\S+)(?:\n([\s\S]*))?$/.exec(String(body||''));
+ if(!m)return null;
+ const raw=m[2],hash=raw.split('#')[1]||'';
+ let d=0;try{d=parseFloat(new URLSearchParams(hash).get('d'))||0}catch(e){}
+ return{kind:m[1],url:raw.split('#')[0],d,caption:m[3]||''};
+}
+function mediaLabel(body){
+ const md=msgMedia(body);
+ if(!md)return String(body||'');
+ const base=md.kind==='photo'?'📷 Photo':md.kind==='video'?'🎬 Video':'🎤 Voice note';
+ return md.caption?base+' · '+md.caption:base;
+}
 /* ---------- status tab ---------- */
 function seenSet(){try{return new Set(JSON.parse(localStorage.getItem('gupshup_seen_status')||'[]'))}catch{return new Set()}}
 function renderStatus(){
@@ -899,7 +918,7 @@ function renderRooms(){
    <div class="gbody"><span class="gav">${gav(g)}</span>
     <span class="gmeta"><span class="gname">${esc(g.name)}</span>
     <span class="gmemrow"><span class="gmem">👥 ${mem} Members</span>${last?`<span class="gtime">${listTime(last.created_at)}</span>`:''}</span>
-    <span class="glastrow"><span class="glast">${last?esc(sender+': ')+(last.body.startsWith('[photo]')?'📷 Photo':esc(last.body)):'Abhi koi message nahi'}</span>${un?`<span class="gbadge">${un}</span>`:''}</span></span>
+    <span class="glastrow"><span class="glast">${last?esc(sender+': ')+esc(mediaLabel(last.body)):'Abhi koi message nahi'}</span>${un?`<span class="gbadge">${un}</span>`:''}</span></span>
    </div></button>`};
  shell(`${topPills('rooms')}
  ${roomCard('city:'+city.toLowerCase(),city,'Talk • Make Friends • Enjoy','city')}
@@ -958,9 +977,23 @@ function canSee(p,field){
  return true;
 }
 function aboutOf(p){return canSee(p,'about')?(p.about||''):''}
+/* Ali ka tick rule: offline=1 safed tick, online pohanch gaya=2 safed tick, seen=2 HARAY tick */
 function tickHtml(m){
- const blue=m&&m.read_at&&settings().privacy.readReceipts!==false;
- return `<span class="ticks ${blue?'':'grey'}">✓✓</span>`;
+ if(!m||!('read_at' in m))return ''; /* group/room: tick nahi */
+ const seen=m.read_at&&settings().privacy.readReceipts!==false;
+ if(seen)return '<span class="ticks green" title="Seen kar liya">✓✓</span>';
+ if(m.delivered_at||m.read_at)return '<span class="ticks white" title="Pohanch gaya, abhi seen nahi">✓✓</span>';
+ return '<span class="ticks white one" title="Bhej diya, banda offline hai">✓</span>';
+}
+async function markDelivered(){
+ if(!deliveredOk||!me||!sb)return;
+ const ids=Object.keys(convs).filter(c=>convs[c].includes(me.id));
+ if(!ids.length)return;
+ try{
+  const{error}=await sb.from('messages').update({delivered_at:new Date().toISOString()})
+   .in('conversation_id',ids).neq('sender',me.id).is('delivered_at',null);
+  if(error)deliveredOk=false; /* column abhi nahi bana to khamoshi se ruk jao */
+ }catch(e){deliveredOk=false}
 }
 const PRIVLBL={sab:'Everyone · Sab log',dost:'My friends · Sirf dost',koi:'Nobody · Koi nahi'};
 function renderSettings(){
@@ -1045,7 +1078,7 @@ function notifyNew(table,row){
   if(view&&view.kind==='room'&&view.id===row.room_id)return;}
  else return;
  if(!n[kind])return;
- const body=n.preview?(String(row.body||'').startsWith('[photo]')?'📷 Photo':String(row.body||'').slice(0,90)):'Naya message aaya hai';
+ const body=n.preview?mediaLabel(String(row.body||'')).slice(0,90):'Naya message aaya hai';
  if(n.sound)playTone(n.tone);
  if(n.vibration&&navigator.vibrate)navigator.vibrate([60,40,60]);
  if(n.phone&&'Notification'in window&&Notification.permission==='granted'&&document.hidden){
@@ -1100,7 +1133,7 @@ function settingsPage(k){
   +choice('privacy.requests','Friend requests','Request kaun bhej sakta hai',privOpts,s.privacy.requests)
   +choice('privacy.groups','Groups','Group mein kaun add kar sakta hai',privOpts,s.privacy.groups)
   +sect('Messages')
-  +line('Read receipts (neelay tick)','Band karo to na dusre ko tumhare neelay tick dikhenge, na tumhein unke',sw('privacy.readReceipts',s.privacy.readReceipts!==false))
+  +line('Read receipts (haray tick)','Band karo to na dusre ko tumhare haray (seen wale) tick dikhenge, na tumhein unke',sw('privacy.readReceipts',s.privacy.readReceipts!==false))
   +sect('Blocked contacts')
   +`<button class="setrow" id="goBlock"><span class="grow"><div class="t">Blocked</div><div class="d">${blocks.length?blocks.length+' log block hain':'Koi block nahi hai'}</div></span><span class="chev">›</span></button>`
   +`<p class="small muted" style="padding:14px 20px;line-height:1.6">🔒 Note: ye settings app ke andar sab par lagti hain. Photo ka purana link kisi ke paas ho to woh link se khul sakta hai.</p>`;
@@ -1212,7 +1245,7 @@ function settingsPage(k){
     for(const cid of myConvIds){
      const other=convs[cid].find(x=>x!==me.id);
      lines.push('=== '+(profiles[other]?.name||'Chat')+' (@'+(profiles[other]?.username||'')+') ===');
-     (byConv[cid]||[]).forEach(m=>lines.push('['+new Date(m.created_at).toLocaleString()+'] '+(m.sender===me.id?'Tum':profiles[m.sender]?.name||'Dost')+': '+(m.body.startsWith('[photo]')?'📷 Photo':m.body)));
+     (byConv[cid]||[]).forEach(m=>lines.push('['+new Date(m.created_at).toLocaleString()+'] '+(m.sender===me.id?'Tum':profiles[m.sender]?.name||'Dost')+': '+mediaLabel(m.body)));
      lines.push('');
     }
    }
@@ -1222,7 +1255,7 @@ function settingsPage(k){
     for(const gid of myGroups){
      const g=groups.find(x=>x.id===gid);
      lines.push('=== Group: '+(g?g.name:gid)+' ===');
-     (byG[gid]||[]).forEach(m=>lines.push('['+new Date(m.created_at).toLocaleString()+'] '+(m.sender===me.id?'Tum':profiles[m.sender]?.name||'Member')+': '+(m.body.startsWith('[photo]')?'📷 Photo':m.body)));
+     (byG[gid]||[]).forEach(m=>lines.push('['+new Date(m.created_at).toLocaleString()+'] '+(m.sender===me.id?'Tum':profiles[m.sender]?.name||'Member')+': '+mediaLabel(m.body)));
      lines.push('');
     }
    }
@@ -1374,8 +1407,8 @@ function renderView(){
  <div class="composer"><div class="inputpill">
   <button class="iconbtn emojibtn" id="emojiBtn">${ic('emoji',27)}</button>
   <input id="msgIn" placeholder="Type a message..." autocomplete="off">
-  <button class="cambtn" id="camBtn" aria-label="Photo bhejo">${ic('camera',24)}</button>
-  <input type="file" id="photoIn" accept="image/*" hidden></div>
+  <button class="cambtn" id="camBtn" aria-label="Photo ya video bhejo">${ic('camera',24)}</button>
+  <input type="file" id="photoIn" accept="image/*,video/mp4,video/webm,video/quicktime,video/*" hidden></div>
  <button class="sendbtn" id="sendBtn">${ic('mic',26)}</button></div>`;
  updateChatSub();
  $('#backBtn').onclick=()=>{view=null;typingName='';render()};
@@ -1394,7 +1427,7 @@ function renderView(){
   typeCh?.send({type:'broadcast',event:'typing',payload:{from:me.id}})};
  inp.onkeydown=e=>{if(e.key==='Enter'&&settings().chats.enterToSend)sendMsg()};
  const sendMsg=async()=>{const body=inp.value.trim();
-  if(!body)return toast('Voice note jald aa raha hai 🎤');
+  if(!body)return startVoiceNote();
   inp.value='';syncBtn();await insertMsg(body)};
  sendBtn.onclick=sendMsg;
  $('#emojiBtn').onclick=()=>{
@@ -1405,14 +1438,131 @@ function renderView(){
   box.querySelectorAll('button').forEach(b=>b.onclick=()=>{inp.value+=b.textContent;syncBtn();inp.focus()})};
  const pickPhoto=()=>$('#photoIn').click();
  $('#camBtn').onclick=pickPhoto;
- $('#photoIn').onchange=async e=>{const f=e.target.files[0];if(!f)return;
+ $('#photoIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  if(f.type.startsWith('video/')||VID_EXT.test(f.name))return videoPreviewSheet(f);
+  if(!f.type.startsWith('image/'))return toast('Photo ya video chuno');
   toast('Photo bhej raha hai…');const url=await uploadPhoto(f,'chat-');
-  if(url)await insertMsg('[photo]'+url);e.target.value=''};
+  if(url)await insertMsg('[photo]'+url)};
  if(typeCh)sb.removeChannel(typeCh);
  typeCh=sb.channel('typing:'+v.kind+':'+v.id).on('broadcast',{event:'typing'},({payload})=>{
   if(payload.from!==me.id){typingName=profiles[payload.from]?.name.split(' ')[0]||'Koi';updateChatSub();
    clearTimeout(window._tt);window._tt=setTimeout(()=>{typingName='';updateChatSub()},1800)}}).subscribe();
  loadMessages();
+}
+function mediaBubbleHtml(md,mine){
+ const auto=settings().chats.mediaAuto;
+ const cap=md.caption?`<div class="mediacap">${esc(md.caption)}</div>`:'';
+ if(md.kind==='photo')return (auto?`<img class="photo" src="${esc(md.url)}" alt="Photo">`
+  :`<button class="photoload" data-photo="${esc(md.url)}">📷 Photo dekho<br><span>Auto-download band hai, tap karke kholo</span></button>`)+cap;
+ if(md.kind==='video')return `<button class="vidbub" data-video="${esc(md.url)}" aria-label="Video chalao">
+  <video muted playsinline preload="metadata" src="${esc(md.url)}#t=0.1"></video>
+  <span class="vidplay">▶</span>${md.d?`<span class="viddur">${fmtDur(md.d)}</span>`:''}</button>`+cap;
+ /* voice */
+ const bars=Array.from({length:22},(_,i)=>`<i style="height:${6+((i*7+md.url.length)%16)}px"></i>`).join('');
+ return `<div class="voicenote" data-voice="${esc(md.url)}">
+  <button class="voiceplay" aria-label="Voice suno">▶</button>
+  <span class="voicebars">${bars}<span class="voiceprog"></span></span>
+  <span class="voicedur">${fmtDur(md.d)}</span>
+  <button class="voicespeed" aria-label="Speed">1x</button></div>`+cap;
+}
+let voiceAudio=null,voiceEl=null;
+function bindMediaBubbles(){
+ document.querySelectorAll('[data-video]').forEach(el=>el.onclick=()=>videoPlayerSheet(el.dataset.video));
+ document.querySelectorAll('.voicenote').forEach(el=>{
+  const playBtn=el.querySelector('.voiceplay'),durEl=el.querySelector('.voicedur'),
+   prog=el.querySelector('.voiceprog'),speedBtn=el.querySelector('.voicespeed');
+  playBtn.onclick=()=>{
+   if(voiceEl===el&&voiceAudio){ /* same note: pause/resume */
+    if(voiceAudio.paused){voiceAudio.play();playBtn.textContent='⏸'}
+    else{voiceAudio.pause();playBtn.textContent='▶'}
+    return}
+   if(voiceAudio){voiceAudio.pause();if(voiceEl)voiceEl.querySelector('.voiceplay').textContent='▶'}
+   voiceAudio=new Audio(el.dataset.voice);voiceEl=el;
+   voiceAudio.playbackRate=parseFloat(speedBtn.textContent)||1;
+   voiceAudio.play().then(()=>playBtn.textContent='⏸').catch(()=>toast('Voice nahi chali, dobara try karo'));
+   voiceAudio.ontimeupdate=()=>{if(voiceAudio.duration){
+    prog.style.width=(voiceAudio.currentTime/voiceAudio.duration*100)+'%';
+    durEl.textContent=fmtDur(voiceAudio.currentTime)+' / '+fmtDur(voiceAudio.duration)}};
+   voiceAudio.onended=()=>{playBtn.textContent='▶';prog.style.width='0';voiceAudio=null;voiceEl=null};
+  };
+  speedBtn.onclick=()=>{
+   const rates=[1,1.5,2];const cur=parseFloat(speedBtn.textContent)||1;
+   const next=rates[(rates.indexOf(cur)+1)%rates.length];
+   speedBtn.textContent=next+'x';
+   if(voiceEl===el&&voiceAudio)voiceAudio.playbackRate=next;
+  };
+ });
+}
+function videoPlayerSheet(url){
+ sheet(`<div class="vidplayer"><video src="${esc(url)}" controls autoplay playsinline></video>
+ <button class="btn ghost" id="vpClose" style="margin-top:10px">Band Karo</button></div>`,
+ ()=>{$('#vpClose').onclick=closeSheet});
+}
+function videoPreviewSheet(f){
+ if(f.size>50*1024*1024)return toast('Video 50MB se bari hai. Choti video chuno');
+ const url=URL.createObjectURL(f);let dur=0;
+ sheet(`<h3>🎬 Video Bhejo</h3>
+ <video id="vpPrev" src="${url}" controls playsinline style="width:100%;max-height:46vh;border-radius:14px;background:#000"></video>
+ <div class="small muted" id="vpInfo" style="margin:8px 2px">Video check ho rahi hai…</div>
+ <input id="vpCap" placeholder="Caption likho (marzi hai)…" maxlength="300"
+  style="width:100%;box-sizing:border-box;padding:12px;border-radius:12px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:inherit;margin-bottom:10px">
+ <button class="btn" id="vpSend">Video Bhejo ➤</button>
+ <button class="btn ghost" id="vpCancel" style="margin-top:8px">Cancel</button>`,()=>{
+  const vid=$('#vpPrev');
+  vid.onloadedmetadata=()=>{dur=isFinite(vid.duration)?vid.duration:0;
+   $('#vpInfo').textContent='Video '+fmtDur(dur)+' ki hai · '+(f.size/1048576).toFixed(1)+' MB'};
+  vid.onerror=()=>{$('#vpInfo').textContent='Ye video is phone par nahi khuli. MP4 wali try karo'};
+  $('#vpCancel').onclick=()=>{URL.revokeObjectURL(url);closeSheet()};
+  $('#vpSend').onclick=async()=>{
+   const btn=$('#vpSend');btn.disabled=true;btn.textContent='Video upload ho rahi hai…';
+   const up=await uploadPhoto(f,'chatvid-');
+   URL.revokeObjectURL(url);
+   if(!up){btn.disabled=false;btn.textContent='Video Bhejo ➤';return}
+   const cap=$('#vpCap').value.trim();
+   closeSheet();
+   await insertMsg('[video]'+up+'#d='+dur.toFixed(1)+(cap?'\n'+cap:''));
+  };
+ });
+}
+/* ---------- voice notes ---------- */
+let recState=null;
+async function startVoiceNote(){
+ if(recState)return;
+ if(!navigator.mediaDevices?.getUserMedia||typeof MediaRecorder==='undefined')
+  return toast('Is phone par voice note record nahi ho sakta');
+ let stream;
+ try{stream=await navigator.mediaDevices.getUserMedia({audio:true})}
+ catch(e){return toast('Mic ki ijazat nahi mili. Browser setting mein mic Allow karo 🎤')}
+ const mime=['audio/webm;codecs=opus','audio/webm','audio/ogg;codecs=opus','audio/mp4']
+  .find(m=>{try{return MediaRecorder.isTypeSupported(m)}catch(e){return false}})||'';
+ const rec=new MediaRecorder(stream,mime?{mimeType:mime}:undefined);
+ const chunks=[];let secs=0,cancelled=false;
+ rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+ const bar=document.createElement('div');bar.className='recbar';
+ bar.innerHTML=`<span class="recdot"></span><span class="rectime">0:00</span>
+  <span class="recbars">${'<i></i>'.repeat(14)}</span>
+  <button class="recbtn cancel" id="recCancel">✕ Cancel</button>
+  <button class="recbtn send" id="recSend">Bhejo ➤</button>`;
+ document.body.append(bar);
+ const timer=setInterval(()=>{secs++;bar.querySelector('.rectime').textContent=fmtDur(secs);
+  if(secs>=300)$('#recSend')?.click()},1000);
+ recState={rec,stream};
+ const cleanup=()=>{clearInterval(timer);bar.remove();recState=null;
+  stream.getTracks().forEach(t=>t.stop())};
+ rec.onstop=async()=>{
+  const dur=secs;cleanup();
+  if(cancelled||!chunks.length)return;
+  if(dur<1)return toast('Voice bohat choti hai, dobara bolo');
+  const type=(mime||'audio/webm').split(';')[0];
+  const ext=type.includes('mp4')?'m4a':type.includes('ogg')?'ogg':'webm';
+  const file=new File(chunks,'voice-'+Date.now()+'.'+ext,{type});
+  toast('Voice bhej raha hai…');
+  const up=await uploadPhoto(file,'voice-');
+  if(up)await insertMsg('[voice]'+up+'#d='+dur);
+ };
+ bar.querySelector('#recCancel').onclick=()=>{cancelled=true;rec.stop();toast('Voice cancel ho gayi')};
+ bar.querySelector('#recSend').onclick=()=>rec.stop();
+ rec.start();
 }
 async function insertMsg(body){
  const v=view;
@@ -1435,16 +1585,18 @@ async function loadMessages(){
   const day=new Date(m.created_at).toDateString();
   if(day!==lastDay){html+=`<div class="datechip"><span>${dateLabel(m.created_at)}</span></div>`;lastDay=day}
   const mine=m.sender===me.id,p=profiles[m.sender];
-  const isPhoto=m.body.startsWith('[photo]');
-  html+=`<div class="bubrow ${mine?'me':''}"><div class="bub ${mine?'me':'them'}${isPhoto?' photo-bub':''}">
+  const md=msgMedia(m.body);
+  html+=`<div class="bubrow ${mine?'me':''}"><div class="bub ${mine?'me':'them'}${md&&md.kind!=='voice'?' photo-bub':''}${md&&md.kind==='voice'?' voice-bub':''}">
    ${!mine&&v.kind!=='chat'?`<div class="sender" data-user="${m.sender}" style="color:${nameColor(m.sender)}">${esc(p?.name||'User')}</div>`:''}
-   ${isPhoto?(settings().chats.mediaAuto?`<img class="photo" src="${esc(m.body.slice(7))}" alt="Photo">`:`<button class="photoload" data-photo="${esc(m.body.slice(7))}">📷 Photo dekho<br><span>Auto-download band hai, tap karke kholo</span></button>`):esc(m.body)}
+   ${md?mediaBubbleHtml(md,mine):esc(m.body)}
    <span class="meta">${time(m.created_at)}${mine?`${tickHtml(m)}`:''}</span>
    </div></div>`}
  $('#msgs').innerHTML=html||'<div class="empty">Abhi koi message nahi.<br>Pehla salaam tum karo 👋</div>';
  $('#msgs').scrollTop=$('#msgs').scrollHeight;
  document.querySelectorAll('[data-user]').forEach(el=>el.onclick=()=>userSheet(el.dataset.user));
  document.querySelectorAll('[data-photo]').forEach(el=>el.onclick=()=>{el.outerHTML=`<img class="photo" src="${esc(el.dataset.photo)}" alt="Photo">`});
+ bindMediaBubbles();
+ markDelivered();
  if(v.kind==='chat'&&settings().privacy.readReceipts!==false)
   sb.from('messages').update({read_at:new Date().toISOString()})
    .eq('conversation_id',v.id).neq('sender',me.id).is('read_at',null).then(()=>{});
