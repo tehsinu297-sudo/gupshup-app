@@ -279,7 +279,8 @@ window.addEventListener('popstate',()=>{
  if(overlayOpen()){
   if(navStack[navStack.length-1]==='overlay')navStack.pop();
   closeMenu();$('#reactoverlay')?.remove();$('.cropwrap')?.remove();
-  if($('#viewer')){closeViewer();render()}else closeSheet();
+  if($('#modal'))closeSheet(); /* sheet viewer ke upar hai — pehle sirf sheet band */
+  else if($('#viewer')){closeViewer();render()}
   return}
  if(navStack.length>1){
   navStack.pop();
@@ -1598,19 +1599,30 @@ function statusViewer(uid,list,idx){
   const{error}=await q;
   if(error){likesOk=false;toast('❤️ Like wala option jald aa raha hai')}};
  const eye=v.querySelector('#vEye');
- if(eye)eye.onclick=()=>{pauseAll();
+ if(eye)eye.onclick=async()=>{pauseAll();
+  /* Taaza views/likes server se lao, phir sheet viewer ke UPAR foran kholo */
+  try{
+   const[vs,ls]=await Promise.all([
+    sb.from('status_views').select('*').eq('status_id',s.id),
+    sb.from('status_likes').select('*').eq('status_id',s.id)]);
+   if(!vs.error){statusViews=statusViews.filter(x=>x.status_id!==s.id).concat(vs.data||[]);viewsOk=true}
+   if(!ls.error){statusLikes=statusLikes.filter(x=>x.status_id!==s.id).concat(ls.data||[]);likesOk=true}
+  }catch(e){}
+  const viewers=viewsFor(s.id),likers=likesFor(s.id);
+  const likerIds=new Set(likers.map(x=>x.user_id));
+  const onlySeen=viewers.filter(x=>!likerIds.has(x.viewer_id));
   const personRow=(uid2,when,icon)=>{const vp=profiles[uid2];
    return `<div class="row" style="margin:0 0 8px;width:100%">${av(vp)}<div class="grow">
     <div class="name">${esc(vp?.name||'User')}</div>
     <div class="preview">@${esc(vp?.username||'')} · ${agoRoman(when)}</div></div><span style="font-size:18px">${icon}</span></div>`};
-  sheet(`<h3>👁 ${myViewers.length} logo ne dekha · ❤️ ${myLikers.length} likes</h3>
-  <div class="secttl wa">❤️ Like karne wale (${myLikers.length})</div>
+  sheet(`<h3>👁 ${viewers.length} logo ne dekha · ❤️ ${likers.length} likes</h3>
+  <div class="secttl wa">❤️ Dekha + Like kiya (${likers.length})</div>
   ${!likesOk?'<p class="small muted">Like wala option jald aa raha hai.</p>'
-   :myLikers.length?myLikers.map(x=>personRow(x.user_id,x.created_at,'❤️')).join('')
+   :likers.length?likers.map(x=>personRow(x.user_id,x.created_at,'❤️')).join('')
    :'<p class="small muted">Abhi kisi ne like nahi kiya.</p>'}
-  <div class="secttl wa">👁 Dekhne wale (${myViewers.length})</div>
+  <div class="secttl wa">👁 Sirf dekha (${onlySeen.length})</div>
   ${!viewsOk?'<p class="small muted">Dekhne walon ki list abhi on nahi hui.</p>'
-   :myViewers.length?myViewers.map(x=>personRow(x.viewer_id,x.viewed_at,'👁')).join('')
+   :onlySeen.length?onlySeen.map(x=>personRow(x.viewer_id,x.viewed_at,'👁')).join('')
    :'<p class="small muted">Abhi kisi ne nahi dekha. Status 24 ghante rahega.</p>'}
   <button class="btn ghost" id="eyeClose" style="margin-top:12px">Band Karo</button>`,
   ()=>{$('#eyeClose').onclick=()=>{closeSheet();resumeAll()}});};
@@ -1897,7 +1909,7 @@ function renderSettings(){
  <button class="setcard" id="logout"><span class="tile ti-red2">${ic('back',25)}</span>
   <span class="grow"><span class="t" style="color:#ff8fa0">Logout</span><span class="d">Dobara login karna hoga</span></span><span class="chev">›</span></button>
  </div>
- <p class="small muted" style="text-align:center;padding:16px">💬 GupShup · @${esc(me.username)} · Version 32</p>`,
+ <p class="small muted" style="text-align:center;padding:16px">💬 GupShup · @${esc(me.username)} · Version 33</p>`,
  '',{gear:true});
  $('#profHead').onclick=()=>settingsPage('profile');
  $('#profPhoto').onclick=()=>$('#profPhotoIn').click();
@@ -2057,7 +2069,7 @@ function settingsPage(k){
   +`<a class="setrow" href="mailto:tehsinu297@gmail.com?subject=GupShup%20madad"><span class="grow"><div class="t">Support se rabta karo</div><div class="d">Email bhejo, jawab milega</div></span><span class="chev">›</span></a>
     <a class="setrow" href="privacy.html" target="_blank" rel="noopener"><span class="grow"><div class="t">Privacy Policy</div><div class="d">Tumhara data kaise istemal hota hai</div></span><span class="chev">›</span></a>
     <a class="setrow" href="terms.html" target="_blank" rel="noopener"><span class="grow"><div class="t">Terms of Service</div><div class="d">App ke usool</div></span><span class="chev">›</span></a>`
-  +line('App version','GupShup Version 32','');
+  +line('App version','GupShup Version 33','');
  const titles={profile:'Profile',account:'Account',privacy:'Privacy',notif:'Notifications',chats:'Chats',storage:'Storage and data',block:'Blocked contacts',help:'Help'};
  app.innerHTML=`<div class="chathead"><button class="iconbtn" id="backBtn">${ic('back',23)}</button>
  <div class="grow" style="padding-left:4px"><div class="nm">${titles[k]||'Settings'}</div></div></div>
