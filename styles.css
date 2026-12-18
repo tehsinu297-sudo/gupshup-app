@@ -653,3 +653,9 @@ body[data-theme="light"] .stprivpill span span{color:#2c6b4a}
 .pushx{flex:0 0 auto;color:#cfe9d8;font-size:15px;padding:6px}
 body[data-theme="light"] .pushbanner{color:#06351c}
 body[data-theme="light"] .pushbanner span span{color:#2c6b4a}
+
+/* v17: awaaz ke saath tap-to-play (muted autoplay khatam) */
+.vtapplay{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:10px;
+ background:rgba(0,0,0,.45);color:#fff;border:0;font-size:64px;cursor:pointer;z-index:3}
+.vtapplay span{font-size:17px;font-weight:800;background:linear-gradient(90deg,#19c37d,#0aa5ff);
+ padding:12px 26px;border-radius:26px;box-shadow:0 10px 30px rgba(0,0,0,.45)}
