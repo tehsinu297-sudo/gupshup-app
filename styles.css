@@ -956,16 +956,10 @@ body[data-theme="light"] .likebanner .lbsub{color:#a63a55}
 .upprev{position:relative;flex:1;background:#000;overflow:hidden;min-height:0}
 .upprev>video{width:100%;height:100%;object-fit:cover;display:block}
 .upprevgrad{position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(0,0,0,.5),transparent 24%,transparent 52%,rgba(0,0,0,.82))}
-.uphdchip{background:linear-gradient(90deg,#00c853,#00b0ff);color:#fff;font-weight:900;font-size:12px;padding:5px 10px;border-radius:8px;letter-spacing:.5px;box-shadow:0 4px 14px rgba(0,200,83,.45)}
-.uphdchip.dark{box-shadow:none}
 .upplayic{position:absolute;inset:0;display:grid;place-items:center;font-size:76px;color:rgba(255,255,255,.92);pointer-events:none;text-shadow:0 4px 30px rgba(0,0,0,.7)}
 .upprevbot{position:absolute;left:0;right:0;bottom:0;z-index:5;padding:14px 16px calc(16px + env(safe-area-inset-bottom))}
 .uptrimrow{display:flex;align-items:center;gap:10px;color:#fff;font-weight:700;font-size:13px}
 .uptrimrow .trimbar{flex:1;height:48px;background:repeating-linear-gradient(90deg,rgba(255,255,255,.22) 0 3px,rgba(255,255,255,.05) 3px 14px);border:2px solid rgba(255,255,255,.75);border-radius:10px}
-.upqualrow{display:flex;gap:10px;margin:14px 0}
-.upqual{flex:1;border-radius:16px;padding:11px 8px;background:rgba(10,25,45,.72);border:2px solid rgba(255,255,255,.25);color:#dbe9f7;backdrop-filter:blur(8px)}
-.upqual b{display:block;font-size:15px}.upqual small{font-size:11px;color:#a9bfd6}
-.upqual.on{border-color:#2bff6a;background:rgba(0,90,45,.75);color:#fff;box-shadow:0 6px 20px rgba(0,230,110,.35)}
 .upbtnrow{display:flex;gap:12px}
 .upbtn{flex:1;border-radius:16px;padding:16px;font-size:17px;font-weight:800}
 .upbtn.primary{background:linear-gradient(90deg,#ff2e63,#ff1744);color:#fff;box-shadow:0 10px 26px rgba(255,46,99,.45)}
