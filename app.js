@@ -79,8 +79,8 @@ const APP_V='58';
    Update khamoshi se sirf agli dafa app khulne par lagega: naya service
    worker intezaar karta hai (sw.js mein skipWaiting/clients.claim nahi),
    app band karke dobara kholo to naya version khud chal jata hai.
-   version.txt jaan boojh kar '57' rakha hai taake purani v57 wali app
-   aakhri dafa bhi banner na dikhaye; v59 se version.txt phir barhana hai. */
+   version.txt v59 mein '59' kar diya hai (banner wala code hai hi nahi,
+   is liye kisi ko banner nahi dikhega). */
 if('serviceWorker' in navigator){
   navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{});
 }
@@ -972,8 +972,14 @@ function subscribe(){if(channel)sb.removeChannel(channel);
  }).subscribe();
  subscribeCallChannel();
  const pres=sb.channel('presence',{config:{presence:{key:me.id}}});
- pres.on('presence',{event:'sync'},()=>{presence=pres.presenceState();if($('#viewer'))return;if(view?.kind==='chat')updateChatSub();else if(!view)updateOnlineDots()})
-  .subscribe(async s=>{if(s==='SUBSCRIBED')await pres.track({at:Date.now()})});
+ const presSync=()=>{presence=pres.presenceState();if($('#viewer'))return;if(view?.kind==='chat')updateChatSub();else if(!view)updateOnlineDots()};
+ pres.on('presence',{event:'sync'},presSync)
+  .on('presence',{event:'join'},presSync)
+  .on('presence',{event:'leave'},presSync)
+  .subscribe(async s=>{if(s==='SUBSCRIBED'){await pres.track({at:Date.now()});
+   /* v59: presence taaza rakho taake online/offline theek pata chale */
+   clearInterval(window._presBeat);
+   window._presBeat=setInterval(()=>{if(me)pres.track({at:Date.now()}).catch(()=>{})},30000);}});
  ensureActChannels();
 }
 function online(id){if(!presence[id])return false;if(me&&id===me.id)return true;const p=profiles[id];return !p||canSee(p,'online')}
@@ -1080,7 +1086,7 @@ function shell(inner,fab='',opts={}){
 function dropdown(items){
  closeMenu();
  const sc=document.createElement('div');sc.className='scrim';sc.id='scrim';sc.style.background='transparent';
- sc.innerHTML=`<div class="menu">${items.map(([k,l])=>`<button data-m="${k}">${l}</button>`).join('')}</div>`;
+ sc.innerHTML=`<div class="menu">${items.map(([k,l])=>`<button data-m="${k}"${k==='delchat'||k==='adminclear'?' style="color:#ff8fa0"':''}>${l}</button>`).join('')}</div>`;
  document.body.append(sc);sc.onclick=closeMenu;
  sc.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{const k=b.dataset.m;closeMenu();menuAction(k)});
 }
@@ -1099,7 +1105,8 @@ function menuAction(k){
  if(k==='groupinfo')return groupInfoView();
  if(k==='block')return blockUser(view.other);
  if(k==='report')return reportUser(view.other);
- if(k==='clear'){localStorage.setItem('gupshup_clear_'+view.kind+'_'+view.id,Date.now());loadMessages();return toast('Chat saaf ho gayi')}
+ if(k==='clear')return clearChatConfirm();
+ if(k==='delchat')return deleteCurrentChat();
  if(k==='roominfo')return roomInfoView();
  if(k==='roomedit')return roomEditSheet();
  if(k==='groupedit')return groupEditSheet();
@@ -1107,6 +1114,39 @@ function menuAction(k){
  if(k==='mute'){const s=JSON.parse(JSON.stringify(settings()));s.roomsMuted??={};
   const key=view.id==='pakistan'?'pakistan':view.id==='world'?'world':'city';s.roomsMuted[key]=!s.roomsMuted[key];
   saveSettings(s);return toast(s.roomsMuted[key]?'Room mute ho gaya':'Room unmute ho gaya')}
+}
+/* v59: Chat delete / saaf — header menu aur long-press dono jagah saaf nazar aaye.
+   Delete = chat meri list se gayab + mere bheje message delete (media file bhi).
+   Saaf (clear) = sirf meri screen se purane message chhup jayen, chat list mein rahe. */
+function clearChatConfirm(){
+ if(!view)return;
+ confirmSheet('🧹 Chat saaf karo?','Is chat ke purane message sirf tumhari screen se saaf ho jayenge. Dusre bande ke paas woh rahenge, aur chat tumhari list mein rahegi.','Haan, saaf karo',async()=>{
+  localStorage.setItem('gupshup_clear_'+view.kind+'_'+view.id,Date.now());
+  loadMessages();toast('Chat saaf ho gayi 🧹')});
+}
+async function deleteChatItem(i,after){
+ const name=i.type==='chat'?(i.p?.name||profiles[i.id]?.name||'Dost'):(i.g?.name||'Group');
+ confirmSheet('🗑️ Chat delete karo?',`"${esc(name)}" wali chat tumhari list se delete ho jayegi. Tumhare bheje hue message bhi delete ho jayenge.`,'Haan, delete karo',async()=>{
+  const k=itemKey(i),c2=chatPrefs();c2.deleted[k]=Date.now();
+  c2.pinned=c2.pinned.filter(x=>x!==k);
+  c2.hidden=c2.hidden.filter(x=>x!==k);c2.locked=c2.locked.filter(x=>x!==k);
+  saveChatPrefs(c2);
+  try{
+   if(i.type==='chat'&&i.cid){const{data:dm}=await sb.from('messages').select('body').eq('conversation_id',i.cid).eq('sender',me.id);
+    await sb.from('messages').delete().eq('conversation_id',i.cid).eq('sender',me.id);await removeMsgMedia(dm)}
+   if(i.type==='group'){const{data:dm}=await sb.from('group_messages').select('body').eq('group_id',i.id).eq('sender',me.id);
+    await sb.from('group_messages').delete().eq('group_id',i.id).eq('sender',me.id);await removeMsgMedia(dm)}
+  }catch(e){}
+  await loadAll();
+  if(after)after();else renderChats();
+  toast('Chat delete ho gayi 🗑️')});
+}
+function deleteCurrentChat(){
+ if(!view||(view.kind!=='chat'&&view.kind!=='group'))return;
+ const i=view.kind==='chat'
+  ?{type:'chat',id:view.other,cid:view.id,p:profiles[view.other]}
+  :{type:'group',id:view.id,g:groups.find(g=>g.id===view.id)||{name:view.title}};
+ deleteChatItem(i,()=>{stopActivity();view=null;tab='chats';render()});
 }
 function render(){closeMenu();if(tab!=='videos'||view)document.querySelectorAll('.vslide video').forEach(x=>x.pause());if(view)return renderView();
  if(tab==='chats')return renderChats();if(tab==='videos')return renderVideos();if(tab==='status')return renderStatus();
@@ -1188,7 +1228,7 @@ function chatMenu(i){
     ['lock',has('locked')?'🔓 Lock hatao':'🔒 Lock karo (PIN se chhupao)'],
     ['del','🗑️ Chat delete karo'],
     ...(i.type==='chat'?[['block','🚫 Block karo']]:[])]
-   .map(([a,l])=>`<button class="setrow" data-cm="${a}"><span class="grow"><div class="t">${l}</div></span></button>`).join('')}`,()=>{
+   .map(([a,l])=>`<button class="setrow" data-cm="${a}"><span class="grow"><div class="t"${a==='del'?' style="color:#ff8fa0"':''}>${l}</div></span></button>`).join('')}`,()=>{
   document.querySelectorAll('[data-cm]').forEach(b=>b.onclick=async()=>{
    const act=b.dataset.cm;
    if(act==='pin')return tog('pinned');
@@ -1200,17 +1240,7 @@ function chatMenu(i){
     if(hasPin())doLock();else{closeSheet();setPinFlow(doLock)}
     return}
    if(act==='block'){closeSheet();blockUser(i.id);return}
-   if(act==='del'){closeSheet();
-    confirmSheet('🗑️ Chat delete karo?',`"${esc(name)}" wali chat tumhari list se delete ho jayegi. Tumhare bheje message bhi delete ho jayenge.`,'Haan, delete karo',async()=>{
-     const c2=chatPrefs();c2.deleted[k]=Date.now();
-     c2.pinned=c2.pinned.filter(x=>x!==k);saveChatPrefs(c2);
-     try{
-      if(i.type==='chat'&&i.cid){const{data:dm}=await sb.from('messages').select('body').eq('conversation_id',i.cid).eq('sender',me.id);
-       await sb.from('messages').delete().eq('conversation_id',i.cid).eq('sender',me.id);await removeMsgMedia(dm)}
-      if(i.type==='group'){const{data:dm}=await sb.from('group_messages').select('body').eq('group_id',i.id).eq('sender',me.id);
-       await sb.from('group_messages').delete().eq('group_id',i.id).eq('sender',me.id);await removeMsgMedia(dm)}
-     }catch(e){}
-     await loadAll();renderChats();toast('Chat delete ho gayi 🗑️')});}
+   if(act==='del'){closeSheet();deleteChatItem(i);}
   });});
 }
 
@@ -3528,7 +3558,7 @@ function settingsPage(k){
   +`<a class="setrow" href="mailto:tehsinu297@gmail.com?subject=GupShup%20madad"><span class="grow"><div class="t">Support se rabta karo</div><div class="d">Email bhejo, jawab milega</div></span><span class="chev">›</span></a>
     <a class="setrow" href="privacy.html" target="_blank" rel="noopener"><span class="grow"><div class="t">Privacy Policy</div><div class="d">Tumhara data kaise istemal hota hai</div></span><span class="chev">›</span></a>
     <a class="setrow" href="terms.html" target="_blank" rel="noopener"><span class="grow"><div class="t">Terms of Service</div><div class="d">App ke usool</div></span><span class="chev">›</span></a>`
-  +line('App version','GupShup Version 43','');
+  +line('App version','GupShup Version 59','');
  const titles={profile:'Profile',account:'Account',privacy:'Privacy',notif:'Notifications',chats:'Chats',storage:'Storage and data',block:'Blocked contacts',help:'Help'};
  app.innerHTML=`<div class="chathead"><button class="iconbtn" id="backBtn">${ic('back',23)}</button>
  <div class="grow" style="padding-left:4px"><div class="nm">${titles[k]||'Settings'}</div></div></div>
@@ -3776,9 +3806,9 @@ function renderView(){
  $('#vidBtn').onclick=()=>startCall('video');
  $('#callBtn').onclick=()=>startCall('voice');
  $('#menuBtn').onclick=e=>{e.stopPropagation();
-  if(v.kind==='chat')dropdown([['contact','Contact dekho'],['clear','Chat saaf karo'],['block','Block karo'],['report','Report karo']]);
-  else if(v.kind==='group')dropdown([['groupinfo','Group info'],...(iAmAdmin()||groups.find(g=>g.id===v.id)?.owner===me.id?[['groupedit','✏️ Group badlo (naam/photo)'],['adminclear','🗑️ Saari chat delete karo']]:[]),['clear','Chat saaf karo']]);
-  else dropdown([['roominfo','Room info · log dekho'],...(iAmAdmin()?[['roomedit','✏️ Room badlo (naam/photo)'],['adminclear','🗑️ Saari chat delete karo']]:[]),['mute','Room mute / unmute'],['clear','Chat saaf karo']])};
+  if(v.kind==='chat')dropdown([['contact','👤 Contact dekho'],['clear','🧹 Chat saaf karo'],['delchat','🗑️ Chat delete karo'],['block','🚫 Block karo'],['report','⚠️ Report karo']]);
+  else if(v.kind==='group')dropdown([['groupinfo','👥 Group info'],...(iAmAdmin()||groups.find(g=>g.id===v.id)?.owner===me.id?[['groupedit','✏️ Group badlo (naam/photo)'],['adminclear','🗑️ Saari chat delete karo (sab ke liye)']]:[]),['clear','🧹 Chat saaf karo'],['delchat','🗑️ Chat delete karo']]);
+  else dropdown([['roominfo','Room info · log dekho'],...(iAmAdmin()?[['roomedit','✏️ Room badlo (naam/photo)'],['adminclear','🗑️ Saari chat delete karo (sab ke liye)']]:[]),['mute','Room mute / unmute'],['clear','🧹 Chat saaf karo']])};
  const inp=$('#msgIn'),sendBtn=$('#sendBtn');
  const syncBtn=()=>{sendBtn.innerHTML=ic(inp.value.trim()?'send':'mic',26)};
  const grow=()=>{inp.style.height='auto';
@@ -4002,24 +4032,63 @@ function callSend(to,payload){
    if(r&&r.catch)r.catch(()=>{})}catch(e){}}
  else rec.queue.push(payload);
 }
-function callRingtone(incoming){
- stopCallRingtone();
- const beep=()=>{try{
-  call._actx=call._actx||new (window.AudioContext||window.webkitAudioContext)();
-  const ctx=call._actx;ctx.resume().catch(()=>{});
-  const o=ctx.createOscillator(),g=ctx.createGain();
-  o.frequency.value=incoming?880:440;o.type='sine';
-  g.gain.setValueAtTime(0.0001,ctx.currentTime);
-  g.gain.exponentialRampToValueAtTime(0.12,ctx.currentTime+0.05);
-  g.gain.exponentialRampToValueAtTime(0.0001,ctx.currentTime+(incoming?0.7:0.45));
-  o.connect(g);g.connect(ctx.destination);o.start();o.stop(ctx.currentTime+0.75);
- }catch(e){}};
- beep();
- call._ringInt=setInterval(()=>{beep();
-  if(incoming&&navigator.vibrate)navigator.vibrate([250,120,250])},incoming?1800:2600);
- if(incoming&&navigator.vibrate)navigator.vibrate([250,120,250]);
+/* v59 WhatsApp jaisi call awaazein (asal WhatsApp ki recording nahi,
+   phone ke andar bani hui tone hai):
+   - 'calling'  : banda abhi online nahi mila / jawab nahi aaya — halki
+                  ek tone, "Calling…" (offline ka ishara)
+   - 'ringing'  : dusre ke phone par ghanti baj rahi hai (ack aa gaya) —
+                  do tone wali lambi ring, "Ringing…" (banda online hai)
+   - 'incoming' : aane wali call ki ghanti — sur wali dhun + vibration */
+function callTone(freqs,at,dur,vol,type){
+ const ctx=call._actx;if(!ctx)return;
+ const g=ctx.createGain();g.connect(ctx.destination);
+ g.gain.setValueAtTime(0.0001,at);
+ g.gain.exponentialRampToValueAtTime(vol,at+0.04);
+ g.gain.setValueAtTime(vol,Math.max(at+0.04,at+dur-0.08));
+ g.gain.exponentialRampToValueAtTime(0.0001,at+dur);
+ (Array.isArray(freqs)?freqs:[freqs]).forEach(f=>{
+  const o=ctx.createOscillator();o.type=type||'sine';o.frequency.value=f;
+  o.connect(g);o.start(at);o.stop(at+dur+0.05);
+  (call._ringNodes=call._ringNodes||[]).push(o);});
 }
-function stopCallRingtone(){if(call&&call._ringInt){clearInterval(call._ringInt);call._ringInt=null}
+function callRingtone(mode){
+ if(mode===true)mode='incoming';else if(mode===false)mode='calling';
+ if(!call)return;
+ if(call._ringMode===mode&&call._ringInt)return; /* wahi awaaz chal rahi hai */
+ stopCallRingtone();
+ call._ringMode=mode;call._ringNodes=[];
+ try{
+  call._actx=call._actx||new (window.AudioContext||window.webkitAudioContext)();
+  call._actx.resume().catch(()=>{});
+ }catch(e){}
+ const burst=()=>{
+  if(!call||call._ringMode!==mode||!call._actx)return;
+  try{
+   call._actx.resume().catch(()=>{});
+   const t=call._actx.currentTime+0.03;
+   if(mode==='incoming'){
+    /* ghanti wali dhun: mi-sol-si-sol, phir ruk kar dobara */
+    [659.25,783.99,987.77,783.99].forEach((f,i)=>{
+     callTone(f,t+i*0.28,0.34,0.14,'triangle');
+     callTone(f*2,t+i*0.28,0.2,0.035,'sine');});
+    if(navigator.vibrate)navigator.vibrate([300,150,300]);
+   }else if(mode==='ringing'){
+    /* ringback: 440+480 do tone, 1.6 second baje, phir khamoshi */
+    callTone([440,480],t,1.6,0.09,'sine');
+   }else{
+    /* calling: halki ek tone — banda abhi nahi mila */
+    callTone(425,t,0.45,0.06,'sine');
+   }
+  }catch(e){}
+ };
+ burst();
+ call._ringInt=setInterval(burst,mode==='incoming'?2400:mode==='ringing'?4000:2200);
+}
+function stopCallRingtone(){
+ const c=call;
+ if(c){if(c._ringInt){clearInterval(c._ringInt);c._ringInt=null}
+  c._ringMode=null;
+  (c._ringNodes||[]).forEach(o=>{try{o.stop()}catch(e){}});c._ringNodes=[];}
  if(navigator.vibrate)navigator.vibrate(0)}
 async function callMedia(kind){
  const audio={echoCancellation:true,noiseSuppression:true,autoGainControl:true};
@@ -4057,8 +4126,9 @@ function updateCallUi(){
  if(!call)return;
  const st=$('#callState'),btns=$('#callBtns');if(!st||!btns)return;
  const kindTxt=call.kind==='video'?'🎥 Video call':'📞 Voice call';
- if(call.state==='incoming')st.textContent=kindTxt+' aa rahi hai…';
- else if(call.state==='ringing')st.textContent=kindTxt+' ja rahi hai…';
+ if(call.state==='incoming')st.innerHTML=kindTxt+' aa rahi hai…';
+ else if(call.state==='calling')st.innerHTML='Calling…'+(call._noAck?'<div class="callsub">Banda online nahi lag raha — notification bhej di hai</div>':'');
+ else if(call.state==='ringing')st.innerHTML='Ringing…<div class="callsub">Banda online hai, us ke phone par ghanti baj rahi hai</div>';
  else if(call.state==='connecting')st.textContent='Connect ho rahi hai…';
  else st.textContent=kindTxt+' · '+fmtDur((Date.now()-call.startedAt)/1000);
  const local=$('#callLocal');
@@ -4160,11 +4230,15 @@ async function startCall(kind){
  if(!navigator.mediaDevices?.getUserMedia||typeof RTCPeerConnection==='undefined')
   return toast('Is phone/browser par call nahi ho sakti 📞');
  const stream=await callMedia(kind);if(!stream)return;
+ /* v59 WhatsApp ki tarah: pehle "Calling…" — jab dusre ke phone se
+    ghanti bajne ka jawab (ack) aaye tab "Ringing…" aur ring wali awaaz.
+    Ack na aaye to Calling hi rahega = banda online nahi / app band hai. */
  call={id:Date.now().toString(36)+Math.random().toString(36).slice(2,8),
-  peer,kind,dir:'out',state:'ringing',stream,convId:view.id,
+  peer,kind,dir:'out',state:'calling',stream,convId:view.id,
   muted:false,camOff:false,facing:'user',_iceQueue:[]};
- callUi();callRingtone(false);
- if(!online(peer))toast('Banda online nahi lag raha — call ja rahi hai, notification bhi bhej di hai 📞');
+ callUi();callRingtone('calling');
+ call._ackTimer=setTimeout(()=>{if(call&&call.state==='calling'){
+  call._noAck=true;updateCallUi()}},7000);
  try{
   const pc=makePc();
   const offer=await pc.createOffer();
@@ -4172,14 +4246,15 @@ async function startCall(kind){
   const invite={type:'invite',callId:call.id,kind,sdp:pc.localDescription.toJSON()};
   callSend(peer,invite);
   /* signal gum ho jaye to har 4 second dobara — jawab aate hi band */
-  call._inviteInt=setInterval(()=>{if(call&&call.state==='ringing')callSend(peer,{...invite})},4000);
+  call._inviteInt=setInterval(()=>{if(call&&(call.state==='calling'||call.state==='ringing'))callSend(peer,{...invite})},4000);
   /* app band ho to push notification ke liye (table na ho to khamoshi se skip) */
   try{sb.from('call_invites').insert({caller_id:me.id,callee_id:peer,kind})
     .then(()=>{},()=>{})}catch(e){}
  }catch(e){toast('Call nahi lagi, dobara try karo 📞');return endCall('failed')}
- call._timeout=setTimeout(()=>{if(call&&call.state==='ringing'){
+ call._timeout=setTimeout(()=>{if(call&&(call.state==='calling'||call.state==='ringing')){
   callSend(peer,{type:'hangup',callId:call.id});
-  toast('Jawab nahi mila 📞');endCall('missed')}},45000);
+  toast(call.state==='ringing'?'Jawab nahi mila 📞':'Banda online nahi hai, call nahi lagi 📞');
+  endCall('missed')}},45000);
 }
 async function acceptCall(){
  if(!call||call.state!=='incoming')return;
@@ -4201,14 +4276,21 @@ async function acceptCall(){
 async function handleCallSignal(p){
  if(!p||p.from===me.id)return;
  if(p.type==='invite'){
-  if(call&&call.id===p.callId)return; /* dobara bheja gaya invite, pehle se baj raha hai */
+  if(call&&call.id===p.callId&&call.dir==='in'){
+   /* dobara invite: ghanti pehle se baj rahi hai, caller ko phir bata do
+      ke Ringing hai (pehla ack gum ho gaya ho to ye kaam aayega) */
+   if(call.state==='incoming')callSend(p.from,{type:'ringing',callId:p.callId});
+   return}
   if(call){callSend(p.from,{type:'busy',callId:p.callId});return}
   if(blocks.includes(p.from)||!friendIds().includes(p.from)){
    callSend(p.from,{type:'reject',callId:p.callId});return}
   call={id:p.callId,peer:p.from,kind:p.kind==='video'?'video':'voice',
    dir:'in',state:'incoming',_offer:p.sdp,_iceQueue:[],
    muted:false,camOff:false,facing:'user'};
-  callUi();callRingtone(true);
+  /* v59: ghanti bajte hi caller ko ack — us ki screen "Calling…" se
+     "Ringing…" ho jayegi, pata chalega banda online hai */
+  callSend(p.from,{type:'ringing',callId:p.callId});
+  callUi();callRingtone('incoming');
   call._timeout=setTimeout(()=>{if(call&&call.state==='incoming'){
    callSend(p.from,{type:'reject',callId:p.callId});
    toast('Missed '+(call.kind==='video'?'video':'voice')+' call 📞');
@@ -4216,9 +4298,14 @@ async function handleCallSignal(p){
   return;
  }
  if(!call||p.callId!==call.id)return;
- if(p.type==='answer'&&call.dir==='out'){
+ if(p.type==='ringing'&&call.dir==='out'){
+  /* dusre ke phone par ghanti baj gayi = banda online hai */
+  if(call.state==='calling'){call.state='ringing';call._noAck=false;
+   clearTimeout(call._ackTimer);updateCallUi();callRingtone('ringing');
+   if(navigator.vibrate)navigator.vibrate(40);}
+ }else if(p.type==='answer'&&call.dir==='out'){
   if(call.pc&&call.pc.remoteDescription)return; /* jawab pehle mil chuka */
-  stopCallRingtone();clearInterval(call._inviteInt);
+  stopCallRingtone();clearInterval(call._inviteInt);clearTimeout(call._ackTimer);
   call.state='connecting';updateCallUi();
   try{await call.pc.setRemoteDescription(p.sdp);await flushIce()}
   catch(e){toast('Call connect nahi hui. WiFi par try karo 📞');endCall('failed')}
@@ -4246,11 +4333,13 @@ async function handleCallSignal(p){
 }
 function endCall(how){
  if(!call)return;
- const c=call;call=null;
- stopCallRingtone(); /* call null hai, ring interval c se band karo */
+ const c=call;
+ stopCallRingtone();call=null;
  if(c._ringInt)clearInterval(c._ringInt);
+ (c._ringNodes||[]).forEach(o=>{try{o.stop()}catch(e){}});
  if(navigator.vibrate)navigator.vibrate(0);
- clearTimeout(c._timeout);clearTimeout(c._discT);clearInterval(c._timer);
+ clearTimeout(c._timeout);clearTimeout(c._discT);clearTimeout(c._ackTimer);
+ clearInterval(c._timer);
  clearInterval(c._inviteInt);
  try{c._wake&&c._wake.release()}catch(e){}
  try{c._actx&&c._actx.close()}catch(e){}
