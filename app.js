@@ -65,7 +65,7 @@ const I={
 const ic=(n,s=24)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${I[n]||''}</svg>`;
 function toast(m){const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.append(t);setTimeout(()=>t.remove(),2800)}
 
-/* v73: WhatsApp jaisa heads-up banner — app khuli ho, kisi bhi tab par,
+/* v73: GupShup jaisa heads-up banner — app khuli ho, kisi bhi tab par,
    message aaye to screen ke upar se slide karke photo+naam+message dikhe.
    Tap = seedha wohi chat, upar/side swipe = band, 4.5s baad khud band. */
 let headsEl=null,headsTimer=null;
@@ -113,7 +113,7 @@ function usernameError(u){u=(u||'').trim().toLowerCase();if(u.length<8)return 'U
 function suggestions(name,base){const b=(base||name||'user').toLowerCase().replace(/[^a-z]/g,'').slice(0,10)||'user';const out=[];for(const s of ['786pk','123pk','786khan','123','007pk','786','1234','pk786']){const u=(b+s).slice(0,30);if(!usernameError(u)&&!out.includes(u))out.push(u)}return out.slice(0,5)}
 const COLORS=['#f15c6d','#53bdeb','#25d366','#ffb02e','#b388ff','#ff8a65','#4dd0e1','#aed581'];
 function nameColor(id){let h=0;for(const c of String(id))h=(h*31+c.charCodeAt(0))%997;return COLORS[h%COLORS.length]}
-const APP_V='75';
+const APP_V='76';
 /* v58: "Naya version" banner BILKUL hata diya (Ali: "New version khatao").
    Koi banner nahi, koi toast nahi, app khud reload bhi nahi hogi.
    Update khamoshi se sirf agli dafa app khulne par lagega: naya service
@@ -140,7 +140,7 @@ function installBannerHtml(){
  if(isStandalone())return ''; // pehle se app khuli hai, button ki zaroorat nahi
  return `<div class="installwrap"><button class="installbtn" id="installBtn">
   <span class="install-ic">⬇</span>
-  <span class="install-txt"><b>App Download Karo</b><small>Phone ki home screen par GupShup lagao, WhatsApp ki tarah</small></span>
+  <span class="install-txt"><b>App Download Karo</b><small>Phone ki home screen par GupShup lagao</small></span>
   <span class="install-go">Install ›</span></button></div>`;
 }
 function installRowHtml(){
@@ -168,7 +168,7 @@ function installHelpSheet(){
  <div class="inststep"><span>2</span><p><b>"Add to Home Screen"</b> chuno</p></div>
  <div class="inststep"><span>3</span><p><b>Add</b> dabao — GupShup ka icon home screen par aa jayega 🎉</p></div>`;
  sheet(`<h3>⬇ GupShup App Download Karo</h3>
- <p class="small muted" style="line-height:1.6">App phone ki home screen par lag jayegi, bilkul WhatsApp ki tarah. Phir icon dabate hi seedha khulegi.</p>
+ <p class="small muted" style="line-height:1.6">App phone ki home screen par lag jayegi. Phir icon dabate hi seedha khulegi.</p>
  <p style="font-weight:800;margin:14px 0 8px">${ios?'📱 iPhone par:':'📱 Android (Chrome) par:'}</p>
  ${ios?iosSteps:androidSteps}
  <p style="font-weight:800;margin:16px 0 8px">${ios?'🤖 Android par:':'🍎 iPhone par:'}</p>
@@ -188,7 +188,7 @@ function setupScreen(){
   localStorage.setItem('gupshup_cfg',JSON.stringify({SUPABASE_URL:u,SUPABASE_ANON_KEY:k}));location.reload()};
 }
 /* ---------- v70: notification se direct reply + GupShup ki apni awaaz ----------
-   WhatsApp ki tarah notification par Reply likh kar wahin se jawab jaye
+   GupShup ki tarah notification par Reply likh kar wahin se jawab jaye
    aur Mark as read bhi ho. Service worker ko jawab bhejne ke liye login
    ki taaza chabi (access token) chahiye hoti hai — woh sirf is phone ke
    andar IndexedDB mein rakhi jati hai, kahin bahar nahi jati, aur logout
@@ -197,7 +197,7 @@ function setupScreen(){
    Awaaz: app khuli/background ho to GupShup ki apni pehchan wali dhun
    bajti hai. App poori band ho to awaaz phone khud deta hai — koi bhi
    website/PWA band haalat mein apni awaaz nahi baja sakti, ye phone ke
-   haath mein hai (WhatsApp asal app hai, is liye woh kar sakta hai). */
+   haath mein hai (GupShup asal app hai, is liye woh kar sakta hai). */
 const NOTIF_VIBRATE=[450,120,450,120,700];
 function swIdb(){
  return new Promise((res,rej)=>{
@@ -365,7 +365,7 @@ function pushBannerHtml(){
  if(sessionStorage.getItem('gupshup_push_banner32')==='band'&&perm!=='denied')return '';
  const txt=perm==='denied'
   ?'<b>🔔 Notification band hai</b><span>Phone Settings se GupShup ki notification on karo, warna band app mein message ki khabar nahi milegi</span>'
-  :'<b>🔔 Message ki notification chahiye?</b><span>App band ho to bhi WhatsApp ki tarah awaaz ke saath khabar milegi</span>';
+  :'<b>🔔 Message ki notification chahiye?</b><span>App band ho to bhi awaaz ke saath message ki khabar milegi</span>';
  return `<div class="pushbanner"><span class="grow">${txt}</span>
   <button class="pushgo" id="pushGo">${perm==='denied'?'Tareeqa':'On Karo'}</button>
   <button class="pushx" id="pushX" aria-label="Band karo">✕</button></div>`;
@@ -393,7 +393,7 @@ if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('messag
   loadAll().then(()=>{if(!view)render()})}
 });
 
-/* ---------- v32: Android back button WhatsApp jaisa ----------
+/* ---------- v32: Android back button GupShup jaisa ----------
    Back: pehle sheet/viewer/menu band, phir chat se list, tab se Chats.
    Chats par back dabane se app restart/login par nahi jati (guard state). */
 let navStack=[],navSuppress=false,navReady=false;
@@ -458,7 +458,7 @@ function restoreLastNav(){
 }
 let routedUserId=null,routing=false;
 /* v63: koi loading screen nahi — app cache se foran khulti hai,
-   asal data peeche chup chaap refresh hota hai (WhatsApp ki tarah). */
+   asal data peeche chup chaap refresh hota hai (GupShup ki tarah). */
 let lastCacheSave=0;
 function saveAppCache(){
  if(!me||Date.now()-lastCacheSave<4000)return;lastCacheSave=Date.now();
@@ -616,7 +616,7 @@ function profileSetup(){
   await sb.from('rooms').upsert({id:'city:'+city.toLowerCase(),title:city+' Room',kind:'city'});
   toast('Khush amdeed GupShup mein!');await route()};
 }
-/* ---------- photo cropper (WhatsApp style) ---------- */
+/* ---------- photo cropper (GupShup style) ---------- */
 function cropClamp(st,stage,iw,ih){
  const rot=((st.rot%180)+180)%180===90;
  const w=(rot?ih:iw)*st.scale,h=(rot?iw:ih)*st.scale;
@@ -766,7 +766,7 @@ async function cropPhoto(file,title){
 }
 
 /* v18 HEVC convert: kuch phone video HEVC (hvc1) hoti hain, browser unhein
-   theek decode nahi karta, awaaz lips se aage nikal jati hai. WhatsApp ki
+   theek decode nahi karta, awaaz lips se aage nikal jati hai. GupShup ki
    tarah upload se pehle video ko H.264 MP4 (na mile to WebM) mein dobara
    record/convert karte hain. Trim bhi isi mein lag jata hai.
    Fail/cancel ho to null milta hai aur asal video hi upload hoti hai. */
@@ -993,7 +993,7 @@ function transcodeToggleHtml(id){
   return `<p class="small muted" style="margin:8px 2px">ℹ️ Is phone par video convert nahi ho sakti, asal video hi jayegi.</p>`;
  return `<label style="display:flex;gap:10px;align-items:flex-start;margin:10px 2px;cursor:pointer">
   <input type="checkbox" id="${id}" checked style="width:20px;height:20px;margin-top:2px;accent-color:#22c55e">
-  <span class="small"><b>Lip-sync theek karo</b> — video convert hogi (WhatsApp ki tarah).
+  <span class="small"><b>Lip-sync theek karo</b> — video convert hogi.
   <span class="muted">Video jitni lambi, utna waqt lagega. Band karne se asal video foran jayegi, lekin kuch video mein awaaz lips se aage ho sakti hai.</span></span></label>`;
 }
 
@@ -1188,7 +1188,7 @@ const actKey=(k,id)=>k+':'+id;
 function actFor(kind,id){const a=actMap[actKey(kind,id)];
  return a&&Date.now()<a.until?a:null}
 function actHtml(a,withName){
- /* v45 WhatsApp style: poora jumla hamesha dikhe, katay kabhi nahi.
+ /* v45 GupShup style: poora jumla hamesha dikhe, katay kabhi nahi.
     Group/room mein naam chhota ho sakta hai, jumla poora rahega. */
  const nm=withName&&a.name?`<span class="actname">${esc(a.name)}</span>`:'';
  if(a.act==='recording')
@@ -1692,7 +1692,7 @@ function statusMeta(s){const m={d:0,s:0,e:0};try{const h=(s.image_url||'').split
  new URLSearchParams(h).forEach((v,k)=>{if(k in m)m[k]=parseFloat(v)||0})}catch(e){}
  if(!m.e&&m.d)m.e=m.d;return m}
 function statusBaseUrl(s){return (s.image_url||'').split('#')[0]}
-/* v17 lip-sync: status video pehle POORI download karke blob se chalao (WhatsApp ki tarah).
+/* v17 lip-sync: status video pehle POORI download karke blob se chalao (GupShup ki tarah).
    Streaming (range requests) par phone video ki awaaz/lips alag ho jate thay. */
 const statusBlobCache=new Map();
 let pendingStatuses=[]; /* v25: optimistic status — Send dabate hi nazar, upload background mein */ /* statusId -> blob URL, is session ke liye */
@@ -1716,7 +1716,7 @@ async function downloadStatusBlob(s,onProgress,signal){
  return url;}
 function fmtDur(sec){sec=Math.max(0,Math.round(sec||0));return Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0')}
 /* chat media: body = [photo|video|voice]url#d=seconds + optional newline caption */
-/* v60: call record WhatsApp ki tarah chhoti si darmiyan wali line.
+/* v60: call record GupShup ki tarah chhoti si darmiyan wali line.
    Naya format [call]voice|missed / [call]video|1:27 hai; purane
    "📞 Voice call · jawab nahi mila" walay record bhi isi style mein
    dikhenge, baray haray bubble mein nahi. */
@@ -1751,7 +1751,7 @@ function mediaLabel(body){
  const base=md.kind==='photo'?'📷 Photo':md.kind==='video'?'🎬 Video':md.kind==='sticker'?'😊 Sticker':'🎤 Voice message'+(md.d?' ('+fmtDur(md.d)+')':'');
  return md.caption?base+' · '+md.caption:base;
 }
-/* ---------- v48: Videos tab (TikTok style feed) ---------- */
+/* ---------- v48: Videos tab (Videos style feed) ---------- */
 let feedVideos=[],feedLikes=[],feedComments=[],myFollows=[],feedMode='foryou',feedQ='',feedOk=true,feedLoaded=false,feedCleaned=false,feedObs=null;
 function saveFeedCache(){try{
   const j=JSON.stringify({v:feedVideos.slice(0,30),l:feedLikes,c:feedComments.slice(-200),f:myFollows});
@@ -1896,7 +1896,7 @@ function wireCommentButton(b){
   videoCommentsSheet(b.dataset.vcomment)};
 }
 
-/* ---------- v56: Videos search — poora TikTok jaisa real search page
+/* ---------- v56: Videos search — poora Videos jaisa real search page
    Live suggestions, recent searches, asal trending hashtags,
    tabs Videos / Users / Hashtags, video grid, follow. ---------- */
 let vsMode='home',vsTab='videos',vsQ='',vsRes=null,vsTrend=null,vsTrendAt=0,vsSeq=0,vsDeb=null;
@@ -2287,7 +2287,7 @@ async function toggleFollow(uid){
   toast('Follow kar liya 🎉 '+(profiles[uid]?.name||''))}
  if(feedMode==='following'&&tab==='videos'&&!document.querySelector('.cprofile')&&!document.querySelector('.vsearch'))renderVideos();
 }
-/* ---------- v51: Creator profile (TikTok jaisa) ---------- */
+/* ---------- v51: Creator profile (Videos jaisa) ---------- */
 let cpTab='videos';
 function cpCacheGet(uid){try{return JSON.parse(localStorage.getItem('gupshup_cp_'+uid)||'null')}catch(e){return null}}
 function cpInstantHtml(uid,p){
@@ -2441,7 +2441,7 @@ async function openCreatorProfile(uid,ctx){pauseFeedForOverlay();closeSheet();
  body.querySelectorAll('[data-cplist]').forEach(b=>b.onclick=()=>
   openFollowPage(uid,b.dataset.cplist,{following,followers,foCount,frCount}));
 }
-/* v75: TikTok jaisa poora Following/Followers page + following list chhupana */
+/* v75: Videos jaisa poora Following/Followers page + following list chhupana */
 async function openFollowPage(uid,startTab,pre){
  pauseFeedForOverlay();
  const p=profiles[uid];if(!p){maybeResumeFeed();return}
@@ -2475,7 +2475,7 @@ async function openFollowPage(uid,startTab,pre){
   if(cur==='following'&&hidden){
    body.innerHTML=`<div class="fpempty"><div class="fpemptyic">🔒</div>
     <b>Following list private hai</b>
-    <p>${esc(p.name||'Is bande')} ne apni following list chhupa rakhi hai, TikTok ki tarah. Followers upar wale tab mein dekh sakte ho.</p></div>`;
+    <p>${esc(p.name||'Is bande')} ne apni following list chhupa rakhi hai. Followers upar wale tab mein dekh sakte ho.</p></div>`;
    return}
   let ids=cur==='following'?following:followers;
   if(q){const t=q.toLowerCase();
@@ -2486,7 +2486,7 @@ async function openFollowPage(uid,startTab,pre){
      <p>${q?'Dusra naam likh kar dekho.':cur==='following'?'Videos mein pasand aane wale bande ko follow karo, woh yahan dikhega.':'Jab log follow karenge, woh yahan dikhenge.'}</p></div>`
    +(mine&&cur==='following'?`<button class="fphide" id="fpHide">${hideFollowingOf(me)
      ?'🔒 Tumhari following list chhupi hui hai — setting badlo'
-     :'🙈 Apni following list chhupao (TikTok jaisa)'}</button>`:'');
+     :'🙈 Following list hide karo'}</button>`:'');
   body.querySelectorAll('[data-fpuser]').forEach(b=>b.onclick=()=>openCreatorProfile(b.dataset.fpuser));
   body.querySelectorAll('[data-followbtn]').forEach(b=>b.onclick=()=>toggleFollow(b.dataset.followbtn));
   const hb=body.querySelector('#fpHide');
@@ -2607,7 +2607,7 @@ function deleteFeedVideo(id){
   feedVideos=feedVideos.filter(x=>x.id!==id);
   toast('Video delete ho gayi 🗑️');renderVideos()});
 }
-/* ---------- v50/v54: Videos upload — poora TikTok jaisa real flow
+/* ---------- v50/v54: Videos upload — poora Videos jaisa real flow
    Screens: Choose/Record/Drafts -> Full-screen Preview + Trim
    -> Post (cover, caption, hashtags, tag people, audience, toggles,
    sab se neeche High quality toggle) -> real progress.
@@ -2772,7 +2772,7 @@ function uploadVideoSheet(picked,draft){pauseFeedForOverlay();
   toast(ok?'Draft save ho gaya 📝 Baad mein yahin se milega':'Draft save nahi hua');
   if(ok){st.draftId=id;close()}
  }
- /* ---- Screen 3: Post settings (TikTok jaisa) ---- */
+ /* ---- Screen 3: Post settings (Videos jaisa) ---- */
  function screenPost(){
   const city=(me?.city||'').toLowerCase().replace(/\s+/g,'');
   const tagSug=['#gupshup','#viral','#foryou','#pakistan',city?'#'+city:'','#funny','#trending'].filter(Boolean);
@@ -2918,7 +2918,7 @@ function uploadVideoSheet(picked,draft){pauseFeedForOverlay();
  if(picked instanceof File)setFile(picked);else screenChoose();
 }
 
-/* ---------- status tab (v14: WhatsApp style, sirf video, sab ko, 24 ghante) ---------- */
+/* ---------- status tab (v14: GupShup style, sirf video, sab ko, 24 ghante) ---------- */
 function seenSet(){try{return new Set(JSON.parse(localStorage.getItem('gupshup_seen_status')||'[]'))}catch{return new Set()}}
 const STATUS_MS=864e5; /* 24 ghante */
 function statusFresh(s){return Date.now()-new Date(s.created_at).getTime()<STATUS_MS}
@@ -2996,7 +2996,7 @@ function statusGroups(){const by={};
  const entries=Object.entries(by).map(([uid,l])=>[uid,l.sort((a,b)=>new Date(a.created_at)-new Date(b.created_at))]);
  entries.sort((a,b)=>new Date(b[1][b[1].length-1].created_at)-new Date(a[1][a[1].length-1].created_at));
  return entries;}
-/* WhatsApp wala kata hua (segmented) ring: hara = nahi dekha, grey = dekh liya */
+/* GupShup wala kata hua (segmented) ring: hara = nahi dekha, grey = dekh liya */
 function segRing(p,list,seen,own=false){
  const n=Math.max(1,list.length),gap=n>1?5:0,stops=[];
  for(let i=0;i<n;i++){const a=i*360/n,b=(i+1)*360/n;
@@ -3273,7 +3273,7 @@ function statusViewer(uid,list,idx){
  const resumeAll=()=>{if(!paused)return;paused=false;
   if(vid){resumeVideo?resumeVideo():vid.play().catch(()=>{})}else armTimer()};
  if(isVid&&vid){
-  /* Lip-sync fix v17 (WhatsApp wala tareeqa): video pehle POORI download
+  /* Lip-sync fix v17 (GupShup wala tareeqa): video pehle POORI download
      (progress % ke saath), phir blob se awaaz ke saath play. Streaming par
      phone ki VFR/HEVC video mein awaaz peeche reh jati thi. Muted-autoplay
      wala rasta bhi khatam — play na ho to bara tap-to-play button aayega. */
@@ -3504,7 +3504,7 @@ function renderRooms(){
  document.querySelectorAll('[data-gopen]').forEach(b=>b.onclick=()=>{
   view={kind:'group',id:b.dataset.gopen,title:b.dataset.gtitle};renderView()});
 }
-/* ---------- settings tab (v10 WhatsApp style) ---------- */
+/* ---------- settings tab (v10 GupShup style) ---------- */
 const DEFSET={
  privacy:{photo:'sab',about:'sab',online:'sab',status:'sab',statusSet:false,statusExclude:[],statusOnly:[],requests:'sab',groups:'dost',readReceipts:true,hideFollowing:false},
  notifications:{messages:true,groups:true,rooms:false,requests:true,likes:true,sound:true,tone:'tez',vibration:true,vibPattern:'tez',preview:true,phone:false},
@@ -3896,13 +3896,13 @@ function notifyNew(table,row){
  if(!n[kind])return;
  const senderName=profiles[row.sender]?.name||'Dost';
  const msg=n.preview?mediaLabel(String(row.body||'')).slice(0,120):'Naya message aaya hai';
- /* WhatsApp jaisa: private mein title=naam, body=message;
+ /* GupShup jaisa: private mein title=naam, body=message;
     group/room mein title=group, body="Naam: message" */
  const body=kind==='messages'?msg:senderName+': '+msg;
  if(n.sound)playTone(n.tone,true);
  if(n.vibration&&navigator.vibrate){navigator.vibrate(notifVibrate());
   setTimeout(()=>{try{navigator.vibrate(notifVibrate())}catch(e){}},1800);}
- /* v73: app screen par khuli ho to WhatsApp jaisa heads-up banner
+ /* v73: app screen par khuli ho to GupShup jaisa heads-up banner
     upar se slide hoga (photo+naam+message, tap=chat, swipe=band).
     System notification sirf tab jab app peeche/band ho. */
  if(!document.hidden){
@@ -3968,7 +3968,7 @@ function settingsPage(k){
        <div class="field"><label>Naya password dobara likho</label><input id="pwNew2" type="password" autocomplete="new-password" placeholder="Dobara wahi password"></div>
        <button class="btn" id="pwGo" style="margin:8px 0 14px">Password Badlo</button></div>`)
    +sect('Khatarnaak hissa')
-   +`<div class="card">Account delete karne se tumhari <b>profile, photo, status aur dost</b> khatam ho jayenge aur tum sab ki list se ghayab ho jaoge. Jo chats dusron ke paas hain woh unke paas reh sakti hain, bilkul WhatsApp ki tarah.<br><br>
+   +`<div class="card">Account delete karne se tumhari <b>profile, photo, status aur dost</b> khatam ho jayenge aur tum sab ki list se ghayab ho jaoge. Jo chats dusron ke paas hain woh unke paas reh sakti hain.<br><br>
      <button class="btn danger" id="delAcc">🗑️ Mera Account Delete Karo</button></div>`;
  }
  else if(k==='privacy')body=sect('Kaun kya dekh sakta hai')
@@ -3978,7 +3978,7 @@ function settingsPage(k){
   +`<button class="setrow" id="statusPrivRow"><span class="grow"><div class="t">Status kis kis ko dikhe</div>
    <div class="d">Video status kaun dekh sakta hai · <span class="green">${esc(audienceLabel(statusAudienceOf(me)))}</span></div></span><span class="chev">›</span></button>`
   +sect('Videos / Followers')
-  +line('Following list chhupao','TikTok ki tarah: on karo to koi nahi dekh sakega tum kin logon ko follow karte ho. Followers ki list aur ginti sab ko dikhegi',sw('privacy.hideFollowing',!!s.privacy.hideFollowing))
+  +line('Following list hide karo','On karo to koi nahi dekh sakega tum kin logon ko follow karte ho. Followers ki list aur ginti sab ko dikhegi',sw('privacy.hideFollowing',!!s.privacy.hideFollowing))
   +sect('Kaun rabta kar sakta hai')
   +choice('privacy.requests','Friend requests','Request kaun bhej sakta hai',privOpts,s.privacy.requests)
   +choice('privacy.groups','Groups','Group mein kaun add kar sakta hai',privOpts,s.privacy.groups)
@@ -4070,7 +4070,7 @@ function settingsPage(k){
  });
  const tr=$('#toneRow');if(tr)tr.onclick=tonePickerSheet;
  const lr=$('#lockRow');if(lr)lr.onclick=()=>sheet(`<h3>📱 Band screen par message dikhao</h3>
-  <p class="small" style="line-height:1.8">WhatsApp ki tarah upar message aaye, tez awaaz baje aur phone vibrate kare — is ke liye phone ki ye setting on honi chahiye (ye phone deta hai, app khud nahi badal sakti):</p>
+  <p class="small" style="line-height:1.8">Upar message aaye, tez awaaz baje aur phone vibrate kare — is ke liye phone ki ye setting on honi chahiye (ye phone deta hai, app khud nahi badal sakti):</p>
   <p class="small" style="line-height:1.9">1️⃣ Phone <b>Settings → Apps → GupShup</b> (na mile to <b>Chrome</b>) → <b>Notifications</b> ON karo<br>
   2️⃣ Wahan <b>Pop on screen / Heads-up</b> ON karo — message screen ke upar aayega<br>
   3️⃣ <b>Lock screen notifications → Show content</b> chuno — band screen par message dikhega<br>
@@ -4546,7 +4546,7 @@ function renderView(){
   if(replyToMsg){body='[reply]'+replyToMsg.name.replace(/[|\n]/g,' ')+'|'+replyToMsg.snip.replace(/[|\n]/g,' ')+'\n'+body;
    replyToMsg=null;paintReplyBar()}
   inp.value='';syncBtn();grow();stopActivity();
-  inp.focus(); /* keyboard khula rahe, WhatsApp ki tarah */
+  inp.focus(); /* keyboard khula rahe, GupShup ki tarah */
   sendOptimistic(body)};
  bindMicButton(sendBtn,inp,sendMsg);
  $('#emojiBtn').onclick=()=>{
@@ -4563,7 +4563,7 @@ function renderView(){
  $('#photoIn').onchange=e=>{const files=[...e.target.files];e.target.value='';
   if(!files.length)return;
   /* v69: photo ho ya video, pehle full-screen preview + caption,
-     check karke bhejo — WhatsApp ki tarah */
+     check karke bhejo — GupShup ki tarah */
   mediaPreviewSheet(files)};
  lastMsgsKey='';lastMsgsHtml='';lastMsgCount=0; /* nayi chat: seedha neeche se shuru */
  paintCachedMsgs(v);
@@ -4587,7 +4587,7 @@ function mediaBubbleHtml(md,mine,senderP,pend){
  if(md.kind==='video')return `<button class="vidbub" data-mediaopen aria-label="Video chalao">
   <video muted playsinline preload="metadata" src="${esc(md.url)}#t=0.1"></video>
   <span class="vidplay">${ic('playfill',30)}</span>${md.d?`<span class="viddur">${fmtDur(md.d)}</span>`:''}${up}</button>`+cap;
- /* voice v65: asal WhatsApp reference jaisa — incoming avatar RIGHT,
+ /* voice v65: asal GupShup reference jaisa — incoming avatar RIGHT,
     outgoing avatar LEFT, saada play triangle, grey waveform, neela dot,
     avatar par neela mic, neeche left duration (time/ticks meta right par) */
  const peaks=md.w?[...md.w].map(c=>parseInt(c,36)/35)
@@ -4645,7 +4645,7 @@ function bindMediaBubbles(){
      if(voiceAudio.currentTime/voiceAudio.duration>.9)markVoicePlayed(el.dataset.voice,el)}};
     voiceAudio.onended=()=>{setPlay(false);markVoicePlayed(el.dataset.voice,el);
      paint(0,voiceAudio.duration||total);try{voiceAudio.currentTime=0}catch(e){}voiceAudio=null;voiceEl=null;
-     /* v66 WhatsApp: agli voice bhi usi bande ki ho to khud chal jaye */
+     /* v66 GupShup: agli voice bhi usi bande ki ho to khud chal jaye */
      const row=el.closest('.bubrow'),sender=row?.querySelector('[data-sender]')?.dataset.sender;
      let nx=row?.nextElementSibling;
      while(nx&&!nx.classList.contains('bubrow'))nx=nx.nextElementSibling;
@@ -4674,11 +4674,11 @@ function bindMediaBubbles(){
   };
  });
 }
-/* ---------- v69: WhatsApp jaisa media system ----------
+/* ---------- v69: GupShup jaisa media system ----------
    Photo/video tap = poori screen viewer (zoom, swipe gallery, caption,
    bhejne wala + waqt, download/share). Bhejne se pehle full-screen
    preview + caption (video mein trim bhi), phir bubble foran chat mein
-   aur upload ka % usi bubble par — WhatsApp ki tarah. */
+   aur upload ka % usi bubble par — GupShup ki tarah. */
 function chatMediaItems(){
  const out=[];
  for(const m of lastMsgsData.values()){
@@ -4823,7 +4823,7 @@ function openMediaViewer(mid){
    img.addEventListener('pointerup',up);img.addEventListener('pointercancel',up);
    img.addEventListener('click',e=>{
     const now=Date.now();
-    if(now-lastTap<320){ /* double tap = zoom on/off, WhatsApp ki tarah */
+    if(now-lastTap<320){ /* double tap = zoom on/off, GupShup ki tarah */
      if(zoom.scale>1.05){zoom.scale=1;zoom.x=0;zoom.y=0}
      else{zoom.scale=2.5;
       const r=img.getBoundingClientRect();
@@ -5155,7 +5155,7 @@ function callSend(to,payload){
    if(r&&r.catch)r.catch(()=>{})}catch(e){}}
  else rec.queue.push(payload);
 }
-/* v59 WhatsApp jaisi call awaazein (asal WhatsApp ki recording nahi,
+/* v59 GupShup jaisi call awaazein (asal GupShup ki recording nahi,
    phone ke andar bani hui tone hai):
    - 'calling'  : banda abhi online nahi mila / jawab nahi aaya — halki
                   ek tone, "Calling…" (offline ka ishara)
@@ -5379,7 +5379,7 @@ async function startCall(kind){
  if(!navigator.mediaDevices?.getUserMedia||typeof RTCPeerConnection==='undefined')
   return toast('Is phone/browser par call nahi ho sakti 📞');
  const stream=await callMedia(kind);if(!stream)return;
- /* v59 WhatsApp ki tarah: pehle "Calling…" — jab dusre ke phone se
+ /* v59 GupShup ki tarah: pehle "Calling…" — jab dusre ke phone se
     ghanti bajne ka jawab (ack) aaye tab "Ringing…" aur ring wali awaaz.
     Ack na aaye to Calling hi rahega = banda online nahi / app band hai. */
  call={id:Date.now().toString(36)+Math.random().toString(36).slice(2,8),
@@ -5507,7 +5507,7 @@ function endCall(how){
  }
 }
 
-/* ---------- voice notes v35 (WhatsApp style) ---------- */
+/* ---------- voice notes v35 (GupShup style) ---------- */
 /* Mic daba kar rakho = record, bayein slide = cancel, upar slide = lock
    (haath chhoro, recording chalti rahegi, phir sun kar bhejo/delete). */
 let recState=null;
@@ -5699,7 +5699,7 @@ async function sendVoiceOptimistic(file,dur,peaks){
    try{URL.revokeObjectURL(item.blobUrl)}catch(e){}},4000);};
  item.retry=attempt;attempt();
 }
-/* v57: text/sticker/photo bubble FORAN (🕐), server peeche — WhatsApp feel.
+/* v57: text/sticker/photo bubble FORAN (🕐), server peeche — GupShup feel.
    Pehle send dabane ke baad server jawab tak kuch nazar nahi aata tha. */
 let pendingMsgs=[];
 function makePending(body,v0){
@@ -5841,11 +5841,11 @@ async function loadMessagesInner(){
    .eq('conversation_id',v.id).neq('sender',me.id).is('read_at',null).then(()=>{});
 }
 
-/* ---------- v63: WhatsApp jaisa message select + delete ----------
+/* ---------- v63: GupShup jaisa message select + delete ----------
    Message ko daba kar rakho (long-press) = select ho jayega, upar wali
    patti mein count + reply/copy/delete/react aayega. Select mode mein
    dusre message tap karo to woh bhi select/unselect honge.
-   Delete dabao to WhatsApp ki tarah poochha jayega:
+   Delete dabao to GupShup ki tarah poochha jayega:
    - Sab ke liye delete (Delete for everyone): sirf apne bheje message
      (Owner room/group mein kisi ka bhi) — server se delete + media file
      bhi saaf, kisi ko show nahi hoga.
@@ -5893,7 +5893,7 @@ function enterMsgSelect(bub){
  if(!msgSel||msgSel.key!==key)msgSel={key,scope:bub.dataset.scope,ids:new Set()};
  msgSel.ids.add(bub.dataset.mid);
  showSelBar();paintMsgSel();
- openReactBar(bub); /* WhatsApp ki tarah emoji react bhi saath aata hai */
+ openReactBar(bub); /* GupShup ki tarah emoji react bhi saath aata hai */
 }
 function toggleMsgSelect(bub){
  if(!msgSel)return enterMsgSelect(bub);
@@ -5967,8 +5967,8 @@ function paintReplyBar(){
  $('#replyX').onclick=()=>{replyToMsg=null;paintReplyBar()};
 }
 function waDialog(title,options){
- /* v64: asal WhatsApp jaisa darmiyan wala dialog — neeche se sheet NAHI.
-    Options right side par hare bare harfon mein, jaise WhatsApp mein hota hai. */
+ /* v64: asal GupShup jaisa darmiyan wala dialog — neeche se sheet NAHI.
+    Options right side par hare bare harfon mein, jaise GupShup mein hota hai. */
  closeSheet();
  const m=document.createElement('div');m.className='wadim';m.id='modal';
  m.innerHTML=`<div class="wadialog" role="alertdialog" aria-label="${esc(title)}">
@@ -6150,7 +6150,7 @@ async function reportUser(id){
  await sb.from('reports').insert({reporter:me.id,reported:id,reason:'User report'});
  toast('Report bhej di, shukriya');
 }
-/* v62: profile tap = seedha poora profile (TikTok/WhatsApp jaisa).
+/* v62: profile tap = seedha poora profile (Videos/GupShup jaisa).
    Darmiyan wali sheet khatam — Block/Report/Owner control ab
    profile ke upar walay ⋮ menu mein hain. */
 function profileMenuSheet(id,ctx,ov){
