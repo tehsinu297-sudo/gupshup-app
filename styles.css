@@ -1229,3 +1229,37 @@ body[data-theme="light"] .callpill.missed{color:#c62840}
 body:not([data-theme="light"]) .cambtn{width:42px;height:42px;background:none;border:0;box-shadow:none}
 body:not([data-theme="light"]) .voiceplay{background:#00a884;box-shadow:none}
 body:not([data-theme="light"]) .emojipick,body:not([data-theme="light"]) .stickerrow{background:#233138}
+
+/* v61: voice mic WhatsApp jaisa — bhara hua safed mic, hara gola */
+.sendbtn{width:52px;height:52px;background:#00a884;color:#fff;box-shadow:0 2px 7px rgba(0,0,0,.42);transition:transform .15s ease,background .15s ease;-webkit-tap-highlight-color:transparent}
+.sendbtn svg{display:block;fill:none;filter:none}
+.sendbtn.typing svg{margin-left:2px}
+.sendbtn:active{transform:scale(.92)}
+.sendbtn.btnpop svg{animation:btnpop .18s ease both}
+@keyframes btnpop{0%{transform:scale(.55) rotate(-14deg);opacity:.3}100%{transform:scale(1) rotate(0);opacity:1}}
+body[data-theme="light"] .sendbtn{background:#00a884;color:#fff;box-shadow:0 2px 7px rgba(0,0,0,.28)}
+/* recording: laal gola, halki pulse ring, mic safed saaf */
+.sendbtn.recording{background:#e53935;color:#fff;transform:scale(1.28);box-shadow:0 6px 20px rgba(229,57,53,.55);animation:recring 1.15s ease-out infinite;z-index:95;position:relative}
+@keyframes recring{0%{box-shadow:0 6px 20px rgba(229,57,53,.55),0 0 0 0 rgba(229,57,53,.45)}100%{box-shadow:0 6px 20px rgba(229,57,53,.55),0 0 0 17px rgba(229,57,53,0)}}
+@media (prefers-reduced-motion:reduce){.sendbtn.recording,.sendbtn.btnpop svg{animation:none}}
+/* recording / preview bar: WhatsApp dark, saada */
+.recbar2{background:#1f2c34;border:0;border-radius:28px;box-shadow:0 8px 28px rgba(0,0,0,.55);color:#e9edef}
+.recbar2 .reclive i{background:#00a884}
+.recbar2.preview{border:0}
+.recbar2.preview .reclive i{background:rgba(233,237,239,.32)}
+.recbar2.preview .reclive i.played{background:#00a884}
+.recpbtn.del{background:rgba(241,92,109,.16);color:#f15c6d}
+.recpbtn.del small{color:#f15c6d}
+.recpbtn.stop{background:#f15c6d;color:#fff;box-shadow:0 3px 10px rgba(241,92,109,.4)}
+.recpbtn.play,.recpbtn.send{background:#00a884;color:#fff;box-shadow:0 3px 10px rgba(0,168,132,.4)}
+.recpbtn svg{display:block}
+.reclock{background:#1f2c34;border:1px solid rgba(233,237,239,.16)}
+.reclock span{color:#00a884}
+.reclock.near,.reclock.on{border-color:#00a884;box-shadow:0 0 0 3px rgba(0,168,132,.3)}
+/* voice bubble mic badge: photo ke neeche chhota gola, suna to hara */
+.voicemic{width:22px;height:22px;right:-4px;bottom:-4px;background:#8696a0;color:#fff;border:2px solid #1f2c34}
+.bub.me .voicemic{border-color:#005c4b}
+.voicenote.played .voicemic{background:#00a884}
+.voicemic svg{display:block}
+.actmic{display:inline-grid;place-items:center;color:#00a884}
+.actmic svg{display:block}
