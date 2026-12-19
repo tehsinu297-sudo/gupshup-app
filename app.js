@@ -3708,7 +3708,7 @@ function settingsPage(k){
   +`<a class="setrow" href="mailto:tehsinu297@gmail.com?subject=GupShup%20madad"><span class="grow"><div class="t">Support se rabta karo</div><div class="d">Email bhejo, jawab milega</div></span><span class="chev">›</span></a>
     <a class="setrow" href="privacy.html" target="_blank" rel="noopener"><span class="grow"><div class="t">Privacy Policy</div><div class="d">Tumhara data kaise istemal hota hai</div></span><span class="chev">›</span></a>
     <a class="setrow" href="terms.html" target="_blank" rel="noopener"><span class="grow"><div class="t">Terms of Service</div><div class="d">App ke usool</div></span><span class="chev">›</span></a>`
-  +line('App version','GupShup Version 63','');
+  +line('App version','GupShup Version 64','');
  const titles={profile:'Profile',account:'Account',privacy:'Privacy',notif:'Notifications',chats:'Chats',storage:'Storage and data',block:'Blocked contacts',help:'Help'};
  app.innerHTML=`<div class="chathead"><button class="iconbtn" id="backBtn">${ic('back',23)}</button>
  <div class="grow" style="padding-left:4px"><div class="nm">${titles[k]||'Settings'}</div></div></div>
@@ -4953,10 +4953,10 @@ function showSelBar(){
  bar.innerHTML=`<button class="selbtn" id="selBack" aria-label="Band karo">${ic('back',24)}</button>
   <span class="selcount" id="selCount">1</span>
   <span class="selsp"></span>
-  <button class="selbtn" id="selReply" aria-label="Reply karo">${ic('reply',22)}</button>
-  <button class="selbtn" id="selCopy" aria-label="Copy karo">${ic('copy',21)}</button>
-  <button class="selbtn" id="selReact" aria-label="Emoji react karo">${ic('emoji',23)}</button>
-  <button class="selbtn" id="selDel" aria-label="Delete karo">${ic('trash',22)}</button>`;
+  <button class="selbtn" id="selReply" aria-label="Reply">${ic('reply',24)}</button>
+  <button class="selbtn" id="selDel" aria-label="Delete">${ic('trash',24)}</button>
+  <button class="selbtn" id="selCopy" aria-label="Copy">${ic('copy',23)}</button>
+  <button class="selbtn" id="selReact" aria-label="React">${ic('emoji',24)}</button>`;
  document.body.append(bar);
  $('#selBack').onclick=exitMsgSelect;
  $('#selDel').onclick=selDeleteSheet;
@@ -4972,10 +4972,7 @@ function paintMsgSel(){
  document.querySelectorAll('.bub[data-mid]').forEach(bub=>{
   const on=msgSel.ids.has(bub.dataset.mid);
   bub.closest('.bubrow')?.classList.toggle('sel',on);
-  let chk=bub.querySelector('.selcheck');
-  if(on&&!chk){chk=document.createElement('span');chk.className='selcheck';
-   chk.innerHTML=ic('check',13);bub.append(chk)}
-  if(!on&&chk)chk.remove();
+  bub.querySelector('.selcheck')?.remove();
  });
  const n=msgSel.ids.size,one=n===1;
  const c=$('#selCount');if(c)c.textContent=n;
@@ -5006,26 +5003,28 @@ function paintReplyBar(){
   <button class="iconbtn" id="replyX" aria-label="Reply band karo">${ic('x',20)}</button></div>`;
  $('#replyX').onclick=()=>{replyToMsg=null;paintReplyBar()};
 }
+function waDialog(title,options){
+ /* v64: asal WhatsApp jaisa darmiyan wala dialog — neeche se sheet NAHI.
+    Options right side par hare bare harfon mein, jaise WhatsApp mein hota hai. */
+ closeSheet();
+ const m=document.createElement('div');m.className='wadim';m.id='modal';
+ m.innerHTML=`<div class="wadialog" role="alertdialog" aria-label="${esc(title)}">
+  <div class="watitle">${esc(title)}</div>
+  <div class="waopts">${options.map((o,i)=>
+   `<button class="waopt" data-waopt="${i}">${esc(o.label)}</button>`).join('')}</div></div>`;
+ document.body.append(m);
+ m.onclick=e=>{if(e.target===m)closeSheet()};
+ m.querySelectorAll('[data-waopt]').forEach(b=>b.onclick=()=>{
+  const o=options[+b.dataset.waopt];closeSheet();if(o.onClick)o.onClick()});
+}
 function selDeleteSheet(){
  const list=selMsgs();if(!list.length)return exitMsgSelect();
  const scope=msgSel.scope;
  const canEveryone=list.every(m=>m.sender===me.id)
   ||(iAmAdmin()&&scope!=='private');
  const n=list.length;
- sheet(`<h3>🗑️ ${n===1?'Message':n+' messages'} delete karo?</h3>
-  ${canEveryone?`<button class="btn danger" id="delEveryone">Sab ke liye delete karo
-   <span class="delsub">Delete for everyone — kisi ko show nahi hoga</span></button>`:''}
-  <button class="btn ghost" id="delMe" style="margin-top:9px">Sirf mere liye delete karo
-   <span class="delsub">Delete for me — sirf tumhari screen se hatega</span></button>
-  <button class="btn ghost" id="delCancel" style="margin-top:9px">Cancel</button>`,()=>{
-  $('#delCancel').onclick=closeSheet;
-  $('#delMe').onclick=async()=>{
-   closeSheet();addDelMe(list.map(m=>m.id));exitMsgSelect();
-   toast('🗑️ Sirf tumhare liye delete ho gaya');
-   lastMsgsHtml='';loadMessages();loadAll().then(()=>{if(!view)render()})};
-  const de=$('#delEveryone');
-  if(de)de.onclick=async()=>{
-   closeSheet();
+ const opts=[];
+ if(canEveryone)opts.push({label:'DELETE FOR EVERYONE',onClick:async()=>{
    const table=scope==='room'?'room_messages':scope==='group'?'group_messages':'messages';
    const ids=list.map(m=>m.id);
    let q=sb.from(table).delete().in('id',ids);
@@ -5033,11 +5032,14 @@ function selDeleteSheet(){
    const{error}=await q;
    if(error)return adminFail(error);
    try{await sb.from('message_reactions').delete().eq('scope',scope).in('message_id',ids)}catch(e){}
-   await removeMsgMedia(list); /* photo/video/voice file bhi storage se saaf */
+   await removeMsgMedia(list);
    exitMsgSelect();
-   toast('🗑️ Sab ke liye delete ho gaya');
-   lastMsgsHtml='';loadMessages();loadAll().then(()=>{if(!view)render()})};
- });
+   lastMsgsHtml='';loadMessages();loadAll().then(()=>{if(!view)render()})}});
+ opts.push({label:'DELETE FOR ME',onClick:()=>{
+   addDelMe(list.map(m=>m.id));exitMsgSelect();
+   lastMsgsHtml='';loadMessages();loadAll().then(()=>{if(!view)render()})}});
+ opts.push({label:'CANCEL'});
+ waDialog(n===1?'Delete message?':`Delete ${n} messages?`,opts);
 }
 
 /* ---------- message emoji reactions (v23) ---------- */
