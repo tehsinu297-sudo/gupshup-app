@@ -86,7 +86,7 @@ function usernameError(u){u=(u||'').trim().toLowerCase();if(u.length<8)return 'U
 function suggestions(name,base){const b=(base||name||'user').toLowerCase().replace(/[^a-z]/g,'').slice(0,10)||'user';const out=[];for(const s of ['786pk','123pk','786khan','123','007pk','786','1234','pk786']){const u=(b+s).slice(0,30);if(!usernameError(u)&&!out.includes(u))out.push(u)}return out.slice(0,5)}
 const COLORS=['#f15c6d','#53bdeb','#25d366','#ffb02e','#b388ff','#ff8a65','#4dd0e1','#aed581'];
 function nameColor(id){let h=0;for(const c of String(id))h=(h*31+c.charCodeAt(0))%997;return COLORS[h%COLORS.length]}
-const APP_V='70';
+const APP_V='71';
 /* v58: "Naya version" banner BILKUL hata diya (Ali: "New version khatao").
    Koi banner nahi, koi toast nahi, app khud reload bhi nahi hogi.
    Update khamoshi se sirf agli dafa app khulne par lagega: naya service
@@ -171,7 +171,7 @@ function setupScreen(){
    bajti hai. App poori band ho to awaaz phone khud deta hai — koi bhi
    website/PWA band haalat mein apni awaaz nahi baja sakti, ye phone ke
    haath mein hai (WhatsApp asal app hai, is liye woh kar sakta hai). */
-const NOTIF_VIBRATE=[70,50,70,50,140];
+const NOTIF_VIBRATE=[180,80,180,80,280];
 function swIdb(){
  return new Promise((res,rej)=>{
   const r=indexedDB.open('gupshup-sw',1);
@@ -324,7 +324,7 @@ async function testPush(){
   const reg=await navigator.serviceWorker.ready;
   playTone(settings().notifications.tone);
   await showNotifWithActions(reg,'GupShup 🔔',{body:'Test notification — asal message par neeche Reply likh kar wahin se jawab jayega',
-   icon:'icons/icon-192.png',badge:'icons/icon-192.png',vibrate:NOTIF_VIBRATE,
+   icon:'icons/icon-192.png',badge:'icons/icon-192.png',vibrate:notifVibrate(),
    tag:'gupshup-test',renotify:true,actions:notifActions(),data:{test:1}});
  }catch(e){}
  const el=$('#pushStatus');if(el)el.textContent=await pushStatusText();
@@ -3417,7 +3417,7 @@ function renderRooms(){
 /* ---------- settings tab (v10 WhatsApp style) ---------- */
 const DEFSET={
  privacy:{photo:'sab',about:'sab',online:'sab',status:'sab',statusSet:false,statusExclude:[],statusOnly:[],requests:'sab',groups:'dost',readReceipts:true},
- notifications:{messages:true,groups:true,rooms:false,requests:true,likes:true,sound:true,tone:'gupshup',vibration:true,preview:true,phone:false},
+ notifications:{messages:true,groups:true,rooms:false,requests:true,likes:true,sound:true,tone:'gupshup',vibration:true,vibPattern:'gupshup',preview:true,phone:false},
  chats:{theme:'dark',wallpaper:'doodle',wpDim:15,homeWallpaper:null,homeWpDim:null,chatWallpaper:null,chatWpDim:null,fontSize:'normal',enterToSend:true,mediaAuto:true},
  roomsMuted:{city:false,pakistan:false,world:false}};
 function settings(){
@@ -3430,6 +3430,7 @@ function settings(){
 async function saveSettings(s){
  const clean={privacy:s.privacy,notifications:s.notifications,chats:s.chats,roomsMuted:s.roomsMuted};
  if(me)me.settings=clean;
+ try{swKvSet('vib',vibPattern(clean.notifications&&clean.notifications.vibPattern))}catch(e){}
  const{error}=await sb.from('profiles').update({settings:clean}).eq('id',me.id);
  if(error)toast(error.message);
  return !error;
@@ -3657,36 +3658,117 @@ function renderSettings(){
     me=null;user=null;view=null;routedUserId=null;tab='chats';welcome()}})};
 }
 /* notification sound (WebAudio, koi file nahi) */
-let _audioCtx=null;
+let _audioCtx=null,_toneNodes=[];
+/* v71: phone jaisi tone list — saari awaazein hamari apni, WebAudio se
+   banti hain, koi file/copy nahi. Har note: [sur, waqt, lambai, zor,
+   qisam, aakhri sur (slide ke liye)] */
+const TONES=[
+ {id:'gupshup',label:'Gentle',emoji:'💚',desc:'Naram, meethi, saaf — GupShup ki pehchan',
+  notes:[[659.25,0,.95,.20],[987.77,.19,.95,.20],[1318.51,.38,.95,.20]]},
+ {id:'tez',label:'Tez',emoji:'⚡',desc:'Tez aur saaf, door se sunai de',
+  notes:[[1318,.0,.22,.30],[1760,.14,.25,.30],[2349,.30,.45,.32]]},
+ {id:'pop',label:'Pop',emoji:'🫧',desc:'Chhota sa pop',
+  notes:[[520,0,.18,.30,'sine',980],[760,.16,.22,.30,'sine',1320]]},
+ {id:'ghanti',label:'Ghanti',emoji:'🔔',desc:'Ghanti jaisi goonj',
+  notes:[[1568,0,.7,.22],[2093,.14,.7,.18],[2637,.28,.8,.15]]},
+ {id:'seeti',label:'Seeti',emoji:'🎵',desc:'Upar jaati seeti',
+  notes:[[1500,0,.30,.26,'sine',2600],[1900,.28,.38,.28,'sine',3400]]},
+ {id:'chime',label:'Chime',emoji:'✨',desc:'Chamakti hui halki dhun',
+  notes:[[1318,0,.5,.20],[1760,.13,.5,.20],[2217,.26,.65,.20]]},
+ {id:'bell',label:'Bell',emoji:'🛎️',desc:'Saaf bell, do sur',
+  notes:[[1568,0,.6,.24],[2093,.22,.75,.24]]},
+ {id:'bubble',label:'Bubble',emoji:'💧',desc:'Paani ke bulbule jaisi',
+  notes:[[700,0,.20,.28,'sine',1400],[900,.18,.20,.28,'sine',1800],[1100,.36,.28,.28,'sine',2200]]},
+ {id:'piano',label:'Piano',emoji:'🎹',desc:'Piano ke teen sur',
+  notes:[[523.25,0,.6,.26,'triangle'],[659.25,.18,.6,.26,'triangle'],[783.99,.36,.85,.26,'triangle']]},
+ {id:'marimba',label:'Marimba',emoji:'🪵',desc:'Lakdi jaisi meethi thap',
+  notes:[[880,0,.35,.30,'triangle'],[1108,.15,.35,.30,'triangle'],[1318,.30,.5,.30,'triangle']]},
+ {id:'digital',label:'Digital',emoji:'🤖',desc:'Game jaisi digital beep',
+  notes:[[1046,0,.14,.16,'square'],[1568,.15,.14,.16,'square'],[2093,.30,.24,.16,'square']]},
+ {id:'soft',label:'Soft',emoji:'🌙',desc:'Bohat halki, raat ke liye',
+  notes:[[587,0,.8,.13],[880,.25,.9,.13]]},
+ {id:'none',label:'Koi awaaz nahi',emoji:'🔇',desc:'Sirf notification, awaaz band',notes:[]},
+];
+function toneOf(id){return TONES.find(t=>t.id===id)||TONES[0]}
+const VIB_PATTERNS=[
+ {id:'gupshup',label:'GupShup',emoji:'💚',desc:'Do chhoti, ek lambi',pat:[180,80,180,80,280]},
+ {id:'tez',label:'Tez',emoji:'⚡',desc:'Zor se, do dafa',pat:[300,60,300]},
+ {id:'double',label:'Double',emoji:'✌️',desc:'Do barabar jhatke',pat:[120,80,120]},
+ {id:'halka',label:'Halka',emoji:'🪶',desc:'Ek halka sa jhatka',pat:[80]},
+ {id:'lamba',label:'Lamba',emoji:'📳',desc:'Ek lambi vibration',pat:[500]},
+ {id:'dil',label:'Dil ki dharkan',emoji:'❤️',desc:'Dharkan jaisa andaaz',pat:[80,60,80,220,80,60,80]},
+ {id:'none',label:'Vibration nahi',emoji:'🔕',desc:'Phone vibrate nahi karega',pat:[]},
+];
+function vibPattern(id){const v=VIB_PATTERNS.find(x=>x.id===id);return v?v.pat:NOTIF_VIBRATE}
+function notifVibrate(){try{return vibPattern(settings().notifications.vibPattern)}catch(e){return NOTIF_VIBRATE}}
+function stopTone(){_toneNodes.forEach(n=>{try{n.stop()}catch(e){}try{n.disconnect()}catch(e){}});_toneNodes=[]}
 function playTone(tone){
- if(!tone||tone==='none')return;
+ const t=toneOf(tone==='default'?'gupshup':tone);
+ stopTone();
+ if(!t.notes.length)return;
  try{
   _audioCtx=_audioCtx||new (window.AudioContext||window.webkitAudioContext)();
   const ctx=_audioCtx;if(ctx.state==='suspended')ctx.resume();
-  /* v70 GupShup ki apni pehchan wali dhun: teen saaf sur, upar chadhte hue
-     (gu-p-shup) — sunte hi pata chale ye GupShup hai. 'default' purani
-     setting hai, woh bhi ab yehi dhun bajayegi. */
-  const sig=(tone==='gupshup'||tone==='default');
-  const notes=sig?[987.77,1318.51,1760]
-   :{chime:[1318,1760,2217],pop:[520],bell:[1568,2093]}[tone]||[880];
-  notes.forEach((f,i)=>{
-   const t=ctx.currentTime+i*(sig?0.11:0.13);
+  t.notes.forEach(([f,at,dur,vol,type,endF])=>{
+   const tm=ctx.currentTime+at;
    const o=ctx.createOscillator(),g=ctx.createGain();
-   o.type='sine';o.frequency.value=f;
-   g.gain.setValueAtTime(0.0001,t);
-   g.gain.exponentialRampToValueAtTime(sig?0.22:0.16,t+0.018);
-   g.gain.exponentialRampToValueAtTime(0.0001,t+(sig?0.42:0.32));
-   o.connect(g).connect(ctx.destination);o.start(t);o.stop(t+0.46);
-   if(sig){ /* halki upar wali goonj, dhun saaf pehchani jaye */
+   o.type=type||'sine';o.frequency.setValueAtTime(f,tm);
+   if(endF)o.frequency.exponentialRampToValueAtTime(endF,tm+dur*.8);
+   g.gain.setValueAtTime(0.0001,tm);
+   g.gain.exponentialRampToValueAtTime(vol,tm+0.02);
+   g.gain.exponentialRampToValueAtTime(0.0001,tm+dur);
+   o.connect(g).connect(ctx.destination);o.start(tm);o.stop(tm+dur+.05);
+   _toneNodes.push(o);
+   if(!endF&&(!type||type==='sine')){ /* halki goonj, meethi awaaz */
     const o2=ctx.createOscillator(),g2=ctx.createGain();
-    o2.type='triangle';o2.frequency.value=f*2;
-    g2.gain.setValueAtTime(0.0001,t);
-    g2.gain.exponentialRampToValueAtTime(0.05,t+0.015);
-    g2.gain.exponentialRampToValueAtTime(0.0001,t+0.25);
-    o2.connect(g2).connect(ctx.destination);o2.start(t);o2.stop(t+0.28);
+    o2.type='sine';o2.frequency.value=f*2;
+    g2.gain.setValueAtTime(0.0001,tm);
+    g2.gain.exponentialRampToValueAtTime(vol*.14,tm+0.03);
+    g2.gain.exponentialRampToValueAtTime(0.0001,tm+dur*.6);
+    o2.connect(g2).connect(ctx.destination);o2.start(tm);o2.stop(tm+dur*.65);
+    _toneNodes.push(o2);
    }
   });
  }catch(e){}
+}
+/* v71: phone ki tarah poori list — tap karo, awaaz suno, wohi select */
+function tonePickerSheet(){
+ const cur=toneOf(settings().notifications.tone==='default'?'gupshup':settings().notifications.tone).id;
+ sheet(`<h3>🔔 Notification tone</h3>
+  <p class="small muted" style="line-height:1.6;margin:2px 0 10px">Jis awaaz par tap karo ge woh bajegi aur wohi select ho jayegi. Jo pasand aaye wohi rakho.</p>
+  ${TONES.map(t=>`<button class="setrow tonerow ${t.id===cur?'sel':''}" data-tone="${t.id}">
+   <span class="toneic">${t.emoji}</span>
+   <span class="grow"><div class="t">${t.label}</div><div class="d">${t.desc}</div></span>
+   <span class="radio ${t.id===cur?'on':''}"></span></button>`).join('')}
+  <p class="small muted" style="line-height:1.6;margin-top:12px">Note: app khuli ya background mein ho to yehi awaaz bajegi. App poori band ho to awaaz phone khud deta hai, woh phone ki notification setting se badalti hai — vibration ka andaaz phir bhi tumhara chuna hua hoga.</p>`,()=>{
+  document.querySelectorAll('[data-tone]').forEach(b=>b.onclick=async()=>{
+   playTone(b.dataset.tone);
+   document.querySelectorAll('[data-tone]').forEach(x=>{
+    x.classList.toggle('sel',x===b);
+    x.querySelector('.radio').classList.toggle('on',x===b);});
+   const c=settings();c.notifications.tone=b.dataset.tone;await saveSettings(c);
+   const lbl=$('#toneCur');if(lbl)lbl.textContent=toneOf(b.dataset.tone).emoji+' '+toneOf(b.dataset.tone).label;
+  });
+ });
+}
+function vibPickerSheet(){
+ const cur=settings().notifications.vibPattern||'gupshup';
+ sheet(`<h3>📳 Vibration ka andaaz</h3>
+  <p class="small muted" style="line-height:1.6;margin:2px 0 10px">Tap karo, phone vibrate karke dikhayega aur wohi select ho jayega.</p>
+  ${VIB_PATTERNS.map(v=>`<button class="setrow tonerow ${v.id===cur?'sel':''}" data-vib="${v.id}">
+   <span class="toneic">${v.emoji}</span>
+   <span class="grow"><div class="t">${v.label}</div><div class="d">${v.desc}</div></span>
+   <span class="radio ${v.id===cur?'on':''}"></span></button>`).join('')}`,()=>{
+  document.querySelectorAll('[data-vib]').forEach(b=>b.onclick=async()=>{
+   const pat=vibPattern(b.dataset.vib);
+   if(navigator.vibrate)navigator.vibrate(pat.length?pat:0);
+   document.querySelectorAll('[data-vib]').forEach(x=>{
+    x.classList.toggle('sel',x===b);
+    x.querySelector('.radio').classList.toggle('on',x===b);});
+   const c=settings();c.notifications.vibPattern=b.dataset.vib;await saveSettings(c);
+   const lbl=$('#vibCur');if(lbl)lbl.textContent=(VIB_PATTERNS.find(x=>x.id===b.dataset.vib)||VIB_PATTERNS[0]).emoji+' '+(VIB_PATTERNS.find(x=>x.id===b.dataset.vib)||VIB_PATTERNS[0]).label;
+  });
+ });
 }
 function notifyNew(table,row){
  if(!row||!me||row.sender===me.id)return;
@@ -3714,7 +3796,7 @@ function notifyNew(table,row){
     group/room mein title=group, body="Naam: message" */
  const body=kind==='messages'?msg:senderName+': '+msg;
  if(n.sound)playTone(n.tone);
- if(n.vibration&&navigator.vibrate)navigator.vibrate(NOTIF_VIBRATE);
+ if(n.vibration&&navigator.vibrate)navigator.vibrate(notifVibrate());
  /* v57: Android par new Notification() chalta hi nahi — service worker
     se dikhao. App khuli ho lekin dusri jagah ho, tab bhi upar aayegi. */
  if('Notification'in window&&Notification.permission==='granted'
@@ -3723,7 +3805,7 @@ function notifyNew(table,row){
     :kind==='groups'?'group-'+row.group_id:'room-'+row.room_id;
   navigator.serviceWorker.ready.then(reg=>showNotifWithActions(reg,title,{
    body,icon:'icons/icon-192.png',badge:'icons/icon-192.png',
-   vibrate:NOTIF_VIBRATE,tag,renotify:true,
+   vibrate:notifVibrate(),tag,renotify:true,
    /* v70: notification par hi Reply + Mark as read (room par nahi) */
    actions:kind==='rooms'?[]:notifActions(),
    data:{chat:kind==='messages'?row.sender:'',group:kind==='groups'?row.group_id:'',
@@ -3796,8 +3878,9 @@ function settingsPage(k){
   +line('Message preview','Notification mein message bhi dikhe',sw('notifications.preview',s.notifications.preview))
   +sect('Awaaz aur vibration')
   +line('Sound','Notification ki awaaz baje',sw('notifications.sound',s.notifications.sound))
-  +choice('notifications.tone','Notification tone','Pasand ki awaaz chuno',[['gupshup','GupShup apni awaaz 💚'],['chime','Chime ✨'],['pop','Pop 🫧'],['bell','Bell 🛎️'],['none','Koi awaaz nahi']],s.notifications.tone)
+  +`<button class="setrow" id="toneRow"><span class="grow"><div class="t">Notification tone</div><div class="d">Saari awaazein sun kar pasand ki chuno · <span class="green" id="toneCur">${toneOf(s.notifications.tone==='default'?'gupshup':s.notifications.tone).emoji} ${toneOf(s.notifications.tone==='default'?'gupshup':s.notifications.tone).label}</span></div></span><span class="chev">›</span></button>`
   +line('Vibration','Message aane par phone vibrate kare',sw('notifications.vibration',s.notifications.vibration))
+  +`<button class="setrow" id="vibRow"><span class="grow"><div class="t">Vibration ka andaaz</div><div class="d">Phone kaisa vibrate kare · <span class="green" id="vibCur">${(VIB_PATTERNS.find(x=>x.id===(s.notifications.vibPattern||'gupshup'))||VIB_PATTERNS[0]).emoji} ${(VIB_PATTERNS.find(x=>x.id===(s.notifications.vibPattern||'gupshup'))||VIB_PATTERNS[0]).label}</span></div></span><span class="chev">›</span></button>`
   +sect('Rooms mute karo')
   +[['city','Mera Sheher Room'],['pakistan','Pakistan Room'],['world','World Room']]
    .map(([p,t])=>line(t,'Mute karo to is room ki notification nahi aayegi',sw('roomsMuted.'+p,!!s.roomsMuted[p]))).join('');
@@ -3863,6 +3946,8 @@ function settingsPage(k){
   b.classList.toggle('on',on);setPath(b.dataset.sw,on);
   if(b.dataset.sw==='notifications.vibration'&&on&&navigator.vibrate)navigator.vibrate(60);
  });
+ const tr=$('#toneRow');if(tr)tr.onclick=tonePickerSheet;
+ const vr=$('#vibRow');if(vr)vr.onclick=vibPickerSheet;
  const pt=$('#pushTest');if(pt){pushStatusText().then(t=>{const el=$('#pushStatus');if(el)el.textContent=t});pt.onclick=testPush}
  const spr=$('#statusPrivRow');if(spr)spr.onclick=()=>statusAudienceSheet(()=>settingsPage('privacy'));
  const wph=$('#wpHomeRow');if(wph)wph.onclick=()=>wallpaperSheet('home');
