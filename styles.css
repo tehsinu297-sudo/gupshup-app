@@ -1505,3 +1505,8 @@ body[data-screen="chat"]::after{opacity:1}
  box-shadow:0 3px 12px rgba(0,168,132,.45);-webkit-tap-highlight-color:transparent}
 .mpsend:active{transform:scale(.93)}
 .mpsend svg{margin-left:3px}
+/* v71 tone/vibration picker */
+.tonerow{border-radius:14px}
+.tonerow.sel{background:rgba(30,224,106,.10)}
+.toneic{flex:0 0 auto;width:43px;height:43px;border-radius:14px;display:grid;place-items:center;font-size:21px;background:rgba(120,200,255,.12)}
+body[data-theme="light"] .tonerow.sel{background:rgba(0,179,92,.10)}
