@@ -1263,3 +1263,9 @@ body[data-theme="light"] .sendbtn{background:#00a884;color:#fff;box-shadow:0 2px
 .voicemic svg{display:block}
 .actmic{display:inline-grid;place-items:center;color:#00a884}
 .actmic svg{display:block}
+
+/* v62: profile tap seedha poora profile */
+.cpcity{text-align:center;color:#7e97b2;font-size:13px;margin-top:3px}
+.cpcity .green{color:#2bff6a}
+.vwho{flex:1;display:flex;align-items:center;gap:10px;color:#fff;min-width:0;padding:2px 0}
+.afmain{flex:1;display:flex;align-items:center;gap:12px;text-align:left;color:inherit;min-width:0}
