@@ -1375,3 +1375,27 @@ body[data-wallpaper="green"] #app{background:radial-gradient(430px 300px at 100%
 body[data-wallpaper="blue"] #app{background:radial-gradient(430px 300px at 0% 0%,rgba(0,170,255,.34),transparent 62%),linear-gradient(180deg,#06264a,#041426)}
 body[data-wallpaper="dots"] #app{background-image:radial-gradient(rgba(255,255,255,.09) 1.4px,transparent 1.5px),linear-gradient(180deg,#06182c,#04101f);background-size:22px 22px,auto}
 body[data-wallpaper="plain"] #app{background:linear-gradient(180deg,#12202b,#0b141a)}
+
+/* ===== v67 wallpaper: fixed poori photo + mazay walay designs ===== */
+:root{--wpbg:linear-gradient(180deg,#0d1b24,#0b141a)}
+body::before{content:"";position:fixed;top:0;bottom:0;left:50%;transform:translateX(-50%);
+ width:min(520px,100%);z-index:0;pointer-events:none;background:var(--wpbg)}
+#app{position:relative;z-index:1}
+body[data-wallpaper] #app,body[data-wallpaper] .msgs{background:transparent}
+.wptile{height:132px}
+.wptile span{background:rgba(0,0,0,.38);padding:3px 9px;border-radius:999px;backdrop-filter:blur(3px)}
+/* wallpaper crop screen + chat preview */
+.wpcrop{justify-content:flex-start}
+.wpstage{position:relative;border-radius:26px;overflow:hidden;flex:0 0 auto;
+ box-shadow:0 22px 60px rgba(0,0,0,.65),0 0 0 1px rgba(255,255,255,.14);line-height:0}
+.wpstage canvas{touch-action:none;cursor:grab}
+.wpstage canvas:active{cursor:grabbing}
+.wpprev{position:absolute;inset:0;display:flex;flex-direction:column;gap:9px;
+ padding:64px 14px 14px;pointer-events:none;line-height:1.35}
+.wpdate{align-self:center;background:#182229;color:#cfd8dc;font-size:11.5px;
+ padding:4px 12px;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,.4)}
+.wpbub{max-width:78%;padding:8px 11px;border-radius:10px;font-size:14px;color:#e9edef;
+ box-shadow:0 2px 8px rgba(0,0,0,.45)}
+.wpbub.them{align-self:flex-start;background:#1f2c34;border-top-left-radius:2px}
+.wpbub.me{align-self:flex-end;background:#005c4b;border-top-right-radius:2px}
+body[data-wallpaper][data-wallpaper] #app,body[data-wallpaper][data-wallpaper] .msgs{background:transparent;background-attachment:scroll}
