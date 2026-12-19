@@ -1173,3 +1173,59 @@ html,body{overscroll-behavior:none}
 .inputpill textarea::placeholder{color:#9db4cc}
 body[data-theme="light"] .inputpill textarea{color:#10233a}
 .row:active{background:rgba(255,255,255,.05)}
+
+/* ===== v60: chat WhatsApp jaisi saaf dark, call record chhoti line ===== */
+/* header: saada gehra rang, chamak walay golay nahi */
+body:not([data-theme="light"]) .chathead.chatview{background:#1f2c34;border-bottom:1px solid rgba(134,150,160,.18);box-shadow:0 1px 3px rgba(0,0,0,.35);padding:7px 6px 7px 2px}
+body:not([data-theme="light"]) .chathead.chatview:before{display:none}
+body:not([data-theme="light"]) .chathead .nm{font-size:16.5px;font-weight:600;color:#e9edef}
+body:not([data-theme="light"]) .chathead .sub{font-size:12.5px;color:#8696a0}
+body:not([data-theme="light"]) .chathead .sub.on,body:not([data-theme="light"]) .chathead .sub.typing{color:#00a884}
+body:not([data-theme="light"]) .av.chatav{width:42px;height:42px;font-size:18px;border:0;box-shadow:none}
+body:not([data-theme="light"]) .chathead:has(.sub.typing) .av.chatav{width:42px;height:42px}
+body:not([data-theme="light"]) .callbtn{width:42px;height:42px;background:none;border:0;box-shadow:none;color:#aebac1;margin-left:0}
+body:not([data-theme="light"]) .callbtn:active{background:rgba(255,255,255,.08);transform:none}
+body:not([data-theme="light"]) .chathead .backbtn,body:not([data-theme="light"]) .chathead .menubtn{color:#aebac1}
+/* wallpaper: gehra WhatsApp rang, halki si doodle */
+body:not([data-theme="light"])[data-wallpaper="doodle"] .msgs{background-color:#0b141a;background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%27240%27%20height%3D%27240%27%20viewBox%3D%270%200%20240%20240%27%20fill%3D%27none%27%20stroke%3D%27%23ffffff%27%20stroke-opacity%3D%270.045%27%20stroke-width%3D%271.6%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M38%2052S24%2043%2021%2035a8%208%200%200%201%2017-3%208%208%200%200%201%2017%203c-3%208-17%2017-17%2017z%27%2F%3E%3Cpath%20d%3D%27M150%2034l4%208%209%201-6.5%206%201.5%209-8-4.5-8%204.5%201.5-9L137%2043l9-1z%27%2F%3E%3Cpath%20d%3D%27M196%20110l-22%2011%208%203%203%208z%27%2F%3E%3Ccircle%20cx%3D%2764%27%20cy%3D%27148%27%20r%3D%2713%27%2F%3E%3Cpath%20d%3D%27M128%20178q18-20%2038-6%27%20stroke-dasharray%3D%274%206%27%2F%3E%3Cpath%20d%3D%27M34%20206h34M38%20206l-3-16%209%207%205-11%205%2011%209-7-3%2016%27%2F%3E%3Cpath%20d%3D%27M196%20196l3%206%207%201-5%205%201%207-6-3.5L190%20215l1-7-5-5%207-1z%27%2F%3E%3C%2Fsvg%3E");background-size:240px 240px;padding:12px 14px 14px}
+/* date chip */
+body:not([data-theme="light"]) .datechip{margin:10px 0 12px}
+body:not([data-theme="light"]) .datechip span{background:#182229;border:0;color:#8696a0;font-size:12px;font-weight:500;padding:6px 14px;border-radius:8px;box-shadow:0 1px 2px rgba(0,0,0,.3);text-transform:uppercase;letter-spacing:.4px}
+/* bubbles: WhatsApp walay rang, chhoti nok, zyada chamak nahi */
+body:not([data-theme="light"]) .bubrow{margin:2.5px 0}
+body:not([data-theme="light"]) .bub{max-width:82%;padding:7px 10px 6px;border-radius:9px;line-height:1.42;color:#e9edef;box-shadow:0 1px 1.5px rgba(0,0,0,.35)}
+body:not([data-theme="light"]) .bub.me{background:#005c4b;border-top-right-radius:0;color:#e7ffdb}
+body:not([data-theme="light"]) .bub.them{background:#1f2c34;border:0;border-top-left-radius:0;color:#e9edef}
+body:not([data-theme="light"]) .bub.me:after{right:-7px;top:0;bottom:auto;width:8px;height:12px;background:#005c4b;clip-path:polygon(0 0,100% 0,0 100%)}
+body:not([data-theme="light"]) .bub.them:after{left:-7px;top:0;bottom:auto;width:8px;height:12px;background:#1f2c34;clip-path:polygon(0 0,100% 0,100% 100%)}
+body:not([data-theme="light"]) .bub .meta{font-size:11.5px;color:rgba(233,237,239,.65);margin:10px 0 0 12px}
+body:not([data-theme="light"]) .bub.them .meta{color:#8696a0}
+body:not([data-theme="light"]) .bub .ticks{color:#53bdeb;font-size:13.5px}
+body:not([data-theme="light"]) .bub .ticks.white{color:rgba(233,237,239,.75)}
+body:not([data-theme="light"]) .bub .ticks.green{color:#53bdeb}
+body:not([data-theme="light"]) .bub.photo-bub{padding:4px 4px 5px;border-radius:9px}
+body:not([data-theme="light"]) .bub.photo-bub img.photo{border-radius:7px}
+/* composer: saada pill + hara gola */
+body:not([data-theme="light"]) .composer{gap:7px;padding:6px 8px calc(8px + env(safe-area-inset-bottom));background:#0b141a;align-items:flex-end}
+body:not([data-theme="light"]) .inputpill{background:#2a3942;border:0;border-radius:26px;padding:3px 6px 3px 3px;box-shadow:0 1px 2px rgba(0,0,0,.35)}
+body:not([data-theme="light"]) .inputpill .emojibtn{width:42px;height:42px;color:#8696a0}
+body:not([data-theme="light"]) .inputpill textarea{color:#e9edef;font-size:16px;padding:9px 2px}
+body:not([data-theme="light"]) .inputpill textarea::placeholder{color:#8696a0}
+body:not([data-theme="light"]) .cambtn{color:#8696a0}
+body:not([data-theme="light"]) .sendbtn{width:50px;height:50px;background:#00a884;color:#fff;box-shadow:0 2px 6px rgba(0,0,0,.4)}
+body:not([data-theme="light"]) .sendbtn svg{filter:none}
+body:not([data-theme="light"]) .sendbtn.recording{background:#e53935}
+/* call record: darmiyan mein chhoti si line, bara bubble nahi */
+.callrow{display:flex;justify-content:center;margin:8px 0}
+.callrow.newmsg{animation:pop .22s ease both}
+.callpill{display:inline-flex;align-items:center;gap:8px;background:#182229;color:#d1d7db;font-size:13.5px;padding:7px 14px 7px 9px;border-radius:999px;box-shadow:0 1px 2px rgba(0,0,0,.35)}
+.callpill .callic{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:rgba(0,168,132,.22);color:#00a884;flex:0 0 auto}
+.callpill .callic svg{fill:currentColor}
+.callpill.missed{color:#f2c6cc}
+.callpill.missed .callic{background:rgba(241,92,109,.18);color:#f15c6d}
+.callpill .calltime{font-size:11.5px;color:#8696a0;margin-left:2px}
+body[data-theme="light"] .callpill{background:#fff;color:#3b4a54}
+body[data-theme="light"] .callpill.missed{color:#c62840}
+body:not([data-theme="light"]) .cambtn{width:42px;height:42px;background:none;border:0;box-shadow:none}
+body:not([data-theme="light"]) .voiceplay{background:#00a884;box-shadow:none}
+body:not([data-theme="light"]) .emojipick,body:not([data-theme="light"]) .stickerrow{background:#233138}
