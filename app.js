@@ -113,7 +113,7 @@ function usernameError(u){u=(u||'').trim().toLowerCase();if(u.length<8)return 'U
 function suggestions(name,base){const b=(base||name||'user').toLowerCase().replace(/[^a-z]/g,'').slice(0,10)||'user';const out=[];for(const s of ['786pk','123pk','786khan','123','007pk','786','1234','pk786']){const u=(b+s).slice(0,30);if(!usernameError(u)&&!out.includes(u))out.push(u)}return out.slice(0,5)}
 const COLORS=['#f15c6d','#53bdeb','#25d366','#ffb02e','#b388ff','#ff8a65','#4dd0e1','#aed581'];
 function nameColor(id){let h=0;for(const c of String(id))h=(h*31+c.charCodeAt(0))%997;return COLORS[h%COLORS.length]}
-const APP_V='72';
+const APP_V='74';
 /* v58: "Naya version" banner BILKUL hata diya (Ali: "New version khatao").
    Koi banner nahi, koi toast nahi, app khud reload bhi nahi hogi.
    Update khamoshi se sirf agli dafa app khulne par lagega: naya service
@@ -2241,7 +2241,7 @@ function renderVideos(){
   const vid=s.querySelector('video');let lastTap=0;
   vid.onclick=()=>{const now=Date.now();
    if(now-lastTap<300){ /* double tap = like, dil ude */
-    if(!iLikedVideo(s.dataset.vid))toggleVideoLike(s.dataset.vid,s.querySelector('[data-vlike]'));
+    if(!iLikedVideo(s.dataset.vid))toggleVideoLike(s.dataset.vid,s.querySelector('[data-vlike]'),{burst:false});
     heartBurst(s,true);return}
    lastTap=now;
    setTimeout(()=>{if(Date.now()-lastTap>=290){
@@ -2250,11 +2250,13 @@ function renderVideos(){
     else{feedUserPausedId=s.dataset.vid;if(feedResumeVid===vid)feedResumeVid=null;vid.pause();ic2.style.display='grid'}}},300)};
  });
 }
-async function toggleVideoLike(id,btn){
+async function toggleVideoLike(id,btn,opts){
  const was=iLikedVideo(id);
  if(was){feedLikes=feedLikes.filter(x=>!(x.video_id===id&&x.user_id===me.id));
   sb.from('video_likes').delete().eq('video_id',id).eq('user_id',me.id).then(()=>{})}
  else{feedLikes.push({video_id:id,user_id:me.id,created_at:new Date().toISOString()});
+  /* v74: status jaisi 3 lal dil upar udne wali animation, heart button par bhi */
+  if(!opts||opts.burst!==false){const sl=(btn&&btn.closest&&btn.closest('.vslide'))||document.querySelector(`.vslide[data-vid="${id}"]`);if(sl)heartBurst(sl,false)}
   if(navigator.vibrate)navigator.vibrate(25);
   const{error}=await sb.from('video_likes').insert({video_id:id,user_id:me.id});
   if(error){feedLikes=feedLikes.filter(x=>!(x.video_id===id&&x.user_id===me.id));
