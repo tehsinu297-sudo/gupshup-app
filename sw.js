@@ -1,7 +1,7 @@
 // GupShup service worker — v28
 // Har deploy par CACHE version aur index.html ke ?v= number barhao.
-const CACHE = 'gupshup-v71';
-const ASSETS = ['./', 'index.html', 'styles.css?v=71', 'app.js?v=71', 'config.js?v=71', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-192.png', 'icons/icon-maskable-512.png', 'assets/room-city.jpg', 'assets/room-pakistan.jpg', 'assets/room-world.jpg'];
+const CACHE = 'gupshup-v72';
+const ASSETS = ['./', 'index.html', 'styles.css?v=72', 'app.js?v=72', 'config.js?v=72', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-192.png', 'icons/icon-maskable-512.png', 'assets/room-city.jpg', 'assets/room-pakistan.jpg', 'assets/room-world.jpg'];
 
 self.addEventListener('install', e => {
   e.waitUntil(
@@ -51,7 +51,7 @@ self.addEventListener('fetch', e => {
 // khulte hi chala jata hai. Awaaz: band app mein phone khud awaaz
 // deta hai, website apni awaaz nahi baja sakti — is liye vibration
 // ka andaaz GupShup wala rakha hai taake pehchan ho jaye.
-const NOTIF_VIBRATE = [180, 80, 180, 80, 280];
+const NOTIF_VIBRATE = [450, 120, 450, 120, 700]; // v72 sab se zor ki
 function swIdb() {
   return new Promise((res, rej) => {
     const r = indexedDB.open('gupshup-sw', 1);
@@ -177,6 +177,7 @@ self.addEventListener('push', e => {
     tag: d.tag || 'gupshup',
     renotify: true,
     silent: false,
+    requireInteraction: true,
     timestamp: Date.now(),
     actions: canReply ? [
       { action: 'reply', type: 'text', title: 'Reply', placeholder: 'Jawab likho…' },
@@ -192,7 +193,13 @@ self.addEventListener('push', e => {
       if (Array.isArray(vib) && vib.every(n => typeof n === 'number'))
         opts.vibrate = vib.length ? vib : undefined;
     } catch (err) {}
-    return self.registration.showNotification(title, opts);
+    await self.registration.showNotification(title, opts);
+    /* v72 repeat alert: 3.5 second baad notification abhi bhi wahan ho
+       (parhi/band nahi ki) to ek dafa phir awaaz+vibration — side rakha
+       phone bhi pata chal jaye, WhatsApp reminder ki tarah. */
+    await new Promise(r => setTimeout(r, 3500));
+    const still = await self.registration.getNotifications({ tag: opts.tag });
+    if (still.length) await self.registration.showNotification(title, opts);
   })()
     .catch(() => { const o = { ...opts }; delete o.actions;
       return self.registration.showNotification(title, o); }));
