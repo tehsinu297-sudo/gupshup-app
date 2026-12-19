@@ -1151,6 +1151,7 @@ function menuAction(k){
  if(k==='requests')return requestsSheet();
  if(k==='newchat')return newChatView();
  if(k==='settings'){tab='settings';view=null;return render()}
+ if(k==='wallpaper')return wallpaperSheet();
  if(k==='contact')return userSheet(view.other);
  if(k==='groupinfo')return groupInfoView();
  if(k==='block')return blockUser(view.other);
@@ -3314,7 +3315,7 @@ function renderRooms(){
 const DEFSET={
  privacy:{photo:'sab',about:'sab',online:'sab',status:'sab',statusSet:false,statusExclude:[],statusOnly:[],requests:'sab',groups:'dost',readReceipts:true},
  notifications:{messages:true,groups:true,rooms:false,requests:true,likes:true,sound:true,tone:'default',vibration:true,preview:true,phone:false},
- chats:{theme:'dark',wallpaper:'doodle',fontSize:'normal',enterToSend:true,mediaAuto:true},
+ chats:{theme:'dark',wallpaper:'doodle',wpDim:45,fontSize:'normal',enterToSend:true,mediaAuto:true},
  roomsMuted:{city:false,pakistan:false,world:false}};
 function settings(){
  const s=(me&&me.settings)||{};
@@ -3682,7 +3683,7 @@ function settingsPage(k){
    .map(([p,t])=>line(t,'Mute karo to is room ki notification nahi aayegi',sw('roomsMuted.'+p,!!s.roomsMuted[p]))).join('');
  else if(k==='chats')body=sect('Dikhawat (Display)')
   +choice('chats.theme','Theme','App ka rang',[['dark','Dark Navy 🌙'],['green','Green 💚'],['blue','Blue 💙'],['light','Light ☀️']],s.chats.theme)
-  +choice('chats.wallpaper','Chat wallpaper','Chat ke peeche ki design',[['doodle','Doodle ❤️⭐'],['dots','Dots'],['plain','Saada'],['green','Green gradient'],['blue','Blue gradient']],s.chats.wallpaper)
+  +`<button class="setrow" id="wpRow"><span class="grow"><div class="t">Wallpaper 🖼️</div><div class="d">Home screen aur chat ke peeche apni photo ya ready design lagao</div></span><span class="chev">›</span></button>`
   +choice('chats.fontSize','Font size','Message ke harf kitne bare hon',[['small','Chota'],['normal','Normal'],['large','Bada']],s.chats.fontSize)
   +sect('Chat settings')
   +line('Enter se message bhejo','Keyboard ka enter dabane par send ho',sw('chats.enterToSend',s.chats.enterToSend))
@@ -3708,7 +3709,7 @@ function settingsPage(k){
   +`<a class="setrow" href="mailto:tehsinu297@gmail.com?subject=GupShup%20madad"><span class="grow"><div class="t">Support se rabta karo</div><div class="d">Email bhejo, jawab milega</div></span><span class="chev">›</span></a>
     <a class="setrow" href="privacy.html" target="_blank" rel="noopener"><span class="grow"><div class="t">Privacy Policy</div><div class="d">Tumhara data kaise istemal hota hai</div></span><span class="chev">›</span></a>
     <a class="setrow" href="terms.html" target="_blank" rel="noopener"><span class="grow"><div class="t">Terms of Service</div><div class="d">App ke usool</div></span><span class="chev">›</span></a>`
-  +line('App version','GupShup Version 65','');
+  +line('App version','GupShup Version 66','');
  const titles={profile:'Profile',account:'Account',privacy:'Privacy',notif:'Notifications',chats:'Chats',storage:'Storage and data',block:'Blocked contacts',help:'Help'};
  app.innerHTML=`<div class="chathead"><button class="iconbtn" id="backBtn">${ic('back',23)}</button>
  <div class="grow" style="padding-left:4px"><div class="nm">${titles[k]||'Settings'}</div></div></div>
@@ -3743,6 +3744,7 @@ function settingsPage(k){
  });
  const pt=$('#pushTest');if(pt){pushStatusText().then(t=>{const el=$('#pushStatus');if(el)el.textContent=t});pt.onclick=testPush}
  const spr=$('#statusPrivRow');if(spr)spr.onclick=()=>statusAudienceSheet(()=>settingsPage('privacy'));
+ const wpr=$('#wpRow');if(wpr)wpr.onclick=()=>wallpaperSheet();
  const gb=$('#goBlock');if(gb)gb.onclick=()=>settingsPage('block');
  document.querySelectorAll('[data-unblock]').forEach(b=>b.onclick=async()=>{
   await sb.from('blocks').delete().eq('blocker',me.id).eq('blocked',b.dataset.unblock);
@@ -3866,10 +3868,81 @@ function settingsPage(k){
    if(error)return toast(error.message);
    await loadAll();toast('Profile save ho gayi');view=null;tab='settings';render()}}
 }
+/* v66 wallpaper: apni photo (is phone par save) ya ready designs,
+   home screen (#app) aur chat (.msgs) dono par, dim ke saath taake
+   likhai saaf parhi jaye */
+const WALLPAPERS=[
+ ['doodle','Doodle','linear-gradient(160deg,#0b2a3a,#0b141a)'],
+ ['plain','Saada','linear-gradient(180deg,#12202b,#0b141a)'],
+ ['dots','Dots','radial-gradient(rgba(255,255,255,.35) 1.4px,transparent 1.6px) 0 0/18px 18px,linear-gradient(180deg,#0a2036,#04101f)'],
+ ['green','Green','radial-gradient(300px 200px at 100% 0%,rgba(43,255,106,.55),transparent 62%),linear-gradient(180deg,#06301e,#041a10)'],
+ ['blue','Blue','radial-gradient(300px 200px at 0% 0%,rgba(0,170,255,.6),transparent 62%),linear-gradient(180deg,#06264a,#041426)'],
+ ['sunset','Sunset 🌅','linear-gradient(180deg,#3a1450 0%,#8a2450 45%,#e0653a 78%,#2a1030 100%)'],
+ ['ocean','Ocean 🌊','linear-gradient(180deg,#043a5c,#062a4a 55%,#03182e)'],
+ ['purple','Purple 💜','radial-gradient(280px 200px at 85% 0%,rgba(190,90,255,.55),transparent 62%),linear-gradient(180deg,#241040,#120826)'],
+ ['rose','Rose 🌹','radial-gradient(280px 200px at 15% 0%,rgba(255,90,150,.5),transparent 62%),linear-gradient(180deg,#3a1028,#1c0814)'],
+ ['forest','Forest 🌲','radial-gradient(280px 200px at 50% 0%,rgba(90,220,140,.4),transparent 62%),linear-gradient(180deg,#0a2e1e,#04170f)'],
+ ['night','Raat ⭐','radial-gradient(rgba(255,255,255,.8) 1px,transparent 1.4px) 0 0/46px 46px,radial-gradient(rgba(255,255,255,.5) 1px,transparent 1.3px) 22px 30px/64px 64px,linear-gradient(180deg,#060a24,#02040f)'],
+ ['hearts','Hearts ❤️','radial-gradient(240px 180px at 80% 10%,rgba(255,70,110,.45),transparent 62%),linear-gradient(180deg,#2e0f24,#160714)'],
+ ['gold','Gold ✨','radial-gradient(280px 200px at 50% 0%,rgba(255,200,80,.5),transparent 62%),linear-gradient(180deg,#33240a,#171004)'],
+ ['teal','Teal 🩵','radial-gradient(280px 200px at 0% 100%,rgba(0,220,200,.45),transparent 62%),linear-gradient(180deg,#06303a,#04181e)'],
+];
+function wpPhotoKey(){return 'gupshup_wallpaper_photo_'+(me?.id||'guest')}
+function wpPhoto(){try{return localStorage.getItem(wpPhotoKey())||''}catch(e){return ''}}
+async function setWallpaper(id){const cur=settings();cur.chats.wallpaper=id;
+ await saveSettings(cur);applyLook()}
+function wallpaperSheet(){
+ const cur=settings().chats,photo=wpPhoto(),dim=cur.wpDim??45;
+ sheet(`<h3>🖼️ Wallpaper</h3>
+ <p class="small muted" style="margin:0 0 12px">Jo chuno ge woh <b>home screen aur chat dono</b> ke peeche lagega.</p>
+ <div class="wpgrid">
+  <button class="wptile ${cur.wallpaper==='photo'?'on':''}" id="wpMine" style="${photo?`background-image:linear-gradient(rgba(0,0,0,.25),rgba(0,0,0,.25)),url(${photo});background-size:cover;background-position:center`:'background:linear-gradient(150deg,#0e3a5c,#0a5c34)'}">
+   <span>${photo?'📷 Meri photo':'📷<br>Apni photo<br>lagao'}</span></button>
+  ${WALLPAPERS.map(([id,lbl,bg])=>`<button class="wptile ${cur.wallpaper===id?'on':''}" data-wp="${id}" style="background:${bg}"><span>${lbl}</span></button>`).join('')}
+ </div>
+ <input type="file" id="wpFile" accept="image/*" hidden>
+ <div class="field" style="margin-top:14px"><label>🌑 Photo/design kitna gehra (dim) ho — likhai saaf parhne ke liye</label>
+ <input id="wpDim" type="range" min="0" max="80" step="5" value="${dim}" style="width:100%"></div>
+ ${photo?`<button class="btn ghost" id="wpChange">📷 Photo badlo</button>
+ <button class="btn danger" id="wpRemove" style="margin-top:8px">🗑️ Meri photo hatao</button>`:''}
+ <button class="btn ghost" id="wpClose" style="margin-top:8px">Band Karo</button>`,()=>{
+  const pick=()=>$('#wpFile').click();
+  $('#wpMine').onclick=async()=>{if(photo){await setWallpaper('photo');wallpaperSheet();toast('Tumhari photo wallpaper lag gayi 🖼️')}else pick()};
+  const ch=$('#wpChange');if(ch)ch.onclick=pick;
+  const rm=$('#wpRemove');if(rm)rm.onclick=async()=>{
+   try{localStorage.removeItem(wpPhotoKey())}catch(e){}
+   if(settings().chats.wallpaper==='photo')await setWallpaper('doodle');else applyLook();
+   wallpaperSheet();toast('Photo hata di, Doodle design lag gaya')};
+  document.querySelectorAll('[data-wp]').forEach(b=>b.onclick=async()=>{
+   await setWallpaper(b.dataset.wp);wallpaperSheet();toast('Wallpaper lag gaya 🖼️')});
+  $('#wpDim').oninput=async e=>{const c=settings();c.chats.wpDim=+e.target.value;
+   if(me)me.settings={...me.settings,chats:c.chats};applyLook()};
+  $('#wpDim').onchange=async e=>{const c=settings();c.chats.wpDim=+e.target.value;await saveSettings(c)};
+  $('#wpClose').onclick=closeSheet;
+  $('#wpFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+   if(!f.type.startsWith('image/'))return toast('Photo chuno');
+   if(await mediaBlocked(f,false))return toast('🚫 Ye photo nahi laga sakte');
+   try{
+    const bmp=await createImageBitmap(f).catch(()=>null);
+    const img=bmp||await new Promise((res,rej)=>{const i=new Image();
+     i.onload=()=>res(i);i.onerror=rej;i.src=URL.createObjectURL(f)});
+    const W=img.width,H=img.height,sc=Math.min(1,1280/Math.max(W,H));
+    const cv=document.createElement('canvas');
+    cv.width=Math.max(1,Math.round(W*sc));cv.height=Math.max(1,Math.round(H*sc));
+    cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);
+    localStorage.setItem(wpPhotoKey(),cv.toDataURL('image/jpeg',.82));
+   }catch(err){return toast('Photo nahi lagi, dusri photo try karo')}
+   await setWallpaper('photo');wallpaperSheet();
+   toast('Tumhari photo home aur chat par lag gayi 🖼️')};
+ });
+}
 function applyLook(){
  const c=settings().chats;
  document.body.dataset.theme=c.theme||'dark';
- document.body.dataset.wallpaper=c.wallpaper||'doodle';
+ const photo=wpPhoto();
+ document.body.dataset.wallpaper=(c.wallpaper==='photo'&&!photo)?'doodle':(c.wallpaper||'doodle');
+ document.documentElement.style.setProperty('--wpimg',photo?`url("${photo}")`:'none');
+ document.documentElement.style.setProperty('--wpdim',String(Math.max(0,Math.min(.8,(c.wpDim??45)/100))));
  document.body.style.fontSize=c.fontSize==='small'?'14px':c.fontSize==='large'?'17px':'15px';
  document.documentElement.style.setProperty('--chatfont',c.fontSize==='small'?'14px':c.fontSize==='large'?'18px':'16px');
 }
@@ -3959,9 +4032,9 @@ function renderView(){
  $('#vidBtn').onclick=()=>startCall('video');
  $('#callBtn').onclick=()=>startCall('voice');
  $('#menuBtn').onclick=e=>{e.stopPropagation();
-  if(v.kind==='chat')dropdown([['contact','👤 Contact dekho'],['clear','🧹 Chat saaf karo'],['delchat','🗑️ Chat delete karo'],['block','🚫 Block karo'],['report','⚠️ Report karo']]);
-  else if(v.kind==='group')dropdown([['groupinfo','👥 Group info'],...(iAmAdmin()||groups.find(g=>g.id===v.id)?.owner===me.id?[['groupedit','✏️ Group badlo (naam/photo)'],['adminclear','🗑️ Saari chat delete karo (sab ke liye)']]:[]),['clear','🧹 Chat saaf karo'],['delchat','🗑️ Chat delete karo']]);
-  else dropdown([['roominfo','Room info · log dekho'],...(iAmAdmin()?[['roomedit','✏️ Room badlo (naam/photo)'],['adminclear','🗑️ Saari chat delete karo (sab ke liye)']]:[]),['mute','Room mute / unmute'],['clear','🧹 Chat saaf karo']])};
+  if(v.kind==='chat')dropdown([['contact','👤 Contact dekho'],['wallpaper','🖼️ Wallpaper badlo'],['clear','🧹 Chat saaf karo'],['delchat','🗑️ Chat delete karo'],['block','🚫 Block karo'],['report','⚠️ Report karo']]);
+  else if(v.kind==='group')dropdown([['groupinfo','👥 Group info'],['wallpaper','🖼️ Wallpaper badlo'],...(iAmAdmin()||groups.find(g=>g.id===v.id)?.owner===me.id?[['groupedit','✏️ Group badlo (naam/photo)'],['adminclear','🗑️ Saari chat delete karo (sab ke liye)']]:[]),['clear','🧹 Chat saaf karo'],['delchat','🗑️ Chat delete karo']]);
+  else dropdown([['roominfo','Room info · log dekho'],['wallpaper','🖼️ Wallpaper badlo'],...(iAmAdmin()?[['roomedit','✏️ Room badlo (naam/photo)'],['adminclear','🗑️ Saari chat delete karo (sab ke liye)']]:[]),['mute','Room mute / unmute'],['clear','🧹 Chat saaf karo']])};
  const inp=$('#msgIn'),sendBtn=$('#sendBtn');
  let btnMode='mic';const syncBtn=()=>{const m=inp.value.trim()?'send':'mic';
   if(m===btnMode)return;btnMode=m;
@@ -4077,11 +4150,20 @@ function bindMediaBubbles(){
     voiceAudio.ontimeupdate=()=>{if(voiceAudio.duration){paint(voiceAudio.currentTime,voiceAudio.duration);
      if(voiceAudio.currentTime/voiceAudio.duration>.9)markVoicePlayed(el.dataset.voice,el)}};
     voiceAudio.onended=()=>{setPlay(false);markVoicePlayed(el.dataset.voice,el);
-     paint(0,voiceAudio.duration||total);try{voiceAudio.currentTime=0}catch(e){}voiceAudio=null;voiceEl=null};
+     paint(0,voiceAudio.duration||total);try{voiceAudio.currentTime=0}catch(e){}voiceAudio=null;voiceEl=null;
+     /* v66 WhatsApp: agli voice bhi usi bande ki ho to khud chal jaye */
+     const row=el.closest('.bubrow'),sender=row?.querySelector('[data-sender]')?.dataset.sender;
+     let nx=row?.nextElementSibling;
+     while(nx&&!nx.classList.contains('bubrow'))nx=nx.nextElementSibling;
+     const nv=nx?.querySelector('.voicenote');
+     if(nv&&nx.querySelector('[data-sender]')?.dataset.sender===sender&&nv._voiceStart){
+      nv.scrollIntoView({block:'nearest',behavior:'smooth'});
+      setTimeout(()=>nv._voiceStart(0),250)}};
     voiceAudio.onloadedmetadata=()=>{if(frac)voiceAudio.currentTime=frac*voiceAudio.duration};}
    else if(frac&&voiceAudio.duration)voiceAudio.currentTime=frac*voiceAudio.duration;
    setPlay(true); /* direct play, loading ka intezaar nahi */
    voiceAudio.play().catch(()=>{setPlay(false);toast('Voice nahi chali, dobara try karo')});};
+  el._voiceStart=startAt;
   playBtn.onclick=()=>{
    if(voiceEl===el&&voiceAudio){
     if(voiceAudio.paused){voiceAudio.play();setPlay(true)}
