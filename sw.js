@@ -1,7 +1,7 @@
 // GupShup service worker — v28
 // Har deploy par CACHE version aur index.html ke ?v= number barhao.
-const CACHE = 'gupshup-v75';
-const ASSETS = ['./', 'index.html', 'styles.css?v=75', 'app.js?v=75', 'config.js?v=75', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-192.png', 'icons/icon-maskable-512.png', 'assets/room-city.jpg', 'assets/room-pakistan.jpg', 'assets/room-world.jpg'];
+const CACHE = 'gupshup-v76';
+const ASSETS = ['./', 'index.html', 'styles.css?v=76', 'app.js?v=76', 'config.js?v=76', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-192.png', 'icons/icon-maskable-512.png', 'assets/room-city.jpg', 'assets/room-pakistan.jpg', 'assets/room-world.jpg'];
 
 self.addEventListener('install', e => {
   e.waitUntil(
@@ -44,7 +44,7 @@ self.addEventListener('fetch', e => {
 });
 
 // v16: app band ho to bhi notification (Web Push)
-// v70: WhatsApp ki tarah notification par hi Reply + Mark as read.
+// v70: GupShup ki tarah notification par hi Reply + Mark as read.
 // Jawab yahin se Supabase ko jata hai — login ki taaza chabi app ne
 // is phone ke IndexedDB mein rakhi hoti hai (logout par mit jati hai).
 // Chabi purani ho jaye to jawab line (queue) mein khara reh kar app
@@ -196,7 +196,7 @@ self.addEventListener('push', e => {
     await self.registration.showNotification(title, opts);
     /* v72 repeat alert: 3.5 second baad notification abhi bhi wahan ho
        (parhi/band nahi ki) to ek dafa phir awaaz+vibration — side rakha
-       phone bhi pata chal jaye, WhatsApp reminder ki tarah. */
+       phone bhi pata chal jaye, GupShup reminder ki tarah. */
     await new Promise(r => setTimeout(r, 3500));
     const still = await self.registration.getNotifications({ tag: opts.tag });
     if (still.length) await self.registration.showNotification(title, opts);
@@ -217,7 +217,7 @@ self.addEventListener('notificationclick', e => {
     }
     if (action === 'read') {
       await notifMarkRead(d);
-      return; // notification band, app nahi khulegi — WhatsApp ki tarah
+      return; // notification band, app nahi khulegi — GupShup ki tarah
     }
     if (action === 'reply') {
       if (!replyText) { await focusOrOpen(d); return; } // likhne wala khana na mile to chat kholo
