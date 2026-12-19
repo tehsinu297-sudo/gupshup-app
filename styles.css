@@ -1412,3 +1412,96 @@ body[data-screen="chat"]::after{opacity:1}
  background:rgba(255,255,255,.07);color:inherit;font:inherit;font-weight:700;cursor:pointer}
 .wptabs button.on{background:linear-gradient(135deg,#00c853,#00b0ff);color:#fff;border-color:transparent;
  box-shadow:0 8px 22px rgba(0,200,120,.35)}
+
+/* ===== v69: WhatsApp jaisa media — full-screen viewer + preview ===== */
+.photobub{position:relative;display:block;width:100%;padding:0;border:0;background:#000;
+ border-radius:7px;overflow:hidden;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.photobub img.photo{margin-bottom:0!important}
+.vidplay{display:grid;place-items:center}
+.vidplay svg{width:54px;height:54px;padding:13px 11px 13px 15px;border-radius:50%;
+ background:rgba(11,20,26,.55);color:#fff;box-sizing:border-box;
+ box-shadow:0 4px 18px rgba(0,0,0,.45)}
+/* upload % bubble par */
+.upoverlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;
+ justify-content:center;gap:8px;background:rgba(11,20,26,.45);color:#fff;z-index:3;
+ padding:12px;text-align:center}
+.upring{width:58px;height:58px;border-radius:50%;display:grid;place-items:center;
+ border:3px solid rgba(255,255,255,.85);background:rgba(11,20,26,.55);
+ font-size:15px;font-weight:700}
+.upring .uppct{font-variant-numeric:tabular-nums}
+.upoverlay.failed .upring{font-size:24px;border-color:#f15c6d}
+.upbarwrap{width:min(180px,80%);height:5px;border-radius:99px;
+ background:rgba(255,255,255,.3);overflow:hidden;display:block}
+.upbar{display:block;height:100%;background:#00a884;border-radius:99px;transition:width .25s}
+.uplabel{font-size:12px;font-weight:600;text-shadow:0 1px 6px rgba(0,0,0,.8)}
+/* full-screen viewer */
+.mediaviewer,.mediaprev{position:fixed;inset:0;z-index:97;background:#000;color:#e9edef;
+ display:flex;flex-direction:column;animation:mvfade .16s ease both;
+ padding-top:env(safe-area-inset-top)}
+@keyframes mvfade{from{opacity:0}to{opacity:1}}
+.mvtop,.mptop{display:flex;align-items:center;gap:8px;padding:8px 8px 6px;
+ background:linear-gradient(180deg,rgba(0,0,0,.75),rgba(0,0,0,0));z-index:5}
+.mvbtn{width:44px;height:44px;border:0;border-radius:50%;background:none;color:#e9edef;
+ display:grid;place-items:center;cursor:pointer;flex:0 0 auto;padding:0;
+ -webkit-tap-highlight-color:transparent}
+.mvbtn:active{background:rgba(255,255,255,.14)}
+.mvbtn.mvsmall{font-size:14px;font-weight:700;width:40px}
+.mvavimg{width:40px;height:40px;font-size:17px}
+.mvavimg img{width:100%;height:100%;object-fit:cover;border-radius:50%}
+.mvwho{display:flex;flex-direction:column;min-width:0;line-height:1.25}
+.mvwho b{font-size:16.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mvwho small{color:#aebac1;font-size:12.5px}
+.mvcount{color:#aebac1;font-size:13px;font-variant-numeric:tabular-nums;flex:0 0 auto}
+.mvstage,.mpstage{position:relative;flex:1;min-height:0;display:grid;place-items:center;
+ overflow:hidden;touch-action:none}
+.mvstage img,.mpstage img{max-width:100%;max-height:100%;object-fit:contain;
+ user-select:none;-webkit-user-drag:none;touch-action:none;transition:transform .18s ease}
+.mvstage img.zoomed{transition:none;cursor:grab}
+.mvstage video,.mpstage video{width:100%;height:100%;max-height:100%;object-fit:contain;background:#000}
+.mvbigplay{position:absolute;inset:0;margin:auto;width:76px;height:76px;border:0;
+ border-radius:50%;background:rgba(11,20,26,.55);color:#fff;display:grid;
+ place-items:center;cursor:pointer;box-shadow:0 6px 24px rgba(0,0,0,.5);z-index:4}
+.mvbigplay svg{margin-left:5px}
+.mvnav{position:absolute;top:50%;transform:translateY(-50%);width:42px;height:64px;
+ border:0;border-radius:12px;background:rgba(11,20,26,.45);color:#fff;font-size:34px;
+ cursor:pointer;z-index:4;display:grid;place-items:center}
+.mvnav.prev{left:6px}.mvnav.next{right:6px}
+@media (hover:none){.mvnav{display:none}}
+.mvcontrols{display:flex;align-items:center;gap:2px;padding:4px 8px calc(6px + env(safe-area-inset-bottom));
+ background:linear-gradient(0deg,rgba(0,0,0,.8),rgba(0,0,0,0))}
+.mvcontrols input[type=range]{flex:1;accent-color:#00a884;height:28px;min-width:0}
+.mvtime{font-size:12.5px;color:#d1d7db;font-variant-numeric:tabular-nums;min-width:34px;text-align:center}
+.mvcap{padding:8px 16px calc(10px + env(safe-area-inset-bottom));font-size:15px;
+ line-height:1.45;white-space:pre-wrap;word-break:break-word;background:rgba(0,0,0,.55);
+ max-height:22dvh;overflow-y:auto}
+.mvthumbs{display:flex;gap:6px;overflow-x:auto;padding:8px 10px calc(10px + env(safe-area-inset-bottom));
+ scrollbar-width:none;background:rgba(0,0,0,.65)}
+.mvthumbs::-webkit-scrollbar{display:none}
+.mvthumb{position:relative;flex:0 0 auto;width:52px;height:52px;padding:0;border:2px solid transparent;
+ border-radius:9px;overflow:hidden;background:#1f2c34;cursor:pointer;opacity:.65}
+.mvthumb.on{border-color:#00a884;opacity:1}
+.mvthumb img,.mvthumb video{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+.mvthumb span{position:absolute;inset:0;display:grid;place-items:center;color:#fff;
+ font-size:15px;text-shadow:0 1px 8px #000}
+/* bhejne se pehle preview */
+.mptop b{font-size:17px;font-weight:600;display:block}
+.mptop small{color:#aebac1;font-size:12.5px;display:block}
+.mppanel{padding:8px 16px 2px;background:rgba(0,0,0,.65)}
+.mptrimlbl{font-weight:700;font-size:14.5px;margin-bottom:6px}
+.mptrimrow{display:flex;align-items:center;gap:10px;font-size:13px;color:#aebac1}
+.mptrimrow span{width:46px;flex:0 0 auto}
+.mptrimrow input[type=range]{flex:1;accent-color:#00a884;height:30px;min-width:0}
+.mpmore{margin:6px 0 8px;color:#d1d7db;font-size:14px}
+.mpmore summary{cursor:pointer;padding:6px 0;font-weight:600}
+.mpmore .field label{color:#d1d7db}
+.mpstrip{background:rgba(0,0,0,.65)}
+.mpbottom{display:flex;align-items:center;gap:10px;
+ padding:10px 12px calc(12px + env(safe-area-inset-bottom));background:#0b141a}
+.mpbottom input{flex:1;min-width:0;background:#2a3942;border:0;border-radius:26px;
+ color:#e9edef;font-size:16px;padding:13px 18px;outline:none;font-family:inherit}
+.mpbottom input::placeholder{color:#8696a0}
+.mpsend{width:54px;height:54px;border:0;border-radius:50%;background:#00a884;color:#fff;
+ display:grid;place-items:center;cursor:pointer;flex:0 0 auto;
+ box-shadow:0 3px 12px rgba(0,168,132,.45);-webkit-tap-highlight-color:transparent}
+.mpsend:active{transform:scale(.93)}
+.mpsend svg{margin-left:3px}

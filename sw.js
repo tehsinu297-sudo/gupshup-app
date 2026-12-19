@@ -1,7 +1,7 @@
 // GupShup service worker — v28
 // Har deploy par CACHE version aur index.html ke ?v= number barhao.
-const CACHE = 'gupshup-v68';
-const ASSETS = ['./', 'index.html', 'styles.css?v=68', 'app.js?v=68', 'config.js?v=68', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-192.png', 'icons/icon-maskable-512.png', 'assets/room-city.jpg', 'assets/room-pakistan.jpg', 'assets/room-world.jpg'];
+const CACHE = 'gupshup-v70';
+const ASSETS = ['./', 'index.html', 'styles.css?v=70', 'app.js?v=70', 'config.js?v=70', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-192.png', 'icons/icon-maskable-512.png', 'assets/room-city.jpg', 'assets/room-pakistan.jpg', 'assets/room-world.jpg'];
 
 self.addEventListener('install', e => {
   e.waitUntil(
@@ -44,36 +44,186 @@ self.addEventListener('fetch', e => {
 });
 
 // v16: app band ho to bhi notification (Web Push)
+// v70: WhatsApp ki tarah notification par hi Reply + Mark as read.
+// Jawab yahin se Supabase ko jata hai — login ki taaza chabi app ne
+// is phone ke IndexedDB mein rakhi hoti hai (logout par mit jati hai).
+// Chabi purani ho jaye to jawab line (queue) mein khara reh kar app
+// khulte hi chala jata hai. Awaaz: band app mein phone khud awaaz
+// deta hai, website apni awaaz nahi baja sakti — is liye vibration
+// ka andaaz GupShup wala rakha hai taake pehchan ho jaye.
+const NOTIF_VIBRATE = [70, 50, 70, 50, 140];
+function swIdb() {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open('gupshup-sw', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('kv');
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+}
+async function swKvGet(k) {
+  try {
+    const db = await swIdb();
+    return await new Promise((res, rej) => {
+      const q = db.transaction('kv').objectStore('kv').get(k);
+      q.onsuccess = () => res(q.result);
+      q.onerror = () => rej(q.error);
+    });
+  } catch (err) { return undefined; }
+}
+async function swKvSet(k, v) {
+  try {
+    const db = await swIdb();
+    await new Promise((res, rej) => {
+      const q = db.transaction('kv', 'readwrite').objectStore('kv').put(v, k);
+      q.onsuccess = res; q.onerror = () => rej(q.error);
+    });
+  } catch (err) {}
+}
+async function queueNotif(item) {
+  const q = await swKvGet('queue');
+  const arr = Array.isArray(q) ? q : [];
+  arr.push(item);
+  await swKvSet('queue', arr.slice(-20));
+}
+async function swApi(auth, path, opts) {
+  const res = await fetch(auth.url + path, {
+    ...opts,
+    headers: {
+      apikey: auth.anon,
+      Authorization: 'Bearer ' + auth.token,
+      'Content-Type': 'application/json',
+      ...(opts && opts.headers ? opts.headers : {}),
+    },
+  });
+  if (!res.ok) throw new Error('api ' + res.status);
+  const txt = await res.text();
+  return txt ? JSON.parse(txt) : null;
+}
+async function findConversation(auth, otherId) {
+  const rows = await swApi(auth,
+    '/rest/v1/conversation_members?select=conversation_id,user_id&user_id=in.('
+    + auth.user_id + ',' + otherId + ')', { method: 'GET' });
+  const mine = new Set((rows || []).filter(r => r.user_id === auth.user_id)
+    .map(r => r.conversation_id));
+  const hit = (rows || []).find(r => r.user_id === otherId && mine.has(r.conversation_id));
+  return hit ? hit.conversation_id : null;
+}
+async function notifReply(d, text) {
+  const auth = await swKvGet('auth');
+  const fresh = auth && auth.token && (!auth.expires_at
+    || auth.expires_at * 1000 > Date.now() + 30000);
+  if (!fresh) { await queueNotif({ type: 'reply', chat: d.chat || '', group: d.group || '', text }); return 'queued'; }
+  try {
+    if (d.group) {
+      await swApi(auth, '/rest/v1/group_messages', {
+        method: 'POST',
+        body: JSON.stringify({ group_id: d.group, sender: auth.user_id, body: text }),
+      });
+    } else if (d.chat) {
+      const cid = d.conv || await findConversation(auth, d.chat);
+      if (!cid) throw new Error('no conversation');
+      await swApi(auth, '/rest/v1/messages', {
+        method: 'POST',
+        body: JSON.stringify({ conversation_id: cid, sender: auth.user_id, body: text }),
+      });
+    } else return 'skip';
+    return 'sent';
+  } catch (err) {
+    await queueNotif({ type: 'reply', chat: d.chat || '', group: d.group || '', text });
+    return 'queued';
+  }
+}
+async function notifMarkRead(d) {
+  const auth = await swKvGet('auth');
+  const fresh = auth && auth.token && (!auth.expires_at
+    || auth.expires_at * 1000 > Date.now() + 30000);
+  if (d.group) { await queueNotif({ type: 'read-group', group: d.group }); return; }
+  if (!d.chat || !fresh) return;
+  try {
+    const cid = d.conv || await findConversation(auth, d.chat);
+    if (!cid) return;
+    await swApi(auth, '/rest/v1/messages?conversation_id=eq.' + cid
+      + '&sender=eq.' + d.chat + '&read_at=is.null', {
+      method: 'PATCH',
+      body: JSON.stringify({ read_at: new Date().toISOString() }),
+    });
+  } catch (err) {}
+}
+async function focusOrOpen(d, openWhat) {
+  const target = new URL(d.url || './', self.location.href).href;
+  const wins = await clients.matchAll({ type: 'window', includeUncontrolled: true });
+  for (const w of wins) {
+    if (w.url.startsWith(self.location.origin)) {
+      await w.focus();
+      w.postMessage({ type: 'open-chat', chat: d.chat, group: d.group,
+        open: openWhat || d.open || '' });
+      return true;
+    }
+  }
+  await clients.openWindow(target);
+  return false;
+}
 self.addEventListener('push', e => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (err) { d = { body: e.data ? e.data.text() : '' }; }
   const title = d.title || 'GupShup';
-  e.waitUntil(self.registration.showNotification(title, {
+  const isCall = String(d.tag || '').startsWith('call-');
+  const canReply = !isCall && !d.open && (d.chat || d.group);
+  const opts = {
     body: d.body || 'Naya message aaya hai',
     icon: 'icons/icon-192.png',
     badge: 'icons/icon-192.png',
-    vibrate: [120, 60, 120],
+    vibrate: NOTIF_VIBRATE,
     tag: d.tag || 'gupshup',
     renotify: true,
     silent: false,
     timestamp: Date.now(),
-    data: { url: d.url || './', chat: d.chat || '', group: d.group || '', open: d.open || '' }
-  }));
+    actions: canReply ? [
+      { action: 'reply', type: 'text', title: 'Reply', placeholder: 'Jawab likho…' },
+      { action: 'read', title: 'Mark as read' },
+    ] : [],
+    data: { url: d.url || './', chat: d.chat || '', group: d.group || '',
+      conv: d.conv || '', open: d.open || '' },
+  };
+  e.waitUntil(self.registration.showNotification(title, opts)
+    .catch(() => { const o = { ...opts }; delete o.actions;
+      return self.registration.showNotification(title, o); }));
 });
 self.addEventListener('notificationclick', e => {
-  e.notification.close();
   const d = e.notification.data || {};
-  const target = new URL(d.url || './', self.location.href).href;
+  const action = e.action || '';
+  const replyText = (e.reply || '').trim();
+  e.notification.close();
   e.waitUntil((async () => {
-    const wins = await clients.matchAll({ type: 'window', includeUncontrolled: true });
-    for (const w of wins) {
-      if (w.url.startsWith(self.location.origin)) {
-        await w.focus();
-        w.postMessage({ type: 'open-chat', chat: d.chat, group: d.group, open: d.open });
-        return;
-      }
+    if (d.test) {
+      await queueNotif({ type: 'test' });
+      await focusOrOpen(d, 'queue');
+      return;
     }
-    await clients.openWindow(target);
+    if (action === 'read') {
+      await notifMarkRead(d);
+      return; // notification band, app nahi khulegi — WhatsApp ki tarah
+    }
+    if (action === 'reply') {
+      if (!replyText) { await focusOrOpen(d); return; } // likhne wala khana na mile to chat kholo
+      const r = await notifReply(d, replyText);
+      if (r === 'sent') {
+        // khuli app ko bata do taake chat mein jawab foran dikhe
+        const wins = await clients.matchAll({ type: 'window', includeUncontrolled: true });
+        wins.forEach(w => { try { w.postMessage({ type: 'open-chat', open: 'replied' }); } catch (err) {} });
+        await self.registration.showNotification('GupShup 💬', {
+          body: 'Jawab bhej diya: ' + replyText.slice(0, 80),
+          icon: 'icons/icon-192.png', badge: 'icons/icon-192.png',
+          tag: 'gupshup-replied', silent: true,
+        });
+        const ns = await self.registration.getNotifications({ tag: 'gupshup-replied' });
+        setTimeout(() => ns.forEach(n => n.close()), 3500);
+      } else {
+        await focusOrOpen(d, 'queue');
+      }
+      return;
+    }
+    await focusOrOpen(d);
   })());
 });
 

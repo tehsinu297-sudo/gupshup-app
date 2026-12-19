@@ -1,4 +1,4 @@
-// GupShup send-push — Supabase Edge Function (v43)
+// GupShup send-push — Supabase Edge Function (v70: conv bhi bhejta hai taake notification Reply seedha usi chat mein jaye)
 // Database Webhooks isay bulate hain: messages/group_messages INSERT,
 // friendships INSERT (friend request) + UPDATE (accept), status_likes INSERT.
 // App band ho to bhi phone par notification bhejta hai (Web Push / VAPID).
@@ -13,7 +13,10 @@ import webpush from 'npm:web-push@3.6.7';
 const APP_URL = 'https://tehsinu297-sudo.github.io/gupshup-app/';
 
 function preview(body: string): string {
-  const b = String(body || '');
+  let b = String(body || '');
+  const rp = /^\[reply\][^|\n]+\|[^\n]*\n([\s\S]*)$/.exec(b);
+  if (rp) b = rp[1];
+  if (b.startsWith('[call]')) return b.includes('video') ? '🎥 Video call' : '📞 Voice call';
   if (b.startsWith('[photo]')) return '📷 Photo bheji hai';
   if (b.startsWith('[video]')) return '🎬 Video bheji hai';
   if (b.startsWith('[voice]')) return '🎤 Voice note bheja hai';
@@ -35,9 +38,21 @@ Deno.serve(async (req) => {
   const okTables = ['messages','group_messages','friendships','status_likes','call_invites'];
   if (!okTables.includes(table)) return new Response('skip', { status: 200 });
   let ttl = 60 * 60 * 12;
+  let recipientIds: string[] = [];
+  let title = 'GupShup';
+  let url = APP_URL;
+  let tag = 'gupshup';
+  let chat = '', group = '', open = '', conv = '';
+  let bodyText = '';
+  const { data: senderEarly } = table === 'call_invites'
+    ? await createClient(Deno.env.get('SUPABASE_URL')!,
+        Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!)
+        .from('profiles').select('name').eq('id', rec.caller_id).maybeSingle()
+    : { data: null };
+  const senderNameEarly = senderEarly?.name || 'GupShup dost';
   if (table === 'call_invites') {
     recipientIds = [rec.callee_id].filter(Boolean);
-    title = senderName;
+    title = senderNameEarly;
     bodyText = rec.kind === 'video'
       ? '🎥 Video call aa rahi hai — GupShup kholo'
       : '📞 Voice call aa rahi hai — GupShup kholo';
@@ -62,13 +77,7 @@ Deno.serve(async (req) => {
     Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
   );
 
-  // Kis ko bhejna hai?
-  let recipientIds: string[] = [];
-  let title = 'GupShup';
-  let url = APP_URL;
-  let tag = 'gupshup';
-  let chat = '', group = '', open = '';
-  let bodyText = '';
+  // Kis ko bhejna hai? (recipientIds/title/url/tag/chat/group/open/conv upar)
 
   const { data: sender } = await sb.from('profiles').select('name').eq('id', actorId).maybeSingle();
   const senderName = sender?.name || 'GupShup dost';
@@ -98,9 +107,10 @@ Deno.serve(async (req) => {
     recipientIds = (members || []).map((m: any) => m.user_id).filter((id: string) => id !== rec.sender);
     title = senderName;
     chat = rec.sender;
+    conv = rec.conversation_id;
     url = APP_URL + '?chat=' + rec.sender;
     tag = 'chat-' + rec.conversation_id;
-  } else {
+  } else if (table === 'group_messages') {
     const { data: members } = await sb.from('group_members')
       .select('user_id,muted').eq('group_id', rec.group_id);
     recipientIds = (members || [])
@@ -141,7 +151,7 @@ Deno.serve(async (req) => {
     Deno.env.get('VAPID_PRIVATE_KEY')!,
   );
   if (!bodyText) bodyText = preview(rec.body);
-  const note = JSON.stringify({ title, body: bodyText, tag, url, chat, group, open });
+  const note = JSON.stringify({ title, body: bodyText, tag, url, chat, group, open, conv });
 
   let sent = 0;
   await Promise.all(subs.map(async (s: any) => {
