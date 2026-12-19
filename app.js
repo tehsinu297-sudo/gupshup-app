@@ -4314,12 +4314,15 @@ function wallpaperSheet(target){
   <button class="${t==='chat'?'on':''}" id="wpTabChat">💬 Chat screen</button>
  </div>
  <p class="small muted" style="margin:0 0 12px"><b>${lbl}</b> alag set hoga, dusri screen wala nahi badlega. Photo poori screen par fixed lagegi, scroll par nahi hilegi.</p>
+ <button class="wpphotobtn ${cfg.id==='photo'?'on':''}" id="wpMine" style="${photo?`background-image:linear-gradient(rgba(0,0,0,.35),rgba(0,0,0,.35)),url(${photo})`:''}">
+  <span class="wpphotobtn-ic">📷</span>
+  <span class="wpphotobtn-tx"><b>${photo?'Meri photo lagi hui hai':'Apni photo lagao'}</b>
+  <small>${photo?'Photo badalne ke liye dabao, phir crop karke Done aur Save karo':'Gallery se koi bhi photo chuno, crop karo, Done phir Save dabao'}</small></span>
+  ${cfg.id==='photo'?'<span class="wpphotobtn-tick">✓</span>':''}</button>
  <div class="wpgrid">
-  <button class="wptile ${cfg.id==='photo'?'on':''}" id="wpMine" style="${photo?`background-image:linear-gradient(rgba(0,0,0,.12),rgba(0,0,0,.12)),url(${photo});background-size:cover;background-position:center`:'background:linear-gradient(150deg,#0ea5e9,#22c55e)'}">
-   <span>${photo?'📷 Meri photo':'📷<br>Apni photo<br>lagao'}</span></button>
   ${WALLPAPERS.map(([id,l,bg])=>`<button class="wptile ${cfg.id===id?'on':''}" data-wp="${id}" style="background:${bg}"><span>${l}</span></button>`).join('')}
  </div>
- <input type="file" id="wpFile" accept="image/*" hidden>
+ <input type="file" id="wpFile" accept="image/*,.heic,.heif" hidden>
  <div class="field" style="margin-top:14px"><label>🌑 Kitna gehra (dim) ho — kam rakho ge to design roshan aur mazay wala lagega</label>
  <input id="wpDim" type="range" min="0" max="80" step="5" value="${dim}" style="width:100%"></div>
  ${photo?`<button class="btn ghost" id="wpRecrop">✂️ Crop badlo</button>
@@ -4329,7 +4332,7 @@ function wallpaperSheet(target){
   $('#wpTabHome').onclick=()=>wallpaperSheet('home');
   $('#wpTabChat').onclick=()=>wallpaperSheet('chat');
   const pick=()=>$('#wpFile').click();
-  $('#wpMine').onclick=async()=>{if(photo){await setWallpaper('photo',t);wallpaperSheet(t);toast(lbl+' par tumhari photo lag gayi 🖼️')}else pick()};
+  $('#wpMine').onclick=pick;
   const ch=$('#wpChange');if(ch)ch.onclick=pick;
   const rm=$('#wpRemove');if(rm)rm.onclick=async()=>{
    try{localStorage.removeItem(wpPhotoKey(t));
@@ -4356,12 +4359,13 @@ function wallpaperSheet(target){
    toast(lbl+' par photo poori screen par lag gayi 🖼️')};
   const rc=$('#wpRecrop');if(rc)rc.onclick=async()=>{
    try{const b=await (await fetch(photo)).blob();
-    const out=await wallpaperCrop(new File([b],'wallpaper.jpg',{type:b.type||'image/jpeg'}));
+    const out=await wallpaperCrop(new File([b],'wallpaper.jpg',{type:b.type||'image/jpeg'}),lbl);
     if(out)await applyCropped(out)}catch(e){toast('Crop nahi khula, photo dobara chuno')}};
   $('#wpFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
-   if(!f.type.startsWith('image/'))return toast('Photo chuno');
+   if(f.type&&!f.type.startsWith('image/')&&!/heic|heif/i.test(f.name||''))
+    return toast('Ye photo nahi hai. Gallery se koi photo chuno');
    if(await mediaBlocked(f,false))return toast('🚫 Ye photo nahi laga sakte');
-   const out=await wallpaperCrop(f);
+   const out=await wallpaperCrop(f,lbl);
    if(out)await applyCropped(out)};
  });
 }
@@ -4389,10 +4393,12 @@ function applyLook(){
 }
 /* v67 wallpaper crop: poori phone screen jitna frame, drag/pinch/zoom,
    upar chat bubbles preview taake pata chale asal mein kaisa lagega */
-async function wallpaperCrop(file){
+async function wallpaperCrop(file,lbl){
  let bmp;
  try{bmp=await loadCropImage(file)}catch(e){
-  toast('Ye photo nahi khuli. Dusri photo try karo, JPG ya PNG wali');return null}
+  toast(/heic|heif/i.test(file.name||'')||/heic|heif/i.test(file.type||'')
+   ?'Ye HEIC photo is phone par nahi khulti. Gallery mein screenshot le kar woh photo lagao, ya JPG/PNG wali chuno'
+   :'Ye photo nahi khuli. Dusri photo try karo, JPG ya PNG wali');return null}
  const iw=bmp.width,ih=bmp.height;
  if(!iw||!ih){toast('Ye photo nahi khuli. Dusri photo try karo');return null}
  return await new Promise(resolve=>{
@@ -4403,10 +4409,11 @@ async function wallpaperCrop(file){
   const st={scale:minScale,ox:0,oy:0,rot:0};
   const wrap=document.createElement('div');wrap.className='cropwrap wpcrop';
   wrap.innerHTML=`<div class="crophead"><button class="cropbtn ghost" id="wpCropCancel">✕ Cancel</button>
-   <div class="croptitle">Wallpaper Crop Karo</div>
-   <button class="cropbtn" id="wpCropDone">✓ Lagao</button></div>
+   <div class="croptitle" id="wpCropTitle">Photo Crop Karo</div>
+   <button class="cropbtn" id="wpCropDone">Done ✓</button></div>
    <div class="wpstage" style="width:${W}px;height:${H}px">
     <canvas id="wpCropCv"></canvas>
+    <img id="wpCropPrevImg" alt="" hidden>
     <div class="wpprev">
      <span class="wpdate">Aaj</span>
      <span class="wpbub them">Assalam o Alaikum! 😊</span>
@@ -4414,10 +4421,14 @@ async function wallpaperCrop(file){
      <span class="wpbub them">Wallpaper bohat acha lag raha hai 🔥</span>
     </div>
    </div>
-   <p class="crophint">Ungli se photo ghumao · do ungliyon se bara/chota karo<br>Photo poori screen par fixed rahegi, scroll par nahi hilegi</p>
-   <div class="cropctl"><span>🔍</span>
+   <p class="crophint" id="wpCropHint">Ungli se photo hilao · do ungliyon se bara/chota karo<br>Jitna hissa frame mein hai wohi wallpaper lagega. Phir Done dabao</p>
+   <div class="cropctl" id="wpCropCtl"><span>🔍</span>
     <input type="range" id="wpCropZoom" min="100" max="400" value="100">
-    <button class="croprot" id="wpCropRot" aria-label="Photo ghumao">⟳</button></div>`;
+    <button class="croprot" id="wpCropRot" aria-label="Photo ghumao">⟳</button></div>
+   <div class="wpsavebar" id="wpSaveBar" hidden>
+    <button class="cropbtn ghost" id="wpCropBack">← Wapas crop karo</button>
+    <button class="cropbtn wpsavebtn" id="wpCropSave">💾 Save — Photo Lagao</button>
+   </div>`;
   document.body.append(wrap);
   const cv=wrap.querySelector('#wpCropCv'),ctx=cv.getContext('2d');
   const dpr=Math.min(2,window.devicePixelRatio||1);
@@ -4477,12 +4488,29 @@ async function wallpaperCrop(file){
    if(bmp.close)bmp.close();resolve(val)}
   function onKey(e){if(e.key==='Escape')close(null)}
   document.addEventListener('keydown',onKey);
-  wrap.querySelector('#wpCropCancel').onclick=()=>close(null);
-  wrap.querySelector('#wpCropDone').onclick=()=>{
+  const q=s=>wrap.querySelector(s);
+  let pendingUrl=null;
+  q('#wpCropCancel').onclick=()=>close(null);
+  q('#wpCropDone').onclick=()=>{
    const out=document.createElement('canvas');
    out.width=900;out.height=Math.round(900*H/W);
    drawInto(out.getContext('2d'),out.width,out.height);
-   close(out.toDataURL('image/jpeg',.85))};
+   pendingUrl=out.toDataURL('image/jpeg',.85);
+   const img=q('#wpCropPrevImg');img.src=pendingUrl;img.hidden=false;
+   cv.style.visibility='hidden';
+   q('#wpCropTitle').textContent='Aisa lagega';
+   q('#wpCropHint').innerHTML=`Ye photo <b>${esc(lbl||'wallpaper')}</b> par aisi lagegi.<br>Theek hai to Save dabao, warna wapas crop karo`;
+   q('#wpCropCtl').hidden=true;
+   q('#wpCropDone').hidden=true;
+   q('#wpSaveBar').hidden=false};
+  q('#wpCropBack').onclick=()=>{
+   q('#wpCropPrevImg').hidden=true;cv.style.visibility='';
+   q('#wpCropTitle').textContent='Photo Crop Karo';
+   q('#wpCropHint').innerHTML='Ungli se photo hilao · do ungliyon se bara/chota karo<br>Jitna hissa frame mein hai wohi wallpaper lagega. Phir Done dabao';
+   q('#wpCropCtl').hidden=false;
+   q('#wpCropDone').hidden=false;
+   q('#wpSaveBar').hidden=true;draw()};
+  q('#wpCropSave').onclick=()=>close(pendingUrl);
   draw();
  });
 }
