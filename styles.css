@@ -1399,3 +1399,16 @@ body[data-wallpaper] #app,body[data-wallpaper] .msgs{background:transparent}
 .wpbub.them{align-self:flex-start;background:#1f2c34;border-top-left-radius:2px}
 .wpbub.me{align-self:flex-end;background:#005c4b;border-top-right-radius:2px}
 body[data-wallpaper][data-wallpaper] #app,body[data-wallpaper][data-wallpaper] .msgs{background:transparent;background-attachment:scroll}
+
+/* ===== v68: Home aur Chat wallpaper alag, roshan designs ===== */
+:root{--wpbg-home:linear-gradient(180deg,#0ea5e9,#e0f7ff);--wpbg-chat:linear-gradient(180deg,#0d1b24,#0b141a)}
+body::before{background:var(--wpbg-home)}
+body::after{content:"";position:fixed;top:0;bottom:0;left:50%;transform:translateX(-50%);
+ width:min(520px,100%);z-index:0;pointer-events:none;background:var(--wpbg-chat);
+ opacity:0;transition:opacity .18s ease}
+body[data-screen="chat"]::after{opacity:1}
+.wptabs{display:flex;gap:8px;margin:0 0 12px}
+.wptabs button{flex:1;padding:12px 8px;border-radius:14px;border:1px solid rgba(255,255,255,.18);
+ background:rgba(255,255,255,.07);color:inherit;font:inherit;font-weight:700;cursor:pointer}
+.wptabs button.on{background:linear-gradient(135deg,#00c853,#00b0ff);color:#fff;border-color:transparent;
+ box-shadow:0 8px 22px rgba(0,200,120,.35)}
