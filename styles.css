@@ -1553,3 +1553,6 @@ body.light .hu-msg{color:#3b4a54}
 .fpempty b{color:#eef6ff;font-size:17px}
 .fpempty p{margin-top:8px;font-size:14px}
 .fphide{display:block;width:100%;margin-top:18px;padding:14px;border-radius:14px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);color:#eef6ff;font-weight:700;font-size:14px}
+
+/* v77 room card par Owner ka naam */
+.roomowner{color:#ffd91a;font-weight:800;white-space:nowrap}
