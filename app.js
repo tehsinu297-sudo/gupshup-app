@@ -73,29 +73,16 @@ function usernameError(u){u=(u||'').trim().toLowerCase();if(u.length<8)return 'U
 function suggestions(name,base){const b=(base||name||'user').toLowerCase().replace(/[^a-z]/g,'').slice(0,10)||'user';const out=[];for(const s of ['786pk','123pk','786khan','123','007pk','786','1234','pk786']){const u=(b+s).slice(0,30);if(!usernameError(u)&&!out.includes(u))out.push(u)}return out.slice(0,5)}
 const COLORS=['#f15c6d','#53bdeb','#25d366','#ffb02e','#b388ff','#ff8a65','#4dd0e1','#aed581'];
 function nameColor(id){let h=0;for(const c of String(id))h=(h*31+c.charCodeAt(0))%997;return COLORS[h%COLORS.length]}
-const APP_V='57';
-/* v57: app KHUD reload nahi hogi (Ali: "bar bar refresh ho raha hai").
-   Pehle version badalte hi location.reload() + service worker badalte hi
-   dusra reload hota tha — chat/call ke beech screen refresh lagti thi.
-   Ab naya version aaye to sirf upar banner aayega, banda khud tap kare
-   tab update hoga. */
-function showUpdateBanner(){
- if(document.getElementById('updBar'))return;
- const d=document.createElement('button');d.id='updBar';d.className='updbar';
- d.textContent='✨ Naya version aa gaya hai — tap karke update karo';
- d.onclick=()=>location.reload();
- document.body.append(d);}
-fetch('version.txt?ts='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(v=>{
- if(v.trim()&&v.trim()!==APP_V)showUpdateBanner()}).catch(()=>{});
+const APP_V='58';
+/* v58: "Naya version" banner BILKUL hata diya (Ali: "New version khatao").
+   Koi banner nahi, koi toast nahi, app khud reload bhi nahi hogi.
+   Update khamoshi se sirf agli dafa app khulne par lagega: naya service
+   worker intezaar karta hai (sw.js mein skipWaiting/clients.claim nahi),
+   app band karke dobara kholo to naya version khud chal jata hai.
+   version.txt jaan boojh kar '57' rakha hai taake purani v57 wali app
+   aakhri dafa bhi banner na dikhaye; v59 se version.txt phir barhana hai. */
 if('serviceWorker' in navigator){
-  const hadController=!!navigator.serviceWorker.controller;
-  navigator.serviceWorker.addEventListener('controllerchange',()=>{
-    if(hadController)showUpdateBanner(); /* reload nahi, sirf banner */
-  });
-  navigator.serviceWorker.register('sw.js',{updateViaCache:'none'})
-    .then(reg=>{reg.update().catch(()=>{});
-      setInterval(()=>reg.update().catch(()=>{}),3600000);})
-    .catch(()=>{});
+  navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{});
 }
 
 
