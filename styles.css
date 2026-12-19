@@ -1270,16 +1270,26 @@ body[data-theme="light"] .sendbtn{background:#00a884;color:#fff;box-shadow:0 2px
 .vwho{flex:1;display:flex;align-items:center;gap:10px;color:#fff;min-width:0;padding:2px 0}
 .afmain{flex:1;display:flex;align-items:center;gap:12px;text-align:left;color:inherit;min-width:0}
 
-/* v63: WhatsApp jaisa message select + delete */
-.selbar{position:fixed;top:0;left:0;right:0;z-index:86;display:flex;align-items:center;gap:4px;padding:10px 8px;background:#1f2c34;color:#e9edef;box-shadow:0 4px 18px rgba(0,0,0,.45);animation:reactpop .16s ease both}
-.selcount{font-size:19px;font-weight:600;min-width:26px;text-align:center}
+/* v64: asal WhatsApp jaisa select bar + darmiyan wala delete dialog.
+   Neeche se aane wali sheet NAHI — Ali ko woh nakli lagi thi. */
+.selbar{position:fixed;top:0;left:0;right:0;z-index:86;height:56px;display:flex;align-items:center;gap:2px;padding:0 6px;background:#1f2c34;color:#e9edef}
+.selcount{font-size:20px;font-weight:500;min-width:30px;margin-inline-start:6px}
 .selsp{flex:1}
-.selbtn{background:none;border:0;color:#e9edef;width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer}
-.selbtn:active{background:rgba(255,255,255,.14)}
-.bubrow.sel{background:rgba(0,168,132,.20);border-radius:14px}
-.bubrow.sel .bub{box-shadow:0 0 0 2px #00a884,0 4px 14px rgba(0,0,0,.35)}
-.selcheck{position:absolute;top:-9px;inset-inline-start:-9px;width:22px;height:22px;border-radius:50%;background:#00a884;color:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,.45);z-index:2}
-.delsub{display:block;font-size:12px;font-weight:400;opacity:.75;margin-top:2px}
+.selbtn{background:none;border:0;color:#aebac1;width:48px;height:48px;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+.selbtn:active{background:rgba(255,255,255,.12)}
+.bubrow.sel{background:rgba(0,92,75,.45);margin-inline:-12px;padding-inline:12px}
+.selcheck{display:none}
+/* WhatsApp delete dialog: screen ke darmiyan, gehra grey card */
+.wadim{position:fixed;inset:0;background:rgba(11,20,26,.72);display:grid;place-items:center;z-index:96;padding:24px}
+.wadialog{background:#233138;color:#e9edef;width:min(340px,100%);border-radius:24px;padding:24px 24px 14px;box-shadow:0 18px 50px rgba(0,0,0,.6);animation:wapop .14s ease both}
+@keyframes wapop{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:scale(1)}}
+.watitle{font-size:20px;font-weight:500;line-height:1.35;margin-bottom:14px}
+.waopts{display:flex;flex-direction:column;align-items:flex-end}
+.waopt{background:none;border:0;color:#00a884;font-size:14px;font-weight:600;letter-spacing:.4px;padding:11px 4px;cursor:pointer;text-align:right;border-radius:8px}
+.waopt:active{background:rgba(0,168,132,.14)}
+body[data-theme="light"] .wadialog{background:#fff;color:#111b21}
+body[data-theme="light"] .selbar{background:#008069;color:#fff}
+body[data-theme="light"] .selbtn{color:#fff}
 .quoteblock{background:rgba(0,0,0,.22);border-inline-start:4px solid #00a884;border-radius:8px;padding:6px 9px;margin-bottom:6px;display:flex;flex-direction:column;gap:1px;max-width:100%}
 .quoteblock b{color:#06cf9c;font-size:13px}
 .quoteblock span{font-size:13px;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
