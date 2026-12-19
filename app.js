@@ -31,6 +31,12 @@ const I={
  emoji:'<circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0"/><circle cx="9" cy="9.5" r="1" fill="currentColor" stroke="none"/><circle cx="15" cy="9.5" r="1" fill="currentColor" stroke="none"/>',
  clip:'<path d="m20.5 12.5-8.7 8.7a5.2 5.2 0 0 1-7.4-7.4l8.5-8.5a3.5 3.5 0 0 1 4.9 4.9l-8.4 8.4a1.7 1.7 0 0 1-2.4-2.4l7.6-7.6"/>',
  mic:'<rect x="9" y="2.5" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5"/>',
+ micfill:'<rect x="9.1" y="2.6" width="5.8" height="11.2" rx="2.9" fill="currentColor" stroke="none"/><path d="M5.7 11a6.3 6.3 0 0 0 12.6 0" stroke-width="2.15"/><path d="M12 17.3v3.6" stroke-width="2.15"/>',
+ sendfill:'<path fill="currentColor" stroke="none" d="M3.4 20.4 21.85 12 3.4 3.6l-.01 6.53L14.2 12 3.39 13.87z"/>',
+ trash:'<path d="M4 7h16M9.5 7V4.8A.8.8 0 0 1 10.3 4h3.4a.8.8 0 0 1 .8.8V7M6.5 7l.9 12.2A1.8 1.8 0 0 0 9.2 21h5.6a1.8 1.8 0 0 0 1.8-1.8L17.5 7M10 11v6M14 11v6"/>',
+ stopfill:'<rect x="6.5" y="6.5" width="11" height="11" rx="2" fill="currentColor" stroke="none"/>',
+ playfill:'<path fill="currentColor" stroke="none" d="M8 5.4v13.2c0 .9 1 1.5 1.8 1L19.6 13a1.15 1.15 0 0 0 0-2L9.8 4.4C9 3.9 8 4.5 8 5.4z"/>',
+ pausefill:'<rect x="6.5" y="5" width="4" height="14" rx="1.2" fill="currentColor" stroke="none"/><rect x="13.5" y="5" width="4" height="14" rx="1.2" fill="currentColor" stroke="none"/>',
  send:'<path d="M21.5 2.5 11 13"/><path d="M21.5 2.5 15 21.5l-4-8.5-8.5-4Z"/>',
  camera:'<path d="M4 8h3l2-2.5h6L17 8h3a1.5 1.5 0 0 1 1.5 1.5V19A1.5 1.5 0 0 1 20 20.5H4A1.5 1.5 0 0 1 2.5 19V9.5A1.5 1.5 0 0 1 4 8z"/><circle cx="12" cy="14" r="3.6"/>',
  lock:'<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/>',
@@ -1011,7 +1017,7 @@ function actHtml(a,withName){
     Group/room mein naam chhota ho sakta hai, jumla poora rahega. */
  const nm=withName&&a.name?`<span class="actname">${esc(a.name)}</span>`:'';
  if(a.act==='recording')
-  return `<span class="actrec"><span class="actmic">🎤</span>${nm}<span class="actphrase">voice record kar raha hai...</span></span>`;
+  return `<span class="actrec"><span class="actmic">${ic('micfill',14)}</span>${nm}<span class="actphrase">voice record kar raha hai...</span></span>`;
  return `<span class="acttype">${nm}<span class="actphrase">typing...</span><span class="tdots"><i></i><i></i><i></i></span></span>`}
 function paintActivity(key){
  if(view&&actKey(view.kind,view.id)===key)updateChatSub();
@@ -3578,7 +3584,7 @@ function settingsPage(k){
   +`<a class="setrow" href="mailto:tehsinu297@gmail.com?subject=GupShup%20madad"><span class="grow"><div class="t">Support se rabta karo</div><div class="d">Email bhejo, jawab milega</div></span><span class="chev">›</span></a>
     <a class="setrow" href="privacy.html" target="_blank" rel="noopener"><span class="grow"><div class="t">Privacy Policy</div><div class="d">Tumhara data kaise istemal hota hai</div></span><span class="chev">›</span></a>
     <a class="setrow" href="terms.html" target="_blank" rel="noopener"><span class="grow"><div class="t">Terms of Service</div><div class="d">App ke usool</div></span><span class="chev">›</span></a>`
-  +line('App version','GupShup Version 60','');
+  +line('App version','GupShup Version 61','');
  const titles={profile:'Profile',account:'Account',privacy:'Privacy',notif:'Notifications',chats:'Chats',storage:'Storage and data',block:'Blocked contacts',help:'Help'};
  app.innerHTML=`<div class="chathead"><button class="iconbtn" id="backBtn">${ic('back',23)}</button>
  <div class="grow" style="padding-left:4px"><div class="nm">${titles[k]||'Settings'}</div></div></div>
@@ -3817,7 +3823,7 @@ function renderView(){
   <textarea id="msgIn" placeholder="Message likho..." rows="1" autocomplete="off"></textarea>
   <button class="cambtn" id="camBtn" aria-label="Photo ya video bhejo">${ic('camera',24)}</button>
   <input type="file" id="photoIn" accept="image/*,video/mp4,video/webm,video/quicktime,video/*" hidden></div>
- <button class="sendbtn" id="sendBtn">${ic('mic',26)}</button></div>`;
+ <button class="sendbtn" id="sendBtn" aria-label="Voice message">${ic('micfill',25)}</button></div>`;
  updateChatSub();
  $('#backBtn').onclick=()=>{stopActivity();view=null;render()};
  $('#whoBtn').onclick=()=>{if(v.kind==='chat')userSheet(v.other);
@@ -3830,7 +3836,12 @@ function renderView(){
   else if(v.kind==='group')dropdown([['groupinfo','👥 Group info'],...(iAmAdmin()||groups.find(g=>g.id===v.id)?.owner===me.id?[['groupedit','✏️ Group badlo (naam/photo)'],['adminclear','🗑️ Saari chat delete karo (sab ke liye)']]:[]),['clear','🧹 Chat saaf karo'],['delchat','🗑️ Chat delete karo']]);
   else dropdown([['roominfo','Room info · log dekho'],...(iAmAdmin()?[['roomedit','✏️ Room badlo (naam/photo)'],['adminclear','🗑️ Saari chat delete karo (sab ke liye)']]:[]),['mute','Room mute / unmute'],['clear','🧹 Chat saaf karo']])};
  const inp=$('#msgIn'),sendBtn=$('#sendBtn');
- const syncBtn=()=>{sendBtn.innerHTML=ic(inp.value.trim()?'send':'mic',26)};
+ let btnMode='mic';const syncBtn=()=>{const m=inp.value.trim()?'send':'mic';
+  if(m===btnMode)return;btnMode=m;
+  sendBtn.innerHTML=ic(m==='send'?'sendfill':'micfill',m==='send'?23:25);
+  sendBtn.setAttribute('aria-label',m==='send'?'Message bhejo':'Voice message');
+  sendBtn.classList.toggle('typing',m==='send');
+  sendBtn.classList.remove('btnpop');void sendBtn.offsetWidth;sendBtn.classList.add('btnpop')};
  const grow=()=>{inp.style.height='auto';
   inp.style.height=Math.min(120,inp.scrollHeight)+'px'};
  inp.oninput=()=>{syncBtn();grow();
@@ -3893,7 +3904,7 @@ function mediaBubbleHtml(md,mine,senderP){
   <span class="voicecol"><span class="voicebars">${bars}<span class="voicedot"></span></span>
   <span class="voicedur">${fmtDur(md.d)}</span></span>
   <button class="voicespeed" aria-label="Speed">1x</button>
-  <span class="voiceav">${av(senderP||me,'voiceavimg')}<span class="voicemic">${ic('mic',13)}</span></span></div>`+cap;
+  <span class="voiceav">${av(senderP||me,'voiceavimg')}<span class="voicemic">${ic('micfill',12)}</span></span></div>`+cap;
 }
 let voiceAudio=null,voiceEl=null;
 const voiceCache=new Map(); /* v36: voice pehle se tayyar, play dabate hi direct chale */
@@ -4456,11 +4467,11 @@ async function startVoiceNote(btn){
   analyser=actx.createAnalyser();analyser.fftSize=512;
   actx.createMediaStreamSource(stream).connect(analyser)}catch(e){}
  const bar=document.createElement('div');bar.className='recbar2';
- bar.innerHTML=`<button class="recpbtn del" id="recCancelBtn" aria-label="Cancel">🗑️</button>
+ bar.innerHTML=`<button class="recpbtn del" id="recCancelBtn" aria-label="Cancel">${ic('trash',21)}</button>
   <span class="recdot"></span><span class="rectime">0:00</span>
   <span class="reclive" id="recLive"></span>
   <span class="rechint" id="recHint">Recording…</span>
-  <button class="recpbtn stop" id="recStopBtn" aria-label="Roko">⏹</button>`;
+  <button class="recpbtn stop" id="recStopBtn" aria-label="Roko">${ic('stopfill',20)}</button>`;
  const lock=document.createElement('div');lock.className='reclock';lock.innerHTML='🔓<span>▲</span>';
  document.body.append(bar,lock);
  btn?.classList.add('recording');
@@ -4513,22 +4524,22 @@ async function startVoiceNote(btn){
   const bars=[...peaksCode()].map(c=>`<i style="height:${Math.max(4,Math.round(4+parseInt(c,36)/35*24))}px"></i>`).join('');
   bar.className='recbar2 preview';
   bar.id='voicePreviewBar';
-  bar.innerHTML=`<button class="recpbtn del" id="recDel" aria-label="Delete">🗑️<small>Delete</small></button>
-   <button class="recpbtn play" id="recPlay" aria-label="Suno">▶<small>Suno</small></button>
+  bar.innerHTML=`<button class="recpbtn del" id="recDel" aria-label="Delete">${ic('trash',21)}<small>Delete</small></button>
+   <button class="recpbtn play" id="recPlay" aria-label="Suno">${ic('playfill',21)}<small>Suno</small></button>
    <span class="reclive static">${bars||'<i style="height:14px"></i>'.repeat(12)}</span>
    <span class="rectime">${fmtDur(dur)}</span>
-   <button class="recpbtn send" id="recSendP" aria-label="Bhejo">${ic('send',22)}<small>Bhejo</small></button>`;
+   <button class="recpbtn send" id="recSendP" aria-label="Bhejo">${ic('sendfill',21)}<small>Bhejo</small></button>`;
   const keepAlive=setInterval(()=>{if(mode!=='preview'){clearInterval(keepAlive);return}
    if(!document.body.contains(bar))document.body.append(bar)},400);
   const audio=new Audio(url);
   const playBtn=bar.querySelector('#recPlay');
-  playBtn.onclick=()=>{if(audio.paused){audio.play();playBtn.textContent='⏸'}
-   else{audio.pause();playBtn.textContent='▶'}};
+  playBtn.onclick=()=>{if(audio.paused){audio.play();playBtn.innerHTML=ic('pausefill',20)+'<small>Roko</small>'}
+   else{audio.pause();playBtn.innerHTML=ic('playfill',21)+'<small>Suno</small>'}};
   const barEls=[...bar.querySelectorAll('.reclive i')],timeEl2=bar.querySelector('.rectime');
   audio.ontimeupdate=()=>{const f=audio.duration?audio.currentTime/audio.duration:0;
    barEls.forEach((el,i)=>el.classList.toggle('played',i/barEls.length<=f));
    timeEl2.textContent=fmtDur(Math.max(0,dur-audio.currentTime))};
-  audio.onended=()=>{playBtn.textContent='▶';timeEl2.textContent=fmtDur(dur);
+  audio.onended=()=>{playBtn.innerHTML=ic('playfill',21)+'<small>Suno</small>';timeEl2.textContent=fmtDur(dur);
    barEls.forEach(el=>el.classList.remove('played'))};
   bar.querySelector('#recDel').onclick=()=>{ /* direct delete, koi confirm/sawal nahi */
    mode='done';clearInterval(keepAlive);audio.pause();URL.revokeObjectURL(url);
