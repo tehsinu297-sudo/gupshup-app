@@ -16,7 +16,32 @@ const banOf=(scope,sid,uid,kinds)=>adminBans.find(b=>b.scope===scope&&String(b.s
 const iAmBanned=(scope,sid)=>!!banOf(scope,sid,me?.id,['ban','kick']);
 const iAmMuted=(scope,sid)=>!!banOf(scope,sid,me?.id,['mute']);
 let chatFilter='all',searchQ='',addQ='',allFriendships=[],lastByConv={},unreadByConv={},lastByGroup={},unreadByGroup={},groupMembers={},groupChip='';
-const CITIES=['Peshawar','Karachi','Lahore','Islamabad','Rawalpindi','Faisalabad','Multan','Quetta','Hyderabad','Gujranwala','Sialkot','Bahawalpur','Sargodha','Abbottabad','Mardan','Swat','Other'];
+const CITIES=['Peshawar','Hangu','Kohat','Bannu','Dera Ismail Khan','Mardan','Swabi','Nowshera','Charsadda','Abbottabad','Mansehra','Mingora','Swat','Dir','Chitral','Karak','Lakki Marwat','Tank','Haripur','Buner','Shangla','Battagram','Malakand','Bajaur','Mohmand','Khyber','Kurram','Orakzai','North Waziristan','South Waziristan','Karachi','Hyderabad','Sukkur','Larkana','Mirpurkhas','Nawabshah','Jacobabad','Shikarpur','Khairpur','Thatta','Badin','Dadu','Lahore','Islamabad','Rawalpindi','Faisalabad','Multan','Gujranwala','Sialkot','Bahawalpur','Sargodha','Sheikhupura','Jhang','Rahim Yar Khan','Gujrat','Kasur','Okara','Sahiwal','Wah Cantt','Dera Ghazi Khan','Muzaffargarh','Khanewal','Vehari','Pakpattan','Attock','Chakwal','Jhelum','Khushab','Mianwali','Bhakkar','Layyah','Rajanpur','Toba Tek Singh','Hafizabad','Mandi Bahauddin','Narowal','Lodhran','Bahawalnagar','Quetta','Gwadar','Turbat','Khuzdar','Chaman','Zhob','Loralai','Sibi','Mastung','Pishin','Muzaffarabad','Mirpur','Kotli','Rawalakot','Bagh','Gilgit','Skardu','Hunza','Chilas','Astore','Ghizer'];
+/* v77: chhote sheher bhi list mein + apna sheher khud likhne ka option.
+   Jo sheher chune/likhe, woh khud-ba-khud usi sheher ke room mein hota hai. */
+const normCity=c=>{const t=String(c||'').trim().replace(/\s+/g,' ');
+ const hit=CITIES.find(x=>x.toLowerCase()===t.toLowerCase());
+ return hit||t.replace(/\b\w/g,ch=>ch.toUpperCase())};
+const cityRoomId=c=>'city:'+normCity(c).toLowerCase();
+function cityFieldHtml(id,current){
+ const cur=current?normCity(current):'';
+ const inList=CITIES.includes(cur);
+ return `<select id="${id}">${CITIES.map(c=>`<option ${c===cur?'selected':''}>${c}</option>`).join('')}
+  <option value="__custom" ${cur&&!inList?'selected':''}>✍️ Apna sheher khud likho</option></select>
+  <input id="${id}Custom" placeholder="Apne sheher ka naam likho, maslan Hangu" maxlength="40"
+   value="${cur&&!inList?esc(cur):''}" style="margin-top:8px;display:${cur&&!inList?'block':'none'}">`;
+}
+function bindCityField(id){
+ const sel=$('#'+id),inp=$('#'+id+'Custom');if(!sel||!inp)return;
+ sel.onchange=()=>{inp.style.display=sel.value==='__custom'?'block':'none';
+  if(sel.value==='__custom')inp.focus()};
+}
+function cityFieldValue(id){
+ const sel=$('#'+id);if(!sel)return '';
+ if(sel.value==='__custom')return normCity($('#'+id+'Custom')?.value||'');
+ return sel.value;
+}
+const ownerProfile=()=>Object.values(profiles).find(p=>isAdminP(p))||null;
 const I={
  chat:'<path d="M21 11.5a8.5 8.5 0 0 1-12.4 7.5L3 21l2-5.4A8.5 8.5 0 1 1 21 11.5z"/>',
  status:'<circle cx="12" cy="12" r="3.2"/><path d="M12 2.8a9.2 9.2 0 1 0 9.2 9.2" stroke-dasharray="4 3.4"/>',
@@ -113,7 +138,7 @@ function usernameError(u){u=(u||'').trim().toLowerCase();if(u.length<8)return 'U
 function suggestions(name,base){const b=(base||name||'user').toLowerCase().replace(/[^a-z]/g,'').slice(0,10)||'user';const out=[];for(const s of ['786pk','123pk','786khan','123','007pk','786','1234','pk786']){const u=(b+s).slice(0,30);if(!usernameError(u)&&!out.includes(u))out.push(u)}return out.slice(0,5)}
 const COLORS=['#f15c6d','#53bdeb','#25d366','#ffb02e','#b388ff','#ff8a65','#4dd0e1','#aed581'];
 function nameColor(id){let h=0;for(const c of String(id))h=(h*31+c.charCodeAt(0))%997;return COLORS[h%COLORS.length]}
-const APP_V='76';
+const APP_V='77';
 /* v58: "Naya version" banner BILKUL hata diya (Ali: "New version khatao").
    Koi banner nahi, koi toast nahi, app khud reload bhi nahi hogi.
    Update khamoshi se sirf agli dafa app khulne par lagega: naya service
@@ -589,7 +614,7 @@ function profileSetup(){
  app.innerHTML=`<div class="welcome" style="text-align:left"><div style="text-align:center"><img src="icons/icon-512.png" style="width:84px;height:84px"><h1 style="font-size:30px">Gup<span>Shup</span></h1><p class="muted">Apni profile banao</p></div>
  <div class="field"><label>Tumhara naam</label><input id="pName" value="${esc(gname)}" placeholder="Ali"></div>
  <div class="field"><label>Username (8+ harf, abc + 123 lazmi)</label><input id="pUser" placeholder="ali786pk" autocapitalize="none"><div class="err" id="uErr"></div><div class="chips" id="uSug"></div></div>
- <div class="field"><label>Sheher</label><select id="pCity">${CITIES.map(c=>`<option>${c}</option>`).join('')}</select></div>
+ <div class="field"><label>Sheher (tum khud apne sheher ke room mein add ho jaoge)</label>${cityFieldHtml('pCity','')}</div>
  <div class="field"><label>Photo (chaaho to)</label>
  <div style="display:flex;align-items:center;gap:14px"><span class="cropprev big" id="pPrev">📷</span>
  <button type="button" class="btn ghost" id="pPhotoBtn" style="flex:1">📷 Photo Lagao</button></div>
@@ -601,6 +626,7 @@ function profileSetup(){
   if(e){$('#uSug').innerHTML=suggestions($('#pName').value,u).map(s=>`<button class="chip" data-u="${s}">@${s}</button>`).join('');
    document.querySelectorAll('#uSug .chip').forEach(b=>b.onclick=()=>{$('#pUser').value=b.dataset.u;check()})}return !e};
  $('#pUser').oninput=()=>check();
+ bindCityField('pCity');
  let pBlob=null;
  $('#pPhotoBtn').onclick=()=>$('#pPhoto').click();
  $('#pPhoto').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
@@ -610,10 +636,11 @@ function profileSetup(){
  $('#pSave').onclick=async()=>{if(!$('#pName').value.trim())return toast('Naam likho');if(!await check())return toast('Username theek karo');
   let photo_url=user.user_metadata?.avatar_url||null;
   if(pBlob){photo_url=await uploadPhoto(pBlob);if(!photo_url)return}
-  const city=$('#pCity').value;
+  const city=cityFieldValue('pCity');
+  if(!city)return toast('Apne sheher ka naam likho');
   const{error}=await sb.from('profiles').upsert({id:user.id,name:$('#pName').value.trim(),username:$('#pUser').value.trim().toLowerCase(),city,photo_url,about:'',settings:DEFSET});
   if(error)return toast(error.message);
-  await sb.from('rooms').upsert({id:'city:'+city.toLowerCase(),title:city+' Room',kind:'city'});
+  await sb.from('rooms').upsert({id:cityRoomId(city),title:city+' Room',kind:'city'});
   toast('Khush amdeed GupShup mein!');await route()};
 }
 /* ---------- photo cropper (GupShup style) ---------- */
@@ -1172,7 +1199,7 @@ function updateOnlineDots(){ /* presence par sirf hari batti badlo, screen dobar
   else if(dot)dot.remove();});
  document.querySelectorAll('[data-oncount]').forEach(el=>{
   const all=Object.values(profiles);
-  const mem=el.dataset.oncount==='city'?all.filter(x=>x.city===me.city):all;
+  const mem=el.dataset.oncount==='city'?all.filter(x=>normCity(x.city)===normCity(me.city)):all;
   el.textContent=mem.filter(x=>online(x.id)).length;});
 }
 
@@ -3445,7 +3472,8 @@ function topPills(active){
 function bindPills(){document.querySelectorAll('[data-pill]').forEach(b=>b.onclick=()=>{tab=b.dataset.pill;view=null;render()})}
 function renderRooms(){
  const city=me.city,all=Object.values(profiles);
- const membersOf=kind=>kind==='city'?all.filter(p=>p.city===city):all;
+ const membersOf=kind=>kind==='city'?all.filter(p=>normCity(p.city)===normCity(city)):all;
+ const own=ownerProfile();
  const roomCard=(id,name,tagline,kind)=>{
   const mem=membersOf(kind),on=mem.filter(p=>online(p.id)).length;
   const faces=mem.slice(0,4).map(p=>`<span class="face">${av(p,'sm')}</span>`).join('');
@@ -3457,6 +3485,7 @@ function renderRooms(){
     <div class="bigroom-tag">${esc(meta.description||tagline)}</div></div>
     <span class="joinroom">Join Room ›</span></div>
    <div class="bigroom-foot"><span class="memcount">${ic('rooms',19)} ${mem.length} Members</span>
+    ${own?`<span class="roomowner">👑 Owner: ${esc(own.name)}</span>`:''}
     <span class="faces">${faces}</span><span class="footdiv"></span>
     <span class="onnow"><i></i>Online Now <b>${on}</b></span></div></button>`};
  const chips=[['trending','🏆 Trending'],['friends','❤️ Friends'],['gaming','🎮 Gaming'],['music','🎵 Music'],['fun','😊 Fun']];
@@ -3477,7 +3506,7 @@ function renderRooms(){
     <span class="glastrow"><span class="glast">${last?esc(sender+': ')+esc(mediaLabel(last.body)):'Abhi koi message nahi'}</span>${un?`<span class="gbadge">${un}</span>`:''}</span></span>
    </div></button>`};
  shell(`${topPills('rooms')}
- ${roomCard('city:'+city.toLowerCase(),city,'Talk • Make Friends • Enjoy','city')}
+ ${roomCard(cityRoomId(city),normCity(city),'Talk • Make Friends • Enjoy','city')}
  ${roomCard('pakistan','Pakistan','Unity • Friendship • Fun','pak')}
  ${roomCard('world','World','Global Friends • Real Talk • Fun','world')}
  <div class="pophead"><span>🔥 Popular Rooms</span><button id="seeAll">See All ›</button></div>
@@ -3949,7 +3978,7 @@ function settingsPage(k){
   <div style="padding:0 20px"><div class="field"><label>Naam</label><input id="sName" value="${esc(me.name)}"></div>
   <div class="field"><label>Username (8+ harf, abc + 123)</label><input id="sUser" value="${esc(me.username)}" autocapitalize="none"><div class="err" id="sUErr"></div><div class="chips" id="sUSug"></div></div>
   <div class="field"><label>About</label><input id="sAbout" value="${esc(me.about||'')}" placeholder="Assalamualaikum!"></div>
-  <div class="field"><label>Sheher</label><select id="sCity">${CITIES.map(c=>`<option ${c===me.city?'selected':''}>${c}</option>`).join('')}</select></div>
+  <div class="field"><label>Sheher (badloge to naye sheher ke room mein chale jaoge)</label>${cityFieldHtml('sCity',me.city)}</div>
   <div class="field"><label>Photo badlo</label>
  <button type="button" class="btn ghost" id="sPhotoBtn">📷 Photo Chuno aur Crop Karo</button>
  <input id="sPhoto" type="file" accept="image/*" hidden></div>
@@ -4193,6 +4222,7 @@ function settingsPage(k){
    if(e){$('#sUSug').innerHTML=suggestions($('#sName').value,u).map(x=>`<button class="chip" data-u="${x}">@${x}</button>`).join('');
     document.querySelectorAll('#sUSug .chip').forEach(b=>b.onclick=()=>{$('#sUser').value=b.dataset.u;check()})}return !e};
   $('#sUser').oninput=check;
+  bindCityField('sCity');
   let sBlob=null;
   $('#sPhotoBtn').onclick=()=>$('#sPhoto').click();
   $('#sPhoto').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
@@ -4202,11 +4232,16 @@ function settingsPage(k){
   ss.onclick=async()=>{if(!await check())return toast('Username theek karo');
    let photo_url=me.photo_url;
    if(sBlob){photo_url=await uploadPhoto(sBlob);if(!photo_url)return}
+   const city=cityFieldValue('sCity');
+   if(!city)return toast('Apne sheher ka naam likho');
+   const cityChanged=normCity(me.city)!==city;
    const{error}=await sb.from('profiles').update({name:$('#sName').value.trim(),
     username:$('#sUser').value.trim().toLowerCase(),about:$('#sAbout').value.trim(),
-    city:$('#sCity').value,photo_url}).eq('id',me.id);
+    city,photo_url}).eq('id',me.id);
    if(error)return toast(error.message);
-   await loadAll();toast('Profile save ho gayi');view=null;tab='settings';render()}}
+   await sb.from('rooms').upsert({id:cityRoomId(city),title:city+' Room',kind:'city'});
+   await loadAll();toast(cityChanged?`📍 Ab tum ${city} Room mein ho`:'Profile save ho gayi');
+   view=null;tab='settings';render()}}
 }
 /* v67 wallpaper: poori photo FIXED (scroll par upar-neeche nahi jati),
    crop screen drag/pinch ke saath, aur mazay walay scene/pattern designs.
@@ -4476,7 +4511,8 @@ function chatSubText(){
   return '@'+(p?.username||'')}
  if(v.kind==='group'){const mem=(groupMembers[v.id]||[]).map(m=>profiles[m.user_id]?.name.split(' ')[0]).filter(Boolean);
   return mem.slice(0,4).join(', ')+(mem.length>4?' +'+(mem.length-4):'')}
- return 'Sab log baat kar sakte hain';
+ const own=ownerProfile(),mem=roomMembersList(v.id).length;
+ return (own?`👑 Owner: ${own.name} · `:'')+mem+' log · sab baat kar sakte hain';
 }
 function updateChatSub(){const el=$('#chatSub');if(!el||!view)return;
  const aa=actFor(view.kind,view.id);
@@ -6250,13 +6286,14 @@ async function adminClearChat(){
 function roomMembersList(roomId){
  const all=Object.values(profiles);
  if(roomId.startsWith('city:')){const c=roomId.slice(5);
-  return all.filter(p=>(p.city||'').toLowerCase()===c)}
+  return all.filter(p=>normCity(p.city).toLowerCase()===c)}
  return all;
 }
 function roomInfoView(){
  const v=view;if(!v||v.kind!=='room')return;
  const meta=roomMeta[v.id]||{};
- const mem=roomMembersList(v.id).slice().sort((a,b)=>(online(b.id)-online(a.id))||a.name.localeCompare(b.name));
+ const mem=roomMembersList(v.id).slice().sort((a,b)=>(isAdminP(b)-isAdminP(a))||(online(b.id)-online(a.id))||a.name.localeCompare(b.name));
+ const own=ownerProfile();
  const banned=adminBans.filter(b=>b.scope==='room'&&String(b.scope_id)===String(v.id)&&['ban','kick'].includes(b.kind));
  const img=meta.photo_url||(v.id==='pakistan'?'assets/room-pakistan.jpg':v.id==='world'?'assets/room-world.jpg':'assets/room-city.jpg');
  view={kind:'roominfo',id:v.id,title:v.title};
@@ -6267,8 +6304,10 @@ function roomInfoView(){
   <div class="bigroom-shade"></div><div class="roominfotxt">
   <div class="bigroom-name" style="font-size:28px">${esc(meta.title||v.title)}</div>
   <div class="bigroom-tag">${esc(meta.description||'Sab log baat kar sakte hain')}</div></div></div>
- <div class="small muted" style="text-align:center;padding:10px">👥 ${mem.length} Members · <span class="green">● ${mem.filter(p=>online(p.id)).length} Online</span></div>
- ${iAmAdmin()?`<button class="setrow" id="rEdit"><span class="ic">✏️</span><span class="grow"><div class="t">Room badlo — naam, photo, tafseel</div></span><span class="chev">›</span></button>
+ <div class="small muted" style="text-align:center;padding:10px">👥 ${mem.length} Members · <span class="green">● ${mem.filter(p=>online(p.id)).length} Online</span>
+ ${own?`<div style="margin-top:6px"><span class="ownerbadge">👑 Owner</span> <b>${esc(own.name)}</b> <span class="muted">@${esc(own.username)}</span></div>`:''}</div>
+ ${iAmAdmin()?`<button class="setrow" id="rAdd"><span class="ic">➕</span><span class="grow"><div class="t">Log add karo</div><div class="d">Kisi ko is room mein shamil karo</div></span><span class="chev">›</span></button>
+ <button class="setrow" id="rEdit"><span class="ic">✏️</span><span class="grow"><div class="t">Room badlo — naam, photo, tafseel</div></span><span class="chev">›</span></button>
  <button class="setrow" id="rClear"><span class="ic">🗑️</span><span class="grow"><div class="t">Saari chat delete karo (sab ke liye)</div></span></button>`:''}
  <h4 style="padding-left:14px">Log (${mem.length})</h4>
  ${mem.map(p=>{const b=banOf('room',v.id,p.id,['ban','kick']),mu=banOf('room',v.id,p.id,['mute']);
@@ -6287,8 +6326,45 @@ function roomInfoView(){
  document.querySelectorAll('[data-unban]').forEach(b=>b.onclick=async()=>{
   await adminUnban('room',v.id,b.dataset.unban,['ban','kick']);
   view={kind:'room',id:v.id,title:v.title};roomInfoView()});
+ const ra=$('#rAdd');if(ra)ra.onclick=()=>roomAddSheet(v.id,v.title);
  const re=$('#rEdit');if(re)re.onclick=()=>roomEditSheet(v.id);
  const rc=$('#rClear');if(rc)rc.onclick=()=>{view={kind:'room',id:v.id,title:v.title};adminClearChat()};
+}
+/* v77 Owner: kisi ko room mein add karo. Sheher room mein add karna matlab
+   us banday ka sheher is sheher par set karna (server permission chahiye,
+   supabase/owner-add-city-v77.sql). Pakistan/World mein sab pehle se hain,
+   wahan nikale hue logon ko wapas add kar sakte ho. */
+function roomAddSheet(roomId,roomTitle){
+ const isCity=roomId.startsWith('city:');
+ const cityName=isCity?normCity(roomId.slice(5)):'';
+ const bannedIds=new Set(adminBans.filter(b=>b.scope==='room'&&String(b.scope_id)===String(roomId)&&['ban','kick'].includes(b.kind)).map(b=>b.user_id));
+ const cands=Object.values(profiles).filter(p=>p.id!==me.id&&!isAdminP(p))
+  .filter(p=>isCity?normCity(p.city)!==cityName:bannedIds.has(p.id))
+  .sort((a,b)=>a.name.localeCompare(b.name));
+ sheet(`<h3>➕ Log add karo</h3>
+  <div class="small muted" style="margin-bottom:12px">${isCity
+   ?`Jise add karoge us ka sheher <b>${esc(cityName)}</b> ho jayega aur woh ${esc(cityName)} Room mein aa jayega.`
+   :'Is room mein app ke saare log pehle se hain. Nikale hue logon ko yahan se wapas add kar sakte ho.'}</div>
+  ${cands.length?cands.map(p=>`<div class="row">${av(p)}<div class="grow">
+    <div class="name">${esc(p.name)}</div>
+    <div class="preview">@${esc(p.username)} · 📍 ${esc(p.city||'')}</div></div>
+    <button class="btn sm" data-adduser="${p.id}">Add karo</button></div>`).join('')
+   :'<div class="small muted" style="text-align:center;padding:14px">Add karne ke liye koi banda nahi hai.</div>'}
+  <button class="btn ghost" id="raClose" style="margin-top:12px">Band Karo</button>`,()=>{
+  $('#raClose').onclick=closeSheet;
+  document.querySelectorAll('[data-adduser]').forEach(b=>b.onclick=async()=>{
+   const uid=b.dataset.adduser,p=profiles[uid];b.disabled=true;
+   if(bannedIds.has(uid))await adminUnban('room',roomId,uid,['ban','kick','mute']);
+   if(isCity){
+    const{data,error}=await sb.from('profiles').update({city:cityName}).eq('id',uid).select('id');
+    if(error||!data||!data.length){b.disabled=false;
+     return toast('👑 Add wala control abhi on ho raha hai, thodi dair mein try karo')}
+    await sb.from('rooms').upsert({id:roomId,title:cityName+' Room',kind:'city'});
+   }
+   await loadAll();closeSheet();
+   toast(`✅ ${p?.name||'User'} room mein add ho gaya`);
+   view={kind:'room',id:roomId,title:roomTitle};roomInfoView();
+  });});
 }
 function roomEditSheet(roomId){
  const id=roomId||view.id,meta=roomMeta[id]||{};
