@@ -73,20 +73,28 @@ function usernameError(u){u=(u||'').trim().toLowerCase();if(u.length<8)return 'U
 function suggestions(name,base){const b=(base||name||'user').toLowerCase().replace(/[^a-z]/g,'').slice(0,10)||'user';const out=[];for(const s of ['786pk','123pk','786khan','123','007pk','786','1234','pk786']){const u=(b+s).slice(0,30);if(!usernameError(u)&&!out.includes(u))out.push(u)}return out.slice(0,5)}
 const COLORS=['#f15c6d','#53bdeb','#25d366','#ffb02e','#b388ff','#ff8a65','#4dd0e1','#aed581'];
 function nameColor(id){let h=0;for(const c of String(id))h=(h*31+c.charCodeAt(0))%997;return COLORS[h%COLORS.length]}
-const APP_V='56';
+const APP_V='57';
+/* v57: app KHUD reload nahi hogi (Ali: "bar bar refresh ho raha hai").
+   Pehle version badalte hi location.reload() + service worker badalte hi
+   dusra reload hota tha — chat/call ke beech screen refresh lagti thi.
+   Ab naya version aaye to sirf upar banner aayega, banda khud tap kare
+   tab update hoga. */
+function showUpdateBanner(){
+ if(document.getElementById('updBar'))return;
+ const d=document.createElement('button');d.id='updBar';d.className='updbar';
+ d.textContent='✨ Naya version aa gaya hai — tap karke update karo';
+ d.onclick=()=>location.reload();
+ document.body.append(d);}
 fetch('version.txt?ts='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(v=>{
- if(v.trim()&&v.trim()!==APP_V&&!sessionStorage.getItem('gs_vreload_'+v.trim())){
-  sessionStorage.setItem('gs_vreload_'+v.trim(),'1');location.reload()}}).catch(()=>{});
+ if(v.trim()&&v.trim()!==APP_V)showUpdateBanner()}).catch(()=>{});
 if('serviceWorker' in navigator){
-  // Naya version aate hi ek dafa khud reload — purana cache kabhi atke nahi.
-  let swReloaded=false;
   const hadController=!!navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{
-    if(!hadController||swReloaded)return; // pehli install par reload nahi, loop bhi nahi
-    swReloaded=true;location.reload();
+    if(hadController)showUpdateBanner(); /* reload nahi, sirf banner */
   });
   navigator.serviceWorker.register('sw.js',{updateViaCache:'none'})
-    .then(reg=>{reg.update().catch(()=>{});})
+    .then(reg=>{reg.update().catch(()=>{});
+      setInterval(()=>reg.update().catch(()=>{}),3600000);})
     .catch(()=>{});
 }
 
@@ -161,6 +169,15 @@ function pushSupported(){return 'serviceWorker' in navigator&&'PushManager' in w
 async function subscribePush(){
  const reg=await navigator.serviceWorker.ready;
  let sub=await reg.pushManager.getSubscription();
+ /* purani subscription kisi aur key se bani ho to nayi subscribe fail hoti
+    thi aur khamoshi se notification band rehti thi — pehle saaf karo */
+ if(sub){try{
+   const oldKey=sub.options&&sub.options.applicationServerKey;
+   const want=urlB64ToU8(VAPID_PUBLIC_KEY);
+   const same=oldKey&&oldKey.byteLength===want.byteLength&&
+     [...new Uint8Array(oldKey)].every((b,i)=>b===want[i]);
+   if(!same){await sub.unsubscribe();sub=null}
+ }catch(e){}}
  if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:urlB64ToU8(VAPID_PUBLIC_KEY)});
  const j=sub.toJSON();
  const{error}=await sb.from('push_subscriptions').upsert(
@@ -228,7 +245,7 @@ function pushBannerHtml(){
  if(localStorage.getItem('gupshup_push_off')==='1')return '';
  const perm=Notification.permission;
  if(perm==='granted'&&settings().notifications.phone)return '';
- if(localStorage.getItem('gupshup_push_banner32')==='band'&&perm!=='denied')return '';
+ if(sessionStorage.getItem('gupshup_push_banner32')==='band'&&perm!=='denied')return '';
  const txt=perm==='denied'
   ?'<b>🔔 Notification band hai</b><span>Phone Settings se GupShup ki notification on karo, warna band app mein message ki khabar nahi milegi</span>'
   :'<b>🔔 Message ki notification chahiye?</b><span>App band ho to bhi WhatsApp ki tarah awaaz ke saath khabar milegi</span>';
@@ -238,7 +255,7 @@ function pushBannerHtml(){
 }
 function bindPushBanner(){
  const go=$('#pushGo'),x=$('#pushX');
- if(x)x.onclick=()=>{localStorage.setItem('gupshup_push_banner32','band');renderChats()};
+ if(x)x.onclick=()=>{sessionStorage.setItem('gupshup_push_banner32','band');renderChats()};
  if(go)go.onclick=async()=>{
   if(Notification.permission==='denied'){tab='settings';view=null;render();settingsPage('notif');return}
   if(await enablePush()){
@@ -874,16 +891,48 @@ function subscribe(){if(channel)sb.removeChannel(channel);
  clearInterval(heartbeatT);
  const beat=()=>{if(me&&document.visibilityState==='visible')sb.from('profiles').update({last_seen:new Date().toISOString()}).eq('id',me.id).then(()=>{})};
  heartbeatT=setInterval(beat,45000);
- document.onvisibilitychange=()=>{if(document.visibilityState==='visible'){beat();markDelivered()}};
+ document.onvisibilitychange=()=>{if(document.visibilityState==='visible'){
+   beat();markDelivered();syncPush();
+   clearTimeout(rtTimer);rtTimer=setTimeout(rtRefresh,400);}};
  let rtTimer=null,rtBusy=false,rtAgain=false;
- const rtRefresh=async()=>{if($('#viewer')){clearTimeout(rtTimer);rtTimer=setTimeout(rtRefresh,2500);return}
+ const rtRefresh=async()=>{
+  if(document.hidden)return; /* background mein render nahi, wapas aane par hoga */
+  if($('#viewer')||call){clearTimeout(rtTimer);rtTimer=setTimeout(rtRefresh,2500);return}
   if(rtBusy){rtAgain=true;return}rtBusy=true;
   try{await loadAll();ensureActChannels();
    if(view&&(view.kind==='chat'||view.kind==='room'||view.kind==='group')){loadMessages();updateChatSub()}
-   else if(!view&&tab!=='videos'&&!$('#viewer')&&document.activeElement?.id!=='chatSearch')render();
+   else if(!view&&tab!=='videos'&&!$('#viewer')&&!$('#modal')&&!$('#scrim')){
+    /* likhte hue / search karte hue screen dobara nahi banegi */
+    const ae=document.activeElement;
+    if(ae&&(ae.tagName==='INPUT'||ae.tagName==='TEXTAREA'))return;
+    const mainEl=$('#main'),st=mainEl?mainEl.scrollTop:0;
+    render();
+    const nm=$('#main');if(nm&&st)nm.scrollTop=st; /* scroll wahin rahe jahan tha */
+   }
    else if(view?.kind==='addfriends'&&document.activeElement?.id!=='afQ')addFriendsView();
-  }finally{rtBusy=false;if(rtAgain){rtAgain=false;rtTimer=setTimeout(rtRefresh,600)}}};
+  }finally{rtBusy=false;if(rtAgain){rtAgain=false;rtTimer=setTimeout(rtRefresh,900)}}};
+ const RT_TABLES=['messages','group_messages','room_messages','friendships',
+  'profiles','groups','group_members','conversation_members','statuses',
+  'status_views','status_likes','blocks','admin_bans','rooms','message_reactions'];
  channel=sb.channel('gupshup-live').on('postgres_changes',{event:'*',schema:'public'},(payload)=>{
+  /* v57: sirf kaam ki tables. Pehle videos/likes/comments/follows समेत
+     HAR table ka har change poora loadAll+render chalata tha — yehi
+     "bar bar refresh" ki sab se bari wajah thi. */
+  if(!RT_TABLES.includes(payload.table))return;
+  /* tick (delivered/read) update par poori chat dobara nahi — sirf tick badlo */
+  if(payload.table==='messages'&&payload.eventType==='UPDATE'&&payload.new){
+   const m=payload.new;
+   if(lastByConv[m.conversation_id]&&lastByConv[m.conversation_id].id===m.id)
+    lastByConv[m.conversation_id]={...lastByConv[m.conversation_id],...m};
+   document.querySelectorAll('.bub[data-mid="'+m.id+'"] .ticks').forEach(el=>{
+    const tmp=document.createElement('span');tmp.innerHTML=tickHtml(m);
+    if(tmp.firstChild)el.replaceWith(tmp.firstChild)});
+   return;}
+  if((payload.table==='group_messages'||payload.table==='room_messages')
+     &&payload.eventType==='UPDATE')return;
+  /* reaction par sirf pill badlo, poori chat nahi */
+  if(payload.table==='message_reactions'){
+   if(view&&$('#msgs'))loadMessages();return;}
   /* v30 blink fix: sirf last_seen badla ho (heartbeat) to kuch na karo —
      pehle yehi har update par poori screen dobara banata tha (loop). */
   if(payload.table==='profiles'&&payload.eventType==='UPDATE'&&payload.old&&payload.new){
@@ -932,12 +981,9 @@ function subscribe(){if(channel)sb.removeChannel(channel);
     (payload.table==='room_messages'&&view.kind==='room'&&nw.room_id===view.id))){
    const md=msgMedia(nw.body);if(md&&md.kind==='voice')preloadVoice(md.url);
    loadMessages();}
-  clearTimeout(rtTimer);rtTimer=setTimeout(rtRefresh,700); /* burst ko ek render mein jama karo */
+  clearTimeout(rtTimer);rtTimer=setTimeout(rtRefresh,900); /* burst ko ek render mein jama karo */
  }).subscribe();
- if(callCh)sb.removeChannel(callCh);
- callCh=sb.channel('calls:'+me.id)
-  .on('broadcast',{event:'call'},({payload})=>handleCallSignal(payload))
-  .subscribe();
+ subscribeCallChannel();
  const pres=sb.channel('presence',{config:{presence:{key:me.id}}});
  pres.on('presence',{event:'sync'},()=>{presence=pres.presenceState();if($('#viewer'))return;if(view?.kind==='chat')updateChatSub();else if(!view)updateOnlineDots()})
   .subscribe(async s=>{if(s==='SUBSCRIBED')await pres.track({at:Date.now()})});
@@ -3377,11 +3423,24 @@ function notifyNew(table,row){
   if(view&&view.kind==='room'&&view.id===row.room_id)return;}
  else return;
  if(!n[kind])return;
- const body=n.preview?mediaLabel(String(row.body||'')).slice(0,90):'Naya message aaya hai';
+ const senderName=profiles[row.sender]?.name||'Dost';
+ const msg=n.preview?mediaLabel(String(row.body||'')).slice(0,120):'Naya message aaya hai';
+ /* WhatsApp jaisa: private mein title=naam, body=message;
+    group/room mein title=group, body="Naam: message" */
+ const body=kind==='messages'?msg:senderName+': '+msg;
  if(n.sound)playTone(n.tone);
  if(n.vibration&&navigator.vibrate)navigator.vibrate([60,40,60]);
- if(n.phone&&'Notification'in window&&Notification.permission==='granted'&&document.hidden){
-  try{new Notification(title,{body,icon:'icons/icon-192.png'})}catch(e){}
+ /* v57: Android par new Notification() chalta hi nahi — service worker
+    se dikhao. App khuli ho lekin dusri jagah ho, tab bhi upar aayegi. */
+ if('Notification'in window&&Notification.permission==='granted'
+    &&'serviceWorker'in navigator){
+  const tag=kind==='messages'?'chat-'+row.conversation_id
+    :kind==='groups'?'group-'+row.group_id:'room-'+row.room_id;
+  navigator.serviceWorker.ready.then(reg=>reg.showNotification(title,{
+   body,icon:'icons/icon-192.png',badge:'icons/icon-192.png',
+   vibrate:[120,60,120],tag,renotify:true,
+   data:{chat:kind==='messages'?row.sender:'',group:kind==='groups'?row.group_id:'',open:''}
+  })).catch(()=>{if(!document.hidden)toast('💬 '+title+': '+body)});
  }else if(!document.hidden){
   toast('💬 '+title+': '+body);
  }
@@ -3718,7 +3777,7 @@ function renderView(){
  <div id="emojiBox"></div>
  <div class="composer"><div class="inputpill">
   <button class="iconbtn emojibtn" id="emojiBtn">${ic('emoji',27)}</button>
-  <input id="msgIn" placeholder="Type a message..." autocomplete="off">
+  <textarea id="msgIn" placeholder="Message likho..." rows="1" autocomplete="off"></textarea>
   <button class="cambtn" id="camBtn" aria-label="Photo ya video bhejo">${ic('camera',24)}</button>
   <input type="file" id="photoIn" accept="image/*,video/mp4,video/webm,video/quicktime,video/*" hidden></div>
  <button class="sendbtn" id="sendBtn">${ic('mic',26)}</button></div>`;
@@ -3735,12 +3794,17 @@ function renderView(){
   else dropdown([['roominfo','Room info · log dekho'],...(iAmAdmin()?[['roomedit','✏️ Room badlo (naam/photo)'],['adminclear','🗑️ Saari chat delete karo']]:[]),['mute','Room mute / unmute'],['clear','Chat saaf karo']])};
  const inp=$('#msgIn'),sendBtn=$('#sendBtn');
  const syncBtn=()=>{sendBtn.innerHTML=ic(inp.value.trim()?'send':'mic',26)};
- inp.oninput=()=>{syncBtn();
+ const grow=()=>{inp.style.height='auto';
+  inp.style.height=Math.min(120,inp.scrollHeight)+'px'};
+ inp.oninput=()=>{syncBtn();grow();
   if(inp.value.trim())sendActivity('typing');else stopActivity()};
- inp.onkeydown=e=>{if(e.key==='Enter'&&settings().chats.enterToSend)sendMsg()};
+ inp.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&settings().chats.enterToSend){
+  e.preventDefault();sendMsg()}};
  const sendMsg=async()=>{const body=inp.value.trim();
   if(!body)return;
-  inp.value='';syncBtn();stopActivity();await insertMsg(body)};
+  inp.value='';syncBtn();grow();stopActivity();
+  inp.focus(); /* keyboard khula rahe, WhatsApp ki tarah */
+  sendOptimistic(body)};
  bindMicButton(sendBtn,inp,sendMsg);
  $('#emojiBtn').onclick=()=>{
   const box=$('#emojiBox');
@@ -3749,16 +3813,24 @@ function renderView(){
   const stickers=['😂','❤️','🔥','👍','🎉','😍','🙏','💚','🏏','🇵🇰','⭐','🤝'];
   box.innerHTML=`<div class="emojipick">${em.map(e=>`<button data-emo>${e}</button>`).join('')}</div>
    <div class="stickerrow"><span>Stickers</span>${stickers.map(e=>`<button data-sticker="${e}">${e}</button>`).join('')}</div>`;
-  box.querySelectorAll('[data-emo]').forEach(b=>b.onclick=()=>{inp.value+=b.textContent;syncBtn();sendActivity('typing');inp.focus()});
-  box.querySelectorAll('[data-sticker]').forEach(b=>b.onclick=()=>{box.innerHTML='';insertMsg('[sticker]'+encodeURIComponent(b.dataset.sticker))})};
+  box.querySelectorAll('[data-emo]').forEach(b=>b.onclick=()=>{inp.value+=b.textContent;syncBtn();grow();sendActivity('typing');inp.focus()});
+  box.querySelectorAll('[data-sticker]').forEach(b=>b.onclick=()=>{box.innerHTML='';sendOptimistic('[sticker]'+encodeURIComponent(b.dataset.sticker))})};
  const pickPhoto=()=>$('#photoIn').click();
  $('#camBtn').onclick=pickPhoto;
  $('#photoIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
   if(f.type.startsWith('video/')||VID_EXT.test(f.name))return videoPreviewSheet(f);
   if(!f.type.startsWith('image/'))return toast('Photo ya video chuno');
   if(await mediaBlocked(f,false))return toast('🚫 Ye photo nahi bhej sakte');
-  toast('Photo bhej raha hai…');const url=await uploadPhoto(f,'chat-');
-  if(url)await insertMsg('[photo]'+url)};
+  /* photo bubble FORAN dikhe (🕐), upload peeche hota rahe */
+  const blobUrl=URL.createObjectURL(f);
+  const pend=makePending('[photo]'+blobUrl);
+  const url=await uploadPhoto(f,'chat-');
+  if(!url){pend.state='failed';pend.retryBody=null;refreshPending(pend);
+   return toast('Photo nahi gayi ⚠️')}
+  pend.body='[photo]'+url;
+  await insertMsg(pend.body,null,false,pend);
+  setTimeout(()=>URL.revokeObjectURL(blobUrl),4000)};
+ lastMsgsKey='';lastMsgsHtml='';lastMsgCount=0; /* nayi chat: seedha neeche se shuru */
  joinAct(v.kind,v.id); /* v44: channel chat list ke liye bhi zinda rehta hai */
  if((v.kind==='room'||v.kind==='group')&&(iAmMuted(v.kind,v.id)||iAmBanned(v.kind,v.id))){
   inp.disabled=true;inp.placeholder=iAmBanned(v.kind,v.id)?'Tumhein yahan se nikala gaya hai 🚫':'Tumhein mute kiya gaya hai 🔇';
@@ -3769,7 +3841,7 @@ function mediaBubbleHtml(md,mine,senderP){
  if(md.kind==='sticker')return `<div class="stickerbub">${esc(decodeURIComponent(md.url))}</div>`;
  const auto=settings().chats.mediaAuto;
  const cap=md.caption?`<div class="mediacap">${esc(md.caption)}</div>`:'';
- if(md.kind==='photo')return (auto?`<img class="photo" src="${esc(md.url)}" alt="Photo">`
+ if(md.kind==='photo')return (auto?`<img class="photo" loading="lazy" decoding="async" src="${esc(md.url)}" alt="Photo">`
   :`<button class="photoload" data-photo="${esc(md.url)}">📷 Photo dekho<br><span>Auto-download band hai, tap karke kholo</span></button>`)+cap;
  if(md.kind==='video')return `<button class="vidbub" data-video="${esc(md.url)}" aria-label="Video chalao">
   <video muted playsinline preload="metadata" src="${esc(md.url)}#t=0.1"></video>
@@ -3899,14 +3971,49 @@ function videoPreviewSheet(f){
    saaf message aata hai. App band ho to call nahi aayegi (push sirf
    message ke liye hai) — app khuli ya background mein honi chahiye. */
 let call=null,callCh=null;const peerCallChs={};
-const CALL_ICE={iceServers:[{urls:'stun:stun.l.google.com:19302'},
- {urls:'stun:stun1.l.google.com:19302'}]};
+/* v57: STUN ke saath muft TURN bhi (OpenRelay) — dono taraf mobile data /
+   sakht NAT ho to bhi call lagne ke chance bohat barh jate hain.
+   Ye muft public TURN hai, kabhi slow/band ho sakta hai (pakki guarantee
+   nahi), lekin STUN-akelay se kahin behtar hai. */
+const CALL_ICE={iceCandidatePoolSize:10,iceServers:[
+ {urls:'stun:stun.l.google.com:19302'},
+ {urls:'stun:stun1.l.google.com:19302'},
+ {urls:'stun:stun.cloudflare.com:3478'},
+ {urls:'turn:openrelay.metered.ca:80',username:'openrelayproject',credential:'openrelayproject'},
+ {urls:'turn:openrelay.metered.ca:443',username:'openrelayproject',credential:'openrelayproject'},
+ {urls:'turn:openrelay.metered.ca:443?transport=tcp',username:'openrelayproject',credential:'openrelayproject'}]};
+function subscribeCallChannel(){
+ if(callCh){try{sb.removeChannel(callCh)}catch(e){}}
+ const ch=sb.channel('calls:'+me.id);
+ callCh=ch;
+ ch.on('broadcast',{event:'call'},({payload})=>handleCallSignal(payload))
+  .subscribe(st=>{
+   if((st==='CHANNEL_ERROR'||st==='TIMED_OUT'||st==='CLOSED')&&callCh===ch&&me)
+    setTimeout(()=>{if(me&&callCh===ch)subscribeCallChannel()},3000);
+  });
+}
 function callSend(to,payload){
  payload.from=me.id;
- let ch=peerCallChs[to];
- if(!ch){ch=sb.channel('calls:'+to);peerCallChs[to]=ch;ch.subscribe()}
- try{const r=ch.send({type:'broadcast',event:'call',payload});
-  if(r&&r.catch)r.catch(()=>{})}catch(e){}
+ let rec=peerCallChs[to];
+ if(!rec){
+  /* v57 asal bug: channel subscribe honay se PEHLE invite/answer/ICE bhej
+     diya jata tha aur signal ghayab ho jata tha — call lagti hi nahi thi.
+     Ab signal line mein khara rahega, channel tayyar hote hi jayega. */
+  const ch=sb.channel('calls:'+to);
+  rec={ch,ready:false,queue:[]};peerCallChs[to]=rec;
+  ch.subscribe(st=>{
+   if(st==='SUBSCRIBED'){rec.ready=true;
+    rec.queue.splice(0).forEach(p=>{try{ch.send({type:'broadcast',event:'call',payload:p})}catch(e){}})}
+   else if(st==='CHANNEL_ERROR'||st==='TIMED_OUT'){
+    rec.ready=false;delete peerCallChs[to];
+    try{sb.removeChannel(ch)}catch(e){}
+    /* queue walay signal naye channel se dobara bhejo */
+    rec.queue.splice(0).forEach(p=>callSend(to,p));
+   }});
+ }
+ if(rec.ready){try{const r=rec.ch.send({type:'broadcast',event:'call',payload});
+   if(r&&r.catch)r.catch(()=>{})}catch(e){}}
+ else rec.queue.push(payload);
 }
 function callRingtone(incoming){
  stopCallRingtone();
@@ -3928,11 +4035,15 @@ function callRingtone(incoming){
 function stopCallRingtone(){if(call&&call._ringInt){clearInterval(call._ringInt);call._ringInt=null}
  if(navigator.vibrate)navigator.vibrate(0)}
 async function callMedia(kind){
+ const audio={echoCancellation:true,noiseSuppression:true,autoGainControl:true};
  try{return await navigator.mediaDevices.getUserMedia(kind==='video'
-  ?{audio:{echoCancellation:true,noiseSuppression:true},
-    video:{facingMode:'user',width:{ideal:1280},height:{ideal:720}}}
-  :{audio:{echoCancellation:true,noiseSuppression:true}})}
+  ?{audio,video:{facingMode:'user',width:{ideal:960},height:{ideal:540},frameRate:{ideal:24}}}
+  :{audio})}
  catch(e){
+  /* kuch phones par size wali shart fail hoti hai — saada tareeqa try karo */
+  if(kind==='video'&&e&&(e.name==='OverconstrainedError'||e.name==='NotReadableError')){
+   try{return await navigator.mediaDevices.getUserMedia({audio:true,video:true})}catch(e2){}
+  }
   toast(kind==='video'
    ?'Camera/mic ki ijazat nahi mili. Browser setting mein Camera aur Mic Allow karo 📹'
    :'Mic ki ijazat nahi mili. Browser setting mein Mic Allow karo 🎤');
@@ -4018,11 +4129,22 @@ function makePc(){
   if(!call||call.pc!==pc)return;
   if(pc.connectionState==='connected'&&call.state!=='active'){
    call.state='active';call.startedAt=Date.now();stopCallRingtone();
-   clearTimeout(call._timeout);
+   clearTimeout(call._timeout);clearInterval(call._inviteInt);
+   try{navigator.wakeLock&&navigator.wakeLock.request('screen')
+     .then(w=>{if(call)call._wake=w}).catch(()=>{})}catch(e){}
+   const rv=$('#callRemote');if(rv){rv.volume=1;rv.play().catch(()=>{})}
    call._timer=setInterval(updateCallUi,1000);updateCallUi();
    if(navigator.vibrate)navigator.vibrate(60);
   }
   if(pc.connectionState==='failed'){
+   /* pehle ICE restart se bachane ki koshish, phir haar mano */
+   if(call.dir==='out'&&(call._restarts||0)<2){call._restarts=(call._restarts||0)+1;
+    (async()=>{try{pc.restartIce();
+      const offer=await pc.createOffer({iceRestart:true});
+      await pc.setLocalDescription(offer);
+      callSend(call.peer,{type:'reoffer',callId:call.id,sdp:pc.localDescription.toJSON()});
+     }catch(e){}})();
+    return;}
    toast('Call connect nahi hui. WiFi par try karo, mobile data par kabhi kabhi nahi lagti 📞');
    endCall('failed')}
   if(pc.connectionState==='disconnected'){
@@ -4055,11 +4177,18 @@ async function startCall(kind){
   peer,kind,dir:'out',state:'ringing',stream,convId:view.id,
   muted:false,camOff:false,facing:'user',_iceQueue:[]};
  callUi();callRingtone(false);
+ if(!online(peer))toast('Banda online nahi lag raha — call ja rahi hai, notification bhi bhej di hai 📞');
  try{
   const pc=makePc();
   const offer=await pc.createOffer();
   await pc.setLocalDescription(offer);
-  callSend(peer,{type:'invite',callId:call.id,kind,sdp:pc.localDescription.toJSON()});
+  const invite={type:'invite',callId:call.id,kind,sdp:pc.localDescription.toJSON()};
+  callSend(peer,invite);
+  /* signal gum ho jaye to har 4 second dobara — jawab aate hi band */
+  call._inviteInt=setInterval(()=>{if(call&&call.state==='ringing')callSend(peer,{...invite})},4000);
+  /* app band ho to push notification ke liye (table na ho to khamoshi se skip) */
+  try{sb.from('call_invites').insert({caller_id:me.id,callee_id:peer,kind})
+    .then(()=>{},()=>{})}catch(e){}
  }catch(e){toast('Call nahi lagi, dobara try karo 📞');return endCall('failed')}
  call._timeout=setTimeout(()=>{if(call&&call.state==='ringing'){
   callSend(peer,{type:'hangup',callId:call.id});
@@ -4085,6 +4214,7 @@ async function acceptCall(){
 async function handleCallSignal(p){
  if(!p||p.from===me.id)return;
  if(p.type==='invite'){
+  if(call&&call.id===p.callId)return; /* dobara bheja gaya invite, pehle se baj raha hai */
   if(call){callSend(p.from,{type:'busy',callId:p.callId});return}
   if(blocks.includes(p.from)||!friendIds().includes(p.from)){
    callSend(p.from,{type:'reject',callId:p.callId});return}
@@ -4100,9 +4230,19 @@ async function handleCallSignal(p){
  }
  if(!call||p.callId!==call.id)return;
  if(p.type==='answer'&&call.dir==='out'){
-  stopCallRingtone();call.state='connecting';updateCallUi();
+  if(call.pc&&call.pc.remoteDescription)return; /* jawab pehle mil chuka */
+  stopCallRingtone();clearInterval(call._inviteInt);
+  call.state='connecting';updateCallUi();
   try{await call.pc.setRemoteDescription(p.sdp);await flushIce()}
   catch(e){toast('Call connect nahi hui. WiFi par try karo 📞');endCall('failed')}
+ }else if(p.type==='reoffer'&&call.dir==='in'&&call.pc){
+  try{await call.pc.setRemoteDescription(p.sdp);await flushIce();
+   const ans=await call.pc.createAnswer();
+   await call.pc.setLocalDescription(ans);
+   callSend(call.peer,{type:'reanswer',callId:call.id,sdp:call.pc.localDescription.toJSON()});
+  }catch(e){}
+ }else if(p.type==='reanswer'&&call.dir==='out'&&call.pc){
+  try{await call.pc.setRemoteDescription(p.sdp);await flushIce()}catch(e){}
  }else if(p.type==='ice'&&p.candidate){
   if(call.pc&&call.pc.remoteDescription){
    try{await call.pc.addIceCandidate(p.candidate)}catch(e){}}
@@ -4124,6 +4264,8 @@ function endCall(how){
  if(c._ringInt)clearInterval(c._ringInt);
  if(navigator.vibrate)navigator.vibrate(0);
  clearTimeout(c._timeout);clearTimeout(c._discT);clearInterval(c._timer);
+ clearInterval(c._inviteInt);
+ try{c._wake&&c._wake.release()}catch(e){}
  try{c._actx&&c._actx.close()}catch(e){}
  try{c.pc&&c.pc.close()}catch(e){}
  try{c.stream&&c.stream.getTracks().forEach(t=>t.stop())}catch(e){}
@@ -4334,20 +4476,52 @@ async function sendVoiceOptimistic(file,dur,peaks){
    try{URL.revokeObjectURL(item.blobUrl)}catch(e){}},4000);};
  item.retry=attempt;attempt();
 }
-async function insertMsg(body,v0,quiet){
+/* v57: text/sticker/photo bubble FORAN (🕐), server peeche — WhatsApp feel.
+   Pehle send dabane ke baad server jawab tak kuch nazar nahi aata tha. */
+let pendingMsgs=[];
+function makePending(body){
+ const v=view;
+ const item={id:'tmp'+Date.now()+Math.random().toString(36).slice(2,7),
+  vkind:v.kind,vid:v.id,body,created_at:new Date().toISOString(),
+  state:'sending',realId:null,retryBody:body};
+ pendingMsgs.push(item);
+ const fake={id:item.id,sender:me.id,body,created_at:item.created_at,read_at:null,delivered_at:null};
+ if(v.kind==='chat')lastByConv[v.id]=fake;
+ if(v.kind==='group')lastByGroup[v.id]=fake;
+ refreshPending(item);
+ return item;
+}
+function refreshPending(item){
+ if(view&&view.kind===item.vkind&&view.id===item.vid&&$('#msgs'))loadMessages();
+}
+async function sendOptimistic(body){
+ const item=makePending(body);
+ const ok=await insertMsg(body,null,false,item);
+ if(!ok){item.state='failed';refreshPending(item)}
+}
+async function insertMsg(body,v0,quiet,pend){
  const v=v0||view;if(!v)return false;
  if(v.kind==='room'||v.kind==='group')body=cleanBadWords(body);
  const table=v.kind==='chat'?'messages':v.kind==='room'?'room_messages':'group_messages';
  const row=v.kind==='chat'?{conversation_id:v.id,sender:me.id,body}
   :v.kind==='room'?{room_id:v.id,sender:me.id,body}:{group_id:v.id,sender:me.id,body};
- const{error}=await sb.from(table).insert(row);
+ const{data,error}=await sb.from(table).insert(row).select().single();
  if(error){if(!quiet)toast(/row-level|policy|permission/i.test(error.message)?'Message nahi gaya — tum mute ya nikale hue ho sakte ho 🔇':error.message);
   else toast(/row-level|policy|permission/i.test(error.message)?'Voice nahi gayi — tum mute ya nikale hue ho sakte ho 🔇':'Voice nahi gayi ⚠️');
   return false}
+ if(pend&&data){pend.realId=data.id;pend.state='sent';pend.body=data.body}
  if(view&&view.kind===v.kind&&view.id===v.id&&$('#msgs'))loadMessages();
  return true;
 }
+let lmBusy=false,lmAgain=false,lastMsgsHtml='',lastMsgsKey='',lastMsgCount=0;
 async function loadMessages(){
+ if(!view||!$('#msgs'))return;
+ if(lmBusy){lmAgain=true;return}
+ lmBusy=true;
+ try{await loadMessagesInner()}
+ finally{lmBusy=false;if(lmAgain){lmAgain=false;loadMessages()}}
+}
+async function loadMessagesInner(){
  if(!view||!$('#msgs'))return;const v=view;
  if(v.kind==='room'&&iAmBanned('room',v.id)){view=null;tab='rooms';render();toast('Tumhein is room se nikala gaya hai 🚫');return}
  const table=v.kind==='chat'?'messages':v.kind==='room'?'room_messages':'group_messages';
@@ -4360,7 +4534,11 @@ async function loadMessages(){
  const realBodies=new Set(msgs.map(m=>m.body));
  pendingVoices=pendingVoices.filter(x=>!(x.state==='sent'&&x.realUrl&&
   [...realBodies].some(b=>b.includes(x.realUrl))));
- const pend=pendingFor(v).map(x=>({id:x.id,sender:me.id,body:x.body,
+ const realIds=new Set(msgs.map(m=>m.id));
+ pendingMsgs=pendingMsgs.filter(x=>!(x.state==='sent'&&x.realId&&realIds.has(x.realId)));
+ const pend=[...pendingFor(v),
+   ...pendingMsgs.filter(x=>x.vkind===v.kind&&x.vid===v.id)]
+  .map(x=>({id:x.id,sender:me.id,body:x.body,
   created_at:x.created_at,pending:x.state,read_at:null,delivered_at:null}));
  msgs=[...msgs,...pend].sort((a,b)=>new Date(a.created_at)-new Date(b.created_at));
  const scope=v.kind==='chat'?'private':v.kind==='room'?'room':'group';
@@ -4369,28 +4547,63 @@ async function loadMessages(){
  if(reactionsOk&&realMsgs.length){try{const rr=await sb.from('message_reactions').select('*').eq('scope',scope).in('message_id',realMsgs.map(m=>m.id));
    if(rr.error)reactionsOk=false;else msgReactions=rr.data||[];}catch(e){reactionsOk=false}}
  if(!$('#msgs')||view!==v)return;
- let html='',lastDay='';
- for(const m of msgs){
+ const grew=lastMsgsKey===v.kind+':'+v.id&&msgs.length>lastMsgCount;
+ let html='',lastDay='',mi=0;
+ for(const m of msgs){mi++;
   const day=new Date(m.created_at).toDateString();
   if(day!==lastDay){html+=`<div class="datechip"><span>${dateLabel(m.created_at)}</span></div>`;lastDay=day}
   const mine=m.sender===me.id,p=profiles[m.sender];
   const md=msgMedia(m.body);
   const rx=msgReactions.filter(r=>r.message_id===m.id);
-  html+=`<div class="bubrow ${mine?'me':''}${rx.length?' hasreact':''}"><div class="bub ${mine?'me':'them'}${md&&md.kind!=='voice'?' photo-bub':''}${md&&md.kind==='voice'?' voice-bub':''}${m.pending?' pending-bub':''}" data-mid="${m.id}" data-scope="${scope}" data-sender="${m.sender}"${m.pending?` data-pending="${m.pending}"`:''}>
+  html+=`<div class="bubrow ${mine?'me':''}${rx.length?' hasreact':''}${grew&&mi===msgs.length?' newmsg':''}"><div class="bub ${mine?'me':'them'}${md&&md.kind!=='voice'?' photo-bub':''}${md&&md.kind==='voice'?' voice-bub':''}${m.pending?' pending-bub':''}" data-mid="${m.id}" data-scope="${scope}" data-sender="${m.sender}"${m.pending?` data-pending="${m.pending}"`:''}>
    ${v.kind!=='chat'&&(!mine||isAdminP(p))?`<div class="sender" data-user="${m.sender}" style="color:${nameColor(m.sender)}">${esc(mine?'Tum':(p?.name||'User'))}${ownerBadge(p)}</div>`:''}
    ${md?mediaBubbleHtml(md,mine,p):esc((v.kind==='room'||v.kind==='group')?cleanBadWords(m.body):m.body)}
    <span class="meta">${time(m.created_at)}${m.pending?(m.pending==='failed'?'<span class="ticks failed" title="Nahi gaya, tap karke dobara bhejo">⚠️</span>':'<span class="ticks clock" title="Ja raha hai">🕐</span>'):mine?`${tickHtml(m)}`:''}</span>
    ${rx.length?reactPillHtml(rx,m.id,scope):''}
    </div></div>`}
- $('#msgs').innerHTML=html||'<div class="empty">Abhi koi message nahi.<br>Pehla salaam tum karo 👋</div>';
- $('#msgs').scrollTop=$('#msgs').scrollHeight;
+ const box=$('#msgs'),key=v.kind+':'+v.id;
+ const finalHtml=html||'<div class="empty">Abhi koi message nahi.<br>Pehla salaam tum karo 👋</div>';
+ const unchanged=key===lastMsgsKey&&finalHtml===lastMsgsHtml&&box.children.length;
+ if(unchanged){
+  /* kuch nahi badla — screen dobara nahi banegi (refresh/flicker khatam) */
+ }else{
+  const first=key!==lastMsgsKey||!box.children.length;
+  const nearBottom=first||box.scrollHeight-box.scrollTop-box.clientHeight<160;
+  const lastMine=msgs.length&&msgs[msgs.length-1].sender===me.id;
+  const oldTop=box.scrollTop;
+  box.innerHTML=finalHtml;
+  lastMsgsHtml=finalHtml;lastMsgsKey=key;lastMsgCount=msgs.length;
+  if(first||nearBottom||lastMine){
+   if(first)box.scrollTop=box.scrollHeight;
+   else box.scrollTo({top:box.scrollHeight,behavior:'smooth'});
+   document.getElementById('newMsgPill')?.remove();
+  }else{
+   box.scrollTop=oldTop; /* purane message parh rahe ho to wahin raho */
+   if(grew&&!document.getElementById('newMsgPill')){
+    const pill=document.createElement('button');
+    pill.id='newMsgPill';pill.className='newmsgpill';
+    pill.textContent='⬇ Naya message';
+    pill.onclick=()=>{box.scrollTo({top:box.scrollHeight,behavior:'smooth'});pill.remove()};
+    box.parentElement.append(pill);
+    box.addEventListener('scroll',()=>{
+     if(box.scrollHeight-box.scrollTop-box.clientHeight<160)pill.remove()},{passive:true});
+   }
+  }
+ }
+ if(!unchanged){
  document.querySelectorAll('[data-user]').forEach(el=>el.onclick=()=>userSheet(el.dataset.user,(v.kind==='room'||v.kind==='group')?{scope:v.kind,id:v.id}:null));
  document.querySelectorAll('[data-photo]').forEach(el=>el.onclick=()=>{el.outerHTML=`<img class="photo" src="${esc(el.dataset.photo)}" alt="Photo">`});
  bindMediaBubbles();
  document.querySelectorAll('.bub[data-pending="failed"]').forEach(el=>{
-  el.onclick=e=>{if(e.target.closest('.voiceplay,.voicespeed,.voicebars'))return;
-   const it=pendingVoices.find(x=>x.id===el.dataset.mid);if(it&&it.retry)it.retry()}});
+  el.onclick=async e=>{if(e.target.closest('.voiceplay,.voicespeed,.voicebars'))return;
+   const it=pendingVoices.find(x=>x.id===el.dataset.mid);
+   if(it&&it.retry)return it.retry();
+   const pm=pendingMsgs.find(x=>x.id===el.dataset.mid);
+   if(pm&&pm.retryBody){pm.state='sending';refreshPending(pm);
+    const ok=await insertMsg(pm.retryBody,{kind:pm.vkind,id:pm.vid},false,pm);
+    if(!ok){pm.state='failed';refreshPending(pm)}}}});
  bindReactions();
+ }
  markDelivered();
  if(v.kind==='chat'&&settings().privacy.readReceipts!==false)
   sb.from('messages').update({read_at:new Date().toISOString()})
