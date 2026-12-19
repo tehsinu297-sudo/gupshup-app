@@ -64,6 +64,33 @@ const I={
 };
 const ic=(n,s=24)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${I[n]||''}</svg>`;
 function toast(m){const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.append(t);setTimeout(()=>t.remove(),2800)}
+
+/* v73: WhatsApp jaisa heads-up banner — app khuli ho, kisi bhi tab par,
+   message aaye to screen ke upar se slide karke photo+naam+message dikhe.
+   Tap = seedha wohi chat, upar/side swipe = band, 4.5s baad khud band. */
+let headsEl=null,headsTimer=null;
+function headsDismiss(){if(!headsEl)return;const e=headsEl;headsEl=null;clearTimeout(headsTimer);
+ e.classList.add('out');setTimeout(()=>e.remove(),300)}
+function headsUp(iconHtml,title,body,onTap){
+ headsDismiss();
+ const e=document.createElement('div');e.className='headsup';e.setAttribute('role','button');
+ e.innerHTML=`<div class="hu-ic">${iconHtml}</div><div class="hu-tx"><div class="hu-top"><b>${esc(title)}</b><span>abhi</span></div><div class="hu-msg">${esc(body)}</div></div><div class="hu-app">GupShup</div>`;
+ document.body.append(e);headsEl=e;
+ requestAnimationFrame(()=>requestAnimationFrame(()=>e.classList.add('in')));
+ headsTimer=setTimeout(headsDismiss,4500);
+ let sx=0,sy=0,dx=0,dy=0,drag=false;
+ e.addEventListener('pointerdown',ev=>{drag=true;sx=ev.clientX;sy=ev.clientY;dx=dy=0;
+  e.style.transition='none';clearTimeout(headsTimer);try{e.setPointerCapture(ev.pointerId)}catch(_){}});
+ e.addEventListener('pointermove',ev=>{if(!drag)return;dx=ev.clientX-sx;dy=ev.clientY-sy;
+  e.style.transform=`translate(${dx}px,${Math.min(dy,20)}px)`;
+  e.style.opacity=String(Math.max(.25,1-Math.max(Math.abs(dx),-dy)/160))});
+ const end=()=>{if(!drag)return;drag=false;e.style.transition='';
+  if(dy<-42||Math.abs(dx)>80){headsDismiss();return}
+  e.style.transform='';e.style.opacity='';
+  if(Math.abs(dx)<8&&Math.abs(dy)<8){headsDismiss();onTap&&onTap();return}
+  headsTimer=setTimeout(headsDismiss,3000)};
+ e.addEventListener('pointerup',end);e.addEventListener('pointercancel',end);
+}
 const AVGRADS=['linear-gradient(140deg,#2bff6a,#00994d)','linear-gradient(140deg,#00d4ff,#0066cc)','linear-gradient(140deg,#ffb02e,#e06a00)','linear-gradient(140deg,#b388ff,#6a2ee0)','linear-gradient(140deg,#ff7eb6,#d81b60)','linear-gradient(140deg,#2ee6c8,#00897b)','linear-gradient(140deg,#ffd54f,#c49000)','linear-gradient(140deg,#64b5f6,#283593)'];
 function avGrad(id){let h=0;for(const c of String(id||''))h=(h*31+c.charCodeAt(0))%997;return AVGRADS[h%AVGRADS.length]}
 function av(p,cls=''){if(!p)return `<div class="av ${cls}">?</div>`;const ini=esc((p.name||'?')[0].toUpperCase());
@@ -3812,8 +3839,22 @@ function notifyNew(table,row){
  if(n.sound)playTone(n.tone,true);
  if(n.vibration&&navigator.vibrate){navigator.vibrate(notifVibrate());
   setTimeout(()=>{try{navigator.vibrate(notifVibrate())}catch(e){}},1800);}
+ /* v73: app screen par khuli ho to WhatsApp jaisa heads-up banner
+    upar se slide hoga (photo+naam+message, tap=chat, swipe=band).
+    System notification sirf tab jab app peeche/band ho. */
+ if(!document.hidden){
+  const gIcon=kind==='groups'?gav(groups.find(x=>x.id===row.group_id),'hu-av')
+   :kind==='rooms'?`<div class="av hu-av" style="background:linear-gradient(140deg,#00a884,#005c4b)">🌍</div>`
+   :av(profiles[row.sender],'hu-av');
+  headsUp(gIcon,title,body,()=>{
+   if(kind==='messages'){tab='chats';openChat(row.sender)}
+   else if(kind==='groups'){tab='rooms';view={kind:'group',id:row.group_id,title};renderView()}
+   else{tab='rooms';view={kind:'room',id:row.room_id,title};renderView()}
+  });
+  return;
+ }
  /* v57: Android par new Notification() chalta hi nahi — service worker
-    se dikhao. App khuli ho lekin dusri jagah ho, tab bhi upar aayegi. */
+    se dikhao. App peeche ho, tab upar system notification aayegi. */
  if('Notification'in window&&Notification.permission==='granted'
     &&'serviceWorker'in navigator){
   const tag=kind==='messages'?'chat-'+row.conversation_id
