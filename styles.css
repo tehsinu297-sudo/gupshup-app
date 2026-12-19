@@ -1166,7 +1166,6 @@ body[data-theme="light"] .likebanner .lbsub{color:#a63a55}
 /* ===== v57 stability / WhatsApp feel ===== */
 html,body{overscroll-behavior:none}
 .main,.msgs{-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
-.updbar{position:fixed;top:calc(8px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:999;background:linear-gradient(135deg,#00c853,#00913f);color:#fff;font-weight:700;font-size:14px;padding:11px 18px;border-radius:999px;box-shadow:0 10px 28px rgba(0,200,83,.45);white-space:nowrap;max-width:94vw}
 .newmsgpill{position:absolute;left:50%;transform:translateX(-50%);bottom:96px;z-index:40;background:#00a884;color:#fff;font-weight:700;font-size:13.5px;padding:9px 16px;border-radius:999px;box-shadow:0 8px 22px rgba(0,0,0,.45)}
 .inputpill{align-items:flex-end}
 .inputpill textarea{flex:1;background:none;border:0;outline:none;color:var(--txt);font-size:16.5px;padding:10px 4px;min-width:0;resize:none;max-height:120px;line-height:1.35;font-family:inherit}
