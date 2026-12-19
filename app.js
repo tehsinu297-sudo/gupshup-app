@@ -11,7 +11,7 @@ let roomMeta={},adminBans=[],adminOk=true;
 const OWNER_USERNAME='ali45631';
 const isAdminP=p=>!!p&&(p.is_admin===true||p.username===OWNER_USERNAME);
 const iAmAdmin=()=>isAdminP(me);
-const ownerBadge=p=>isAdminP(p)?' <span class="ownerbadge">👑 Owner</span>':'';
+const ownerBadge=p=>isAdminP(p)?' <span class="ownerbadge"> Owner</span>':'';
 const banOf=(scope,sid,uid,kinds)=>adminBans.find(b=>b.scope===scope&&String(b.scope_id)===String(sid)&&b.user_id===uid&&(!kinds||kinds.includes(b.kind)));
 const iAmBanned=(scope,sid)=>!!banOf(scope,sid,me?.id,['ban','kick']);
 const iAmMuted=(scope,sid)=>!!banOf(scope,sid,me?.id,['mute']);
@@ -27,7 +27,7 @@ function cityFieldHtml(id,current){
  const cur=current?normCity(current):'';
  const inList=CITIES.includes(cur);
  return `<select id="${id}">${CITIES.map(c=>`<option ${c===cur?'selected':''}>${c}</option>`).join('')}
-  <option value="__custom" ${cur&&!inList?'selected':''}>✍️ Apna sheher khud likho</option></select>
+  <option value="__custom" ${cur&&!inList?'selected':''}> Apna sheher khud likho</option></select>
   <input id="${id}Custom" placeholder="Apne sheher ka naam likho, maslan Hangu" maxlength="40"
    value="${cur&&!inList?esc(cur):''}" style="margin-top:8px;display:${cur&&!inList?'block':'none'}">`;
 }
@@ -117,11 +117,11 @@ function headsUp(iconHtml,title,body,onTap){
   headsTimer=setTimeout(headsDismiss,3000)};
  e.addEventListener('pointerup',end);e.addEventListener('pointercancel',end);
 }
-const AVGRADS=['linear-gradient(140deg,#2bff6a,#00994d)','linear-gradient(140deg,#00d4ff,#0066cc)','linear-gradient(140deg,#ffb02e,#e06a00)','linear-gradient(140deg,#b388ff,#6a2ee0)','linear-gradient(140deg,#ff7eb6,#d81b60)','linear-gradient(140deg,#2ee6c8,#00897b)','linear-gradient(140deg,#ffd54f,#c49000)','linear-gradient(140deg,#64b5f6,#283593)'];
+const AVGRADS=['#008069','#0277bd','#8e6e00','#6a4c93','#ad1457','#00796b','#795548','#455a64'];
 function avGrad(id){let h=0;for(const c of String(id||''))h=(h*31+c.charCodeAt(0))%997;return AVGRADS[h%AVGRADS.length]}
 function av(p,cls=''){if(!p)return `<div class="av ${cls}">?</div>`;const ini=esc((p.name||'?')[0].toUpperCase());
  return `<div class="av ${cls}" style="background:${avGrad(p.id||p.name)}"><span>${ini}</span>${p.photo_url&&canSee(p,'photo')?`<img src="${esc(p.photo_url)}" alt="" onerror="this.remove()">`:''}</div>`}
-function gav(g,cls=''){const icn=g?.icon||'👥';
+function gav(g,cls=''){const icn=g?.icon||'';
  if(/^https?:\/\//.test(icn))return `<div class="av grp ${cls}"><img src="${esc(icn)}" alt="" onerror="this.remove()"></div>`;
  return `<div class="av grp ${cls}" style="background:${esc(g?.color||'#2a3942')}">${esc(icn)}</div>`}
 function time(ts){return new Date(ts).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}
@@ -139,7 +139,7 @@ function usernameError(u){u=(u||'').trim().toLowerCase();if(u.length<8)return 'U
 function suggestions(name,base){const b=(base||name||'user').toLowerCase().replace(/[^a-z]/g,'').slice(0,10)||'user';const out=[];for(const s of ['786pk','123pk','786khan','123','007pk','786','1234','pk786']){const u=(b+s).slice(0,30);if(!usernameError(u)&&!out.includes(u))out.push(u)}return out.slice(0,5)}
 const COLORS=['#f15c6d','#53bdeb','#25d366','#ffb02e','#b388ff','#ff8a65','#4dd0e1','#aed581'];
 function nameColor(id){let h=0;for(const c of String(id))h=(h*31+c.charCodeAt(0))%997;return COLORS[h%COLORS.length]}
-const APP_V='78';
+const APP_V='80';
 /* v58: "Naya version" banner BILKUL hata diya (Ali: "New version khatao").
    Koi banner nahi, koi toast nahi, app khud reload bhi nahi hogi.
    Update khamoshi se sirf agli dafa app khulne par lagega: naya service
@@ -161,21 +161,21 @@ window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredIns
  document.querySelectorAll('.installwrap').forEach(el=>el.style.display='')});
 window.addEventListener('appinstalled',()=>{deferredInstall=null;
  document.querySelectorAll('.installwrap').forEach(el=>el.remove());
- toast('GupShup install ho gayi 🎉 Home screen se kholo')});
+ toast('GupShup install ho gayi  Home screen se kholo')});
 function installBannerHtml(){
  if(isStandalone())return ''; // pehle se app khuli hai, button ki zaroorat nahi
  return `<div class="installwrap"><button class="installbtn" id="installBtn">
-  <span class="install-ic">⬇</span>
+  <span class="install-ic"></span>
   <span class="install-txt"><b>App Download Karo</b><small>Phone ki home screen par GupShup lagao</small></span>
   <span class="install-go">Install ›</span></button></div>`;
 }
 function installRowHtml(){
  if(isStandalone())return '';
- return `<button class="setcard installwrap" id="installRow"><span class="tile ti-green2" style="font-size:24px">⬇</span>
+ return `<button class="setcard installwrap" id="installRow"><span class="tile ti-green2" style="font-size:24px"></span>
   <span class="grow"><span class="t">App Download Karo</span><span class="d">Home screen par GupShup app lagao</span></span><span class="chev">›</span></button>`;
 }
 async function promptInstall(){
- if(isStandalone())return toast('GupShup pehle se install hai 🎉');
+ if(isStandalone())return toast('GupShup pehle se install hai ');
  if(deferredInstall){
   const ev=deferredInstall;deferredInstall=null;
   try{ev.prompt();const r=await ev.userChoice;
@@ -189,15 +189,15 @@ function installHelpSheet(){
  const ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
  const androidSteps=`<div class="inststep"><span>1</span><p>Upar right side par <b>⋮ (teen nuqte)</b> wala menu dabao</p></div>
  <div class="inststep"><span>2</span><p><b>"Install app"</b> ya <b>"Add to Home screen"</b> chuno</p></div>
- <div class="inststep"><span>3</span><p><b>Install</b> dabao — GupShup ka icon home screen par aa jayega 🎉</p></div>`;
+ <div class="inststep"><span>3</span><p><b>Install</b> dabao — GupShup ka icon home screen par aa jayega </p></div>`;
  const iosSteps=`<div class="inststep"><span>1</span><p>Neeche <b>Share</b> wala button dabao (chaukor dabba, upar teer)</p></div>
  <div class="inststep"><span>2</span><p><b>"Add to Home Screen"</b> chuno</p></div>
- <div class="inststep"><span>3</span><p><b>Add</b> dabao — GupShup ka icon home screen par aa jayega 🎉</p></div>`;
- sheet(`<h3>⬇ GupShup App Download Karo</h3>
+ <div class="inststep"><span>3</span><p><b>Add</b> dabao — GupShup ka icon home screen par aa jayega </p></div>`;
+ sheet(`<h3> GupShup App Download Karo</h3>
  <p class="small muted" style="line-height:1.6">App phone ki home screen par lag jayegi. Phir icon dabate hi seedha khulegi.</p>
- <p style="font-weight:800;margin:14px 0 8px">${ios?'📱 iPhone par:':'📱 Android (Chrome) par:'}</p>
+ <p style="font-weight:800;margin:14px 0 8px">${ios?' iPhone par:':' Android (Chrome) par:'}</p>
  ${ios?iosSteps:androidSteps}
- <p style="font-weight:800;margin:16px 0 8px">${ios?'🤖 Android par:':'🍎 iPhone par:'}</p>
+ <p style="font-weight:800;margin:16px 0 8px">${ios?' Android par:':' iPhone par:'}</p>
  ${ios?androidSteps:iosSteps}
  <p class="small muted" style="line-height:1.6;margin-top:14px">Agar "Install app" nazar na aaye to pehle page ko Chrome mein kholo, phir yehi tareeqa karo.</p>
  <button class="btn" id="instOk" style="margin-top:14px">Samajh Gaya</button>`,
@@ -265,7 +265,7 @@ async function processNotifQueue(){
   if(!Array.isArray(q)||!q.length||!me)return;
   await swKvSet('queue',[]);
   for(const it of q){
-   if(it.type==='test'){toast('Ye test notification thi — asal message par Reply wahin se chala jayega 💬');continue}
+   if(it.type==='test'){toast('Ye test notification thi — asal message par Reply wahin se chala jayega ');continue}
    if(it.type==='read-group'&&it.group){
     localStorage.setItem('gupshup_group_seen_'+it.group,Date.now());
     unreadByGroup[it.group]=0;continue;
@@ -284,7 +284,7 @@ async function processNotifQueue(){
      ok=!error;
     }
    }
-   toast(ok?'Notification wala jawab bhej diya 💬':'Jawab nahi gaya, chat khol kar bhejo ⚠️');
+   toast(ok?'Notification wala jawab bhej diya ':'Jawab nahi gaya, chat khol kar bhejo ');
   }
   if(view&&(view.kind==='chat'||view.kind==='group')&&$('#msgs'))loadMessages();
   else if(!view)render();
@@ -333,7 +333,7 @@ async function enablePush(){
  try{
   await subscribePush();
   localStorage.removeItem('gupshup_push_off');
-  toast('Notification on ho gayi 🔔 App band ho to bhi message ki khabar milegi');
+  toast('Notification on ho gayi  App band ho to bhi message ki khabar milegi');
   return true;
  }catch(e){toast('Notification save nahi hui. Internet check karke dobara try karo');return false}
 }
@@ -359,16 +359,16 @@ async function syncPush(){
  }catch(e){}
 }
 async function pushStatusText(){
- if(!pushSupported())return '❌ Is browser mein band-app notification nahi chalta — app install karke kholo';
- if(Notification.permission==='denied')return '❌ Ijazat band hai — Phone Settings → Apps → GupShup/Chrome → Notifications ON karo, phir yahan test karo';
- if(Notification.permission!=='granted')return '⚠️ Ijazat nahi di — neeche Test dabao, ijazat do';
+ if(!pushSupported())return ' Is browser mein band-app notification nahi chalta — app install karke kholo';
+ if(Notification.permission==='denied')return ' Ijazat band hai — Phone Settings → Apps → GupShup/Chrome → Notifications ON karo, phir yahan test karo';
+ if(Notification.permission!=='granted')return ' Ijazat nahi di — neeche Test dabao, ijazat do';
  try{
   const reg=await navigator.serviceWorker.ready;
   const sub=await reg.pushManager.getSubscription();
-  if(!sub)return '⚠️ Ijazat hai lekin subscription nahi bani — Test dabao, ban jayegi';
+  if(!sub)return ' Ijazat hai lekin subscription nahi bani — Test dabao, ban jayegi';
   const{data}=await sb.from('push_subscriptions').select('endpoint').eq('user_id',me.id).eq('endpoint',sub.endpoint);
-  return data&&data.length?'✅ Notification ON hai — app band ho to bhi message ki khabar milegi':'⚠️ Phone par on hai lekin server par save nahi — Test dabao';
- }catch(e){return '⚠️ Check nahi ho saka — Test dabao'}
+  return data&&data.length?' Notification ON hai — app band ho to bhi message ki khabar milegi':' Phone par on hai lekin server par save nahi — Test dabao';
+ }catch(e){return ' Check nahi ho saka — Test dabao'}
 }
 async function testPush(){
  if(!await enablePush())return;
@@ -377,7 +377,7 @@ async function testPush(){
   const reg=await navigator.serviceWorker.ready;
   playTone(settings().notifications.tone,true);
   if(navigator.vibrate)navigator.vibrate(notifVibrate());
-  await showNotifWithActions(reg,'GupShup 🔔',{body:'Test notification — asal message par neeche Reply likh kar wahin se jawab jayega',
+  await showNotifWithActions(reg,'GupShup ',{body:'Test notification — asal message par neeche Reply likh kar wahin se jawab jayega',
    icon:'icons/icon-192.png',badge:'icons/icon-192.png',vibrate:notifVibrate(),
    tag:'gupshup-test',renotify:true,silent:false,requireInteraction:true,timestamp:Date.now(),actions:notifActions(),data:{test:1}});
  }catch(e){}
@@ -390,11 +390,11 @@ function pushBannerHtml(){
  if(perm==='granted'&&settings().notifications.phone)return '';
  if(sessionStorage.getItem('gupshup_push_banner32')==='band'&&perm!=='denied')return '';
  const txt=perm==='denied'
-  ?'<b>🔔 Notification band hai</b><span>Phone Settings se GupShup ki notification on karo, warna band app mein message ki khabar nahi milegi</span>'
-  :'<b>🔔 Message ki notification chahiye?</b><span>App band ho to bhi awaaz ke saath message ki khabar milegi</span>';
+  ?'<b> Notification band hai</b><span>Phone Settings se GupShup ki notification on karo, warna band app mein message ki khabar nahi milegi</span>'
+  :'<b> Message ki notification chahiye?</b><span>App band ho to bhi awaaz ke saath message ki khabar milegi</span>';
  return `<div class="pushbanner"><span class="grow">${txt}</span>
   <button class="pushgo" id="pushGo">${perm==='denied'?'Tareeqa':'On Karo'}</button>
-  <button class="pushx" id="pushX" aria-label="Band karo">✕</button></div>`;
+  <button class="pushx" id="pushX" aria-label="Band karo">×</button></div>`;
 }
 function bindPushBanner(){
  const go=$('#pushGo'),x=$('#pushX');
@@ -414,7 +414,7 @@ if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('messag
  else if(d.open==='requests'){tab='chats';view=null;await loadAll();render();requestsSheet()}
  else if(d.open==='status'){tab='status';view=null;await loadAll();render()}
  else if(d.open==='queue'){await processNotifQueue()}
- else if(d.open==='replied'){toast('Jawab bhej diya 💬');
+ else if(d.open==='replied'){toast('Jawab bhej diya ');
   if(view&&(view.kind==='chat'||view.kind==='group')&&$('#msgs'))loadMessages();
   loadAll().then(()=>{if(!view)render()})}
 });
@@ -581,14 +581,14 @@ function welcome(){
  app.innerHTML=`<div class="welcome">${installBannerHtml()}<img src="icons/icon-512.png"><h1>Gup<span>Shup</span></h1>
  <p style="font-size:19px;font-weight:600;margin:14px 0 4px">GupShup mein khush amdeed</p>
  <p class="muted" style="margin:0 0 4px">Doston se chat karo, status lagao, apne sheher se juro</p>
- <div class="featpills"><span>💬 Chat</span><span>🎬 Video Status</span><span>👥 Groups</span><span>📍 City Rooms</span></div>
+ <div class="featpills"><span> Chat</span><span> Video Status</span><span> Groups</span><span> City Rooms</span></div>
  <button class="btn googlebtn" id="google" style="margin-top:18px">${GOOGLE_G} Google Se Login Karo</button>
  <div class="ordiv"><span>ya email se</span></div>
  <div class="field"><label>Email</label><input id="em" type="email" autocomplete="email" placeholder="tumhara@email.com"></div>
  <div class="field"><label>Password</label><input id="pw" type="password" autocomplete="current-password" placeholder="Password"></div>
  <button class="btn" id="emGo" style="margin-top:16px">Login Karo</button>
  <button class="btn ghost" id="emNew" style="margin-top:10px">Naya Account Banao</button>
- <p class="small muted" style="margin-top:20px">🔒 Ek dafa login karo, phir app seedha khulegi.<br>Sirf naam aur username dikhega, number nahi</p></div>`;
+ <p class="small muted" style="margin-top:20px"> Ek dafa login karo, phir app seedha khulegi.<br>Sirf naam aur username dikhega, number nahi</p></div>`;
  const creds=()=>({email:$('#em').value.trim(),password:$('#pw').value});
  const ib=$('#installBtn');if(ib)ib.onclick=promptInstall;
  $('#emGo').onclick=async()=>{const{email,password}=creds();if(!email||!password)return toast('Email aur password likho');
@@ -617,13 +617,13 @@ function profileSetup(){
  <div class="field"><label>Username (8+ harf, abc + 123 lazmi)</label><input id="pUser" placeholder="ali786pk" autocapitalize="none"><div class="err" id="uErr"></div><div class="chips" id="uSug"></div></div>
  <div class="field"><label>Sheher (tum khud apne sheher ke room mein add ho jaoge)</label>${cityFieldHtml('pCity','')}</div>
  <div class="field"><label>Photo (chaaho to)</label>
- <div style="display:flex;align-items:center;gap:14px"><span class="cropprev big" id="pPrev">📷</span>
- <button type="button" class="btn ghost" id="pPhotoBtn" style="flex:1">📷 Photo Lagao</button></div>
+ <div style="display:flex;align-items:center;gap:14px"><span class="cropprev big" id="pPrev"></span>
+ <button type="button" class="btn ghost" id="pPhotoBtn" style="flex:1"> Photo Lagao</button></div>
  <input id="pPhoto" type="file" accept="image/*" hidden></div>
  <button class="btn" id="pSave" style="margin-top:14px">Account Tayyar Karo</button></div>`;
  const check=async()=>{const u=$('#pUser').value.trim().toLowerCase();let e=usernameError(u);$('#uSug').innerHTML='';
   if(!e){const{data}=await sb.from('profiles').select('id').eq('username',u).maybeSingle();if(data)e='Ye username pehle se liya hua hai'}
-  $('#uErr').textContent=e;$('#uErr').className=e?'err':'ok';if(!e)$('#uErr').textContent='✓ Ye username khaali hai';
+  $('#uErr').textContent=e;$('#uErr').className=e?'err':'ok';if(!e)$('#uErr').textContent=' Ye username khaali hai';
   if(e){$('#uSug').innerHTML=suggestions($('#pName').value,u).map(s=>`<button class="chip" data-u="${s}">@${s}</button>`).join('');
    document.querySelectorAll('#uSug .chip').forEach(b=>b.onclick=()=>{$('#pUser').value=b.dataset.u;check()})}return !e};
  $('#pUser').oninput=()=>check();
@@ -633,7 +633,7 @@ function profileSetup(){
  $('#pPhoto').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
   const b=await cropPhoto(f);if(!b)return;pBlob=b;
   const pv=$('#pPrev');pv.textContent='';pv.style.backgroundImage=`url(${URL.createObjectURL(b)})`;
-  $('#pPhotoBtn').textContent='📷 Photo Badlo'};
+  $('#pPhotoBtn').textContent=' Photo Badlo'};
  $('#pSave').onclick=async()=>{if(!$('#pName').value.trim())return toast('Naam likho');if(!await check())return toast('Username theek karo');
   let photo_url=user.user_metadata?.avatar_url||null;
   if(pBlob){photo_url=await uploadPhoto(pBlob);if(!photo_url)return}
@@ -679,12 +679,12 @@ async function cropPhoto(file,title){
   const minScale=S/Math.min(iw,ih);
   const st={scale:minScale,ox:0,oy:0,rot:0};
   const wrap=document.createElement('div');wrap.className='cropwrap';
-  wrap.innerHTML=`<div class="crophead"><button class="cropbtn ghost" id="cropCancel">✕ Cancel</button>
+  wrap.innerHTML=`<div class="crophead"><button class="cropbtn ghost" id="cropCancel"> Cancel</button>
    <div class="croptitle">${esc(title||'Photo Crop Karo')}</div>
-   <button class="cropbtn" id="cropDone">✓ Lagao</button></div>
+   <button class="cropbtn" id="cropDone"> Lagao</button></div>
    <div class="cropstage"><canvas id="cropCv"></canvas></div>
    <p class="crophint">Ungli se photo ghumao · do ungliyon se bara/chota karo</p>
-   <div class="cropctl"><span>🔍</span>
+   <div class="cropctl"><span></span>
     <input type="range" id="cropZoom" min="100" max="400" value="100">
     <button class="croprot" id="cropRot" aria-label="Photo ghumao">⟳</button></div>
    <div class="cropprevrow"><span class="cropprev" id="cropPrev"></span>
@@ -810,7 +810,7 @@ function setAudioOffset(v){v=Math.max(-2,Math.min(2,Math.round((parseFloat(v)||0
 function audioOffsetLabel(v){if(!v)return 'Awaaz barabar hai (koi farq nahi)';
  return 'Awaaz '+Math.abs(v).toFixed(1)+' second '+(v>0?'peeche':'aage')}
 function audioOffsetHtml(id){const v=audioOffset();
- return `<div class="field" style="margin-top:10px"><label>🎤 Awaaz peeche/aage karo — lips milane ke liye</label>
+ return `<div class="field" style="margin-top:10px"><label> Awaaz peeche/aage karo — lips milane ke liye</label>
  <div style="display:flex;align-items:center;gap:8px">
   <button type="button" class="btn ghost sm" id="${id}Minus" style="min-width:58px">−0.1</button>
   <input id="${id}" type="range" min="-2" max="2" step="0.1" value="${v}" style="flex:1">
@@ -902,7 +902,7 @@ function transcodeVideo(file,start,end,offset,opts){opts=opts||{};
   const ov=document.createElement('div');ov.className='modal';ov.id='tcModal';
   if(opts.background)ov.style.display='none'; /* v25: status convert background mein, koi loading screen nahi */
   ov.innerHTML=`<div class="sheet" style="text-align:center">
-   <h3>🎬 Video theek ho rahi hai</h3>
+   <h3> Video theek ho rahi hai</h3>
    <p class="small muted">Lip-sync theek karne ke liye video convert ho rahi hai.<br>
    Video jitni lambi hai, utna hi waqt lagega. <b>App band na karo.</b></p>
    <div style="height:12px;border-radius:99px;background:rgba(255,255,255,.12);overflow:hidden;margin:16px 0 8px">
@@ -1018,7 +1018,7 @@ function transcodeVideo(file,start,end,offset,opts){opts=opts||{};
 }
 function transcodeToggleHtml(id){
  if(!transcodeSupported())
-  return `<p class="small muted" style="margin:8px 2px">ℹ️ Is phone par video convert nahi ho sakti, asal video hi jayegi.</p>`;
+  return `<p class="small muted" style="margin:8px 2px">ℹ Is phone par video convert nahi ho sakti, asal video hi jayegi.</p>`;
  return `<label style="display:flex;gap:10px;align-items:flex-start;margin:10px 2px;cursor:pointer">
   <input type="checkbox" id="${id}" checked style="width:20px;height:20px;margin-top:2px;accent-color:#22c55e">
   <span class="small"><b>Lip-sync theek karo</b> — video convert hogi.
@@ -1148,10 +1148,10 @@ function subscribe(){if(channel)sb.removeChannel(channel);
       heartBurst(vw,false);
       const eye=vw.querySelector('#vEye');
       if(eye){const vv=viewsFor(nw2.status_id).length,ll=likesFor(nw2.status_id).length;
-       eye.textContent='👁 '+(viewsOk?vv+' dekha':'views jald')+' · ❤️ '+(likesOk?ll+' like':'likes jald');}
+       eye.textContent=' '+(viewsOk?vv+' dekha':'views jald')+' ·  '+(likesOk?ll+' like':'likes jald');}
      }else{
       const nm=profiles[nw2.user_id]?.name||'Kisi';
-      toast('❤️ '+nm+' ne tumhara status like kiya');}
+      toast(' '+nm+' ne tumhara status like kiya');}
      if(navigator.vibrate)navigator.vibrate([60,40,60]);
     }else if(payload.eventType==='DELETE'){
      statusLikes=statusLikes.filter(x=>!(x.status_id===nw2.status_id&&x.user_id===nw2.user_id));
@@ -1162,12 +1162,12 @@ function subscribe(){if(channel)sb.removeChannel(channel);
    const fr=payload.new;
    if(payload.eventType==='INSERT'&&fr.status==='pending'&&fr.addressee===me.id){
     const nm=profiles[fr.requester]?.name||'Kisi';
-    if(settings().notifications.requests!==false){toast('👋 '+nm+' ne tumhein friend request bheji hai');
+    if(settings().notifications.requests!==false){toast(' '+nm+' ne tumhein friend request bheji hai');
      if(navigator.vibrate)navigator.vibrate([60,40,60]);}
    }else if(payload.eventType==='UPDATE'&&fr.status==='accepted'&&fr.requester===me.id
      &&payload.old&&payload.old.status==='pending'){
     const nm=profiles[fr.addressee]?.name||'Dost';
-    toast('🎉 '+nm+' ne tumhari friend request accept kar li');}}
+    toast(' '+nm+' ne tumhari friend request accept kar li');}}
   if(payload.eventType==='INSERT')notifyNew(payload.table,payload.new);
   /* v36: khuli chat mein naya message (khaas voice) FORAN — loadAll ka intezaar nahi */
   const nw=payload.new;
@@ -1280,7 +1280,7 @@ function totalUnread(){return Object.values(unreadByConv).reduce((a,b)=>a+b,0)}
 function shell(inner,fab='',opts={}){
  const tabs=[['chats','chat','Chats',totalUnread()],['status','status','Status',unseenLikes().length],['videos','video','Videos',0],['rooms','rooms','Rooms',mentionBadgeTotal()],['settings','gear','Settings',requests.length]];
  app.innerHTML=`<div class="whead"><svg class="logo2" viewBox="0 0 68 50" aria-hidden="true"><defs><linearGradient id="lg1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5cff7a"/><stop offset="1" stop-color="#00b33c"/></linearGradient><linearGradient id="lg2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#37c8ff"/><stop offset="1" stop-color="#0066e0"/></linearGradient></defs><path d="M46 4c10 0 18 6.6 18 15S56 34 46 34c-2.4 0-4.7-.4-6.8-1.2L32 37l1.6-6.6C29.4 27.4 28 23.4 28 19 28 10.6 36 4 46 4z" fill="url(#lg2)"/><circle cx="41" cy="19" r="2.6" fill="#dff4ff"/><circle cx="50" cy="19" r="2.6" fill="#dff4ff"/><path d="M24 6c12.2 0 22 8 22 18S36.2 42 24 42c-3 0-5.8-.5-8.4-1.5L6 46l2-8.4C4.4 34.2 2 29.4 2 24 2 14 11.8 6 24 6z" fill="url(#lg1)"/><circle cx="15" cy="24" r="3" fill="#eaffef"/><circle cx="24" cy="24" r="3" fill="#eaffef"/><circle cx="33" cy="24" r="3" fill="#eaffef"/></svg>
- <div class="titlewrap"><div class="title">Gup<span>Shup</span></div><div class="tagline">Chat • Share • Connect <span class="heart">💚</span></div></div>
+ <div class="titlewrap"><div class="title">Gup<span>Shup</span></div><div class="tagline">Chat • Share • Connect <span class="heart"></span></div></div>
  ${opts.gear?`<button class="iconbtn headgear" id="headGear" aria-label="Settings">${ic('gear',30)}</button>`:`${opts.noAdd?'':`<button class="iconbtn" id="headAdd" aria-label="Dost add karo">${ic('adduser',26)}</button>`}
  <button class="iconbtn" id="headSearch" aria-label="Search">${ic('search',25)}</button>
  <button class="iconbtn" id="headMenu" aria-label="Menu">${ic('dots',25)}</button>`}</div>
@@ -1330,13 +1330,13 @@ function menuAction(k){
    Saaf (clear) = sirf meri screen se purane message chhup jayen, chat list mein rahe. */
 function clearChatConfirm(){
  if(!view)return;
- confirmSheet('🧹 Chat saaf karo?','Is chat ke purane message sirf tumhari screen se saaf ho jayenge. Dusre bande ke paas woh rahenge, aur chat tumhari list mein rahegi.','Haan, saaf karo',async()=>{
+ confirmSheet(' Chat saaf karo?','Is chat ke purane message sirf tumhari screen se saaf ho jayenge. Dusre bande ke paas woh rahenge, aur chat tumhari list mein rahegi.','Haan, saaf karo',async()=>{
   localStorage.setItem('gupshup_clear_'+view.kind+'_'+view.id,Date.now());
-  loadMessages();toast('Chat saaf ho gayi 🧹')});
+  loadMessages();toast('Chat saaf ho gayi ')});
 }
 async function deleteChatItem(i,after){
  const name=i.type==='chat'?(i.p?.name||profiles[i.id]?.name||'Dost'):(i.g?.name||'Group');
- confirmSheet('🗑️ Chat delete karo?',`"${esc(name)}" wali chat tumhari list se delete ho jayegi. Tumhare bheje hue message bhi delete ho jayenge.`,'Haan, delete karo',async()=>{
+ confirmSheet(' Chat delete karo?',`"${esc(name)}" wali chat tumhari list se delete ho jayegi. Tumhare bheje hue message bhi delete ho jayenge.`,'Haan, delete karo',async()=>{
   const k=itemKey(i),c2=chatPrefs();c2.deleted[k]=Date.now();
   c2.pinned=c2.pinned.filter(x=>x!==k);
   c2.hidden=c2.hidden.filter(x=>x!==k);c2.locked=c2.locked.filter(x=>x!==k);
@@ -1349,7 +1349,7 @@ async function deleteChatItem(i,after){
   }catch(e){}
   await loadAll();
   if(after)after();else renderChats();
-  toast('Chat delete ho gayi 🗑️')});
+  toast('Chat delete ho gayi ')});
 }
 function deleteCurrentChat(){
  if(!view||(view.kind!=='chat'&&view.kind!=='group'))return;
@@ -1374,18 +1374,18 @@ async function pinHash(pin){const buf=await crypto.subtle.digest('SHA-256',new T
 const hasPin=()=>!!localStorage.getItem('gupshup_pin_'+me.id);
 function pinSheet(title,sub,onOk){
  let pin='';
- sheet(`<h3>🔒 ${title}</h3><p class="small muted" style="text-align:center">${sub}</p>
+ sheet(`<h3> ${title}</h3><p class="small muted" style="text-align:center">${sub}</p>
  <div id="pinDots" style="text-align:center;font-size:30px;letter-spacing:12px;padding:14px">○○○○</div>
  <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-width:280px;margin:0 auto">
  ${[1,2,3,4,5,6,7,8,9,'',0,'⌫'].map(d=>d==='' ?'<span></span>':`<button class="btn ghost" data-pin="${d}" style="font-size:20px;padding:14px">${d}</button>`).join('')}
  </div>
- ${localStorage.getItem('gupshup_fp_'+me.id)?'<button class="btn" id="pinFp" style="margin-top:14px">👆 Fingerprint se kholo</button>':''}`,()=>{
+ ${localStorage.getItem('gupshup_fp_'+me.id)?'<button class="btn" id="pinFp" style="margin-top:14px"> Fingerprint se kholo</button>':''}`,()=>{
   const dots=$('#pinDots');
   document.querySelectorAll('[data-pin]').forEach(b=>b.onclick=async()=>{
    const d=b.dataset.pin;
    if(d==='⌫')pin=pin.slice(0,-1);else if(pin.length<4)pin+=d;
    dots.textContent='●'.repeat(pin.length)+'○'.repeat(4-pin.length);
-   if(pin.length===4){const ok=await onOk(pin);if(!ok){pin='';dots.textContent='○○○○';toast('PIN ghalat hai ❌')}}});
+   if(pin.length===4){const ok=await onOk(pin);if(!ok){pin='';dots.textContent='○○○○';toast('PIN ghalat hai ')}}});
   const fp=$('#pinFp');if(fp)fp.onclick=async()=>{if(await fpUnlock()){closeSheet();showLocked=true;renderChats()}else toast('Fingerprint nahi chala, PIN lagao')};
  });
 }
@@ -1394,7 +1394,7 @@ async function setPinFlow(then){
   pinSheet('PIN dobara lagao','Wahi PIN ek dafa phir lagao',async pin2=>{
    if(pin1!==pin2){toast('Dono PIN ek jaisay nahi hain');return false}
    localStorage.setItem('gupshup_pin_'+me.id,await pinHash(pin1));
-   closeSheet();toast('PIN ban gaya 🔒');fpRegister();then&&then();return true});
+   closeSheet();toast('PIN ban gaya ');fpRegister();then&&then();return true});
   return true});
 }
 async function fpRegister(){
@@ -1432,21 +1432,21 @@ function chatMenu(i){
  const has=(arr)=>c[arr].includes(k);
  const tog=(arr)=>{c[arr]=has(arr)?c[arr].filter(x=>x!==k):[...c[arr],k];saveChatPrefs(c);closeSheet();renderChats()};
  sheet(`<h3>${esc(name)}</h3>
- ${[['pin',has('pinned')?'📌 Pin hatao':'📌 Pin karo (upar rakho)'],
-    ['mute',has('muted')?'🔔 Mute hatao':'🔇 Mute karo'],
-    ['hide',has('hidden')?'👁️ Hide hatao':'🙈 Hide / Archive karo'],
-    ['lock',has('locked')?'🔓 Lock hatao':'🔒 Lock karo (PIN se chhupao)'],
-    ['del','🗑️ Chat delete karo'],
-    ...(i.type==='chat'?[['block','🚫 Block karo']]:[])]
+ ${[['pin',has('pinned')?' Pin hatao':' Pin karo (upar rakho)'],
+    ['mute',has('muted')?' Mute hatao':' Mute karo'],
+    ['hide',has('hidden')?' Hide hatao':' Hide / Archive karo'],
+    ['lock',has('locked')?' Lock hatao':' Lock karo (PIN se chhupao)'],
+    ['del',' Chat delete karo'],
+    ...(i.type==='chat'?[['block',' Block karo']]:[])]
    .map(([a,l])=>`<button class="setrow" data-cm="${a}"><span class="grow"><div class="t"${a==='del'?' style="color:#ff8fa0"':''}>${l}</div></span></button>`).join('')}`,()=>{
   document.querySelectorAll('[data-cm]').forEach(b=>b.onclick=async()=>{
    const act=b.dataset.cm;
    if(act==='pin')return tog('pinned');
-   if(act==='mute'){tog('muted');toast(has('muted')?'Chat mute ho gayi 🔇':'Mute hat gaya');return}
-   if(act==='hide'){tog('hidden');toast('Chat hide ho gayi 🙈');return}
+   if(act==='mute'){tog('muted');toast(has('muted')?'Chat mute ho gayi ':'Mute hat gaya');return}
+   if(act==='hide'){tog('hidden');toast('Chat hide ho gayi ');return}
    if(act==='lock'){
     if(has('locked'))return tog('locked');
-    const doLock=()=>{const c2=chatPrefs();if(!c2.locked.includes(k))c2.locked.push(k);saveChatPrefs(c2);closeSheet();renderChats();toast('Chat lock ho gayi 🔒')};
+    const doLock=()=>{const c2=chatPrefs();if(!c2.locked.includes(k))c2.locked.push(k);saveChatPrefs(c2);closeSheet();renderChats();toast('Chat lock ho gayi ')};
     if(hasPin())doLock();else{closeSheet();setPinFlow(doLock)}
     return}
    if(act==='block'){closeSheet();blockUser(i.id);return}
@@ -1487,7 +1487,7 @@ function renderChats(){
    const ak=i.cid?actKey('chat',i.cid):'',aa=i.cid?actFor('chat',i.cid):null;
    if(ak)actOrig[ak]=i.last?previewText(i.last,i.last.sender===me.id):'@'+esc(p.username);
    return `<button class="row" data-chat="${i.id}" data-uid="${i.id}"><span class="avwrap">${av(p,'ring')}${online(i.id)?'<span class="ondot2"></span>':''}</span><div class="grow">
-    <div class="name">${esc(p.name)}${cp.pinned.includes(itemKey(i))?' 📌':''}${cp.muted.includes(itemKey(i))?' 🔇':''}${cp.locked.includes(itemKey(i))?' 🔒':''}</div>
+    <div class="name">${esc(p.name)}${cp.pinned.includes(itemKey(i))?' ':''}${cp.muted.includes(itemKey(i))?' ':''}${cp.locked.includes(itemKey(i))?' ':''}</div>
     <div class="preview${aa?' actprev':''}"${ak?` data-actkey="${ak}"`:''}>${aa?actHtml(aa,false):actOrig[ak]||'@'+esc(p.username)}</div></div>
     <div class="rowmeta">${i.last?`<span class="rtime ${i.unread?'unread':''}">${listTime(i.last.created_at)}</span>`:''}
     <span class="metarow">${i.last&&i.last.sender===me.id?`${tickHtml(i.last)}`:''}${i.unread?`<span class="badge blue">${i.unread}</span>`:''}</span></div></button>`}
@@ -1495,7 +1495,7 @@ function renderChats(){
   const ak=actKey('group',g.id),aa=actFor('group',g.id);
   actOrig[ak]=last?previewText(last,last.sender===me.id):esc(g.description||'Group');
   return `<button class="row" data-group="${g.id}"><span class="avwrap">${gav(g,'ring')}</span><div class="grow">
-   <div class="name">${esc(g.name)}${cp.pinned.includes(itemKey(i))?' 📌':''}${cp.muted.includes(itemKey(i))?' 🔇':''}${cp.locked.includes(itemKey(i))?' 🔒':''}</div>
+   <div class="name">${esc(g.name)}${cp.pinned.includes(itemKey(i))?' ':''}${cp.muted.includes(itemKey(i))?' ':''}${cp.locked.includes(itemKey(i))?' ':''}</div>
    <div class="preview${aa?' actprev':''}" data-actkey="${ak}">${aa?actHtml(aa,true):actOrig[ak]}</div></div>
    <div class="rowmeta">${last?`<span class="rtime">${listTime(last.created_at)}</span>
    <span class="metarow">${last.sender===me.id?`${tickHtml(last)}`:''}</span>`:''}</div></button>`};
@@ -1512,11 +1512,11 @@ function renderChats(){
  ${requests.length?`<button class="row" id="reqRow"><div class="av grp" style="color:#7ee8c7">${ic('adduser',24)}</div>
   <div class="grow"><div class="name">Friend requests</div><div class="preview">${requests.length} nayi request aayi hai</div></div>
   <span class="badge">${requests.length}</span></button><div class="divider"></div>`:''}
- ${(showLocked||showHidden)?`<button class="row" id="lockedBack"><div class="av grp">⬅️</div><div class="grow"><div class="name">${showLocked?'🔒 Locked chats':'🙈 Hidden chats'}</div><div class="preview">Wapas jaane ke liye dabao</div></div></button><div class="divider"></div>`
-  :`${cp.locked.length?`<button class="row" id="lockedRow"><div class="av grp">🔒</div><div class="grow"><div class="name">Locked chats</div><div class="preview">${cp.locked.length} chat PIN se band hai</div></div><span class="chev">›</span></button><div class="divider"></div>`:''}
-    ${cp.hidden.length?`<button class="row" id="hiddenRow"><div class="av grp">🙈</div><div class="grow"><div class="name">Hidden / Archived</div><div class="preview">${cp.hidden.length} chat chhupi hai — dabao to dikhegi</div></div><span class="chev">›</span></button><div class="divider"></div>`:''}`}
+ ${(showLocked||showHidden)?`<button class="row" id="lockedBack"><div class="av grp"></div><div class="grow"><div class="name">${showLocked?' Locked chats':' Hidden chats'}</div><div class="preview">Wapas jaane ke liye dabao</div></div></button><div class="divider"></div>`
+  :`${cp.locked.length?`<button class="row" id="lockedRow"><div class="av grp"></div><div class="grow"><div class="name">Locked chats</div><div class="preview">${cp.locked.length} chat PIN se band hai</div></div><span class="chev">›</span></button><div class="divider"></div>`:''}
+    ${cp.hidden.length?`<button class="row" id="hiddenRow"><div class="av grp"></div><div class="grow"><div class="name">Hidden / Archived</div><div class="preview">${cp.hidden.length} chat chhupi hai — dabao to dikhegi</div></div><span class="chev">›</span></button><div class="divider"></div>`:''}`}
  ${items.length?items.map(rowHtml).join(''):(searchQ||chatFilter!=='all'
-  ?'<div class="empty"><div class="big">🔍</div>Kuch nahi mila.</div>'
+  ?'<div class="empty"><div class="big"></div>Kuch nahi mila.</div>'
   :'<div style="text-align:center;color:#7d93b2;font-size:13px;padding:14px 20px">Abhi koi chat nahi hai.</div>')}
  `,
  `<button class="fab round" id="fabNew" aria-label="New chat">${ic('composechat',30)}</button>`);
@@ -1567,16 +1567,16 @@ function addFriendsView(){
  const rest=users.filter(p=>relState(p.id)!=='incoming');
  const btnFor=p=>{
   const st=relState(p.id);
-  if(st==='friend')return `<button class="addbtn friend" data-afchat="${p.id}">💬 Dost Hai</button>`;
-  if(st==='sent')return `<button class="addbtn sent" data-afcancel="${p.id}">Request Bheji ✕</button>`;
+  if(st==='friend')return `<button class="addbtn friend" data-afchat="${p.id}"> Dost Hai</button>`;
+  if(st==='sent')return `<button class="addbtn sent" data-afcancel="${p.id}">Request Bheji </button>`;
   if(st==='incoming')return `<span class="afpair"><button class="addbtn" data-afacc="${p.id}">Accept</button><button class="addbtn rej" data-afrej="${p.id}">Reject</button></span>`;
   const priv=p.settings?.privacy?.requests||'sab';
   if(priv==='koi')return `<button class="addbtn off" disabled>Request Band Hai</button>`;
   if(priv==='dost')return `<button class="addbtn off" disabled>Sirf Doston Ke Liye</button>`;
-  return `<button class="addbtn" data-afreq="${p.id}">➕ Request Bhejo</button>`};
+  return `<button class="addbtn" data-afreq="${p.id}"> Request Bhejo</button>`};
  const rowFor=p=>`<div class="row afrow"><button class="afmain" data-afuser="${p.id}"><span class="avwrap">${av(p,'ring')}${online(p.id)?'<span class="ondot2"></span>':''}</span>
   <span class="grow"><span class="name" style="display:block">${esc(p.name)}</span>
-  <span class="preview" style="display:block">@${esc(p.username)} · 📍 ${esc(p.city||'Pakistan')}${online(p.id)?' · <span class="green">online</span>':''}</span></span></button>
+  <span class="preview" style="display:block">@${esc(p.username)} ·  ${esc(p.city||'Pakistan')}${online(p.id)?' · <span class="green">online</span>':''}</span></span></button>
   ${btnFor(p)}</div>`;
  app.innerHTML=`<div class="chathead afhead"><button class="iconbtn" id="backBtn">${ic('back',23)}</button>
  <div class="grow" style="padding-left:4px"><div class="nm">Dost Add Karo</div>
@@ -1584,12 +1584,12 @@ function addFriendsView(){
  <span class="afheadic">${ic('adduser',24)}</span></div>
  <div class="main">
  <div class="searchrow"><div class="searchbar">${ic('search',20)}<input id="afQ" placeholder="Naam ya username (ID) likho..." value="${esc(addQ)}" autocapitalize="none"></div></div>
- ${incoming.length?`<div class="secttl">📩 Requests aayi hain (${incoming.length})</div>${incoming.map(rowFor).join('')}`:''}
- <div class="secttl">${q?'🔍 Search results':'🌟 Sab Log — GupShup par'}</div>
+ ${incoming.length?`<div class="secttl"> Requests aayi hain (${incoming.length})</div>${incoming.map(rowFor).join('')}`:''}
+ <div class="secttl">${q?' Search results':' Sab Log — GupShup par'}</div>
  ${rest.length?rest.map(rowFor).join(''):''}
- ${!users.length?`<div class="hero"><div class="art">👥🔍</div><h2>${q?'Koi nahi mila':'Abhi koi user nahi'}</h2>
+ ${!users.length?`<div class="hero"><div class="art"></div><h2>${q?'Koi nahi mila':'Abhi koi user nahi'}</h2>
   <p>${q?'Username theek se likho, maslan ali786pk. Naam se bhi dhoondh sakte ho.':'Jaise hi log GupShup par account banayenge, woh yahan nazar aayenge.'}</p></div>`:''}
- <p class="small muted" style="text-align:center;padding:14px 26px;line-height:1.6">🔒 Request accept hone par hi private chat khulegi.<br>Kisi ka number ya email nahi dikhta.</p>
+ <p class="small muted" style="text-align:center;padding:14px 26px;line-height:1.6"> Request accept hone par hi private chat khulegi.<br>Kisi ka number ya email nahi dikhta.</p>
  </div>`;
  $('#backBtn').onclick=()=>{view=null;tab='chats';render()};
  const inp=$('#afQ');
@@ -1603,13 +1603,13 @@ function addFriendsView(){
    ?await sb.from('friendships').update({status:'pending'}).eq('id',old.id)
    :await sb.from('friendships').insert({requester:me.id,addressee:b.dataset.afreq});
   if(error){toast(error.message);await loadAll();return addFriendsView()}
-  refresh('Friend request bhej di ✓')});
+  refresh('Friend request bhej di ')});
  document.querySelectorAll('[data-afcancel]').forEach(b=>b.onclick=async()=>{
   await sb.from('friendships').delete().eq('requester',me.id).eq('addressee',b.dataset.afcancel).eq('status','pending');
   refresh('Request wapas le li')});
  document.querySelectorAll('[data-afacc]').forEach(b=>b.onclick=async()=>{
   await sb.from('friendships').update({status:'accepted'}).eq('requester',b.dataset.afacc).eq('addressee',me.id);
-  refresh('Dost ban gaya, ab chat kar sakte ho 🎉')});
+  refresh('Dost ban gaya, ab chat kar sakte ho ')});
  document.querySelectorAll('[data-afrej]').forEach(b=>b.onclick=async()=>{
   await sb.from('friendships').update({status:'rejected'}).eq('requester',b.dataset.afrej).eq('addressee',me.id);
   refresh('Request reject kar di')});
@@ -1649,13 +1649,13 @@ function newChatView(){
   $('#ncRes').innerHTML=(data||[]).filter(p=>p.id!==me.id).map(p=>{const isF=friendIds().includes(p.id);
    return `<div class="row">${av(p)}<div class="grow"><div class="name">${esc(p.name)}</div>
    <div class="preview">@${esc(p.username)} · ${esc(p.city)}</div></div>
-   ${isF?'<span class="green small">Dost hai ✓</span>':blocks.includes(p.id)?'<span class="small muted">Block hai</span>'
+   ${isF?'<span class="green small">Dost hai </span>':blocks.includes(p.id)?'<span class="small muted">Block hai</span>'
     :`<button class="btn sm" data-req="${p.id}">Request Bhejo</button>`}</div>`}).join('')
    ||'<div class="empty" style="padding:22px">Is username ka koi banda nahi mila</div>';
   document.querySelectorAll('[data-req]').forEach(b=>b.onclick=async()=>{
    const{error}=await sb.from('friendships').insert({requester:me.id,addressee:b.dataset.req});
    if(error)return toast(error.message.includes('duplicate')?'Request pehle se bheji hui hai':error.message);
-   toast('Friend request bhej di');b.textContent='Bhej di ✓';b.disabled=true})},350)};
+   toast('Friend request bhej di');b.textContent='Bhej di ';b.disabled=true})},350)};
 }
 /* ---------- new group flow ---------- */
 function newGroupView(selected=[]){
@@ -1668,9 +1668,9 @@ function newGroupView(selected=[]){
  <div class="main">
  ${ids.map(id=>{const p=profiles[id];if(!p)return '';const on=selected.includes(id);
   return `<button class="row" data-mem="${id}"><div style="position:relative">${av(p)}
-  ${on?`<span class="check on" style="position:absolute;bottom:-2px;right:-2px;width:20px;height:20px;font-size:12px">✓</span>`:''}</div>
+  ${on?`<span class="check on" style="position:absolute;bottom:-2px;right:-2px;width:20px;height:20px;font-size:12px"></span>`:''}</div>
   <div class="grow"><div class="name">${esc(p.name)}</div><div class="preview">${esc(aboutOf(p)||'@'+p.username)}</div></div></button>`}).join('')
-  ||'<div class="empty"><div class="big">👥</div>Group ke liye pehle dost banao.<br>Username se dost dhoondh kar request bhejo.</div>'}
+  ||'<div class="empty"><div class="big"></div>Group ke liye pehle dost banao.<br>Username se dost dhoondh kar request bhejo.</div>'}
  </div>
  ${selected.length?`<button class="fab" id="ngNext" aria-label="Next">${ic('back',24)}</button>`:''}`;
  const fab=$('#ngNext');if(fab){fab.style.transform='rotate(180deg)';fab.onclick=()=>groupSubjectView(selected)}
@@ -1685,7 +1685,7 @@ function groupSubjectView(selected){
  <div class="grow" style="padding-left:4px"><div class="nm">New group</div><div class="sub">Group ka naam rakho</div></div></div>
  <div class="main" style="padding:18px 20px">
  <div style="display:flex;align-items:center;gap:16px">
-  <button type="button" class="av grp lg" id="gAv" style="width:64px;height:64px;font-size:30px" aria-label="Group photo lagao">👥</button>
+  <button type="button" class="av grp lg" id="gAv" style="width:64px;height:64px;font-size:30px" aria-label="Group photo lagao">${ic('group',28)}</button>
   <input id="gPhoto" type="file" accept="image/*" hidden>
   <div class="field" style="flex:1;margin:0"><label>Group ka naam</label><input id="gName" placeholder="Cricket Dost"></div></div>
  <div class="field"><label>Description (chaaho to)</label><input id="gDesc" placeholder="Kal match hai kya?"></div>
@@ -1700,11 +1700,11 @@ function groupSubjectView(selected){
   const b=await cropPhoto(f,'Group Photo Crop Karo');if(!b)return;gBlob=b;
   $('#gAv').innerHTML=`<img src="${URL.createObjectURL(b)}" alt="">`;
   toast('Group photo tayyar hai')};
- $('#gIcon').oninput=e=>{if(!gBlob)$('#gAv').textContent=e.target.value||'👥'};
+ $('#gIcon').oninput=e=>{if(!gBlob)$('#gAv').textContent=e.target.value||''};
  $('#gColor').oninput=e=>{$('#gAv').style.background=e.target.value};
  $('#gGo').onclick=async()=>{
   const name=$('#gName').value.trim();if(!name)return toast('Group ka naam likho');
-  let gIcon=$('#gIcon').value||'👥';
+  let gIcon=$('#gIcon').value||'';
   if(gBlob){const u=await uploadPhoto(gBlob,'group-');if(!u)return;gIcon=u}
   const{data,error}=await sb.from('groups').insert({name,description:$('#gDesc').value.trim(),
    icon:gIcon,color:$('#gColor').value,owner:me.id}).select().single();
@@ -1746,7 +1746,7 @@ function fmtDur(sec){sec=Math.max(0,Math.round(sec||0));return Math.floor(sec/60
 /* chat media: body = [photo|video|voice]url#d=seconds + optional newline caption */
 /* v60: call record GupShup ki tarah chhoti si darmiyan wali line.
    Naya format [call]voice|missed / [call]video|1:27 hai; purane
-   "📞 Voice call · jawab nahi mila" walay record bhi isi style mein
+   " Voice call · jawab nahi mila" walay record bhi isi style mein
    dikhenge, baray haray bubble mein nahi. */
 function callRecord(body){
  const b=String(body||'').trim();
@@ -1773,10 +1773,10 @@ function msgMedia(body){
 function mediaLabel(body){
  const rp=parseReply(body);if(rp)body=rp.rest;
  const cr=callRecord(body);
- if(cr)return (cr.kind==='video'?'🎥 ':'📞 ')+cr.label;
+ if(cr)return (cr.kind==='video'?' ':' ')+cr.label;
  const md=msgMedia(body);
  if(!md)return String(body||'');
- const base=md.kind==='photo'?'📷 Photo':md.kind==='video'?'🎬 Video':md.kind==='sticker'?'😊 Sticker':'🎤 Voice message'+(md.d?' ('+fmtDur(md.d)+')':'');
+ const base=md.kind==='photo'?' Photo':md.kind==='video'?' Video':md.kind==='sticker'?' Sticker':' Voice message'+(md.d?' ('+fmtDur(md.d)+')':'');
  return md.caption?base+' · '+md.caption:base;
 }
 /* ---------- v48: Videos tab (Videos style feed) ---------- */
@@ -1904,7 +1904,7 @@ function openQuickReact(btn,id){
   if(await postVideoComment(id,emo))toast('Comment ho gaya '+emo)});
  const inp=panel.querySelector('#vqIn');
  const send=async()=>{const body=inp.value.trim();if(!body)return;
-  closeQuickReact();if(await postVideoComment(id,body))toast('Comment ho gaya 💬')};
+  closeQuickReact();if(await postVideoComment(id,body))toast('Comment ho gaya ')};
  panel.querySelector('#vqSend').onclick=send;
  inp.onkeydown=e=>{if(e.key==='Enter')send()};
  setTimeout(()=>{const off=e=>{if(!panel.contains(e.target)){closeQuickReact();
@@ -2012,7 +2012,7 @@ async function vsFetch(q){
  const tags=vsTagStats(vids).filter(t=>t.tag.toLowerCase().includes(clean.toLowerCase()));
  return{videos:vids,users,tags,foll};}
 function vsGrid(vids){
- if(!vids.length)return `<div class="vsempty"><div class="vsemptyic">🎬</div>
+ if(!vids.length)return `<div class="vsempty"><div class="vsemptyic"></div>
   <b>Koi video nahi mili</b><p>Dusra lafz likh kar dekho, ya trending hashtag dabao.</p></div>`;
  return `<div class="vsgrid">${vids.map(v=>{const p=profiles[v.user_id]||{};
   return `<button class="vscell" data-vsvid="${v.id}">
@@ -2025,12 +2025,12 @@ function vsGrid(vids){
    <span class="vscelluser">@${esc(p.username||'user')}</span>
   </button>`}).join('')}</div>`;}
 function vsUserRows(users,foll){
- if(!users.length)return `<div class="vsempty"><div class="vsemptyic">👤</div>
+ if(!users.length)return `<div class="vsempty"><div class="vsemptyic"></div>
   <b>Koi banda nahi mila</b><p>Naam ya @username theek likh kar dekho.</p></div>`;
  return users.map(p=>{const on=myFollows.includes(p.id);
   return `<div class="vsuser">
    <button class="vsusermain" data-vsuser="${p.id}">${av(p)}
-    <span class="grow"><b>${esc(p.name||'')}${isAdminP(p)?' 👑':''}</b>
+    <span class="grow"><b>${esc(p.name||'')}${isAdminP(p)?' ':''}</b>
      <small>@${esc(p.username||'')} · ${fmtN((foll||{})[p.id]||0)} followers</small>
      ${aboutOf(p)?`<small class="vsbio">${esc(aboutOf(p))}</small>`:''}</span></button>
    ${p.id===me.id?'<span class="vsmine">Tum</span>'
@@ -2044,7 +2044,7 @@ function vsTagRows(tags,rank){
    <span class="vshash">#</span>
    <span class="grow"><b>#${esc(t.tag)}</b>
     <small>${fmtN(t.videos)} video${t.videos===1?'':'s'} · ▶ ${fmtN(t.views)} views</small></span>
-   ${i<3&&rank?'<span class="vsfire">🔥</span>':''}
+   ${i<3&&rank?'<span class="vsfire"></span>':''}
   </button>`).join('');}
 function openVideoSearch(initialQ,submitNow){
  pauseFeedForOverlay();closeQuickReact();
@@ -2056,7 +2056,7 @@ function openVideoSearch(initialQ,submitNow){
    <div class="vspill">${ic('search',19)}
     <input id="vsIn" placeholder="Video, banda ya #hashtag dhundo" value="${esc(vsQ)}"
      autocomplete="off" autocapitalize="none" enterkeyhint="search">
-    <button id="vsClear" aria-label="Saaf karo" style="display:${vsQ?'grid':'none'}">✕</button></div>
+    <button id="vsClear" aria-label="Saaf karo" style="display:${vsQ?'grid':'none'}">×</button></div>
    <button class="vsgo" id="vsGo">Search</button></div>
   <div class="vsbody" id="vsBody"></div>`;
  document.body.append(ov);
@@ -2089,16 +2089,16 @@ function openVideoSearch(initialQ,submitNow){
    .sort((a,b)=>((+b.views||0)+vLikes(b.id).length*10)-((+a.views||0)+vLikes(a.id).length*10))
    .slice(0,12);
   body.innerHTML=`
-   ${rec.length?`<div class="vssec"><b>🕐 Recent searches</b>
+   ${rec.length?`<div class="vssec"><b> Recent searches</b>
      <button id="vsClearAll">Sab saaf karo</button></div>
     <div class="vsrecents">${rec.map(r=>`<span class="vsrecent">
       <button data-vsrecent="${esc(r)}">${esc(r)}</button>
-      <button data-vsrdel="${esc(r)}" aria-label="Hatao">✕</button></span>`).join('')}</div>`:''}
-   <div class="vssec"><b>🔥 Trending hashtags</b></div>
+      <button data-vsrdel="${esc(r)}" aria-label="Hatao">×</button></span>`).join('')}</div>`:''}
+   <div class="vssec"><b> Trending hashtags</b></div>
    ${trend.length?vsTagRows(trend.slice(0,10),true)
     :`<div class="vsempty sm"><b>Abhi trending nahi hai</b>
-      <p>Pehli video #hashtag ke saath lagao, woh yahan chamkegi ✨</p></div>`}
-   ${discover.length?`<div class="vssec"><b>🎬 Mazay ki videos</b></div>${vsGrid(discover)}`:''}`;
+      <p>Pehli video #hashtag ke saath lagao, woh yahan chamkegi </p></div>`}
+   ${discover.length?`<div class="vssec"><b> Mazay ki videos</b></div>${vsGrid(discover)}`:''}`;
   wire();
   vsFetchTrend().then(t=>{if(document.contains(ov)&&vsMode==='home'&&
     JSON.stringify(t)!==JSON.stringify(trend))renderHome()});
@@ -2119,7 +2119,7 @@ function openVideoSearch(initialQ,submitNow){
     <span class="grow"><b>${esc(q)}</b></span><span class="vsarrow">↗</span></button>
    ${users.map(p=>`<div class="vsuser sug">
      <button class="vsusermain" data-vsuser="${p.id}">${av(p)}
-      <span class="grow"><b>${esc(p.name||'')}${isAdminP(p)?' 👑':''}</b>
+      <span class="grow"><b>${esc(p.name||'')}${isAdminP(p)?' ':''}</b>
        <small>@${esc(p.username||'')}</small></span></button>
      ${p.id===me.id?'':`<button class="cpfollow sm${myFollows.includes(p.id)?' on':''}"
        data-followbtn="${p.id}">${myFollows.includes(p.id)?'Following':'Follow'}</button>`}
@@ -2204,21 +2204,21 @@ function renderVideos(){
    <div class="vplayic" style="display:none">▶</div>
    <div class="vrail">
     <div class="vavwrap"><button class="vav" data-vuser="${v.user_id}">${av(p)}</button>
-     ${mine?'':`<button class="vfollow ${following?'on':''}" data-vfollow="${v.user_id}" aria-label="Follow">${following?'✓':'+'}</button>`}</div>
+     ${mine?'':`<button class="vfollow ${following?'on':''}" data-vfollow="${v.user_id}" aria-label="Follow">${following?'':'+'}</button>`}</div>
     <button class="vact ${liked?'liked':''}" data-vlike="${v.id}" aria-label="Like"><span class="vic">${heartSvg(liked)}</span><small data-likecount="${v.id}">${fmtN(vLikes(v.id).length)}</small></button>
     <button class="vact" data-vcomment="${v.id}" aria-label="Comments"><span class="vic">${cmtSvg}</span><small data-commentcount="${v.id}">${fmtN(vComments(v.id).length)}</small></button>
     <button class="vact" data-vshare="${v.id}" aria-label="Share"><span class="vic">${shareSvg}</span><small>Share</small></button>
-    ${mine||iAmAdmin()?`<button class="vact" data-vdel="${v.id}"><span class="vic">🗑️</span><small>Delete</small></button>`:''}
+    ${mine||iAmAdmin()?`<button class="vact" data-vdel="${v.id}"><span class="vic"></span><small>Delete</small></button>`:''}
     <div class="vdisc">${av(p)}</div>
    </div>
    <div class="vmeta">
-    <button class="vuser" data-vuser="${v.user_id}">@${esc(p.username||'user')}${isAdminP(p)?' 👑':''}</button>
+    <button class="vuser" data-vuser="${v.user_id}">@${esc(p.username||'user')}${isAdminP(p)?' ':''}</button>
     ${v.caption?`<div class="vcap">${esc(v.caption)}</div>`:''}
     ${tags?`<div class="vtags">${tags}</div>`:''}
-    <div class="vmusic">🎵 ${esc(p.name||'')} · asal awaaz · ${agoRoman(v.created_at)}</div>
+    <div class="vmusic"> ${esc(p.name||'')} · asal awaaz · ${agoRoman(v.created_at)}</div>
    </div></section>`};
  const empty=`<div class="feedempty">
-   <div class="fe-ic">🎬</div>
+   <div class="fe-ic"></div>
    <h3>${feedMode==='following'?'Abhi kisi ko follow nahi kiya':'Abhi koi video nahi hai'}</h3>
    <p>${feedMode==='following'?'For You mein video dekho aur pasand aaye to + daba kar follow kar lo.':'Pehli video tum lagao! Upar + dabao, gallery se video chuno.'}</p>
    <button class="btn" id="feedUp" style="max-width:260px;margin:16px auto 0">+ Video Lagao</button>
@@ -2295,7 +2295,7 @@ async function toggleVideoLike(id,btn,opts){
 }
 function paintFollow(uid){
  const on=myFollows.includes(uid);
- document.querySelectorAll(`[data-vfollow="${uid}"]`).forEach(b=>{b.classList.toggle('on',on);b.textContent=on?'✓':'+'});
+ document.querySelectorAll(`[data-vfollow="${uid}"]`).forEach(b=>{b.classList.toggle('on',on);b.textContent=on?'':'+'});
  document.querySelectorAll(`[data-followbtn="${uid}"]`).forEach(b=>{
   if(b.classList.contains('cpfollow'))b.className='cpfollow'+(b.classList.contains('sm')?' sm':'')+(on?' on':'');
   b.textContent=on?'Following':'Follow'});
@@ -2312,7 +2312,7 @@ async function toggleFollow(uid){
  else{myFollows.push(uid);paintFollow(uid);
   const{error}=await sb.from('follows').insert({follower_id:me.id,following_id:uid});
   if(error){myFollows=myFollows.filter(x=>x!==uid);paintFollow(uid);return toast('Follow nahi hua, dobara try karo')}
-  toast('Follow kar liya 🎉 '+(profiles[uid]?.name||''))}
+  toast('Follow kar liya  '+(profiles[uid]?.name||''))}
  if(feedMode==='following'&&tab==='videos'&&!document.querySelector('.cprofile')&&!document.querySelector('.vsearch'))renderVideos();
 }
 /* ---------- v51: Creator profile (Videos jaisa) ---------- */
@@ -2321,9 +2321,9 @@ function cpCacheGet(uid){try{return JSON.parse(localStorage.getItem('gupshup_cp_
 function cpInstantHtml(uid,p){
  const c=cpCacheGet(uid),mine=uid===me.id,isF=myFollows.includes(uid);
  return `<div class="cpav">${av(p,'lg')}</div>
-  <div class="cpname">${esc(p.name||'')}${isAdminP(p)?' 👑':''}</div>
+  <div class="cpname">${esc(p.name||'')}${isAdminP(p)?' ':''}</div>
   <div class="cpuser">@${esc(p.username||'')}</div>
-  <div class="cpcity">${p.city?'📍 '+esc(p.city):''}${mine?'':online(uid)?' · <span class="green">● Online hai</span>':''}</div>
+  <div class="cpcity">${p.city?' '+esc(p.city):''}${mine?'':online(uid)?' · <span class="green">● Online hai</span>':''}</div>
   ${aboutOf(p)?`<div class="cpbio">${esc(aboutOf(p))}</div>`:''}
   <div class="cpstats">
    <button data-cplist0="following"><b>${c?fmtN(c.fo):'·'}</b><span>Following</span></button>
@@ -2336,7 +2336,7 @@ function cpInstantHtml(uid,p){
     :`<button class="cpfollow${isF?' on':''}" data-followbtn="${uid}">${isF?'Following':'Follow'}</button>
       <button class="cpmsg" id="cpMsg">Chat Karo</button>`}
   </div>
-  <div class="cptabs"><button class="on">▦ Videos</button><button>♥ Liked</button></div>
+  <div class="cptabs"><button class="on">▦ Videos</button><button> Liked</button></div>
   <div id="cpGrid">${c&&c.grid?c.grid:'<div class="cpgrid">'+'<div class="vsskel"></div>'.repeat(6)+'</div>'}</div>`}
 async function openCreatorProfile(uid,ctx){pauseFeedForOverlay();closeSheet();
  const p=profiles[uid];if(!p){maybeResumeFeed();return}
@@ -2406,12 +2406,12 @@ async function openCreatorProfile(uid,ctx){pauseFeedForOverlay();closeSheet();
  const body=ov.querySelector('#cpBody');if(!body)return;
  body.innerHTML=`
   <div class="cpav">${av(p,'lg')}</div>
-  <div class="cpname">${esc(p.name||'')}${isAdminP(p)?' 👑':''}</div>
+  <div class="cpname">${esc(p.name||'')}${isAdminP(p)?' ':''}</div>
   <div class="cpuser">@${esc(p.username||'')}</div>
-  <div class="cpcity">${p.city?'📍 '+esc(p.city):''}${mine?'':online(uid)?' · <span class="green">● Online hai</span>':(p.last_seen&&canSee(p,'online'))?' · Last seen '+listTime(p.last_seen)+' '+time(p.last_seen):''}</div>
+  <div class="cpcity">${p.city?' '+esc(p.city):''}${mine?'':online(uid)?' · <span class="green">● Online hai</span>':(p.last_seen&&canSee(p,'online'))?' · Last seen '+listTime(p.last_seen)+' '+time(p.last_seen):''}</div>
   ${aboutOf(p)?`<div class="cpbio">${esc(aboutOf(p))}</div>`:''}
   <div class="cpstats">
-   <button data-cplist="following"><b>${fmtN(foCount)}${(!mine&&hideFollowingOf(p))?' 🔒':''}</b><span>Following</span></button>
+   <button data-cplist="following"><b>${fmtN(foCount)}${(!mine&&hideFollowingOf(p))?' ':''}</b><span>Following</span></button>
    <button data-cplist="followers"><b data-followersof="${uid}" data-n="${frCount}">${fmtN(frCount)}</b><span>Followers</span></button>
    <div><b>${fmtN(totalLikes)}</b><span>Likes</span></div>
   </div>
@@ -2422,11 +2422,11 @@ async function openCreatorProfile(uid,ctx){pauseFeedForOverlay();closeSheet();
       <button class="cpmsg" id="cpMsg">${relState(uid)==='friend'?'Chat Karo':relState(uid)==='sent'?'Request Bheji Hai':relState(uid)==='incoming'?'Dost Banao':'Chat Karo'}</button>`}
   </div>
   ${mine?`<button class="monstrip" id="cpMon">${(frCount>=MON_FOLLOWERS&&totalLikes>=MON_LIKES)
-     ?'🪙 Channel monetize ho gaya 🎉'
-     :'🪙 Monetize: '+fmtN(frCount)+' / 10K followers · '+fmtN(totalLikes)+' / 10 lakh likes 🔒'}</button>`:''}
+     ?' Channel monetize ho gaya '
+     :' Monetize: '+fmtN(frCount)+' / 10K followers · '+fmtN(totalLikes)+' / 10 lakh likes '}</button>`:''}
   <div class="cptabs">
    <button class="${cpTab==='videos'?'on':''}" data-cptab="videos">▦ Videos</button>
-   <button class="${cpTab==='liked'?'on':''}" data-cptab="liked">♥ Liked</button>
+   <button class="${cpTab==='liked'?'on':''}" data-cptab="liked"> Liked</button>
   </div>
   <div id="cpGrid">${grid(cpTab==='liked'?likedVids:vids)}</div>`;
  try{const gj=body.querySelector('#cpGrid')?.innerHTML||'';
@@ -2454,10 +2454,10 @@ async function openCreatorProfile(uid,ctx){pauseFeedForOverlay();closeSheet();
   if(rel==='sent')return toast('Friend request pehle se bheji hui hai ⏳');
   if(rel==='incoming'){const f=allFriendships.find(x=>x.requester===uid&&x.addressee===me.id&&x.status==='pending');
    if(f)await sb.from('friendships').update({status:'accepted'}).eq('id',f.id);
-   await loadAll();ov.remove();toast('Dost ban gaya 🎉');openChat(uid);return}
+   await loadAll();ov.remove();toast('Dost ban gaya ');openChat(uid);return}
   const reqPriv=p.settings?.privacy?.requests||'sab';
-  if(reqPriv==='koi')return toast('🔒 Ye banda friend request nahi leta');
-  if(reqPriv==='dost')return toast('🔒 Sirf doston ke liye hai');
+  if(reqPriv==='koi')return toast(' Ye banda friend request nahi leta');
+  if(reqPriv==='dost')return toast(' Sirf doston ke liye hai');
   msg.disabled=true;
   const old=allFriendships.find(x=>x.requester===me.id&&x.addressee===uid);
   const{error}=old?await sb.from('friendships').update({status:'pending'}).eq('id',old.id)
@@ -2465,7 +2465,7 @@ async function openCreatorProfile(uid,ctx){pauseFeedForOverlay();closeSheet();
   msg.disabled=false;
   if(error)return toast('Request nahi gayi, dobara try karo');
   await loadAll();msg.textContent='Request Bheji Hai';
-  toast('Friend request bhej di ➕ Accept kare to chat khulegi')};
+  toast('Friend request bhej di  Accept kare to chat khulegi')};
  body.querySelectorAll('[data-cplist]').forEach(b=>b.onclick=()=>
   openFollowPage(uid,b.dataset.cplist,{following,followers,foCount,frCount}));
 }
@@ -2494,14 +2494,14 @@ async function openFollowPage(uid,startTab,pre){
  const rowHtml=id=>{const u=profiles[id];if(!u||blocks.includes(id))return'';
   const on=myFollows.includes(id),back=!on&&followers.includes(me.id)&&id!==me.id;
   return `<div class="fprow"><button class="flmain" data-fpuser="${id}">${av(u)}
-   <span class="grow"><b>${esc(u.name||'')}${isAdminP(u)?' 👑':''}</b>
+   <span class="grow"><b>${esc(u.name||'')}${isAdminP(u)?' ':''}</b>
    <small>@${esc(u.username||'')}${id===me.id?' · Tum':''}</small></span></button>
    ${id===me.id?'':`<button class="cpfollow sm${on?' on':''}" data-followbtn="${id}">${on?'Following':back?'Follow back':'Follow'}</button>`}
   </div>`};
  const render=()=>{
   ov.querySelectorAll('[data-fptab]').forEach(b=>b.classList.toggle('on',b.dataset.fptab===cur));
   if(cur==='following'&&hidden){
-   body.innerHTML=`<div class="fpempty"><div class="fpemptyic">🔒</div>
+   body.innerHTML=`<div class="fpempty"><div class="fpemptyic"></div>
     <b>Following list private hai</b>
     <p>${esc(p.name||'Is bande')} ne apni following list chhupa rakhi hai. Followers upar wale tab mein dekh sakte ho.</p></div>`;
    return}
@@ -2509,12 +2509,12 @@ async function openFollowPage(uid,startTab,pre){
   if(q){const t=q.toLowerCase();
    ids=ids.filter(id=>{const u=profiles[id];return u&&((u.name||'')+' @'+(u.username||'')).toLowerCase().includes(t)})}
   body.innerHTML=ids.length?ids.map(rowHtml).join('')
-   :`<div class="fpempty"><div class="fpemptyic">${cur==='following'?'👥':'❤️'}</div>
+   :`<div class="fpempty"><div class="fpemptyic">${cur==='following'?'':''}</div>
      <b>${q?'Koi nahi mila':cur==='following'?(mine?'Tum ne abhi kisi ko follow nahi kiya':'Abhi kisi ko follow nahi kiya'):'Abhi koi follower nahi hai'}</b>
      <p>${q?'Dusra naam likh kar dekho.':cur==='following'?'Videos mein pasand aane wale bande ko follow karo, woh yahan dikhega.':'Jab log follow karenge, woh yahan dikhenge.'}</p></div>`
    +(mine&&cur==='following'?`<button class="fphide" id="fpHide">${hideFollowingOf(me)
-     ?'🔒 Tumhari following list chhupi hui hai — setting badlo'
-     :'🙈 Following list hide karo'}</button>`:'');
+     ?' Tumhari following list chhupi hui hai — setting badlo'
+     :' Following list hide karo'}</button>`:'');
   body.querySelectorAll('[data-fpuser]').forEach(b=>b.onclick=()=>openCreatorProfile(b.dataset.fpuser));
   body.querySelectorAll('[data-followbtn]').forEach(b=>b.onclick=()=>toggleFollow(b.dataset.followbtn));
   const hb=body.querySelector('#fpHide');
@@ -2542,10 +2542,10 @@ async function openFollowPage(uid,startTab,pre){
 async function shareVideo(id){
  const url=location.origin+location.pathname+'?tab=videos';
  const v=feedVideos.find(x=>x.id===id);
- const text='GupShup par ye video dekho 🎬 '+(v?.caption||'');
+ const text='GupShup par ye video dekho  '+(v?.caption||'');
  pauseFeedForOverlay();
  try{if(navigator.share){await navigator.share({title:'GupShup',text,url});maybeResumeFeed();return}}catch(e){maybeResumeFeed();if(e.name==='AbortError')return}
- try{await navigator.clipboard.writeText(text+'\n'+url);toast('Link copy ho gaya, dost ko bhejo 🔗')}
+ try{await navigator.clipboard.writeText(text+'\n'+url);toast('Link copy ho gaya, dost ko bhejo ')}
  catch(e){toast(url)}
 }
 function videoCommentsSheet(id,replyTo){pauseFeedForOverlay();
@@ -2559,7 +2559,7 @@ function videoCommentsSheet(id,replyTo){pauseFeedForOverlay();
   return `<div class="vcrow${sub?' sub':''}">
    <button class="vcav" data-vcuser="${c.user_id}">${av(p)}</button>
    <div class="grow">
-    <button class="vcname" data-vcuser="${c.user_id}">${esc(p.name||'User')}${isAdminP(p)?' 👑':''}</button>
+    <button class="vcname" data-vcuser="${c.user_id}">${esc(p.name||'User')}${isAdminP(p)?' ':''}</button>
     <div class="vcbody">${esc(c.body)}</div>
     <div class="vcmeta"><span>${agoRoman(c.created_at)}</span>
      ${v.comments_on===false?'':`<button data-vcreply="${c.id}" data-vcname="${esc(p.username||'')}">Reply</button>`}
@@ -2573,13 +2573,13 @@ function videoCommentsSheet(id,replyTo){pauseFeedForOverlay();
   </div>`};
  sheet(`<div class="vcsheet">
   <div class="vchead"><span></span><b>${fmtN(rows.length)} comments</b>
-   <button class="vcx" id="vcX" aria-label="Band karo">✕</button></div>
+   <button class="vcx" id="vcX" aria-label="Band karo">×</button></div>
   <div class="vclist" id="vcList">${tops.length?tops.map(c=>row(c,false)).join('')
    :'<div class="cpempty">Abhi koi comment nahi hai.<br>Pehla comment tum karo!</div>'}</div>
   ${v.comments_on===false?'<p class="small muted" style="text-align:center;padding:10px">Is video par comments band hain.</p>'
    :`<div class="vcemoji">${['❤️','😂','🔥','👏','😍','🙏','💯','😮'].map(e=>`<button data-vcemo="${e}">${e}</button>`).join('')}</div>
      ${replyTo?`<div class="vcreplying">Reply @${esc(replyTo.name)} ko
-       <button id="vcReplyX" aria-label="Reply band karo">✕</button></div>`:''}
+       <button id="vcReplyX" aria-label="Reply band karo">×</button></div>`:''}
      <div class="vcform">${av(me)}
       <input id="vcIn" placeholder="${replyTo?'Reply likho…':'Comment likho…'}" maxlength="300" autocomplete="off">
       <button class="vcsend" id="vcSend" aria-label="Bhejo">${ic('send',21)}</button></div>`}
@@ -2633,7 +2633,7 @@ function deleteFeedVideo(id){
   const paths=[v&&storagePathOf(v.video_url),v&&storagePathOf(v.cover_url)].filter(Boolean);
   if(paths.length)try{await sb.storage.from('gupshup').remove(paths)}catch(e){}
   feedVideos=feedVideos.filter(x=>x.id!==id);
-  toast('Video delete ho gayi 🗑️');renderVideos()});
+  toast('Video delete ho gayi ');renderVideos()});
 }
 /* ---------- v50/v54: Videos upload — poora Videos jaisa real flow
    Screens: Choose/Record/Drafts -> Full-screen Preview + Trim
@@ -2684,7 +2684,7 @@ function uploadVideoSheet(picked,draft){pauseFeedForOverlay();
  const ov=document.createElement('div');ov.className='upflow';document.body.append(ov);
  const close=()=>{if(st.busy)return;ov.remove();if(st.url)URL.revokeObjectURL(st.url)};
  const q=(s,r=ov)=>r.querySelector(s), qa=(s,r=ov)=>[...r.querySelectorAll(s)];
- const audLbl={everyone:'🌍 Sab log',friends:'👥 Sirf dost',onlyme:'🔒 Sirf main'};
+ const audLbl={everyone:' Sab log',friends:' Sirf dost',onlyme:' Sirf main'};
  const qualOpt=()=>st.highQuality
   ?{maxLong:1920,maxShort:1080,v:5500000,a:160000}
   :{maxLong:1280,maxShort:720,v:2800000,a:128000};
@@ -2699,21 +2699,21 @@ function uploadVideoSheet(picked,draft){pauseFeedForOverlay();
  /* ---- Screen 1: Choose / Record / Drafts ---- */
  async function screenChoose(){
   const drafts=await draftAll();
-  ov.innerHTML=`<div class="uphead"><button class="upicon" id="upX">✕</button>
+  ov.innerHTML=`<div class="uphead"><button class="upicon" id="upX" aria-label="Band karo">×</button>
    <div class="uptitle">Video Lagao</div><span style="width:40px"></span></div>
    <div class="upbody">
-    <button class="upbig" id="upGallery"><span class="upbigic">🖼️</span>
+    <button class="upbig" id="upGallery"><span class="upbigic"></span>
      <span><b>Gallery se chuno</b><small>Phone ki videos mein se video lo</small></span><span class="upchev">›</span></button>
     <button class="upbig" id="upRecord"><span class="upbigic rec">●</span>
      <span><b>Camera se record karo</b><small>Abhi nayi video banao</small></span><span class="upchev">›</span></button>
     <input type="file" id="upGalIn" accept="video/mp4,video/webm,video/quicktime,video/*" hidden>
     <input type="file" id="upRecIn" accept="video/*" capture="environment" hidden>
-    ${drafts.length?`<h4 class="upsec">📝 Drafts (${drafts.length})</h4>
+    ${drafts.length?`<h4 class="upsec"> Drafts (${drafts.length})</h4>
      ${drafts.map(d=>`<div class="updraft" data-draft="${d.id}">
-       ${d.coverUrl?`<img src="${d.coverUrl}" alt="">`:'<div class="updraftic">🎬</div>'}
+       ${d.coverUrl?`<img src="${d.coverUrl}" alt="">`:'<div class="updraftic"></div>'}
        <div class="grow"><b>${esc(d.caption||'Bina title wali video')}</b>
         <small>${new Date(d.at).toLocaleDateString()} · ${fmtDur((d.trimE||0)-(d.trimS||0))}${(d.highQuality??(d.quality==='fhd1080'))?' · High quality':''}</small></div>
-       <button class="updraftdel" data-ddel="${d.id}" aria-label="Draft delete">🗑️</button></div>`).join('')}`:''}
+       <button class="updraftdel" data-ddel="${d.id}" aria-label="Draft delete">${ic('trash',16)}</button></div>`).join('')}`:''}
     <p class="upnote">Video zyada se zyada 60 second ki hogi, 7 din baad khud delete ho jayegi taake storage bache.</p>
    </div>`;
   q('#upX').onclick=close;
@@ -2743,7 +2743,7 @@ function uploadVideoSheet(picked,draft){pauseFeedForOverlay();
       <input id="upTrimEnd" class="trimrange" type="range" min="0" max="0" step="0.1" value="0"></div>
      <span id="upTE">0:00</span></div>
     <div class="upbtnrow">
-     <button class="upbtn ghost" id="upDraftBtn">📝 Draft</button>
+     <button class="upbtn ghost" id="upDraftBtn"> Draft</button>
      <button class="upbtn primary" id="upNext">Agay ›</button></div>
    </div></div>`;
   const v=q('#upVid');applyPreviewDelay(v,audioOffset());
@@ -2797,7 +2797,7 @@ function uploadVideoSheet(picked,draft){pauseFeedForOverlay();
    comments:st.comments,duet:st.duet,stitch:st.stitch,tagged:st.tagged,
    highQuality:st.highQuality,trimS:st.trimS,trimE:st.trimE,coverAt:st.coverAt,
    coverUrl:st.coverUrl,at:Date.now()});
-  toast(ok?'Draft save ho gaya 📝 Baad mein yahin se milega':'Draft save nahi hua');
+  toast(ok?'Draft save ho gaya  Baad mein yahin se milega':'Draft save nahi hua');
   if(ok){st.draftId=id;close()}
  }
  /* ---- Screen 3: Post settings (Videos jaisa) ---- */
@@ -2811,7 +2811,7 @@ function uploadVideoSheet(picked,draft){pauseFeedForOverlay();
    <div class="upbody">
     <div class="upposttop">
      <button class="upcover" id="upCover">
-      ${st.coverUrl?`<img src="${st.coverUrl}" alt="">`:'<span class="upcoveric">🎬</span>'}
+      ${st.coverUrl?`<img src="${st.coverUrl}" alt="">`:'<span class="upcoveric"></span>'}
       <span class="upcoverlbl">Cover chuno</span></button>
      <div class="grow">
       <textarea id="upCap" maxlength="300" rows="4" placeholder="Caption likho… #hashtag @dost">${esc(st.caption)}</textarea>
@@ -2822,22 +2822,22 @@ function uploadVideoSheet(picked,draft){pauseFeedForOverlay();
      </div></div>
     <div class="upchips" id="upChips">${tagSug.map(t=>`<button class="upchip" data-chip="${t}">${t}</button>`).join('')}</div>
     <div id="upTagged">${st.tagged.length?`<div class="upchips">${st.tagged.map(u=>
-      `<span class="upchip on">@${esc(u)} <button data-untag="${esc(u)}">✕</button></span>`).join('')}</div>`:''}</div>
+      `<span class="upchip on">@${esc(u)} <button data-untag="${esc(u)}" aria-label="Tag hatao">×</button></span>`).join('')}</div>`:''}</div>
     <div class="upcard">
      <button class="uprow btnrow" id="upAudRow"><div class="grow"><b>Kon dekh sakta hai</b>
       <small id="upAudLbl">${audLbl[st.audience]}</small></div><span class="upchev">›</span></button>
      <div id="upAudOpts" style="display:none">${Object.entries(audLbl).map(([k,l])=>
       `<button class="uprow btnrow upaud ${st.audience===k?'on':''}" data-aud="${k}">
        <div class="grow"><b>${l}</b></div><span class="upradio">${st.audience===k?'●':'○'}</span></button>`).join('')}</div>
-     ${tog('upTogComments','💬 Comments','Log comment kar saken',st.comments)}
-     ${tog('upTogDuet','👥 Duet','Log is video ke saath duet bana saken',st.duet)}
-     ${tog('upTogStitch','✂️ Stitch','Log is video ka hissa apni video mein le saken',st.stitch)}
-     ${tog('upTogHigh','✨ High quality','On karo to video sab se saaf quality mein upload hogi, file bari hogi aur storage zyada lagegi',st.highQuality)}
+     ${tog('upTogComments',' Comments','Log comment kar saken',st.comments)}
+     ${tog('upTogDuet',' Duet','Log is video ke saath duet bana saken',st.duet)}
+     ${tog('upTogStitch',' Stitch','Log is video ka hissa apni video mein le saken',st.stitch)}
+     ${tog('upTogHigh',' High quality','On karo to video sab se saaf quality mein upload hogi, file bari hogi aur storage zyada lagegi',st.highQuality)}
     </div>
     <p class="upnote">Post karne se video upload ho jayegi aur 7 din baad khud delete ho jayegi.</p>
    </div>
    <div class="upfoot">
-    <button class="upbtn ghost" id="upDraftBtn">📝 Draft</button>
+    <button class="upbtn ghost" id="upDraftBtn"> Draft</button>
     <button class="upbtn primary" id="upPost">Post karo</button></div>`;
   const cap=q('#upCap');
   cap.oninput=()=>{st.caption=cap.value;q('#upCapCount').textContent=cap.value.length+'/300'};
@@ -2870,7 +2870,7 @@ function uploadVideoSheet(picked,draft){pauseFeedForOverlay();
    <div class="upprevbot">
     <p class="upcovertip">Slider ghumao, jo frame pasand aaye wohi cover hoga</p>
     <input id="upCovRange" class="upcovrange" type="range" min="${st.trimS}" max="${st.trimE}" step="0.1" value="${st.coverAt??st.trimS}">
-    <div class="upbtnrow"><button class="upbtn primary" id="upCovDone">Ye cover rakho ✓</button></div>
+    <div class="upbtnrow"><button class="upbtn primary" id="upCovDone">Ye cover rakho </button></div>
    </div></div>`;
   const v=q('#upCovVid');
   v.onloadedmetadata=()=>{try{v.currentTime=st.coverAt??st.trimS}catch(e){}};
@@ -2893,7 +2893,7 @@ function uploadVideoSheet(picked,draft){pauseFeedForOverlay();
    q('#upTagList').innerHTML=list.length?list.map(p=>`
     <button class="uprow btnrow uptagrow ${st.tagged.includes(p.username)?'on':''}" data-taguser="${esc(p.username)}">
      ${av(p)}<div class="grow"><b>${esc(p.name||'User')}</b><small>@${esc(p.username||'')}</small></div>
-     <span class="upcheck2">${st.tagged.includes(p.username)?'✓':''}</span></button>`).join('')
+     <span class="upcheck2">${st.tagged.includes(p.username)?'':''}</span></button>`).join('')
     :'<p class="upnote">Koi banda nahi mila.</p>';
    qa('[data-taguser]').forEach(b=>b.onclick=()=>{const u=b.dataset.taguser;
     st.tagged=st.tagged.includes(u)?st.tagged.filter(x=>x!==u):[...st.tagged,u];renderList()});
@@ -2904,7 +2904,7 @@ function uploadVideoSheet(picked,draft){pauseFeedForOverlay();
  /* ---- Post: convert + real upload progress ---- */
  async function doPost(){
   if(st.busy)return;
-  if(await mediaBlocked(st.file,true))return toast('🚫 Ye video nahi bhej sakte');
+  if(await mediaBlocked(st.file,true))return toast(' Ye video nahi bhej sakte');
   st.busy=true;
   const hashtags=(st.caption.match(/#[\w\u0600-\u06FF]+/g)||[]).join(' ');
   let caption=st.caption.replace(/#[\w\u0600-\u06FF]+/g,'').replace(/\s+/g,' ').trim();
@@ -2940,7 +2940,7 @@ function uploadVideoSheet(picked,draft){pauseFeedForOverlay();
    if(ins.error)throw ins.error;
    if(st.draftId)await draftDel(st.draftId);
    st.busy=false;close();feedLoaded=false;feedMode='foryou';feedQ='';tab='videos';view=null;
-   toast('Video post ho gayi 🎉');renderVideos();
+   toast('Video post ho gayi ');renderVideos();
   }catch(e){st.busy=false;toast('Video post nahi hui, dobara try karo');screenPost()}
  }
  if(picked instanceof File)setFile(picked);else screenChoose();
@@ -2983,8 +2983,8 @@ function showMyLikes(){ /* saare likes ki list, upar prominent — khulte hi bad
   return `<div class="row" style="margin:0 0 8px;width:100%">${av(vp)}<div class="grow">
    <div class="name">${esc(vp?.name||'User')}</div>
    <div class="preview">@${esc(vp?.username||'')} · ${agoRoman(x.created_at)}</div></div>
-   <span style="font-size:20px">❤️</span></div>`};
- sheet(`<h3>❤️ ${rows.length} likes tumhare status par</h3>
+   <span style="font-size:20px"></span></div>`};
+ sheet(`<h3> ${rows.length} likes tumhare status par</h3>
  ${rows.length?rows.map(personRow).join(''):'<p class="small muted">Abhi kisi ne like nahi kiya.</p>'}
  <button class="btn ghost" id="lkClose" style="margin-top:12px">Band Karo</button>`,
  ()=>{$('#lkClose').onclick=closeSheet});}
@@ -3035,7 +3035,7 @@ function segRing(p,list,seen,own=false){
 function statusThumb(s){const meta=statusMeta(s);
  if(isVideoStatus(s))return `<span class="stthumb"><video muted playsinline preload="metadata" src="${esc(statusBaseUrl(s))}#t=${(meta.s+0.1).toFixed(1)}"></video><span class="stplay">▶</span><span class="stdur">${fmtDur(meta.e-meta.s||meta.d)}</span></span>`;
  if(s.image_url)return `<span class="stthumb"><img src="${esc(s.image_url)}" alt=""></span>`;
- return `<span class="stthumb txt">${esc((s.text||'🎬').slice(0,18))}</span>`;}
+ return `<span class="stthumb txt">${esc((s.text||'').slice(0,18))}</span>`;}
 function openStatus(uid){
  const list=uid===me.id?myStatuses()
   :statuses.filter(s=>s.user_id===uid&&statusFresh(s)).sort((a,b)=>new Date(a.created_at)-new Date(b.created_at));
@@ -3047,27 +3047,27 @@ function myStatusMenu(){
  const totV=new Set(statusViews.filter(v=>mine.some(x=>x.id===v.status_id)).map(v=>v.viewer_id)).size;
  const totL=statusLikes.filter(x=>mine.some(s=>s.id===x.status_id)).length;
  sheet(`<h3>My Status</h3>
- <p class="small muted" style="margin:-6px 0 10px">👁 ${viewsOk?totV:'–'} · ❤️ ${likesOk?totL:'–'}</p>
+ <p class="small muted" style="margin:-6px 0 10px"> ${viewsOk?totV:'–'} ·  ${likesOk?totL:'–'}</p>
  ${mine.map((st,i)=>`<div class="row" style="margin:0 0 8px;width:100%">${statusThumb(st)}
   <div class="grow"><div class="name">Video ${i+1} · ${agoRoman(st.created_at)}</div>
-  <div class="preview">👁 ${viewsFor(st.id).length} · ❤️ ${likesFor(st.id).length}</div></div>
-  <button class="btn sm danger" data-delst="${st.id}" aria-label="Delete">🗑️</button></div>`).join('')}
+  <div class="preview"> ${viewsFor(st.id).length} ·  ${likesFor(st.id).length}</div></div>
+  <button class="btn sm danger" data-delst="${st.id}" aria-label="Delete">Delete</button></div>`).join('')}
  <button class="setrow" id="msPriv"><span class="grow"><div class="t">Status privacy</div><div class="d">${esc(audienceLabel(statusAudienceOf(me)))}</div></span><span class="chev">›</span></button>
  <button class="setrow" id="msView"><span class="grow"><div class="t">▶ View</div></span><span class="chev">›</span></button>
- <button class="setrow" id="msAdd"><span class="grow"><div class="t">➕ Add status</div></span><span class="chev">›</span></button>
- <button class="setrow" id="msDel"><span class="grow"><div class="t" style="color:#ff8fa0">🗑️ Delete all</div></span><span class="chev">›</span></button>`,()=>{
+ <button class="setrow" id="msAdd"><span class="grow"><div class="t"> Add status</div></span><span class="chev">›</span></button>
+ <button class="setrow" id="msDel"><span class="grow"><div class="t" style="color:#ff8fa0"> Delete all</div></span><span class="chev">›</span></button>`,()=>{
   document.querySelectorAll('[data-delst]').forEach(b=>b.onclick=async()=>{
    const st=mine.find(x=>x.id===b.dataset.delst);if(!st)return;
    b.disabled=true;
-   if(await deleteStatusRow(st)){toast('Status delete ho gaya 🗑️');
+   if(await deleteStatusRow(st)){toast('Status delete ho gaya ');
     if(myStatuses().length)myStatusMenu();else{closeSheet();render()}}});
   $('#msPriv').onclick=()=>statusAudienceSheet(()=>render());
   $('#msView').onclick=()=>{closeSheet();openStatus(me.id)};
   $('#msAdd').onclick=()=>{closeSheet();addStatusSheet()};
-  $('#msDel').onclick=()=>confirmSheet('🗑️ Saare status delete karo?',
+  $('#msDel').onclick=()=>confirmSheet(' Saare status delete karo?',
    mine.length+' videos hat jayengi, sab ke liye. Wapas nahi aayengi.','Haan, saare delete karo',async()=>{
    for(const st of [...mine])await deleteStatusRow(st);
-   await loadAll();render();toast('Saare status delete ho gaye 🗑️')});});}
+   await loadAll();render();toast('Saare status delete ho gaye ')});});}
 function renderStatus(){
  const mine=myStatuses(),seen=seenSet(),entries=statusGroups();
  const fresh=entries.filter(([,l])=>!l.every(s=>seen.has(s.id)));
@@ -3091,7 +3091,7 @@ function renderStatus(){
     :`<span class="stwrap"><span class="segring plain">${av(me)}</span><span class="plus">+</span></span>`}
    <span class="grow"><span class="waname">My Status</span>
    <span class="wasub">${mine.length
-     ?agoRoman(mine[mine.length-1].created_at)+' · 👁 '+myViewers+' · ❤️ '+myLikes
+     ?agoRoman(mine[mine.length-1].created_at)+' ·  '+myViewers+' ·  '+myLikes
      :'Tap to add status update'}</span></span>
    ${pendingStatuses.length?`<span class="pendring" id="pendRing" style="--p:${pendingStatuses[0].progress||0}"><i>${pendingStatuses[0].progress||0}%</i></span>`:''}</button>
   ${mine.length?`<button class="waplus" id="myStatusAdd" aria-label="Nayi video lagao">+</button>
@@ -3168,9 +3168,9 @@ function addStatusSheet(picked){
   };
   pickVideo(picked);
   $('#stGo').onclick=async()=>{
-   if(!selFile)return toast('Pehle video chuno 🎬');
+   if(!selFile)return toast('Pehle video chuno ');
    if(!vidDur)return;
-   if(await mediaBlocked(selFile,true))return toast('🚫 Ye video nahi bhej sakte');
+   if(await mediaBlocked(selFile,true))return toast(' Ye video nahi bhej sakte');
    /* v25: Send dabate hi sheet band, status foran My Status mein.
       Convert + upload background mein, chhoti ring progress ke saath. */
    const file=selFile,dur=vidDur,s0=trimS,e0=trimE,off=audioOffset(),
@@ -3226,7 +3226,7 @@ function heartBurst(v,big){
   h.style.setProperty('--sway1',sw1);h.style.setProperty('--sway2',sw2);
   box.append(h);setTimeout(()=>h.remove(),2600)});
  ['38%','47%','56%','63%'].forEach((left,i)=>{
-  const sp=document.createElement('i');sp.className='spark';sp.textContent='✨';
+  const sp=document.createElement('i');sp.className='spark';sp.textContent='';
   sp.style.left=left;sp.style.fontSize=(16+i*3)+'px';
   sp.style.animationDelay=(.1+i*.14)+'s';
   sp.style.setProperty('--sway1',(i%2?-16:16)+'px');
@@ -3258,22 +3258,22 @@ function statusViewer(uid,list,idx){
  <button class="vwho" id="vWho" aria-label="Profile dekho">${av(p,'sm')}
  <span class="grow" style="text-align:left"><span style="font-weight:700;display:block">${uid===me.id?'My Status':esc(p?.name||'')}</span>
  <span class="small" style="color:rgba(255,255,255,.78);display:block">${agoRoman(s.created_at)} · ${time(s.created_at)}${uid===me.id?' · '+remainRoman(s):''}</span></span></button>
- ${isVid?`<button class="iconbtn" id="vMute" style="color:#fff;font-size:19px">🔊</button>`:''}
- ${uid===me.id?`<button class="vdelbtn" id="vDel" aria-label="Status delete karo">🗑️ Delete</button>`:''}</div>
+ ${isVid?`<button class="iconbtn" id="vMute" style="color:#fff" aria-label="Awaaz band/chalu">${ic('volume',20)}</button>`:''}
+ ${uid===me.id?`<button class="vdelbtn" id="vDel" aria-label="Status delete karo"> Delete</button>`:''}</div>
  <div class="vbody">${isVid?`<video id="vVid" playsinline disablepictureinpicture preload="auto" poster="" style="width:100%;height:100%;object-fit:contain;background:#000"></video><button class="vtapplay" id="vTapPlay" style="display:none">▶<span>Awaaz ke saath chalao</span></button>`:s.image_url?`<img src="${esc(s.image_url)}">`:`<div class="vtext">${esc(s.text||'')}</div>`}</div>
  ${s.image_url&&s.text?`<div class="vcap">${esc(s.text)}</div>`:''}
  ${uid===me.id
-  ?`<div class="vfoot own"><button class="veye" id="vEye">👁 ${viewsOk?myViewers.length+' dekha':'views jald'} · ❤️ ${likesOk?myLikers.length+' like':'likes jald'}</button>
-    <button class="vadd" id="vAdd">➕ Nayi video</button></div>`
+  ?`<div class="vfoot own"><button class="veye" id="vEye"> ${viewsOk?myViewers.length+' dekha':'views jald'} ·  ${likesOk?myLikers.length+' like':'likes jald'}</button>
+    <button class="vadd" id="vAdd"> Nayi video</button></div>`
   :isFriend
   ?`<div class="vfoot"><button class="vheart${liked?' on':''}" id="vHeart" aria-label="Like karo">${liked?'❤️':'🤍'}<span>${myLikers.length||''}</span></button>
     <input id="vReply" placeholder="Reply bhejo…">
     <button class="sendbtn" id="vSend" style="width:46px;height:46px">${ic('send',21)}</button></div>`
   :`<div class="vfoot own"><button class="vheart${liked?' on':''}" id="vHeart" aria-label="Like karo">${liked?'❤️':'🤍'}<span>${myLikers.length||''}</span></button>
     <button class="vfriend" id="vFriend" ${rel==='sent'||(rel==='none'&&reqPriv!=='sab')?'disabled':''}>
-    ${rel==='sent'?'⏳ Request bheji hui hai':rel==='incoming'?'✅ Dost banao — request aayi hai'
-     :reqPriv==='koi'?'🔒 Ye banda request nahi leta':reqPriv==='dost'?'🔒 Sirf doston ke liye'
-     :'➕ Dost banao, phir reply karo'}</button></div>`}
+    ${rel==='sent'?'⏳ Request bheji hui hai':rel==='incoming'?' Dost banao — request aayi hai'
+     :reqPriv==='koi'?' Ye banda request nahi leta':reqPriv==='dost'?' Sirf doston ke liye'
+     :' Dost banao, phir reply karo'}</button></div>`}
  <div class="heartfly" id="heartFly"></div>
  <div class="tapzone" id="tapPrev" style="left:0"></div><div class="tapzone" id="tapMid" style="left:32%;width:36%"></div><div class="tapzone" id="tapNext" style="right:0"></div>`;
  closeViewer(true);document.body.append(v);
@@ -3312,7 +3312,7 @@ function statusViewer(uid,list,idx){
   let begun=false,seekDone=startAt<=0.05,srcReady=false;
   const showSpin=()=>{}; /* v25: koi loading screen nahi */
   const tryPlay=()=>{if(paused||!srcReady)return;
-   vid.muted=false;if(mb)mb.textContent='🔊';
+   vid.muted=false;if(mb)mb.textContent='';
    const pr=vid.play();
    if(pr&&pr.catch)pr.catch(()=>{if(tapBtn)tapBtn.style.display='grid'});};
   if(tapBtn)tapBtn.onclick=e=>{e.stopPropagation();tapBtn.style.display='none';
@@ -3342,7 +3342,7 @@ function statusViewer(uid,list,idx){
    if(bar)bar.style.transform='scaleX('+Math.min(1,Math.max(0,(vid.currentTime-startAt)/span))+')';
    if(endAt&&vid.currentTime>=endAt){vid.pause();next()}};
   vid.onended=()=>{if(!endAt)next()};
-  if(mb)mb.onclick=e=>{e.stopPropagation();vid.muted=!vid.muted;mb.textContent=vid.muted?'🔇':'🔊'};
+  if(mb)mb.onclick=e=>{e.stopPropagation();vid.muted=!vid.muted;mb.textContent=vid.muted?'':''};
  }else armTimer();
  /* Tap = agla/pichla · daba kar rakho = pause · neeche swipe = band */
  v.querySelectorAll('.tapzone').forEach(z=>{
@@ -3371,10 +3371,10 @@ function statusViewer(uid,list,idx){
  const del=v.querySelector('#vDel');
  if(del)del.onclick=async()=>{pauseAll();del.disabled=true;
   closeViewer();render();
-  if(await deleteStatusRow(s)){render();toast('Status delete ho gaya 🗑️')}};
+  if(await deleteStatusRow(s)){render();toast('Status delete ho gaya ')}};
  const heart=v.querySelector('#vHeart');
  if(heart)heart.onclick=async e=>{e.stopPropagation();
-  if(!likesOk)return toast('❤️ Like wala option jald aa raha hai');
+  if(!likesOk)return toast(' Like wala option jald aa raha hai');
   const was=iLiked(s.id);
   if(was){statusLikes=statusLikes.filter(x=>!(x.status_id===s.id&&x.user_id===me.id))}
   else statusLikes.push({status_id:s.id,user_id:me.id,created_at:new Date().toISOString()});
@@ -3385,7 +3385,7 @@ function statusViewer(uid,list,idx){
   const q=was?sb.from('status_likes').delete().eq('status_id',s.id).eq('user_id',me.id)
              :sb.from('status_likes').insert({status_id:s.id,user_id:me.id});
   const{error}=await q;
-  if(error){likesOk=false;toast('❤️ Like wala option jald aa raha hai')}};
+  if(error){likesOk=false;toast(' Like wala option jald aa raha hai')}};
  const eye=v.querySelector('#vEye');
  if(eye)eye.onclick=async()=>{pauseAll();
   /* Taaza views/likes server se lao, phir sheet viewer ke UPAR foran kholo */
@@ -3396,7 +3396,7 @@ function statusViewer(uid,list,idx){
    if(!vs.error){statusViews=statusViews.filter(x=>x.status_id!==s.id).concat(vs.data||[]);viewsOk=true}
    if(!ls.error){statusLikes=statusLikes.filter(x=>x.status_id!==s.id).concat(ls.data||[]);likesOk=true}
   }catch(e){}
-  markLikesSeen(); /* list dekh li, ❤️ badge clear */
+  markLikesSeen(); /* list dekh li,  badge clear */
   const viewers=viewsFor(s.id),likers=likesFor(s.id);
   const likerIds=new Set(likers.map(x=>x.user_id));
   const onlySeen=viewers.filter(x=>!likerIds.has(x.viewer_id));
@@ -3404,14 +3404,14 @@ function statusViewer(uid,list,idx){
    return `<button class="row" data-eyeuser="${uid2}" style="margin:0 0 8px;width:100%;text-align:left">${av(vp)}<div class="grow">
     <div class="name">${esc(vp?.name||'User')}</div>
     <div class="preview">@${esc(vp?.username||'')} · ${agoRoman(when)}</div></div><span style="font-size:18px">${icon}</span></button>`};
-  sheet(`<h3>👁 ${viewers.length} logo ne dekha · ❤️ ${likers.length} likes</h3>
-  <div class="secttl wa">❤️ Dekha + Like kiya (${likers.length})</div>
+  sheet(`<h3> ${viewers.length} logo ne dekha ·  ${likers.length} likes</h3>
+  <div class="secttl wa"> Dekha + Like kiya (${likers.length})</div>
   ${!likesOk?'<p class="small muted">Like wala option jald aa raha hai.</p>'
    :likers.length?likers.map(x=>personRow(x.user_id,x.created_at,'❤️')).join('')
    :'<p class="small muted">Abhi kisi ne like nahi kiya.</p>'}
-  <div class="secttl wa">👁 Sirf dekha (${onlySeen.length})</div>
+  <div class="secttl wa"> Sirf dekha (${onlySeen.length})</div>
   ${!viewsOk?'<p class="small muted">Dekhne walon ki list abhi on nahi hui.</p>'
-   :onlySeen.length?onlySeen.map(x=>personRow(x.viewer_id,x.viewed_at,'👁')).join('')
+   :onlySeen.length?onlySeen.map(x=>personRow(x.viewer_id,x.viewed_at,'')).join('')
    :'<p class="small muted">Abhi kisi ne nahi dekha. Status 24 ghante rahega.</p>'}
   <button class="btn ghost" id="eyeClose" style="margin-top:12px">Band Karo</button>`,
   ()=>{$('#eyeClose').onclick=()=>{closeSheet();resumeAll()};
@@ -3424,11 +3424,11 @@ function statusViewer(uid,list,idx){
   if(rel==='incoming'){
    const f=allFriendships.find(x=>x.requester===uid&&x.addressee===me.id&&x.status==='pending');
    if(f)await sb.from('friendships').update({status:'accepted'}).eq('id',f.id);
-   await loadAll();closeViewer();toast('Dost ban gaya 🎉 Ab reply kar sakte ho');openStatus(uid);return}
+   await loadAll();closeViewer();toast('Dost ban gaya  Ab reply kar sakte ho');openStatus(uid);return}
   const{error}=await sb.from('friendships').insert({requester:me.id,addressee:uid});
   if(error){toast(error.message);resumeAll();return}
   await loadAll();fr.disabled=true;fr.textContent='⏳ Request bheji hui hai';
-  toast('Friend request bhej di ➕');resumeAll()};
+  toast('Friend request bhej di ');resumeAll()};
  const inp=v.querySelector('#vReply');
  if(inp){inp.onfocus=pauseAll;inp.onblur=resumeAll;
   v.querySelector('#vSend').onclick=async()=>{
@@ -3486,10 +3486,10 @@ function renderRooms(){
     <div class="bigroom-tag">${esc(meta.description||tagline)}</div></div>
     <span class="joinroom">Join Room ›</span></div>
    <div class="bigroom-foot"><span class="memcount">${ic('rooms',19)} ${mem.length} Members</span>
-    ${own?`<span class="roomowner">👑 Owner: ${esc(own.name)}</span>`:''}
+    ${own?`<span class="roomowner"> Owner: ${esc(own.name)}</span>`:''}
     <span class="faces">${faces}</span><span class="footdiv"></span>
     <span class="onnow"><i></i>Online Now <b>${on}</b></span></div></button>`};
- const chips=[['trending','🏆 Trending'],['friends','❤️ Friends'],['gaming','🎮 Gaming'],['music','🎵 Music'],['fun','😊 Fun']];
+ const chips=[['trending',' Trending'],['friends',' Friends'],['gaming',' Gaming'],['music',' Music'],['fun',' Fun']];
  const myG=groups.filter(g=>myGroups.includes(g.id));
  const kw={trending:'',friends:'friend dost',gaming:'gaming game cricket',music:'music gana',fun:'fun maza'};
  const shown=!groupChip?myG:myG.filter(g=>{const hay=(g.name+' '+(g.description||'')).toLowerCase();
@@ -3500,28 +3500,28 @@ function renderRooms(){
   const sender=last?(last.sender===me.id?'Tum':(profiles[last.sender]?.name||'').split(' ')[0]):'';
   return `<button class="gcard" data-gopen="${g.id}" data-gtitle="${esc(g.name)}">
    <div class="gcover" style="background:${g.color?`linear-gradient(140deg,${esc(g.color)},#04101f)`:coverGrads[h%coverGrads.length]}">
-    ${/^https?:\/\//.test(g.icon||'')?`<img class="gcover-img" src="${esc(g.icon)}" alt="">`:`<span class="gcover-ic">${esc(g.icon||'👥')}</span>`}<span class="gcover-dots"></span></div>
+    ${/^https?:\/\//.test(g.icon||'')?`<img class="gcover-img" src="${esc(g.icon)}" alt="">`:`<span class="gcover-ic">${esc(g.icon||'')}</span>`}<span class="gcover-dots"></span></div>
    <div class="gbody"><span class="gav">${gav(g)}</span>
     <span class="gmeta"><span class="gname">${esc(g.name)}</span>
-    <span class="gmemrow"><span class="gmem">👥 ${mem} Members</span>${last?`<span class="gtime">${listTime(last.created_at)}</span>`:''}</span>
+    <span class="gmemrow"><span class="gmem"> ${mem} Members</span>${last?`<span class="gtime">${listTime(last.created_at)}</span>`:''}</span>
     <span class="glastrow"><span class="glast">${last?esc(sender+': ')+esc(mediaLabel(last.body)):'Abhi koi message nahi'}</span>${un?`<span class="gbadge">${un}</span>`:''}</span></span>
    </div></button>`};
  shell(`${topPills('rooms')}
  ${roomCard(cityRoomId(city),normCity(city),'Talk • Make Friends • Enjoy','city')}
  ${roomCard('pakistan','Pakistan','Unity • Friendship • Fun','pak')}
  ${roomCard('world','World','Global Friends • Real Talk • Fun','world')}
- <div class="pophead"><span>🔥 Popular Rooms</span><button id="seeAll">See All ›</button></div>
+ <div class="pophead"><span> Popular Rooms</span><button id="seeAll">See All ›</button></div>
  <div class="popchips">${chips.map(([k,l])=>`<button data-chip="${k}" class="${groupChip===k?'on':''}">${l}</button>`).join('')}</div>
  <button class="newgroupbanner" id="createGroup"><span class="ngic">${ic('rooms',30)}<i>+</i></span>
   <span class="grow"><b>Create New Group</b><span>Start a new group with friends</span></span>
   <span class="joinroom">Create Group ›</span></button>
- <div class="secttl" id="groupsSect">Groups 👥</div>
+ <div class="secttl" id="groupsSect">Groups </div>
  ${shown.length?`<div class="ggrid">${shown.map(gcard).join('')}</div>`
   :`<div class="small muted" style="text-align:center;padding:6px 20px 16px">${myG.length?'Is qisam ka koi group nahi hai.':'Abhi koi group nahi — upar se pehla group banao.'}</div>`}`,
  '',{noAdd:true});
  bindPills();
  document.querySelectorAll('[data-room]').forEach(b=>b.onclick=async()=>{
-  if(iAmBanned('room',b.dataset.room))return toast('Tumhein is room se nikala gaya hai 🚫');
+  if(iAmBanned('room',b.dataset.room))return toast('Tumhein is room se nikala gaya hai ');
   if(b.dataset.room.startsWith('city:'))
    await sb.from('rooms').upsert({id:b.dataset.room,title:b.dataset.title,kind:'city'});
   view={kind:'room',id:b.dataset.room,title:b.dataset.title};renderView()});
@@ -3573,11 +3573,11 @@ function statusAudienceOf(p){
   only:Array.isArray(pr.statusOnly)?pr.statusOnly:[]};
 }
 function audienceLabel(a){
- if(a.mode==='dost')return '👁 Sirf doston ko dikhega';
- if(a.mode==='exclude')return '👁 Sab ko dikhega, '+a.exclude.length+' logon ko chhupa hai';
- if(a.mode==='only')return '👁 Sirf '+a.only.length+' logon ko dikhega';
- if(a.mode==='koi')return '🔒 Kisi ko nahi dikhega';
- return '👁 Sab ko dikhega';
+ if(a.mode==='dost')return ' Sirf doston ko dikhega';
+ if(a.mode==='exclude')return ' Sab ko dikhega, '+a.exclude.length+' logon ko chhupa hai';
+ if(a.mode==='only')return ' Sirf '+a.only.length+' logon ko dikhega';
+ if(a.mode==='koi')return ' Kisi ko nahi dikhega';
+ return ' Sab ko dikhega';
 }
 async function saveStatusAudience(mode,exclude,only){
  const cur=settings();
@@ -3588,17 +3588,17 @@ async function saveStatusAudience(mode,exclude,only){
  /* purani app version ke liye qareebi setting: exclude/only par sirf dost (zyada mehfooz) */
  cur.privacy.status=mode==='koi'?'koi':mode==='sab'?'sab':'dost';
  await saveSettings(cur);
- toast('Status privacy save ho gayi: '+audienceLabel(statusAudienceOf(me)).replace('👁 ','').replace('🔒 ',''));
+ toast('Status privacy save ho gayi: '+audienceLabel(statusAudienceOf(me)).replace(' ','').replace(' ',''));
 }
 function statusAudienceSheet(onDone){
  const cur=statusAudienceOf(me);
- const opts=[['sab','👁 Sab ko dikhao','GupShup ke sab log status dekhenge'],
-  ['dost','👥 Sirf doston ko','Sirf tumhare dost dekhenge'],
-  ['exclude','🙈 Kuch logon ko chhupao','Sab dekhenge, jin logon ko chuno ge woh nahi'],
-  ['only','✅ Sirf in logon ko dikhao','Sirf jin logon ko chuno ge wohi dekhenge'],
-  ['koi','🔒 Kisi ko nahi','Status koi nahi dekhega']];
+ const opts=[['sab',' Sab ko dikhao','GupShup ke sab log status dekhenge'],
+  ['dost',' Sirf doston ko','Sirf tumhare dost dekhenge'],
+  ['exclude',' Kuch logon ko chhupao','Sab dekhenge, jin logon ko chuno ge woh nahi'],
+  ['only',' Sirf in logon ko dikhao','Sirf jin logon ko chuno ge wohi dekhenge'],
+  ['koi',' Kisi ko nahi','Status koi nahi dekhega']];
  const finish=()=>{closeSheet();if(onDone)onDone();else render()};
- const showOpts=()=>sheet(`<h3>👁 Status kis kis ko dikhana hai?</h3>
+ const showOpts=()=>sheet(`<h3> Status kis kis ko dikhana hai?</h3>
   <p class="small muted" style="margin:-6px 0 10px">Abhi: <b>${esc(audienceLabel(cur))}</b>. Jo chuno ge, status sirf unhi ko show hoga.</p>
   ${opts.map(([v,t,d])=>`<button class="setrow" data-aud="${v}"><span class="grow">
    <div class="t">${t}</div><div class="d">${d}</div></span>
@@ -3615,7 +3615,7 @@ function statusAudienceSheet(onDone){
   const fids=friendIds();
   const people=Object.values(profiles).filter(x=>x.id!==me.id&&!blocks.includes(x.id))
    .sort((a,b)=>((fids.includes(b.id)?1:0)-(fids.includes(a.id)?1:0))||a.name.localeCompare(b.name));
-  sheet(`<h3>${mode==='exclude'?'🙈 Kin logon ko chhupana hai?':'✅ Kin logon ko dikhana hai?'}</h3>
+  sheet(`<h3>${mode==='exclude'?' Kin logon ko chhupana hai?':' Kin logon ko dikhana hai?'}</h3>
    <p class="small muted" style="margin:-6px 0 10px">${mode==='exclude'
      ?'Jin logon ko tick karo ge, unhein tumhara status nahi dikhega. Baaki sab ko dikhega.'
      :'Sirf jin logon ko tick karo ge, unhi ko tumhara status dikhega.'}</p>
@@ -3630,7 +3630,7 @@ function statusAudienceSheet(onDone){
     listEl.innerHTML=shown.length?shown.map(x=>`<button class="setrow" data-pick="${x.id}">${av(x,'sm')}
      <span class="grow"><div class="t">${esc(x.name)}${fids.includes(x.id)?' <span class="green">· dost</span>':''}</div>
      <div class="d">@${esc(x.username)} · ${esc(x.city||'')}</div></span>
-     <span class="check ${sel.has(x.id)?'on':''}">${sel.has(x.id)?'✓':''}</span></button>`).join('')
+     <span class="check ${sel.has(x.id)?'on':''}">${sel.has(x.id)?'':''}</span></button>`).join('')
      :'<p class="small muted" style="padding:14px;text-align:center">Koi banda nahi mila</p>';
     saveBtn.textContent='Save Karo ('+sel.size+' log chune)';
     listEl.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{
@@ -3667,9 +3667,9 @@ function aboutOf(p){return canSee(p,'about')?(p.about||''):''}
 function tickHtml(m){
  if(!m||!('read_at' in m))return ''; /* group/room: tick nahi */
  const seen=m.read_at&&settings().privacy.readReceipts!==false;
- if(seen)return '<span class="ticks green" title="Seen kar liya">✓✓</span>';
- if(m.delivered_at||m.read_at)return '<span class="ticks white" title="Pohanch gaya, abhi seen nahi">✓✓</span>';
- return '<span class="ticks white one" title="Bhej diya, banda offline hai">✓</span>';
+ if(seen)return '<span class="ticks green" title="Seen kar liya"></span>';
+ if(m.delivered_at||m.read_at)return '<span class="ticks white" title="Pohanch gaya, abhi seen nahi"></span>';
+ return '<span class="ticks white one" title="Bhej diya, banda offline hai"></span>';
 }
 async function markDelivered(){
  if(!deliveredOk||!me||!sb)return;
@@ -3715,13 +3715,13 @@ function monetizeHtml(st){
  const bar=(label,n,target,pct)=>`<div class="monrow"><div class="monlab"><span>${label}</span>
    <b>${fmtN(n)} / ${fmtN(target)}</b></div>
    <div class="monbar"><i style="width:${pct.toFixed(1)}%"></i></div>
-   <div class="monleft">${n>=target?'✅ Poora ho gaya':'Abhi '+fmtN(target-n)+' aur chahiye'}</div></div>`;
- return `<div class="monhead"><span class="moncoin">🪙</span>
+   <div class="monleft">${n>=target?' Poora ho gaya':'Abhi '+fmtN(target-n)+' aur chahiye'}</div></div>`;
+ return `<div class="monhead"><span class="moncoin"></span>
    <span class="grow"><span class="t">Kamai <em>(Monetize)</em></span>
-   <span class="d">${unlocked?'🎉 Mubarak! Tumhara channel monetize ho gaya':'10,000 followers + 10 lakh likes par channel monetize hoga'}</span></span>
-   <span class="monlock">${unlocked?'🔓 Khula':'🔒 Band'}</span></div>
-  ${bar('👥 Followers',st.followers,MON_FOLLOWERS,fp)}
-  ${bar('❤️ Likes',st.likes,MON_LIKES,lp)}`;
+   <span class="d">${unlocked?' Mubarak! Tumhara channel monetize ho gaya':'10,000 followers + 10 lakh likes par channel monetize hoga'}</span></span>
+   <span class="monlock">${unlocked?' Khula':' Band'}</span></div>
+  ${bar(' Followers',st.followers,MON_FOLLOWERS,fp)}
+  ${bar(' Likes',st.likes,MON_LIKES,lp)}`;
 }
 function renderSettings(){
  const items=[['account','key','Account','Email, password, delete account','ti-blue2'],
@@ -3731,27 +3731,27 @@ function renderSettings(){
   ['storage','storage','Storage and data','Cache aur data ka istemal','ti-teal2'],
   ['help','help','Help','FAQ, support aur app info','ti-blue']];
  shell(`<div class="prof-banner">${scenicArt('city')}<div class="prof-shade"></div>
-  <span class="crown">👑</span>
+  <span class="crown"></span>
   <button class="prof-photo" id="profPhoto" aria-label="Photo badlo">${av(me,'profav')}<span class="cambadge">${ic('camera',17)}</span></button>
   <input type="file" id="profPhotoIn" accept="image/*" hidden>
-  <div class="prof-info"><div class="prof-name">${esc(me.name)}${iAmAdmin()?' 👑 Owner':''}</div>
+  <div class="prof-info"><div class="prof-name">${esc(me.name)}${iAmAdmin()?'  Owner':''}</div>
    <div class="prof-user">@${esc(me.username)}</div>
-   <div class="prof-city">📍 ${esc(me.city)}</div>
-   ${me.about?`<div class="prof-bio">${esc(me.about)} ✨</div>`:''}</div>
+   <div class="prof-city"> ${esc(me.city)}</div>
+   ${me.about?`<div class="prof-bio">${esc(me.about)} </div>`:''}</div>
   <button class="editprof" id="profHead">${ic('compose',16)} Edit Profile</button></div>
  <div class="setcards">
  ${items.map(([k,i,t,d,c])=>`<button class="setcard" data-set="${k}"><span class="tile ${c}">${ic(i,25)}</span>
   <span class="grow"><span class="t">${t}</span><span class="d">${d}</span></span><span class="chev">›</span></button>`).join('')}
  ${installRowHtml()}
  <button class="moncard" id="monetize">${monetizeHtml(monCachedStats())}</button>
- <button class="premiumcard" id="premium"><span class="prem-star">⭐</span>
+ <button class="premiumcard" id="premium"><span class="prem-star"></span>
   <span class="grow"><span class="t">GupShup <em>Premium</em></span>
   <span class="d">Get more features & enjoy ad-free experience!</span></span>
-  <span class="upgrade">👑 Upgrade</span></button>
+  <span class="upgrade"> Upgrade</span></button>
  <button class="setcard" id="logout"><span class="tile ti-red2">${ic('back',25)}</span>
   <span class="grow"><span class="t" style="color:#ff8fa0">Logout</span><span class="d">Dobara login karna hoga</span></span><span class="chev">›</span></button>
  </div>
- <p class="small muted" style="text-align:center;padding:16px">💬 GupShup · @${esc(me.username)} · Version ${APP_V}</p>`,
+ <p class="small muted" style="text-align:center;padding:16px"> GupShup · @${esc(me.username)} · Version ${APP_V}</p>`,
  '',{gear:true});
  $('#profHead').onclick=()=>settingsPage('profile');
  $('#profPhoto').onclick=()=>$('#profPhotoIn').click();
@@ -3761,16 +3761,16 @@ function renderSettings(){
   const{error}=await sb.from('profiles').update({photo_url:url}).eq('id',me.id);
   if(error)return toast(error.message);
   await loadAll();render();toast('Photo badal gayi')};
- $('#premium').onclick=()=>toast('Premium jald aa raha hai 👑');
+ $('#premium').onclick=()=>toast('Premium jald aa raha hai ');
  monetizeStats().then(st=>{const mc=$('#monetize');if(mc)mc.innerHTML=monetizeHtml(st)});
  $('#monetize').onclick=async()=>{const st=await monetizeStats();
   const unlocked=st.followers>=MON_FOLLOWERS&&st.likes>=MON_LIKES;
-  sheet(`<h3>🪙 Kamai (Monetize)</h3>
+  sheet(`<h3> Kamai (Monetize)</h3>
    <div class="moncard in">${monetizeHtml(st)}</div>
    <p class="small muted" style="line-height:1.7;margin-top:14px">
-   ${unlocked?'🎉 Tumne dono shartein poori kar li hain. Gift aur Live wali kamai jald on hogi, phir yahin tumhari kamai aur Easypaisa/JazzCash se paisay nikalna dikhega.'
+   ${unlocked?' Tumne dono shartein poori kar li hain. Gift aur Live wali kamai jald on hogi, phir yahin tumhari kamai aur Easypaisa/JazzCash se paisay nikalna dikhega.'
     :'Channel monetize karne ke liye dono shartein poori karo:<br>• <b>10,000 followers</b><br>• <b>10,00,000 (10 lakh) likes</b><br><br>Roz achi videos lagao, doston ko follow karne ko kaho. Shartein poori hote hi ye khud khul jayega, phir Gift aur Live se kamai shuru hogi.'}</p>
-   <button class="btn" id="monGo" style="margin-top:14px">🎬 Videos Lagao</button>`,()=>{
+   <button class="btn" id="monGo" style="margin-top:14px"> Videos Lagao</button>`,()=>{
    $('#monGo').onclick=()=>{closeSheet();tab='videos';view=null;renderVideos()}})};
  const ir=$('#installRow');if(ir)ir.onclick=promptInstall;
  document.querySelectorAll('[data-set]').forEach(b=>b.onclick=()=>settingsPage(b.dataset.set));
@@ -3789,41 +3789,41 @@ let _audioCtx=null,_toneNodes=[];
    banti hain, koi file/copy nahi. Har note: [sur, waqt, lambai, zor,
    qisam, aakhri sur (slide ke liye)] */
 const TONES=[
- {id:'tez',label:'Tez (Default)',emoji:'⚡',desc:'Sab se tez aur zor ki awaaz — door rakha phone bhi sunai de',
+ {id:'tez',label:'Tez (Default)',emoji:'',desc:'Sab se tez aur zor ki awaaz — door rakha phone bhi sunai de',
   notes:[[1568,0,.30,.95],[2093,.13,.30,.95],[2637,.26,.42,.95],[2093,.52,.30,.9],[2637,.65,.55,.95]]},
- {id:'gupshup',label:'Gentle',emoji:'💚',desc:'Naram, meethi, saaf — GupShup ki pehchan',
+ {id:'gupshup',label:'Gentle',emoji:'',desc:'Naram, meethi, saaf — GupShup ki pehchan',
   notes:[[659.25,0,.8,.5],[987.77,.16,.8,.5],[1318.51,.32,.9,.5]]},
- {id:'pop',label:'Pop',emoji:'🫧',desc:'Chhota sa pop',
+ {id:'pop',label:'Pop',emoji:'',desc:'Chhota sa pop',
   notes:[[520,0,.18,.30,'sine',980],[760,.16,.22,.30,'sine',1320]]},
- {id:'ghanti',label:'Ghanti',emoji:'🔔',desc:'Ghanti jaisi goonj',
+ {id:'ghanti',label:'Ghanti',emoji:'',desc:'Ghanti jaisi goonj',
   notes:[[1568,0,.7,.6],[2093,.14,.7,.5],[2637,.28,.8,.45]]},
- {id:'seeti',label:'Seeti',emoji:'🎵',desc:'Upar jaati seeti',
+ {id:'seeti',label:'Seeti',emoji:'',desc:'Upar jaati seeti',
   notes:[[1500,0,.30,.26,'sine',2600],[1900,.28,.38,.28,'sine',3400]]},
- {id:'chime',label:'Chime',emoji:'✨',desc:'Chamakti hui halki dhun',
+ {id:'chime',label:'Chime',emoji:'',desc:'Chamakti hui halki dhun',
   notes:[[1318,0,.5,.55],[1760,.13,.5,.55],[2217,.26,.65,.55]]},
- {id:'bell',label:'Bell',emoji:'🛎️',desc:'Saaf bell, do sur',
+ {id:'bell',label:'Bell',emoji:'',desc:'Saaf bell, do sur',
   notes:[[1568,0,.6,.65],[2093,.22,.75,.65]]},
- {id:'bubble',label:'Bubble',emoji:'💧',desc:'Paani ke bulbule jaisi',
+ {id:'bubble',label:'Bubble',emoji:'',desc:'Paani ke bulbule jaisi',
   notes:[[700,0,.20,.28,'sine',1400],[900,.18,.20,.28,'sine',1800],[1100,.36,.28,.28,'sine',2200]]},
- {id:'piano',label:'Piano',emoji:'🎹',desc:'Piano ke teen sur',
+ {id:'piano',label:'Piano',emoji:'',desc:'Piano ke teen sur',
   notes:[[523.25,0,.6,.26,'triangle'],[659.25,.18,.6,.26,'triangle'],[783.99,.36,.85,.26,'triangle']]},
- {id:'marimba',label:'Marimba',emoji:'🪵',desc:'Lakdi jaisi meethi thap',
+ {id:'marimba',label:'Marimba',emoji:'',desc:'Lakdi jaisi meethi thap',
   notes:[[880,0,.35,.30,'triangle'],[1108,.15,.35,.30,'triangle'],[1318,.30,.5,.30,'triangle']]},
- {id:'digital',label:'Digital',emoji:'🤖',desc:'Game jaisi digital beep',
+ {id:'digital',label:'Digital',emoji:'',desc:'Game jaisi digital beep',
   notes:[[1046,0,.14,.42,'square'],[1568,.15,.14,.42,'square'],[2093,.30,.24,.42,'square']]},
- {id:'soft',label:'Soft',emoji:'🌙',desc:'Bohat halki, raat ke liye',
+ {id:'soft',label:'Soft',emoji:'',desc:'Bohat halki, raat ke liye',
   notes:[[587,0,.8,.35],[880,.25,.9,.35]]},
- {id:'none',label:'Koi awaaz nahi',emoji:'🔇',desc:'Sirf notification, awaaz band',notes:[]},
+ {id:'none',label:'Koi awaaz nahi',emoji:'',desc:'Sirf notification, awaaz band',notes:[]},
 ];
 function toneOf(id){return TONES.find(t=>t.id===id)||TONES[0]}
 const VIB_PATTERNS=[
- {id:'gupshup',label:'GupShup',emoji:'💚',desc:'Do chhoti, ek lambi',pat:[250,100,250,100,400]},
- {id:'tez',label:'Tez (Default)',emoji:'⚡',desc:'Sab se zor ki vibration — side rakha phone bhi hil jaye',pat:[450,120,450,120,700]},
- {id:'double',label:'Double',emoji:'✌️',desc:'Do barabar jhatke',pat:[120,80,120]},
- {id:'halka',label:'Halka',emoji:'🪶',desc:'Ek halka sa jhatka',pat:[80]},
- {id:'lamba',label:'Lamba',emoji:'📳',desc:'Ek lambi vibration',pat:[500]},
- {id:'dil',label:'Dil ki dharkan',emoji:'❤️',desc:'Dharkan jaisa andaaz',pat:[80,60,80,220,80,60,80]},
- {id:'none',label:'Vibration nahi',emoji:'🔕',desc:'Phone vibrate nahi karega',pat:[]},
+ {id:'gupshup',label:'GupShup',emoji:'',desc:'Do chhoti, ek lambi',pat:[250,100,250,100,400]},
+ {id:'tez',label:'Tez (Default)',emoji:'',desc:'Sab se zor ki vibration — side rakha phone bhi hil jaye',pat:[450,120,450,120,700]},
+ {id:'double',label:'Double',emoji:'',desc:'Do barabar jhatke',pat:[120,80,120]},
+ {id:'halka',label:'Halka',emoji:'',desc:'Ek halka sa jhatka',pat:[80]},
+ {id:'lamba',label:'Lamba',emoji:'',desc:'Ek lambi vibration',pat:[500]},
+ {id:'dil',label:'Dil ki dharkan',emoji:'',desc:'Dharkan jaisa andaaz',pat:[80,60,80,220,80,60,80]},
+ {id:'none',label:'Vibration nahi',emoji:'',desc:'Phone vibrate nahi karega',pat:[]},
 ];
 function vibPattern(id){const v=VIB_PATTERNS.find(x=>x.id===id);return v?v.pat:NOTIF_VIBRATE}
 function notifVibrate(){try{return vibPattern(settings().notifications.vibPattern)}catch(e){return NOTIF_VIBRATE}}
@@ -3868,7 +3868,7 @@ function playTone(tone,repeat){
 /* v71: phone ki tarah poori list — tap karo, awaaz suno, wohi select */
 function tonePickerSheet(){
  const cur=toneOf(settings().notifications.tone==='default'?'gupshup':settings().notifications.tone).id;
- sheet(`<h3>🔔 Notification tone</h3>
+ sheet(`<h3> Notification tone</h3>
   <p class="small muted" style="line-height:1.6;margin:2px 0 10px">Jis awaaz par tap karo ge woh bajegi aur wohi select ho jayegi. Jo pasand aaye wohi rakho.</p>
   ${TONES.map(t=>`<button class="setrow tonerow ${t.id===cur?'sel':''}" data-tone="${t.id}">
    <span class="toneic">${t.emoji}</span>
@@ -3887,7 +3887,7 @@ function tonePickerSheet(){
 }
 function vibPickerSheet(){
  const cur=settings().notifications.vibPattern||'tez';
- sheet(`<h3>📳 Vibration ka andaaz</h3>
+ sheet(`<h3> Vibration ka andaaz</h3>
   <p class="small muted" style="line-height:1.6;margin:2px 0 10px">Tap karo, phone vibrate karke dikhayega aur wohi select ho jayega.</p>
   ${VIB_PATTERNS.map(v=>`<button class="setrow tonerow ${v.id===cur?'sel':''}" data-vib="${v.id}">
    <span class="toneic">${v.emoji}</span>
@@ -3939,7 +3939,7 @@ function notifyNew(table,row){
  const msg=n.preview?mediaLabel(String(row.body||'')).slice(0,120):'Naya message aaya hai';
  /* GupShup jaisa: private mein title=naam, body=message;
     group/room mein title=group, body="Naam: message" */
- const body=(mentioned?'📌 Tumhein mention kiya — ':'')+(kind==='messages'?msg:senderName+': '+msg);
+ const body=(mentioned?' Tumhein mention kiya — ':'')+(kind==='messages'?msg:senderName+': '+msg);
  if(n.sound)playTone(n.tone,true);
  if(n.vibration&&navigator.vibrate){navigator.vibrate(notifVibrate());
   setTimeout(()=>{try{navigator.vibrate(notifVibrate())}catch(e){}},1800);}
@@ -3948,7 +3948,7 @@ function notifyNew(table,row){
     System notification sirf tab jab app peeche/band ho. */
  if(!document.hidden){
   const gIcon=kind==='groups'?gav(groups.find(x=>x.id===row.group_id),'hu-av')
-   :kind==='rooms'?`<div class="av hu-av" style="background:linear-gradient(140deg,#00a884,#005c4b)">🌍</div>`
+   :kind==='rooms'?`<div class="av hu-av">R</div>`
    :av(profiles[row.sender],'hu-av');
   headsUp(gIcon,title,body,()=>{
    if(kind==='messages'){tab='chats';openChat(row.sender)}
@@ -3970,9 +3970,9 @@ function notifyNew(table,row){
    actions:kind==='rooms'?[]:notifActions(),
    data:{chat:kind==='messages'?row.sender:'',group:kind==='groups'?row.group_id:'',
     conv:kind==='messages'?row.conversation_id:'',open:''}
-  })).catch(()=>{if(!document.hidden)toast('💬 '+title+': '+body)});
+  })).catch(()=>{if(!document.hidden)toast(' '+title+': '+body)});
  }else if(!document.hidden){
-  toast('💬 '+title+': '+body);
+  toast(' '+title+': '+body);
  }
 }
 function settingsPage(k){
@@ -3992,7 +3992,7 @@ function settingsPage(k){
   <div class="field"><label>About</label><input id="sAbout" value="${esc(me.about||'')}" placeholder="Assalamualaikum!"></div>
   <div class="field"><label>Sheher (badloge to naye sheher ke room mein chale jaoge)</label>${cityFieldHtml('sCity',me.city)}</div>
   <div class="field"><label>Photo badlo</label>
- <button type="button" class="btn ghost" id="sPhotoBtn">📷 Photo Chuno aur Crop Karo</button>
+ <button type="button" class="btn ghost" id="sPhotoBtn"> Photo Chuno aur Crop Karo</button>
  <input id="sPhoto" type="file" accept="image/*" hidden></div>
   <button class="btn" id="sSave" style="margin:14px 0">Save Karo</button></div>`;
  else if(k==='account'){
@@ -4010,7 +4010,7 @@ function settingsPage(k){
        <button class="btn" id="pwGo" style="margin:8px 0 14px">Password Badlo</button></div>`)
    +sect('Khatarnaak hissa')
    +`<div class="card">Account delete karne se tumhari <b>profile, photo, status aur dost</b> khatam ho jayenge aur tum sab ki list se ghayab ho jaoge. Jo chats dusron ke paas hain woh unke paas reh sakti hain.<br><br>
-     <button class="btn danger" id="delAcc">🗑️ Mera Account Delete Karo</button></div>`;
+     <button class="btn danger" id="delAcc"> Mera Account Delete Karo</button></div>`;
  }
  else if(k==='privacy')body=sect('Kaun kya dekh sakta hai')
   +choice('privacy.online','Last seen & online','Online hona aur aakhri dafa kab aaye',privOpts,s.privacy.online)
@@ -4027,7 +4027,7 @@ function settingsPage(k){
   +line('Read receipts (haray tick)','Band karo to na dusre ko tumhare haray (seen wale) tick dikhenge, na tumhein unke',sw('privacy.readReceipts',s.privacy.readReceipts!==false))
   +sect('Blocked contacts')
   +`<button class="setrow" id="goBlock"><span class="grow"><div class="t">Blocked</div><div class="d">${blocks.length?blocks.length+' log block hain':'Koi block nahi hai'}</div></span><span class="chev">›</span></button>`
-  +`<p class="small muted" style="padding:14px 20px;line-height:1.6">🔒 Note: ye settings app ke andar sab par lagti hain. Photo ka purana link kisi ke paas ho to woh link se khul sakta hai.</p>`;
+  +`<p class="small muted" style="padding:14px 20px;line-height:1.6"> Note: ye settings app ke andar sab par lagti hain. Photo ka purana link kisi ke paas ho to woh link se khul sakta hai.</p>`;
  else if(k==='notif')body=sect('Notifications')
   +line('Message notifications','Private chat ke naye message',sw('notifications.messages',s.notifications.messages))
   +line('Group notifications','Group ke naye message',sw('notifications.groups',s.notifications.groups))
@@ -4036,9 +4036,9 @@ function settingsPage(k){
   +line('Status like notification','Koi tumhara status like kare to khabar mile',sw('notifications.likes',s.notifications.likes!==false))
   +line('App band ho to bhi notification','Message aaye to phone par awaaz ke saath notification aaye, app band ho tab bhi. Pehli dafa ijazat mangega',sw('notifications.phone',s.notifications.phone))
   +`<div class="card"><b>Notification ki haalat</b><br><span id="pushStatus">Check ho raha hai…</span><br><br>
-    <button class="btn ghost" id="pushTest">🔔 Notification Test Karo</button></div>`
+    <button class="btn ghost" id="pushTest"> Notification Test Karo</button></div>`
   +line('Message preview','Notification mein message bhi dikhe',sw('notifications.preview',s.notifications.preview))
-  +`<button class="setrow" id="lockRow"><span class="grow"><div class="t">📱 Band screen par message + tez awaaz</div><div class="d">Phone side rakha ho tab bhi pata chale — ye setting phone mein on karo</div></span><span class="chev">›</span></button>`
+  +`<button class="setrow" id="lockRow"><span class="grow"><div class="t"> Band screen par message + tez awaaz</div><div class="d">Phone side rakha ho tab bhi pata chale — ye setting phone mein on karo</div></span><span class="chev">›</span></button>`
   +sect('Awaaz aur vibration')
   +line('Sound','Notification ki awaaz baje',sw('notifications.sound',s.notifications.sound))
   +`<button class="setrow" id="toneRow"><span class="grow"><div class="t">Notification tone</div><div class="d">Saari awaazein sun kar pasand ki chuno · <span class="green" id="toneCur">${toneOf(s.notifications.tone==='default'?'gupshup':s.notifications.tone).emoji} ${toneOf(s.notifications.tone==='default'?'gupshup':s.notifications.tone).label}</span></div></span><span class="chev">›</span></button>`
@@ -4048,29 +4048,29 @@ function settingsPage(k){
   +[['city','Mera Sheher Room'],['pakistan','Pakistan Room'],['world','World Room']]
    .map(([p,t])=>line(t,'Mute karo to is room ki notification nahi aayegi',sw('roomsMuted.'+p,!!s.roomsMuted[p]))).join('');
  else if(k==='chats')body=sect('Dikhawat (Display)')
-  +choice('chats.theme','Theme','App ka rang',[['dark','Dark Navy 🌙'],['green','Green 💚'],['blue','Blue 💙'],['light','Light ☀️']],s.chats.theme)
-  +`<button class="setrow" id="wpHomeRow"><span class="grow"><div class="t">🏠 Home screen wallpaper</div><div class="d">Sirf home screen ke peeche apni photo ya mazay wala design</div></span><span class="chev">›</span></button>`
-  +`<button class="setrow" id="wpChatRow"><span class="grow"><div class="t">💬 Chat wallpaper</div><div class="d">Sirf chatting screen ke peeche, home se bilkul alag</div></span><span class="chev">›</span></button>`
+  +choice('chats.theme','Theme','App ka rang',[['dark','Dark Navy '],['green','Green '],['blue','Blue '],['light','Light ']],s.chats.theme)
+  +`<button class="setrow" id="wpHomeRow"><span class="grow"><div class="t"> Home screen wallpaper</div><div class="d">Sirf home screen ke peeche apni photo ya mazay wala design</div></span><span class="chev">›</span></button>`
+  +`<button class="setrow" id="wpChatRow"><span class="grow"><div class="t"> Chat wallpaper</div><div class="d">Sirf chatting screen ke peeche, home se bilkul alag</div></span><span class="chev">›</span></button>`
   +choice('chats.fontSize','Font size','Message ke harf kitne bare hon',[['small','Chota'],['normal','Normal'],['large','Bada']],s.chats.fontSize)
   +sect('Chat settings')
   +line('Enter se message bhejo','Keyboard ka enter dabane par send ho',sw('chats.enterToSend',s.chats.enterToSend))
   +line('Media auto-download','Photo khud load ho jaye. Band karo to photo tap karne par khulegi',sw('chats.mediaAuto',s.chats.mediaAuto))
   +sect('Chat backup')
   +`<div class="card">Apni saari private aur group chats ek file mein download kar lo, apne paas mehfooz rakhne ke liye.<br><br>
-    <button class="btn ghost" id="exportChats">⬇️ Meri Chats Download Karo</button></div>`;
+    <button class="btn ghost" id="exportChats"> Meri Chats Download Karo</button></div>`;
  else if(k==='storage')body=`<div class="card" id="storageInfo">Hisab ho raha hai…</div>
   <div class="card"><b>Cache saaf karo</b><br>Phone mein save app ki purani files saaf ho jayengi. Chats aur account ko kuch nahi hoga.<br><br>
   <button class="btn ghost" id="clearCache">Is Phone Ka Cache Saaf Karo</button></div>
   <div class="card">Chats aur photos server (Supabase free plan) par save hote hain: 500 MB database, 1 GB files.</div>`;
  else if(k==='block')body=blocks.length?blocks.map(id=>`<div class="row">${av(profiles[id])}<div class="grow"><div class="name">${esc(profiles[id]?.name||'User')}</div><div class="preview">@${esc(profiles[id]?.username||'')}</div></div><button class="btn sm" data-unblock="${id}">Unblock</button></div>`).join('')
-  :'<div class="empty"><div class="big">🚫</div>Koi block nahi hai</div>';
+  :'<div class="empty"><div class="big"></div>Koi block nahi hai</div>';
  else body=sect('Aksar sawal (FAQ)')
   +[['Dost kaise banayen?','Upar add wale button se username (ID) likh kar dost dhoondho aur friend request bhejo. Woh Accept kare to hi private chat khulegi.'],
     ['Google se login kaise hoga?','Logout karke login screen par "Google Se Login Karo" dabao. Ek dafa login ho jaye to app seedha khulti hai.'],
     ['Status kaun dekh sakta hai?','Tum khud chunte ho: Status page ke upar "kis kis ko dikhana hai" wale option se sab ko, sirf doston ko, kuch logon ko chhupa kar, ya sirf chune hue logon ko. Status sirf video hota hai aur 24 ghante baad khud hat jata hai.'],
     ['Koi tang kare to kya karoon?','Us ki profile khol kar Block aur Report karo. Block ke baad woh tumhein message nahi kar sakega.'],
     ['App band ho to notification aayegi?','Haan, Settings → Notifications mein "App band ho to bhi notification" on karo aur ijazat do. App home screen par install ho to sab se acha chalta hai. Notification par Reply likh kar wahin se jawab bhi ja sakta hai. App khuli ho to GupShup ki apni awaaz bajti hai; app poori band ho to awaaz phone khud deta hai, woh phone ki setting se badalti hai.'],
-    ['Call kaise hogi?','Dost ki private chat kholo, upar 📞 voice call aur 🎥 video call ke button hain. Call ke liye dost ki app khuli ya background mein honi chahiye, app poori band ho to call nahi aayegi. Mobile data par call na lage to WiFi par try karo.']]
+    ['Call kaise hogi?','Dost ki private chat kholo, upar  voice call aur  video call ke button hain. Call ke liye dost ki app khuli ya background mein honi chahiye, app poori band ho to call nahi aayegi. Mobile data par call na lage to WiFi par try karo.']]
    .map(([q,a])=>`<details class="faq"><summary>${q}</summary><p>${a}</p></details>`).join('')
   +sect('Madad aur maloomat')
   +`<a class="setrow" href="mailto:tehsinu297@gmail.com?subject=GupShup%20madad"><span class="grow"><div class="t">Support se rabta karo</div><div class="d">Email bhejo, jawab milega</div></span><span class="chev">›</span></a>
@@ -4110,16 +4110,16 @@ function settingsPage(k){
   if(b.dataset.sw==='notifications.vibration'&&on&&navigator.vibrate)navigator.vibrate(60);
  });
  const tr=$('#toneRow');if(tr)tr.onclick=tonePickerSheet;
- const lr=$('#lockRow');if(lr)lr.onclick=()=>sheet(`<h3>📱 Band screen par message dikhao</h3>
+ const lr=$('#lockRow');if(lr)lr.onclick=()=>sheet(`<h3> Band screen par message dikhao</h3>
   <p class="small" style="line-height:1.8">Upar message aaye, tez awaaz baje aur phone vibrate kare — is ke liye phone ki ye setting on honi chahiye (ye phone deta hai, app khud nahi badal sakti):</p>
-  <p class="small" style="line-height:1.9">1️⃣ Phone <b>Settings → Apps → GupShup</b> (na mile to <b>Chrome</b>) → <b>Notifications</b> ON karo<br>
-  2️⃣ Wahan <b>Pop on screen / Heads-up</b> ON karo — message screen ke upar aayega<br>
-  3️⃣ <b>Lock screen notifications → Show content</b> chuno — band screen par message dikhega<br>
-  4️⃣ <b>Sound</b> mein tez wali awaaz chuno aur <b>Vibrate</b> ON karo<br>
-  5️⃣ <b>Battery → Unrestricted</b> karo taake band app ki notification der se na aaye<br>
-  6️⃣ <b>Do Not Disturb</b> band rakho, woh awaaz rok deta hai</p>
+  <p class="small" style="line-height:1.9">1⃣ Phone <b>Settings → Apps → GupShup</b> (na mile to <b>Chrome</b>) → <b>Notifications</b> ON karo<br>
+  2⃣ Wahan <b>Pop on screen / Heads-up</b> ON karo — message screen ke upar aayega<br>
+  3⃣ <b>Lock screen notifications → Show content</b> chuno — band screen par message dikhega<br>
+  4⃣ <b>Sound</b> mein tez wali awaaz chuno aur <b>Vibrate</b> ON karo<br>
+  5⃣ <b>Battery → Unrestricted</b> karo taake band app ki notification der se na aaye<br>
+  6⃣ <b>Do Not Disturb</b> band rakho, woh awaaz rok deta hai</p>
   <p class="small muted" style="line-height:1.7">App ke andar ab default awaaz <b>Tez</b> hai, vibration sab se zor ki hai, aur notification do dafa awaaz/vibration degi taake side rakha phone bhi pata chal jaye.</p>
-  <button class="btn" id="lockTest">🔔 Abhi Test Karo</button>`,()=>{
+  <button class="btn" id="lockTest"> Abhi Test Karo</button>`,()=>{
    const lt=$('#lockTest');if(lt)lt.onclick=()=>{closeSheet();testPush()};});
  const vr=$('#vibRow');if(vr)vr.onclick=vibPickerSheet;
  const pt=$('#pushTest');if(pt){pushStatusText().then(t=>{const el=$('#pushStatus');if(el)el.textContent=t});pt.onclick=testPush}
@@ -4145,10 +4145,10 @@ function settingsPage(k){
    sb.from('messages').select('id',{count:'exact',head:true}).eq('sender',me.id).like('body','[photo]%'),
    sb.from('statuses').select('id',{count:'exact',head:true}).eq('user_id',me.id)]);
   si.innerHTML=`<b>Is phone par GupShup ki jagah</b><br><br>
-   📦 App ka data: <b>${est}</b>${quota}<br>
-   💾 Save settings: <b>${(lsBytes/1024).toFixed(1)} KB</b><br>
-   📷 Tumhari bheji photos: <b>${ph.count??0}</b><br>
-   📸 Tumhare status (24 ghante): <b>${st.count??0}</b>`;
+    App ka data: <b>${est}</b>${quota}<br>
+    Save settings: <b>${(lsBytes/1024).toFixed(1)} KB</b><br>
+    Tumhari bheji photos: <b>${ph.count??0}</b><br>
+    Tumhare status (24 ghante): <b>${st.count??0}</b>`;
  })();
  const ex=$('#exportChats');
  if(ex)ex.onclick=async()=>{
@@ -4182,7 +4182,7 @@ function settingsPage(k){
    setTimeout(()=>URL.revokeObjectURL(a.href),4000);
    toast('Chats download ho gayi');
   }catch(err){toast('Backup nahi bana, dobara try karo')}
-  ex.disabled=false;ex.textContent='⬇️ Meri Chats Download Karo';
+  ex.disabled=false;ex.textContent=' Meri Chats Download Karo';
  };
  const pwGo=$('#pwGo');
  if(pwGo)pwGo.onclick=async()=>{
@@ -4194,7 +4194,7 @@ function settingsPage(k){
   pwGo.disabled=false;pwGo.textContent='Password Badlo';
   if(error)return toast('Password nahi badla: '+error.message);
   $('#pwNew').value='';$('#pwNew2').value='';
-  toast('Password badal gaya ✓');
+  toast('Password badal gaya ');
  };
  const del=$('#delAcc');
  if(del)del.onclick=()=>{
@@ -4230,7 +4230,7 @@ function settingsPage(k){
  };
  const ss=$('#sSave');if(ss){const check=async()=>{const u=$('#sUser').value.trim().toLowerCase();let e=usernameError(u);$('#sUSug').innerHTML='';
    if(!e&&u!==me.username){const{data}=await sb.from('profiles').select('id').eq('username',u).maybeSingle();if(data)e='Ye username pehle se liya hua hai'}
-   $('#sUErr').textContent=e||'✓ Theek hai';$('#sUErr').className=e?'err':'ok';
+   $('#sUErr').textContent=e||' Theek hai';$('#sUErr').className=e?'err':'ok';
    if(e){$('#sUSug').innerHTML=suggestions($('#sName').value,u).map(x=>`<button class="chip" data-u="${x}">@${x}</button>`).join('');
     document.querySelectorAll('#sUSug .chip').forEach(b=>b.onclick=()=>{$('#sUser').value=b.dataset.u;check()})}return !e};
   $('#sUser').oninput=check;
@@ -4252,7 +4252,7 @@ function settingsPage(k){
     city,photo_url}).eq('id',me.id);
    if(error)return toast(error.message);
    await sb.from('rooms').upsert({id:cityRoomId(city),title:city+' Room',kind:'city'});
-   await loadAll();toast(cityChanged?`📍 Ab tum ${city} Room mein ho`:'Profile save ho gayi');
+   await loadAll();toast(cityChanged?` Ab tum ${city} Room mein ho`:'Profile save ho gayi');
    view=null;tab='settings';render()}}
 }
 /* v67 wallpaper: poori photo FIXED (scroll par upar-neeche nahi jati),
@@ -4263,25 +4263,25 @@ const wpScene=(inner,fb)=>`${wpSvg(`<svg xmlns='http://www.w3.org/2000/svg' widt
 const wpPat=(inner,w,h,fb)=>`${wpSvg(`<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}' viewBox='0 0 ${w} ${h}'>${inner}</svg>`)} 0 0/${w}px ${h}px repeat,${fb}`;
 const wpStars=(n,c)=>Array.from({length:n},(_,i)=>`<circle cx='${(i*67)%400}' cy='${(i*113)%560}' r='${1+(i%3)*.7}' fill='${c}' opacity='${.45+(i%5)*.12}'/>`).join('');
 const WALLPAPERS=[
- ['rainbow','Rainbow 🌈',wpScene(`<defs><linearGradient id='g' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#19b5ff'/><stop offset='.55' stop-color='#7ee0ff'/><stop offset='1' stop-color='#fff3b0'/></linearGradient></defs><rect width='400' height='800' fill='url(#g)'/><circle cx='330' cy='105' r='48' fill='#fff176'/><circle cx='330' cy='105' r='68' fill='#ffee58' opacity='.45'/><g fill='none' stroke-width='22'><path d='M-30 620A260 260 0 0 1 430 620' stroke='#ff5252'/><path d='M-8 620A238 238 0 0 1 408 620' stroke='#ff9800'/><path d='M14 620A216 216 0 0 1 386 620' stroke='#ffee58'/><path d='M36 620A194 194 0 0 1 364 620' stroke='#69f0ae'/><path d='M58 620A172 172 0 0 1 342 620' stroke='#40c4ff'/><path d='M80 620A150 150 0 0 1 320 620' stroke='#b388ff'/></g><g fill='#ffffff'><ellipse cx='55' cy='625' rx='72' ry='34'/><ellipse cx='350' cy='625' rx='78' ry='36'/><ellipse cx='90' cy='180' rx='62' ry='26'/><ellipse cx='300' cy='250' rx='54' ry='22'/></g><path d='M0 800L0 720Q120 675 230 720T400 705L400 800Z' fill='#26c46a'/>`,'linear-gradient(180deg,#19b5ff,#fff3b0)')],
- ['candy','Candy 🍭',wpPat(`<g><circle cx='48' cy='52' r='30' fill='#ff5c9e'/><path d='M48 24a28 28 0 0 1 24 42A28 28 0 0 1 30 76 28 28 0 0 1 48 24' fill='none' stroke='#ffffff' stroke-width='8'/><rect x='44' y='80' width='8' height='38' rx='4' fill='#fff'/><circle cx='145' cy='140' r='24' fill='#7c4dff'/><path d='M145 118a22 22 0 0 1 19 33A22 22 0 0 1 130 159 22 22 0 0 1 145 118' fill='none' stroke='#ffd54f' stroke-width='7'/><circle cx='160' cy='38' r='7' fill='#ffd54f'/><circle cx='28' cy='150' r='6' fill='#4dd0e1'/><path d='M95 92l4 11 11 4-11 4-4 11-4-11-11-4 11-4z' fill='#fff176'/></g>`,190,190,'linear-gradient(150deg,#ff8ac2,#8e6bff)')],
- ['sky','Neela Aasmaan ☁️',wpScene(`<defs><linearGradient id='g' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#0ea5e9'/><stop offset='.6' stop-color='#7dd3fc'/><stop offset='1' stop-color='#e0f7ff'/></linearGradient></defs><rect width='400' height='800' fill='url(#g)'/><circle cx='72' cy='110' r='46' fill='#fff59d'/><circle cx='72' cy='110' r='66' fill='#fff59d' opacity='.4'/><g fill='#ffffff'><ellipse cx='250' cy='170' rx='82' ry='34'/><ellipse cx='105' cy='300' rx='70' ry='30'/><ellipse cx='315' cy='430' rx='88' ry='36'/><ellipse cx='80' cy='560' rx='76' ry='32'/></g><path d='M150 220q12-14 26 0M205 200q10-12 22 0' stroke='#075985' stroke-width='4' fill='none' stroke-linecap='round'/><path d='M0 800L0 715Q110 665 220 715T400 700L400 800Z' fill='#22c55e'/>`,'linear-gradient(180deg,#0ea5e9,#e0f7ff)')],
- ['mint','Mint Fresh 🌿',wpPat(`<g><path d='M48 18Q92 52 64 108Q18 78 48 18z' fill='#00c853'/><path d='M48 24Q56 64 62 102' stroke='#e8fff1' stroke-width='4' fill='none'/><path d='M145 105Q185 135 162 185Q120 158 145 105z' fill='#00bfa5'/><circle cx='158' cy='42' r='16' fill='#fff176'/><circle cx='30' cy='158' r='10' fill='#ff8ac2'/><path d='M102 62l3.5 10 10 3.5-10 3.5L102 89l-3.5-10-10-3.5 10-3.5z' fill='#ffffff'/></g>`,195,205,'linear-gradient(160deg,#a7f3d0,#34d399)')],
- ['peach','Peach Party 🍑',wpPat(`<g><circle cx='52' cy='58' r='34' fill='#ffb08a'/><circle cx='40' cy='46' r='20' fill='#ffd0ae'/><path d='M52 26q18-20 36-8q-12 20-36 8z' fill='#22c55e'/><circle cx='148' cy='145' r='27' fill='#ff8fab'/><circle cx='138' cy='135' r='15' fill='#ffc2d4'/><path d='M148 120q15-17 31-7q-10 17-31 7z' fill='#16a34a'/><circle cx='165' cy='40' r='6' fill='#ffffff'/><circle cx='28' cy='155' r='5' fill='#fff3b0'/></g>`,190,190,'linear-gradient(150deg,#ffe0c7,#ff9eb5)')],
- ['doodle','Doodle 💬',wpPat(`<g fill='none' stroke='#ffffff' stroke-opacity='.13' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M38 52S24 43 21 35a8 8 0 0 1 17-3 8 8 0 0 1 17 3c-3 8-17 17-17 17z'/><path d='M150 34l4 8 9 1-6.5 6 1.5 9-8-4.5-8 4.5 1.5-9L137 43l9-1z'/><path d='M196 110l-22 11 8 3 3 8z'/><circle cx='64' cy='148' r='13'/><path d='M128 178q18-20 38-6' stroke-dasharray='4 6'/><path d='M34 206h34M38 206l-3-16 9 7 5-11 5 11 9-7-3 16'/></g>`,240,240,'linear-gradient(180deg,#0d1b24,#0b141a)')],
- ['sunset','Sunset 🌅',wpScene(`<defs><linearGradient id='g' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#2b1055'/><stop offset='.45' stop-color='#93305e'/><stop offset='.72' stop-color='#e0653a'/><stop offset='1' stop-color='#f7b267'/></linearGradient></defs><rect width='400' height='800' fill='url(#g)'/><circle cx='200' cy='520' r='86' fill='#ffd97a'/><circle cx='200' cy='520' r='112' fill='#ffb35c' opacity='.35'/><path d='M60 210q10-12 22 0M92 196q9-10 19 0M300 170q10-12 22 0' stroke='#2b1055' stroke-width='4' fill='none' stroke-linecap='round'/><path d='M0 800L0 620L110 520L190 610L270 505L400 630L400 800Z' fill='#3a1745'/><path d='M0 800L0 700L130 615L230 695L320 620L400 700L400 800Z' fill='#1d0b2e'/>`,'linear-gradient(180deg,#93305e,#e0653a)')],
- ['ocean','Ocean 🌊',wpScene(`<defs><linearGradient id='g' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#0a4d7a'/><stop offset='.55' stop-color='#063a63'/><stop offset='1' stop-color='#03223e'/></linearGradient></defs><rect width='400' height='800' fill='url(#g)'/><circle cx='318' cy='120' r='42' fill='#eaf6ff'/><circle cx='300' cy='108' r='38' fill='#0a4d7a'/>${wpStars(26,'#cfeaff')}<path d='M0 470Q100 420 200 470T400 470L400 800L0 800Z' fill='#0a6ea8' opacity='.55'/><path d='M0 560Q100 505 200 560T400 560L400 800L0 800Z' fill='#085a8c' opacity='.7'/><path d='M0 660Q100 605 200 660T400 660L400 800L0 800Z' fill='#053d63'/><path d='M0 470Q100 420 200 470T400 470' stroke='#bfe9ff' stroke-width='5' fill='none' opacity='.8'/><path d='M0 560Q100 505 200 560T400 560' stroke='#8fd4ff' stroke-width='4' fill='none' opacity='.6'/>`,'linear-gradient(180deg,#0a4d7a,#03223e)')],
- ['forest','Forest 🌲',wpScene(`<defs><linearGradient id='g' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#0d3b2e'/><stop offset='1' stop-color='#04170f'/></linearGradient></defs><rect width='400' height='800' fill='url(#g)'/><circle cx='80' cy='110' r='38' fill='#f4ffd8'/><circle cx='64' cy='98' r='34' fill='#0d3b2e'/>${wpStars(30,'#d8ffd8')}${[20,90,160,235,310,365].map((x,i)=>`<g fill='${i%2?'#0a5c3a':'#083f28'}'><path d='M${x} ${470+(i%3)*40}l34-110 34 110z'/><path d='M${x+6} ${400+(i%3)*40}l28-90 28 90z'/><rect x='${x+28}' y='${470+(i%3)*40}' width='12' height='34' fill='#3a2412'/></g>`).join('')}<path d='M0 800L0 690Q200 640 400 690L400 800Z' fill='#03120b'/>`,'linear-gradient(180deg,#0d3b2e,#04170f)')],
- ['night','Raat ⭐',wpScene(`<defs><linearGradient id='g' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#101a4d'/><stop offset='1' stop-color='#02040f'/></linearGradient></defs><rect width='400' height='800' fill='url(#g)'/>${wpStars(70,'#ffffff')}<circle cx='300' cy='150' r='52' fill='#fff3c4'/><circle cx='276' cy='134' r='48' fill='#101a4d'/><path d='M0 800L0 660Q120 600 220 660T400 640L400 800Z' fill='#0a1030'/><path d='M0 800L0 730Q160 680 400 735L400 800Z' fill='#05081c'/>`,'linear-gradient(180deg,#101a4d,#02040f)')],
- ['hearts','Hearts ❤️',wpPat(`<g fill='#ff5c8a'><path d='M40 58S18 42 15 30a11 11 0 0 1 25-4 11 11 0 0 1 25 4c-3 12-25 28-25 28z' opacity='.85'/><path d='M140 130s-16-12-18-21a9 9 0 0 1 20-3 9 9 0 0 1 20 3c-2 9-20 21-20 21z' fill='#ff8fab' opacity='.8'/><path d='M70 168s-11-8-12-15a7 7 0 0 1 15-2 7 7 0 0 1 15 2c-1 7-15 15-15 15z' fill='#ffc2d4' opacity='.75'/><circle cx='160' cy='40' r='4' fill='#ffd6e0'/><circle cx='30' cy='120' r='3' fill='#ffd6e0'/></g>`,190,190,'linear-gradient(180deg,#3d1230,#1c0818)')],
- ['rose','Rose 🌹',wpPat(`<g><circle cx='45' cy='45' r='26' fill='#c2185b'/><circle cx='45' cy='45' r='17' fill='#e91e63'/><circle cx='45' cy='45' r='9' fill='#f48fb1'/><path d='M45 45m-6 0a6 6 0 1 1 6 6 5 5 0 1 1-5-5' stroke='#880e4f' stroke-width='2.5' fill='none'/><circle cx='140' cy='130' r='20' fill='#ad1457'/><circle cx='140' cy='130' r='12' fill='#ec407a'/><circle cx='140' cy='130' r='6' fill='#f8bbd0'/><path d='M85 90q22-16 34 2q-20 14-34-2z' fill='#2e7d32'/><path d='M20 150q20-12 30 2q-18 12-30-2z' fill='#388e3c'/></g>`,185,185,'linear-gradient(180deg,#33101f,#1a0710)')],
- ['purple','Galaxy 💜',wpScene(`<defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='#2a0a4a'/><stop offset='1' stop-color='#0d0524'/></linearGradient></defs><rect width='400' height='800' fill='url(#g)'/>${wpStars(80,'#e6ccff')}<circle cx='110' cy='210' r='58' fill='#8e44ec'/><circle cx='92' cy='192' r='14' fill='#a86ef0'/><circle cx='130' cy='232' r='10' fill='#7a2fd0'/><ellipse cx='110' cy='214' rx='104' ry='24' fill='none' stroke='#d9b3ff' stroke-width='9' opacity='.75' transform='rotate(-14 110 214)'/><circle cx='320' cy='480' r='34' fill='#ff8fab'/><circle cx='70' cy='620' r='22' fill='#4dd0e1'/><path d='M250 120l70 44M300 96l52 32' stroke='#ffffff' stroke-width='4' stroke-linecap='round' opacity='.85'/>`,'linear-gradient(180deg,#2a0a4a,#0d0524)')],
- ['gold','Gold ✨',wpPat(`<g fill='#ffd54f'><path d='M45 18l6 18 18 6-18 6-6 18-6-18-18-6 18-6z'/><path d='M140 105l4.5 13 13 4.5-13 4.5L140 140l-4.5-13-13-4.5 13-4.5z' fill='#ffecb3'/><path d='M70 150l3.5 10 10 3.5-10 3.5L70 177l-3.5-10-10-3.5 10-3.5z' fill='#ffb300'/><circle cx='165' cy='45' r='4'/><circle cx='25' cy='105' r='3' fill='#ffecb3'/><circle cx='110' cy='175' r='3.5'/></g>`,190,190,'linear-gradient(180deg,#33240a,#171004)')],
- ['green','Leaves 🍃',wpPat(`<g fill='#2ecc71'><path d='M45 15Q85 45 60 95Q20 70 45 15z' opacity='.8'/><path d='M45 20Q52 55 58 90' stroke='#0a5c34' stroke-width='3' fill='none'/><path d='M140 105Q175 130 155 172Q120 150 140 105z' fill='#27ae60' opacity='.75'/><path d='M30 140Q58 158 44 192Q16 174 30 140z' fill='#82e0aa' opacity='.7'/></g>`,195,205,'linear-gradient(180deg,#06301e,#03170f)')],
- ['blue','Bubbles 🫧',wpPat(`<g fill='none' stroke='#8fd4ff'><circle cx='45' cy='50' r='30' stroke-width='3' opacity='.8'/><circle cx='35' cy='40' r='8' fill='#cfeaff' stroke='none' opacity='.9'/><circle cx='140' cy='125' r='22' stroke-width='3' opacity='.7'/><circle cx='133' cy='117' r='6' fill='#cfeaff' stroke='none'/><circle cx='70' cy='165' r='15' stroke-width='2.5' opacity='.6'/><circle cx='165' cy='35' r='12' stroke-width='2.5' opacity='.65'/></g>`,195,195,'linear-gradient(180deg,#063a63,#02182e)')],
- ['teal','Waves 🩵',wpPat(`<g fill='none' stroke='#2ee6c8' stroke-width='5' stroke-linecap='round'><path d='M-10 45Q40 15 90 45T190 45' opacity='.85'/><path d='M-10 95Q40 65 90 95T190 95' stroke='#00bfa5' opacity='.7'/><path d='M-10 145Q40 115 90 145T190 145' opacity='.55'/></g>`,180,170,'linear-gradient(180deg,#06303a,#02181e)')],
- ['dots','Confetti 🎉',wpPat(`<g><circle cx='30' cy='35' r='6' fill='#ff5c8a'/><rect x='90' y='20' width='14' height='6' rx='3' fill='#ffd54f' transform='rotate(30 97 23)'/><circle cx='155' cy='60' r='5' fill='#4dd0e1'/><rect x='45' y='95' width='14' height='6' rx='3' fill='#82e0aa' transform='rotate(-25 52 98)'/><circle cx='120' cy='130' r='6' fill='#b388ff'/><rect x='160' y='150' width='14' height='6' rx='3' fill='#ff8a65' transform='rotate(40 167 153)'/><circle cx='35' cy='165' r='5' fill='#ffd54f'/><path d='M85 70q10-14 22-4' stroke='#ff8fab' stroke-width='4' fill='none' stroke-linecap='round'/></g>`,190,190,'linear-gradient(180deg,#141433,#0a0a24)')],
- ['plain','Saada 🌙',wpScene(`<defs><linearGradient id='g' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#16283a'/><stop offset='1' stop-color='#0b141a'/></linearGradient></defs><rect width='400' height='800' fill='url(#g)'/>${wpStars(22,'#9db4cc')}<circle cx='322' cy='118' r='36' fill='#e8f1f8'/><circle cx='306' cy='106' r='32' fill='#16283a'/>`,'linear-gradient(180deg,#16283a,#0b141a)')],
+ ['rainbow','Rainbow ',wpScene(`<defs><linearGradient id='g' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#19b5ff'/><stop offset='.55' stop-color='#7ee0ff'/><stop offset='1' stop-color='#fff3b0'/></linearGradient></defs><rect width='400' height='800' fill='url(#g)'/><circle cx='330' cy='105' r='48' fill='#fff176'/><circle cx='330' cy='105' r='68' fill='#ffee58' opacity='.45'/><g fill='none' stroke-width='22'><path d='M-30 620A260 260 0 0 1 430 620' stroke='#ff5252'/><path d='M-8 620A238 238 0 0 1 408 620' stroke='#ff9800'/><path d='M14 620A216 216 0 0 1 386 620' stroke='#ffee58'/><path d='M36 620A194 194 0 0 1 364 620' stroke='#69f0ae'/><path d='M58 620A172 172 0 0 1 342 620' stroke='#40c4ff'/><path d='M80 620A150 150 0 0 1 320 620' stroke='#b388ff'/></g><g fill='#ffffff'><ellipse cx='55' cy='625' rx='72' ry='34'/><ellipse cx='350' cy='625' rx='78' ry='36'/><ellipse cx='90' cy='180' rx='62' ry='26'/><ellipse cx='300' cy='250' rx='54' ry='22'/></g><path d='M0 800L0 720Q120 675 230 720T400 705L400 800Z' fill='#26c46a'/>`,'linear-gradient(180deg,#19b5ff,#fff3b0)')],
+ ['candy','Candy ',wpPat(`<g><circle cx='48' cy='52' r='30' fill='#ff5c9e'/><path d='M48 24a28 28 0 0 1 24 42A28 28 0 0 1 30 76 28 28 0 0 1 48 24' fill='none' stroke='#ffffff' stroke-width='8'/><rect x='44' y='80' width='8' height='38' rx='4' fill='#fff'/><circle cx='145' cy='140' r='24' fill='#7c4dff'/><path d='M145 118a22 22 0 0 1 19 33A22 22 0 0 1 130 159 22 22 0 0 1 145 118' fill='none' stroke='#ffd54f' stroke-width='7'/><circle cx='160' cy='38' r='7' fill='#ffd54f'/><circle cx='28' cy='150' r='6' fill='#4dd0e1'/><path d='M95 92l4 11 11 4-11 4-4 11-4-11-11-4 11-4z' fill='#fff176'/></g>`,190,190,'linear-gradient(150deg,#ff8ac2,#8e6bff)')],
+ ['sky','Neela Aasmaan ',wpScene(`<defs><linearGradient id='g' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#0ea5e9'/><stop offset='.6' stop-color='#7dd3fc'/><stop offset='1' stop-color='#e0f7ff'/></linearGradient></defs><rect width='400' height='800' fill='url(#g)'/><circle cx='72' cy='110' r='46' fill='#fff59d'/><circle cx='72' cy='110' r='66' fill='#fff59d' opacity='.4'/><g fill='#ffffff'><ellipse cx='250' cy='170' rx='82' ry='34'/><ellipse cx='105' cy='300' rx='70' ry='30'/><ellipse cx='315' cy='430' rx='88' ry='36'/><ellipse cx='80' cy='560' rx='76' ry='32'/></g><path d='M150 220q12-14 26 0M205 200q10-12 22 0' stroke='#075985' stroke-width='4' fill='none' stroke-linecap='round'/><path d='M0 800L0 715Q110 665 220 715T400 700L400 800Z' fill='#22c55e'/>`,'linear-gradient(180deg,#0ea5e9,#e0f7ff)')],
+ ['mint','Mint Fresh ',wpPat(`<g><path d='M48 18Q92 52 64 108Q18 78 48 18z' fill='#00c853'/><path d='M48 24Q56 64 62 102' stroke='#e8fff1' stroke-width='4' fill='none'/><path d='M145 105Q185 135 162 185Q120 158 145 105z' fill='#00bfa5'/><circle cx='158' cy='42' r='16' fill='#fff176'/><circle cx='30' cy='158' r='10' fill='#ff8ac2'/><path d='M102 62l3.5 10 10 3.5-10 3.5L102 89l-3.5-10-10-3.5 10-3.5z' fill='#ffffff'/></g>`,195,205,'linear-gradient(160deg,#a7f3d0,#34d399)')],
+ ['peach','Peach Party ',wpPat(`<g><circle cx='52' cy='58' r='34' fill='#ffb08a'/><circle cx='40' cy='46' r='20' fill='#ffd0ae'/><path d='M52 26q18-20 36-8q-12 20-36 8z' fill='#22c55e'/><circle cx='148' cy='145' r='27' fill='#ff8fab'/><circle cx='138' cy='135' r='15' fill='#ffc2d4'/><path d='M148 120q15-17 31-7q-10 17-31 7z' fill='#16a34a'/><circle cx='165' cy='40' r='6' fill='#ffffff'/><circle cx='28' cy='155' r='5' fill='#fff3b0'/></g>`,190,190,'linear-gradient(150deg,#ffe0c7,#ff9eb5)')],
+ ['doodle','Doodle ',wpPat(`<g fill='none' stroke='#ffffff' stroke-opacity='.13' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M38 52S24 43 21 35a8 8 0 0 1 17-3 8 8 0 0 1 17 3c-3 8-17 17-17 17z'/><path d='M150 34l4 8 9 1-6.5 6 1.5 9-8-4.5-8 4.5 1.5-9L137 43l9-1z'/><path d='M196 110l-22 11 8 3 3 8z'/><circle cx='64' cy='148' r='13'/><path d='M128 178q18-20 38-6' stroke-dasharray='4 6'/><path d='M34 206h34M38 206l-3-16 9 7 5-11 5 11 9-7-3 16'/></g>`,240,240,'linear-gradient(180deg,#0d1b24,#0b141a)')],
+ ['sunset','Sunset ',wpScene(`<defs><linearGradient id='g' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#2b1055'/><stop offset='.45' stop-color='#93305e'/><stop offset='.72' stop-color='#e0653a'/><stop offset='1' stop-color='#f7b267'/></linearGradient></defs><rect width='400' height='800' fill='url(#g)'/><circle cx='200' cy='520' r='86' fill='#ffd97a'/><circle cx='200' cy='520' r='112' fill='#ffb35c' opacity='.35'/><path d='M60 210q10-12 22 0M92 196q9-10 19 0M300 170q10-12 22 0' stroke='#2b1055' stroke-width='4' fill='none' stroke-linecap='round'/><path d='M0 800L0 620L110 520L190 610L270 505L400 630L400 800Z' fill='#3a1745'/><path d='M0 800L0 700L130 615L230 695L320 620L400 700L400 800Z' fill='#1d0b2e'/>`,'linear-gradient(180deg,#93305e,#e0653a)')],
+ ['ocean','Ocean ',wpScene(`<defs><linearGradient id='g' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#0a4d7a'/><stop offset='.55' stop-color='#063a63'/><stop offset='1' stop-color='#03223e'/></linearGradient></defs><rect width='400' height='800' fill='url(#g)'/><circle cx='318' cy='120' r='42' fill='#eaf6ff'/><circle cx='300' cy='108' r='38' fill='#0a4d7a'/>${wpStars(26,'#cfeaff')}<path d='M0 470Q100 420 200 470T400 470L400 800L0 800Z' fill='#0a6ea8' opacity='.55'/><path d='M0 560Q100 505 200 560T400 560L400 800L0 800Z' fill='#085a8c' opacity='.7'/><path d='M0 660Q100 605 200 660T400 660L400 800L0 800Z' fill='#053d63'/><path d='M0 470Q100 420 200 470T400 470' stroke='#bfe9ff' stroke-width='5' fill='none' opacity='.8'/><path d='M0 560Q100 505 200 560T400 560' stroke='#8fd4ff' stroke-width='4' fill='none' opacity='.6'/>`,'linear-gradient(180deg,#0a4d7a,#03223e)')],
+ ['forest','Forest ',wpScene(`<defs><linearGradient id='g' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#0d3b2e'/><stop offset='1' stop-color='#04170f'/></linearGradient></defs><rect width='400' height='800' fill='url(#g)'/><circle cx='80' cy='110' r='38' fill='#f4ffd8'/><circle cx='64' cy='98' r='34' fill='#0d3b2e'/>${wpStars(30,'#d8ffd8')}${[20,90,160,235,310,365].map((x,i)=>`<g fill='${i%2?'#0a5c3a':'#083f28'}'><path d='M${x} ${470+(i%3)*40}l34-110 34 110z'/><path d='M${x+6} ${400+(i%3)*40}l28-90 28 90z'/><rect x='${x+28}' y='${470+(i%3)*40}' width='12' height='34' fill='#3a2412'/></g>`).join('')}<path d='M0 800L0 690Q200 640 400 690L400 800Z' fill='#03120b'/>`,'linear-gradient(180deg,#0d3b2e,#04170f)')],
+ ['night','Raat ',wpScene(`<defs><linearGradient id='g' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#101a4d'/><stop offset='1' stop-color='#02040f'/></linearGradient></defs><rect width='400' height='800' fill='url(#g)'/>${wpStars(70,'#ffffff')}<circle cx='300' cy='150' r='52' fill='#fff3c4'/><circle cx='276' cy='134' r='48' fill='#101a4d'/><path d='M0 800L0 660Q120 600 220 660T400 640L400 800Z' fill='#0a1030'/><path d='M0 800L0 730Q160 680 400 735L400 800Z' fill='#05081c'/>`,'linear-gradient(180deg,#101a4d,#02040f)')],
+ ['hearts','Hearts ',wpPat(`<g fill='#ff5c8a'><path d='M40 58S18 42 15 30a11 11 0 0 1 25-4 11 11 0 0 1 25 4c-3 12-25 28-25 28z' opacity='.85'/><path d='M140 130s-16-12-18-21a9 9 0 0 1 20-3 9 9 0 0 1 20 3c-2 9-20 21-20 21z' fill='#ff8fab' opacity='.8'/><path d='M70 168s-11-8-12-15a7 7 0 0 1 15-2 7 7 0 0 1 15 2c-1 7-15 15-15 15z' fill='#ffc2d4' opacity='.75'/><circle cx='160' cy='40' r='4' fill='#ffd6e0'/><circle cx='30' cy='120' r='3' fill='#ffd6e0'/></g>`,190,190,'linear-gradient(180deg,#3d1230,#1c0818)')],
+ ['rose','Rose ',wpPat(`<g><circle cx='45' cy='45' r='26' fill='#c2185b'/><circle cx='45' cy='45' r='17' fill='#e91e63'/><circle cx='45' cy='45' r='9' fill='#f48fb1'/><path d='M45 45m-6 0a6 6 0 1 1 6 6 5 5 0 1 1-5-5' stroke='#880e4f' stroke-width='2.5' fill='none'/><circle cx='140' cy='130' r='20' fill='#ad1457'/><circle cx='140' cy='130' r='12' fill='#ec407a'/><circle cx='140' cy='130' r='6' fill='#f8bbd0'/><path d='M85 90q22-16 34 2q-20 14-34-2z' fill='#2e7d32'/><path d='M20 150q20-12 30 2q-18 12-30-2z' fill='#388e3c'/></g>`,185,185,'linear-gradient(180deg,#33101f,#1a0710)')],
+ ['purple','Galaxy ',wpScene(`<defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='#2a0a4a'/><stop offset='1' stop-color='#0d0524'/></linearGradient></defs><rect width='400' height='800' fill='url(#g)'/>${wpStars(80,'#e6ccff')}<circle cx='110' cy='210' r='58' fill='#8e44ec'/><circle cx='92' cy='192' r='14' fill='#a86ef0'/><circle cx='130' cy='232' r='10' fill='#7a2fd0'/><ellipse cx='110' cy='214' rx='104' ry='24' fill='none' stroke='#d9b3ff' stroke-width='9' opacity='.75' transform='rotate(-14 110 214)'/><circle cx='320' cy='480' r='34' fill='#ff8fab'/><circle cx='70' cy='620' r='22' fill='#4dd0e1'/><path d='M250 120l70 44M300 96l52 32' stroke='#ffffff' stroke-width='4' stroke-linecap='round' opacity='.85'/>`,'linear-gradient(180deg,#2a0a4a,#0d0524)')],
+ ['gold','Gold ',wpPat(`<g fill='#ffd54f'><path d='M45 18l6 18 18 6-18 6-6 18-6-18-18-6 18-6z'/><path d='M140 105l4.5 13 13 4.5-13 4.5L140 140l-4.5-13-13-4.5 13-4.5z' fill='#ffecb3'/><path d='M70 150l3.5 10 10 3.5-10 3.5L70 177l-3.5-10-10-3.5 10-3.5z' fill='#ffb300'/><circle cx='165' cy='45' r='4'/><circle cx='25' cy='105' r='3' fill='#ffecb3'/><circle cx='110' cy='175' r='3.5'/></g>`,190,190,'linear-gradient(180deg,#33240a,#171004)')],
+ ['green','Leaves ',wpPat(`<g fill='#2ecc71'><path d='M45 15Q85 45 60 95Q20 70 45 15z' opacity='.8'/><path d='M45 20Q52 55 58 90' stroke='#0a5c34' stroke-width='3' fill='none'/><path d='M140 105Q175 130 155 172Q120 150 140 105z' fill='#27ae60' opacity='.75'/><path d='M30 140Q58 158 44 192Q16 174 30 140z' fill='#82e0aa' opacity='.7'/></g>`,195,205,'linear-gradient(180deg,#06301e,#03170f)')],
+ ['blue','Bubbles ',wpPat(`<g fill='none' stroke='#8fd4ff'><circle cx='45' cy='50' r='30' stroke-width='3' opacity='.8'/><circle cx='35' cy='40' r='8' fill='#cfeaff' stroke='none' opacity='.9'/><circle cx='140' cy='125' r='22' stroke-width='3' opacity='.7'/><circle cx='133' cy='117' r='6' fill='#cfeaff' stroke='none'/><circle cx='70' cy='165' r='15' stroke-width='2.5' opacity='.6'/><circle cx='165' cy='35' r='12' stroke-width='2.5' opacity='.65'/></g>`,195,195,'linear-gradient(180deg,#063a63,#02182e)')],
+ ['teal','Waves ',wpPat(`<g fill='none' stroke='#2ee6c8' stroke-width='5' stroke-linecap='round'><path d='M-10 45Q40 15 90 45T190 45' opacity='.85'/><path d='M-10 95Q40 65 90 95T190 95' stroke='#00bfa5' opacity='.7'/><path d='M-10 145Q40 115 90 145T190 145' opacity='.55'/></g>`,180,170,'linear-gradient(180deg,#06303a,#02181e)')],
+ ['dots','Confetti ',wpPat(`<g><circle cx='30' cy='35' r='6' fill='#ff5c8a'/><rect x='90' y='20' width='14' height='6' rx='3' fill='#ffd54f' transform='rotate(30 97 23)'/><circle cx='155' cy='60' r='5' fill='#4dd0e1'/><rect x='45' y='95' width='14' height='6' rx='3' fill='#82e0aa' transform='rotate(-25 52 98)'/><circle cx='120' cy='130' r='6' fill='#b388ff'/><rect x='160' y='150' width='14' height='6' rx='3' fill='#ff8a65' transform='rotate(40 167 153)'/><circle cx='35' cy='165' r='5' fill='#ffd54f'/><path d='M85 70q10-14 22-4' stroke='#ff8fab' stroke-width='4' fill='none' stroke-linecap='round'/></g>`,190,190,'linear-gradient(180deg,#141433,#0a0a24)')],
+ ['plain','Saada ',wpScene(`<defs><linearGradient id='g' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#16283a'/><stop offset='1' stop-color='#0b141a'/></linearGradient></defs><rect width='400' height='800' fill='url(#g)'/>${wpStars(22,'#9db4cc')}<circle cx='322' cy='118' r='36' fill='#e8f1f8'/><circle cx='306' cy='106' r='32' fill='#16283a'/>`,'linear-gradient(180deg,#16283a,#0b141a)')],
 ];
 function wpPhotoKey(t){return 'gupshup_wallpaper_photo_'+(t||'chat')+'_'+(me?.id||'guest')}
 function wpOldPhotoKey(){return 'gupshup_wallpaper_photo_'+(me?.id||'guest')}
@@ -4307,27 +4307,27 @@ function syncWpScreen(){
 function wallpaperSheet(target){
  const t=target==='home'?'home':'chat';
  const cfg=wpCfg(t),photo=wpPhoto(t),dim=cfg.dim;
- const lbl=t==='home'?'🏠 Home screen wallpaper':'💬 Chat wallpaper';
- sheet(`<h3>🖼️ Wallpaper</h3>
+ const lbl=t==='home'?' Home screen wallpaper':' Chat wallpaper';
+ sheet(`<h3> Wallpaper</h3>
  <div class="wptabs">
-  <button class="${t==='home'?'on':''}" id="wpTabHome">🏠 Home screen</button>
-  <button class="${t==='chat'?'on':''}" id="wpTabChat">💬 Chat screen</button>
+  <button class="${t==='home'?'on':''}" id="wpTabHome"> Home screen</button>
+  <button class="${t==='chat'?'on':''}" id="wpTabChat"> Chat screen</button>
  </div>
  <p class="small muted" style="margin:0 0 12px"><b>${lbl}</b> alag set hoga, dusri screen wala nahi badlega. Photo poori screen par fixed lagegi, scroll par nahi hilegi.</p>
  <button class="wpphotobtn ${cfg.id==='photo'?'on':''}" id="wpMine" style="${photo?`background-image:linear-gradient(rgba(0,0,0,.35),rgba(0,0,0,.35)),url(${photo})`:''}">
-  <span class="wpphotobtn-ic">📷</span>
+  <span class="wpphotobtn-ic">${ic('camera',24)}</span>
   <span class="wpphotobtn-tx"><b>${photo?'Meri photo lagi hui hai':'Apni photo lagao'}</b>
   <small>${photo?'Photo badalne ke liye dabao, phir crop karke Done aur Save karo':'Gallery se koi bhi photo chuno, crop karo, Done phir Save dabao'}</small></span>
-  ${cfg.id==='photo'?'<span class="wpphotobtn-tick">✓</span>':''}</button>
+  ${cfg.id==='photo'?'<span class="wpphotobtn-tick"></span>':''}</button>
  <div class="wpgrid">
   ${WALLPAPERS.map(([id,l,bg])=>`<button class="wptile ${cfg.id===id?'on':''}" data-wp="${id}" style="background:${bg}"><span>${l}</span></button>`).join('')}
  </div>
  <input type="file" id="wpFile" accept="image/*,.heic,.heif" hidden>
- <div class="field" style="margin-top:14px"><label>🌑 Kitna gehra (dim) ho — kam rakho ge to design roshan aur mazay wala lagega</label>
+ <div class="field" style="margin-top:14px"><label> Kitna gehra (dim) ho — kam rakho ge to design roshan aur mazay wala lagega</label>
  <input id="wpDim" type="range" min="0" max="80" step="5" value="${dim}" style="width:100%"></div>
- ${photo?`<button class="btn ghost" id="wpRecrop">✂️ Crop badlo</button>
- <button class="btn ghost" id="wpChange" style="margin-top:8px">📷 Photo badlo</button>
- <button class="btn danger" id="wpRemove" style="margin-top:8px">🗑️ Is screen ki photo hatao</button>`:''}
+ ${photo?`<button class="btn ghost" id="wpRecrop"> Crop badlo</button>
+ <button class="btn ghost" id="wpChange" style="margin-top:8px"> Photo badlo</button>
+ <button class="btn danger" id="wpRemove" style="margin-top:8px"> Is screen ki photo hatao</button>`:''}
  <button class="btn ghost" id="wpClose" style="margin-top:8px">Band Karo</button>`,()=>{
   $('#wpTabHome').onclick=()=>wallpaperSheet('home');
   $('#wpTabChat').onclick=()=>wallpaperSheet('chat');
@@ -4342,9 +4342,9 @@ function wallpaperSheet(target){
      localStorage.removeItem(wpOldPhotoKey());
    }catch(e){}
    if(wpCfg(t).id==='photo')await setWallpaper('rainbow',t);else applyLook();
-   wallpaperSheet(t);toast('Photo hata di, Rainbow design lag gaya 🌈')};
+   wallpaperSheet(t);toast('Photo hata di, Rainbow design lag gaya ')};
   document.querySelectorAll('[data-wp]').forEach(b=>b.onclick=async()=>{
-   await setWallpaper(b.dataset.wp,t);wallpaperSheet(t);toast(lbl+' lag gaya 🖼️')});
+   await setWallpaper(b.dataset.wp,t);wallpaperSheet(t);toast(lbl+' lag gaya ')});
   const setDim=(v,save)=>{const c=settings();
    if(t==='home')c.chats.homeWpDim=v;else c.chats.chatWpDim=v;
    if(me)me.settings={...me.settings,chats:c.chats};applyLook();
@@ -4356,7 +4356,7 @@ function wallpaperSheet(target){
    try{localStorage.setItem(wpPhotoKey(t),dataUrl)}
    catch(err){return toast('Photo save nahi hui, chhoti photo try karo')}
    await setWallpaper('photo',t);wallpaperSheet(t);
-   toast(lbl+' par photo poori screen par lag gayi 🖼️')};
+   toast(lbl+' par photo poori screen par lag gayi ')};
   const rc=$('#wpRecrop');if(rc)rc.onclick=async()=>{
    try{const b=await (await fetch(photo)).blob();
     const out=await wallpaperCrop(new File([b],'wallpaper.jpg',{type:b.type||'image/jpeg'}),lbl);
@@ -4364,7 +4364,7 @@ function wallpaperSheet(target){
   $('#wpFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
    if(f.type&&!f.type.startsWith('image/')&&!/heic|heif/i.test(f.name||''))
     return toast('Ye photo nahi hai. Gallery se koi photo chuno');
-   if(await mediaBlocked(f,false))return toast('🚫 Ye photo nahi laga sakte');
+   if(await mediaBlocked(f,false))return toast(' Ye photo nahi laga sakte');
    const out=await wallpaperCrop(f,lbl);
    if(out)await applyCropped(out)};
  });
@@ -4408,26 +4408,26 @@ async function wallpaperCrop(file,lbl){
   const minScale=Math.max(W/iw,H/ih);
   const st={scale:minScale,ox:0,oy:0,rot:0};
   const wrap=document.createElement('div');wrap.className='cropwrap wpcrop';
-  wrap.innerHTML=`<div class="crophead"><button class="cropbtn ghost" id="wpCropCancel">✕ Cancel</button>
+  wrap.innerHTML=`<div class="crophead"><button class="cropbtn ghost" id="wpCropCancel"> Cancel</button>
    <div class="croptitle" id="wpCropTitle">Photo Crop Karo</div>
-   <button class="cropbtn" id="wpCropDone">Done ✓</button></div>
+   <button class="cropbtn" id="wpCropDone">Done </button></div>
    <div class="wpstage" style="width:${W}px;height:${H}px">
     <canvas id="wpCropCv"></canvas>
     <img id="wpCropPrevImg" alt="" hidden>
     <div class="wpprev">
      <span class="wpdate">Aaj</span>
-     <span class="wpbub them">Assalam o Alaikum! 😊</span>
+     <span class="wpbub them">Assalam o Alaikum! </span>
      <span class="wpbub me">Walaikum Assalam, kaisay ho?</span>
-     <span class="wpbub them">Wallpaper bohat acha lag raha hai 🔥</span>
+     <span class="wpbub them">Wallpaper bohat acha lag raha hai </span>
     </div>
    </div>
    <p class="crophint" id="wpCropHint">Ungli se photo hilao · do ungliyon se bara/chota karo<br>Jitna hissa frame mein hai wohi wallpaper lagega. Phir Done dabao</p>
-   <div class="cropctl" id="wpCropCtl"><span>🔍</span>
+   <div class="cropctl" id="wpCropCtl"><span></span>
     <input type="range" id="wpCropZoom" min="100" max="400" value="100">
     <button class="croprot" id="wpCropRot" aria-label="Photo ghumao">⟳</button></div>
    <div class="wpsavebar" id="wpSaveBar" hidden>
     <button class="cropbtn ghost" id="wpCropBack">← Wapas crop karo</button>
-    <button class="cropbtn wpsavebtn" id="wpCropSave">💾 Save — Photo Lagao</button>
+    <button class="cropbtn wpsavebtn" id="wpCropSave"> Save — Photo Lagao</button>
    </div>`;
   document.body.append(wrap);
   const cv=wrap.querySelector('#wpCropCv'),ctx=cv.getContext('2d');
@@ -4544,7 +4544,7 @@ async function openChat(otherId){
 }
 function chatSubText(){
  const v=view;if(!v)return '';
- const aa=actFor(v.kind,v.id);if(aa)return aa.act==='recording'?'🎤 voice record kar raha hai...':'typing…';
+ const aa=actFor(v.kind,v.id);if(aa)return aa.act==='recording'?' voice record kar raha hai...':'typing…';
  if(v.kind==='chat'){const p=profiles[v.other];
   if(online(v.other))return 'Online ●';
   if(p?.last_seen&&canSee(p,'online')){const d=new Date(p.last_seen);return 'last seen '+(d.toDateString()===new Date().toDateString()?'aaj '+time(p.last_seen):listTime(p.last_seen)+' '+time(p.last_seen))}
@@ -4552,7 +4552,7 @@ function chatSubText(){
  if(v.kind==='group'){const mem=(groupMembers[v.id]||[]).map(m=>profiles[m.user_id]?.name.split(' ')[0]).filter(Boolean);
   return mem.slice(0,4).join(', ')+(mem.length>4?' +'+(mem.length-4):'')}
  const own=ownerProfile(),mem=roomMembersList(v.id).length;
- return (own?`👑 Owner: ${own.name} · `:'')+mem+' log · sab baat kar sakte hain';
+ return (own?` Owner: ${own.name} · `:'')+mem+' log · sab baat kar sakte hain';
 }
 function updateChatSub(){const el=$('#chatSub');if(!el||!view)return;
  const aa=actFor(view.kind,view.id);
@@ -4577,7 +4577,7 @@ function renderView(){
   head=`<span class="avwrap">${av(p,'chatav')}<span class="ondot2" id="headDot" style="display:${online(v.other)?'':'none'}"></span></span><div class="grow"><div class="nm">${esc(p?.name||'')}</div><div class="sub" id="chatSub"></div></div>`}
  else if(v.kind==='group'){localStorage.setItem('gupshup_group_seen_'+v.id,Date.now());unreadByGroup[v.id]=0;const g=groups.find(x=>x.id===v.id);
   head=`<span class="avwrap">${gav(g,'chatav')}</span><div class="grow"><div class="nm">${esc(v.title)}</div><div class="sub" id="chatSub"></div></div>`}
- else head=`<span class="avwrap">${roomMeta[v.id]?.photo_url?`<div class="av grp chatav"><img src="${esc(roomMeta[v.id].photo_url)}" alt=""></div>`:`<div class="av grp chatav" style="font-size:26px">${v.id==='pakistan'?'🇵🇰':v.id==='world'?'🌍':'📍'}</div>`}</span>
+ else head=`<span class="avwrap">${roomMeta[v.id]?.photo_url?`<div class="av grp chatav"><img src="${esc(roomMeta[v.id].photo_url)}" alt=""></div>`:`<div class="av grp chatav" style="font-size:26px">${v.id==='pakistan'?'P':v.id==='world'?'W':esc((v.title||'R').charAt(0))}</div>`}</span>
   <div class="grow"><div class="nm">${esc(v.title)}</div><div class="sub" id="chatSub"></div></div>`;
  app.innerHTML=`<div class="chathead chatview"><button class="iconbtn backbtn" id="backBtn">${ic('back',26)}</button>
  <button class="who" id="whoBtn">${head}</button>
@@ -4605,9 +4605,9 @@ function renderView(){
  if(cb)cb.onclick=()=>startCall('voice');
  if(v.kind==='room'){clearMentionBadge(v.id);paintPinBar()}
  $('#menuBtn').onclick=e=>{e.stopPropagation();
-  if(v.kind==='chat')dropdown([['contact','👤 Contact dekho'],['wallpaper','🖼️ Wallpaper badlo'],['clear','🧹 Chat saaf karo'],['delchat','🗑️ Chat delete karo'],['block','🚫 Block karo'],['report','⚠️ Report karo']]);
-  else if(v.kind==='group')dropdown([['groupinfo','👥 Group info'],['wallpaper','🖼️ Wallpaper badlo'],...(iAmAdmin()||groups.find(g=>g.id===v.id)?.owner===me.id?[['groupedit','✏️ Group badlo (naam/photo)'],['adminclear','🗑️ Saari chat delete karo (sab ke liye)']]:[]),['clear','🧹 Chat saaf karo'],['delchat','🗑️ Chat delete karo']]);
-  else dropdown([['roominfo','Room info · log dekho'],['wallpaper','🖼️ Wallpaper badlo'],...(iAmAdmin()?[['roomedit','✏️ Room badlo (naam/photo)'],['adminclear','🗑️ Saari chat delete karo (sab ke liye)']]:[]),['mute','Room mute / unmute'],['clear','🧹 Chat saaf karo']])};
+  if(v.kind==='chat')dropdown([['contact',' Contact dekho'],['wallpaper',' Wallpaper badlo'],['clear',' Chat saaf karo'],['delchat',' Chat delete karo'],['block',' Block karo'],['report',' Report karo']]);
+  else if(v.kind==='group')dropdown([['groupinfo',' Group info'],['wallpaper',' Wallpaper badlo'],...(iAmAdmin()||groups.find(g=>g.id===v.id)?.owner===me.id?[['groupedit',' Group badlo (naam/photo)'],['adminclear',' Saari chat delete karo (sab ke liye)']]:[]),['clear',' Chat saaf karo'],['delchat',' Chat delete karo']]);
+  else dropdown([['roominfo','Room info · log dekho'],['wallpaper',' Wallpaper badlo'],...(iAmAdmin()?[['roomedit',' Room badlo (naam/photo)'],['adminclear',' Saari chat delete karo (sab ke liye)']]:[]),['mute','Room mute / unmute'],['clear',' Chat saaf karo']])};
  const inp=$('#msgIn'),sendBtn=$('#sendBtn');
  let btnMode='mic';const syncBtn=()=>{const m=inp.value.trim()?'send':'mic';
   if(m===btnMode)return;btnMode=m;
@@ -4650,7 +4650,7 @@ function renderView(){
  paintCachedMsgs(v);
  joinAct(v.kind,v.id); /* v44: channel chat list ke liye bhi zinda rehta hai */
  if((v.kind==='room'||v.kind==='group')&&(iAmMuted(v.kind,v.id)||iAmBanned(v.kind,v.id))){
-  inp.disabled=true;inp.placeholder=iAmBanned(v.kind,v.id)?'Tumhein yahan se nikala gaya hai 🚫':'Tumhein mute kiya gaya hai 🔇';
+  inp.disabled=true;inp.placeholder=iAmBanned(v.kind,v.id)?'Tumhein yahan se nikala gaya hai ':'Tumhein mute kiya gaya hai ';
   sendBtn.disabled=true;sendBtn.style.opacity=.4;}
  loadMessages();
 }
@@ -4661,10 +4661,10 @@ function mediaBubbleHtml(md,mine,senderP,pend){
  const up=pend&&pend.state==='sending'
   ?`<span class="upoverlay"><span class="upring"><b class="uppct">${Math.round(pend.progress||0)}%</b></span><span class="upbarwrap"><i class="upbar" style="width:${Math.round(pend.progress||0)}%"></i></span><small class="uplabel">${esc(pend.uplabel||'Bhej rahe hain…')}</small></span>`
   :pend&&pend.state==='failed'
-  ?`<span class="upoverlay failed"><span class="upring">⚠️</span><small class="uplabel">Nahi gaya — tap karke dobara bhejo</small></span>`:'';
+  ?`<span class="upoverlay failed"><span class="upring"></span><small class="uplabel">Nahi gaya — tap karke dobara bhejo</small></span>`:'';
  if(md.kind==='photo')return ((auto||md.url.startsWith('blob:'))
   ?`<button class="photobub" data-mediaopen aria-label="Photo kholo"><img class="photo" loading="lazy" decoding="async" src="${esc(md.url)}" alt="Photo">${up}</button>`
-  :`<button class="photoload" data-mediaopen>📷 Photo dekho<br><span>Auto-download band hai, tap karke kholo</span></button>`)+cap;
+  :`<button class="photoload" data-mediaopen> Photo dekho<br><span>Auto-download band hai, tap karke kholo</span></button>`)+cap;
  if(md.kind==='video')return `<button class="vidbub" data-mediaopen aria-label="Video chalao">
   <video muted playsinline preload="metadata" src="${esc(md.url)}#t=0.1"></video>
   <span class="vidplay">${ic('playfill',30)}</span>${md.d?`<span class="viddur">${fmtDur(md.d)}</span>`:''}${up}</button>`+cap;
@@ -4783,7 +4783,7 @@ async function downloadMediaItem(item){
   const a=document.createElement('a');a.href=u;a.download=f.name;
   document.body.append(a);a.click();a.remove();
   setTimeout(()=>URL.revokeObjectURL(u),4000);
-  toast('Download ho gaya ⬇️');
+  toast('Download ho gaya ');
  }catch(e){window.open(item.url,'_blank');toast('Nayi screen mein khul gaya, wahan se save kar lo')}
 }
 async function shareMediaItem(item){
@@ -4800,7 +4800,7 @@ async function shareMediaItem(item){
    throw new Error('no share');
   }catch(e2){
    if(e2&&e2.name==='AbortError')return;
-   try{await navigator.clipboard.writeText(item.url);toast('Link copy ho gaya 📋')}
+   try{await navigator.clipboard.writeText(item.url);toast('Link copy ho gaya ')}
    catch(e3){toast('Share nahi hua, dobara try karo')}
   }
  }
@@ -5060,8 +5060,8 @@ function sendChatMedia(f,opts={}){
   }catch(e){
    pend.state='failed';pend.uplabel='Nahi gaya — tap karke dobara bhejo';
    refreshPending(pend);
-   toast(kind==='video'?'Video nahi gayi ⚠️ Bubble par tap karke dobara bhejo'
-    :'Photo nahi gayi ⚠️ Bubble par tap karke dobara bhejo');
+   toast(kind==='video'?'Video nahi gayi  Bubble par tap karke dobara bhejo'
+    :'Photo nahi gayi  Bubble par tap karke dobara bhejo');
    return false;
   }
  };
@@ -5119,7 +5119,7 @@ function mediaPreviewSheet(files){
  };
  const paintTrim=()=>{
   const lbl=ov.querySelector('#mpTrimLbl');if(!lbl)return;
-  lbl.textContent='✂️ '+fmtDur(trimS)+' se '+fmtDur(trimE)
+  lbl.textContent=' '+fmtDur(trimS)+' se '+fmtDur(trimE)
    +' tak · kul '+fmtDur(Math.max(0,trimE-trimS));
  };
  ov.innerHTML=`
@@ -5130,7 +5130,7 @@ function mediaPreviewSheet(files){
  </div>
  <div class="mpstage" id="mpStage"></div>
  ${singleVideo?`<div class="mppanel">
-   <div class="mptrimlbl" id="mpTrimLbl">✂️ Poori video jayegi</div>
+   <div class="mptrimlbl" id="mpTrimLbl"> Poori video jayegi</div>
    <label class="mptrimrow"><span>Shuru</span>
     <input id="mpTrimS" type="range" min="0" max="0" step="0.1" value="0"></label>
    <label class="mptrimrow"><span>Khatam</span>
@@ -5168,7 +5168,7 @@ function mediaPreviewSheet(files){
   const okFiles=[];
   for(let i=0;i<files.length;i++){
    if(await mediaBlocked(files[i],kinds[i]==='video')){
-    toast('🚫 Ek '+(kinds[i]==='video'?'video':'photo')+' nahi bhej sakte, woh chhor di');
+    toast(' Ek '+(kinds[i]==='video'?'video':'photo')+' nahi bhej sakte, woh chhor di');
    }else okFiles.push(i);
   }
   if(!okFiles.length){btn.disabled=false;btn.style.opacity=1;return}
@@ -5314,8 +5314,8 @@ async function callMedia(kind){
     {audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:true})}catch(e2){}
   }
   toast(kind==='video'
-   ?'Camera/mic ki ijazat nahi mili. Browser setting mein Camera aur Mic Allow karo 📹'
-   :'Mic ki ijazat nahi mili. Browser setting mein Mic Allow karo 🎤');
+   ?'Camera/mic ki ijazat nahi mili. Browser setting mein Camera aur Mic Allow karo '
+   :'Mic ki ijazat nahi mili. Browser setting mein Mic Allow karo ');
   return null}
 }
 function callUi(){
@@ -5338,7 +5338,7 @@ function callUi(){
 function updateCallUi(){
  if(!call)return;
  const st=$('#callState'),btns=$('#callBtns');if(!st||!btns)return;
- const kindTxt=call.kind==='video'?'🎥 Video call':'📞 Voice call';
+ const kindTxt=call.kind==='video'?' Video call':' Voice call';
  if(call.state==='incoming')st.innerHTML=kindTxt+' aa rahi hai…';
  else if(call.state==='calling')st.innerHTML='Calling…'+(call._noAck?'<div class="callsub">Banda online nahi lag raha — notification bhej di hai</div>':'');
  else if(call.state==='ringing')st.innerHTML='Ringing…<div class="callsub">Banda online hai, us ke phone par ghanti baj rahi hai</div>';
@@ -5349,24 +5349,24 @@ function updateCallUi(){
  const remote=$('#callRemote');
  if(remote)remote.style.opacity=call.kind==='video'&&call.remoteStream?'1':'0';
  if(call.state==='incoming'){
-  btns.innerHTML=`<button class="callact reject" id="callReject" aria-label="Call reject karo">📞</button>
-   <button class="callact accept" id="callAccept" aria-label="Call uthao">📞</button>`;
+  btns.innerHTML=`<button class="callact reject" id="callReject" aria-label="Call reject karo">${ic('phone',26)}</button>
+   <button class="callact accept" id="callAccept" aria-label="Call uthao">${ic('phone',26)}</button>`;
   $('#callReject').onclick=()=>{callSend(call.peer,{type:'reject',callId:call.id});
    endCall('reject')};
   $('#callAccept').onclick=acceptCall;
  }else{
   btns.innerHTML=`
-   <button class="callact" id="callMute" aria-label="Mute">${call.muted?'🔇':'🎤'}</button>
-   ${call.kind==='video'?`<button class="callact" id="callCam" aria-label="Camera band/chalu">${call.camOff?'🚫':'📹'}</button>
-   <button class="callact" id="callFlip" aria-label="Camera ghumao">🔄</button>`:''}
-   <button class="callact" id="callSpk" aria-label="Speaker">🔊</button>
-   <button class="callact reject" id="callEnd" aria-label="Call band karo">📞</button>`;
+   <button class="callact" id="callMute" aria-label="Mute">${ic(call.muted?'mute':'mic',24)}</button>
+   ${call.kind==='video'?`<button class="callact" id="callCam" aria-label="Camera band/chalu">${ic('video',24)}</button>
+   <button class="callact" id="callFlip" aria-label="Camera ghumao">${ic('camera',24)}</button>`:''}
+   <button class="callact" id="callSpk" aria-label="Speaker">${ic('volume',24)}</button>
+   <button class="callact reject" id="callEnd" aria-label="Call band karo">${ic('phone',26)}</button>`;
   $('#callMute').onclick=()=>{call.muted=!call.muted;
    call.stream?.getAudioTracks().forEach(t=>t.enabled=!call.muted);updateCallUi()};
   const cam=$('#callCam');if(cam)cam.onclick=()=>{call.camOff=!call.camOff;
    call.stream?.getVideoTracks().forEach(t=>t.enabled=!call.camOff);updateCallUi()};
   const flip=$('#callFlip');if(flip)flip.onclick=flipCamera;
-  $('#callSpk').onclick=()=>toast('Awaaz phone ke speaker se aa rahi hai 🔊 Volume button se tez karo');
+  $('#callSpk').onclick=()=>toast('Awaaz phone ke speaker se aa rahi hai  Volume button se tez karo');
   $('#callEnd').onclick=()=>{callSend(call.peer,{type:'hangup',callId:call.id});
    endCall(call.state==='active'?'done':'cancelled')};
  }
@@ -5383,7 +5383,7 @@ async function flipCamera(){
   call.stream.getVideoTracks().forEach(t=>{t.stop();call.stream.removeTrack(t)});
   call.stream.addTrack(nt);nt.enabled=!call.camOff;
   const local=$('#callLocal');if(local)local.srcObject=call.stream;
- }catch(e){toast('Camera nahi ghuma, dobara try karo 🔄')}
+ }catch(e){toast('Camera nahi ghuma, dobara try karo ')}
 }
 function makePc(){
  const pc=new RTCPeerConnection(CALL_ICE);
@@ -5432,13 +5432,13 @@ function makePc(){
       callSend(call.peer,{type:'reoffer',callId:call.id,sdp:pc.localDescription.toJSON()});
      }catch(e){}})();
     return;}
-   toast('Call connect nahi hui. WiFi par try karo, mobile data par kabhi kabhi nahi lagti 📞');
+   toast('Call connect nahi hui. WiFi par try karo, mobile data par kabhi kabhi nahi lagti ');
    endCall('failed')}
   if(pc.connectionState==='disconnected'){
    clearTimeout(call._discT);
    call._discT=setTimeout(()=>{if(call&&call.pc===pc&&
     pc.connectionState==='disconnected'){
-    toast('Call kat gayi, network kamzor hai 📞');endCall('done')}},12000)}
+    toast('Call kat gayi, network kamzor hai ');endCall('done')}},12000)}
   if(pc.connectionState==='connected')clearTimeout(call._discT);
  };
  return pc;
@@ -5451,14 +5451,14 @@ async function flushIce(){
 }
 async function startCall(kind){
  if(!view||view.kind!=='chat')
-  return toast('Call sirf dost ki private chat se hoti hai 📞');
+  return toast('Call sirf dost ki private chat se hoti hai ');
  const peer=view.other;
- if(call)return toast('Pehle se call chal rahi hai 📞');
+ if(call)return toast('Pehle se call chal rahi hai ');
  if(blocks.includes(peer))return toast('Ye banda blocked hai, call nahi ho sakti');
  if(!friendIds().includes(peer))
-  return toast('Call sirf dost ko hoti hai. Pehle dost banao 🤝');
+  return toast('Call sirf dost ko hoti hai. Pehle dost banao ');
  if(!navigator.mediaDevices?.getUserMedia||typeof RTCPeerConnection==='undefined')
-  return toast('Is phone/browser par call nahi ho sakti 📞');
+  return toast('Is phone/browser par call nahi ho sakti ');
  const stream=await callMedia(kind);if(!stream)return;
  /* v59 GupShup ki tarah: pehle "Calling…" — jab dusre ke phone se
     ghanti bajne ka jawab (ack) aaye tab "Ringing…" aur ring wali awaaz.
@@ -5480,10 +5480,10 @@ async function startCall(kind){
   /* app band ho to push notification ke liye (table na ho to khamoshi se skip) */
   try{sb.from('call_invites').insert({caller_id:me.id,callee_id:peer,kind})
     .then(()=>{},()=>{})}catch(e){}
- }catch(e){toast('Call nahi lagi, dobara try karo 📞');return endCall('failed')}
+ }catch(e){toast('Call nahi lagi, dobara try karo ');return endCall('failed')}
  call._timeout=setTimeout(()=>{if(call&&(call.state==='calling'||call.state==='ringing')){
   callSend(peer,{type:'hangup',callId:call.id});
-  toast(call.state==='ringing'?'Jawab nahi mila 📞':'Banda online nahi hai, call nahi lagi 📞');
+  toast(call.state==='ringing'?'Jawab nahi mila ':'Banda online nahi hai, call nahi lagi ');
   endCall('missed')}},45000);
 }
 async function acceptCall(){
@@ -5500,7 +5500,7 @@ async function acceptCall(){
   const ans=await pc.createAnswer();
   await pc.setLocalDescription(ans);
   callSend(call.peer,{type:'answer',callId:call.id,sdp:pc.localDescription.toJSON()});
- }catch(e){toast('Call connect nahi hui. WiFi par try karo 📞');
+ }catch(e){toast('Call connect nahi hui. WiFi par try karo ');
   callSend(call.peer,{type:'hangup',callId:call.id});endCall('failed')}
 }
 async function handleCallSignal(p){
@@ -5523,7 +5523,7 @@ async function handleCallSignal(p){
   callUi();callRingtone('incoming');
   call._timeout=setTimeout(()=>{if(call&&call.state==='incoming'){
    callSend(p.from,{type:'reject',callId:p.callId});
-   toast('Missed '+(call.kind==='video'?'video':'voice')+' call 📞');
+   toast('Missed '+(call.kind==='video'?'video':'voice')+' call ');
    endCall('missed')}},45000);
   return;
  }
@@ -5538,7 +5538,7 @@ async function handleCallSignal(p){
   stopCallRingtone(true);clearInterval(call._inviteInt);clearTimeout(call._ackTimer);
   call.state='connecting';updateCallUi();
   try{await call.pc.setRemoteDescription(p.sdp);await flushIce()}
-  catch(e){toast('Call connect nahi hui. WiFi par try karo 📞');endCall('failed')}
+  catch(e){toast('Call connect nahi hui. WiFi par try karo ');endCall('failed')}
  }else if(p.type==='reoffer'&&call.dir==='in'&&call.pc){
   try{await call.pc.setRemoteDescription(p.sdp);await flushIce();
    const ans=await call.pc.createAnswer();
@@ -5552,12 +5552,12 @@ async function handleCallSignal(p){
    try{await call.pc.addIceCandidate(p.candidate)}catch(e){}}
   else{(call._iceQueue=call._iceQueue||[]).push(p.candidate)}
  }else if(p.type==='reject'){
-  toast('Call reject ho gayi 📞');endCall('rejected');
+  toast('Call reject ho gayi ');endCall('rejected');
  }else if(p.type==='busy'){
-  toast('Banda pehle se call par hai 📞');endCall('busy');
+  toast('Banda pehle se call par hai ');endCall('busy');
  }else if(p.type==='hangup'){
-  if(call.state==='incoming')toast('Missed '+(call.kind==='video'?'video':'voice')+' call 📞');
-  else if(call.state==='active')toast('Call khatam ho gayi 📞');
+  if(call.state==='incoming')toast('Missed '+(call.kind==='video'?'video':'voice')+' call ');
+  else if(call.state==='active')toast('Call khatam ho gayi ');
   endCall(call.state==='active'?'done':'missed');
  }
 }
@@ -5609,7 +5609,7 @@ function bindMicButton(btn,inp,sendMsg){
   if(Date.now()-downAt<350&&!recState?.locked){
    /* v38: sirf tap = recording lock, ⏹ dabao to preview (cancel nahi) */
    if(recState)recState.lockNow?.();
-   toast('🎤 Recording chal rahi hai — ⏹ dabao, phir suno / delete / bhejo');
+   toast(' Recording chal rahi hai — ⏹ dabao, phir suno / delete / bhejo');
    return}
   recState?.release();};
  btn.addEventListener('pointerup',up);
@@ -5627,7 +5627,7 @@ async function startVoiceNote(btn){
  let stream;
  try{stream=await navigator.mediaDevices.getUserMedia({audio:true})}
  catch(e){if(recState===st)recState=null;
-  return toast('Mic ki ijazat nahi mili. Browser setting mein mic Allow karo 🎤')}
+  return toast('Mic ki ijazat nahi mili. Browser setting mein mic Allow karo ')}
  if(st.dead){stream.getTracks().forEach(t=>t.stop());return}
  const mime=['audio/webm;codecs=opus','audio/webm','audio/ogg;codecs=opus','audio/mp4']
   .find(m=>{try{return MediaRecorder.isTypeSupported(m)}catch(e){return false}})||'';
@@ -5645,7 +5645,7 @@ async function startVoiceNote(btn){
   <span class="reclive" id="recLive"></span>
   <span class="rechint" id="recHint">Recording…</span>
   <button class="recpbtn stop" id="recStopBtn" aria-label="Roko">${ic('stopfill',20)}</button>`;
- const lock=document.createElement('div');lock.className='reclock';lock.innerHTML='🔓<span>▲</span>';
+ const lock=document.createElement('div');lock.className='reclock';lock.innerHTML='<span>▲</span>';
  document.body.append(bar,lock);
  btn?.classList.add('recording');
  const live=bar.querySelector('#recLive'),hint=bar.querySelector('#recHint'),
@@ -5675,14 +5675,14 @@ async function startVoiceNote(btn){
  let action='send';
  const finish=act=>{if(mode==='preview')return;action=act;
   if(rec.state!=='inactive')rec.stop();else rec.onstop&&rec.onstop()};
- bar.querySelector('#recCancelBtn').onclick=()=>{finish('cancel');toast('Voice cancel ho gayi 🗑️')};
+ bar.querySelector('#recCancelBtn').onclick=()=>{finish('cancel');toast('Voice cancel ho gayi ')};
  bar.querySelector('#recStopBtn').onclick=()=>finish('preview');
  rec.onstop=async()=>{
   const dur=Math.max(1,Math.round(secs));
   if(action==='preview'){return showPreview(dur)}
   cleanup();
   if(action==='cancel')return;
-  if(dur<1||!chunks.length)return toast('Voice bohat choti hai, mic daba kar bolo 🎤');
+  if(dur<1||!chunks.length)return toast('Voice bohat choti hai, mic daba kar bolo ');
   const type=(mime||'audio/webm').split(';')[0];
   const ext=type.includes('mp4')?'m4a':type.includes('ogg')?'ogg':'webm';
   const file=new File(chunks,'voice-'+Date.now()+'.'+ext,{type});
@@ -5716,11 +5716,11 @@ async function startVoiceNote(btn){
    barEls.forEach(el=>el.classList.remove('played'))};
   bar.querySelector('#recDel').onclick=()=>{ /* direct delete, koi confirm/sawal nahi */
    mode='done';clearInterval(keepAlive);audio.pause();URL.revokeObjectURL(url);
-   bar.remove();if(recState===st)recState=null;toast('Voice delete ho gayi 🗑️')};
+   bar.remove();if(recState===st)recState=null;toast('Voice delete ho gayi ')};
   bar.querySelector('#recSendP').onclick=async()=>{
    mode='done';clearInterval(keepAlive);
    audio.pause();bar.remove();if(recState===st)recState=null;
-   if(!chunks.length)return toast('Voice record nahi hui, dobara try karo 🎤');
+   if(!chunks.length)return toast('Voice record nahi hui, dobara try karo ');
    const ext=type.includes('mp4')?'m4a':type.includes('ogg')?'ogg':'webm';
    const file=new File(chunks,'voice-'+Date.now()+'.'+ext,{type});
    URL.revokeObjectURL(url);
@@ -5730,10 +5730,10 @@ async function startVoiceNote(btn){
   if(mode!=='rec')return;
   if(dx<-75){finish('preview');return}
   if(dy<-75){ /* lock: haath chhoro, recording chalti rahe */
-   mode='locked';st.locked=true;lock.innerHTML='🔒';lock.classList.add('on');
+   mode='locked';st.locked=true;lock.innerHTML='';lock.classList.add('on');
    btn?.classList.remove('recording');btn?.style.removeProperty('transform');
    hint.remove();
-   toast('🔒 Lock ho gaya — bolo, phir ⏹ dabao');
+   toast(' Lock ho gaya — bolo, phir ⏹ dabao');
    return}
   if(btn)btn.style.transform=`translate(${Math.min(0,dx)}px,${Math.min(0,dy)}px) scale(1.25)`;
   lock.style.transform=`translateY(${Math.max(-46,Math.min(0,dy))}px)`;
@@ -5745,12 +5745,12 @@ async function startVoiceNote(btn){
   else if(mode==='preview'){bar.remove();if(recState===st)recState=null}};
  st.lockNow=()=>{if(mode==='rec')st.slide(0,-100)};
  rec.start();
- sendActivity('recording'); /* v44: dusri taraf 🎤 voice record kar raha hai... */
+ sendActivity('recording'); /* v44: dusri taraf  voice record kar raha hai... */
  const actInt=setInterval(()=>sendActivity('recording'),1600);
  if(st.pending==='preview')setTimeout(()=>finish('preview'),450);
  else if(st.pending==='lock')setTimeout(()=>st.lockNow(),50);
 }
-/* v36: voice optimistic — release par bubble FORAN (🕐), upload background,
+/* v36: voice optimistic — release par bubble FORAN (), upload background,
    pohanchne par tick. Koi loading screen/toast nahi. */
 let pendingVoices=[];
 function pendingFor(v){return pendingVoices.filter(x=>x.vkind===v.kind&&x.vid===v.id)}
@@ -5761,7 +5761,7 @@ async function sendVoiceOptimistic(file,dur,peaks){
   vkind:v.kind,vid:v.id,body:'[voice]'+blobUrl+'#d='+dur+'&w='+peaks,
   file,dur,peaks,blobUrl,created_at:new Date().toISOString(),state:'sending',realUrl:''};
  pendingVoices.push(item);preloadVoice(blobUrl);
- /* chat list preview bhi foran 🎤 Voice message */
+ /* chat list preview bhi foran  Voice message */
  const fake={id:item.id,sender:me.id,body:item.body,created_at:item.created_at,read_at:null,delivered_at:null};
  if(v.kind==='chat')lastByConv[v.id]=fake;
  if(v.kind==='group')lastByGroup[v.id]=fake;
@@ -5770,7 +5770,7 @@ async function sendVoiceOptimistic(file,dur,peaks){
   item.state='sending';
   const up=await uploadPhoto(item.file,'voice-');
   if(!up){item.state='failed';if(view&&view.kind===v.kind&&view.id===v.id&&$('#msgs'))loadMessages();
-   toast('Voice nahi gayi — bubble par tap karke dobara bhejo ⚠️');return}
+   toast('Voice nahi gayi — bubble par tap karke dobara bhejo ');return}
   item.realUrl=up;preloadVoice(up);
   const ok=await insertMsg('[voice]'+up+'#d='+item.dur+'&w='+item.peaks,v,true);
   if(!ok){item.state='failed';if(view&&view.kind===v.kind&&view.id===v.id&&$('#msgs'))loadMessages();return}
@@ -5780,7 +5780,7 @@ async function sendVoiceOptimistic(file,dur,peaks){
    try{URL.revokeObjectURL(item.blobUrl)}catch(e){}},4000);};
  item.retry=attempt;attempt();
 }
-/* v57: text/sticker/photo bubble FORAN (🕐), server peeche — GupShup feel.
+/* v57: text/sticker/photo bubble FORAN (), server peeche — GupShup feel.
    Pehle send dabane ke baad server jawab tak kuch nazar nahi aata tha. */
 let pendingMsgs=[];
 function makePending(body,v0){
@@ -5810,8 +5810,8 @@ async function insertMsg(body,v0,quiet,pend){
  const row=v.kind==='chat'?{conversation_id:v.id,sender:me.id,body}
   :v.kind==='room'?{room_id:v.id,sender:me.id,body}:{group_id:v.id,sender:me.id,body};
  const{data,error}=await sb.from(table).insert(row).select().single();
- if(error){if(!quiet)toast(/row-level|policy|permission/i.test(error.message)?'Message nahi gaya — tum mute ya nikale hue ho sakte ho 🔇':error.message);
-  else toast(/row-level|policy|permission/i.test(error.message)?'Voice nahi gayi — tum mute ya nikale hue ho sakte ho 🔇':'Voice nahi gayi ⚠️');
+ if(error){if(!quiet)toast(/row-level|policy|permission/i.test(error.message)?'Message nahi gaya — tum mute ya nikale hue ho sakte ho ':error.message);
+  else toast(/row-level|policy|permission/i.test(error.message)?'Voice nahi gayi — tum mute ya nikale hue ho sakte ho ':'Voice nahi gayi ');
   return false}
  if(pend&&data){pend.realId=data.id;pend.state='sent';pend.body=data.body}
  if(view&&view.kind===v.kind&&view.id===v.id&&$('#msgs'))loadMessages();
@@ -5827,7 +5827,7 @@ async function loadMessages(){
 }
 async function loadMessagesInner(){
  if(!view||!$('#msgs'))return;const v=view;
- if(v.kind==='room'&&iAmBanned('room',v.id)){view=null;tab='rooms';render();toast('Tumhein is room se nikala gaya hai 🚫');return}
+ if(v.kind==='room'&&iAmBanned('room',v.id)){view=null;tab='rooms';render();toast('Tumhein is room se nikala gaya hai ');return}
  const table=v.kind==='chat'?'messages':v.kind==='room'?'room_messages':'group_messages';
  const col=v.kind==='chat'?'conversation_id':v.kind==='room'?'room_id':'group_id';
  const{data}=await sb.from(table).select('*').eq(col,v.id).order('created_at').limit(300);
@@ -5868,11 +5868,11 @@ async function loadMessagesInner(){
   html+=`<div class="bubrow ${mine?'me':''}${rx.length?' hasreact':''}${grew&&mi===msgs.length?' newmsg':''}"><div class="bub ${mine?'me':'them'}${md&&md.kind!=='voice'?' photo-bub':''}${md&&md.kind==='voice'?' voice-bub '+(mine?'voice-me':'voice-them'):''}${m.pending?' pending-bub':''}" data-mid="${m.id}" data-scope="${scope}" data-sender="${m.sender}"${m.pending?` data-pending="${m.pending}"`:''}>
    ${v.kind!=='chat'&&(!mine||isAdminP(p))?`<div class="sender" data-user="${m.sender}" style="color:${nameColor(m.sender)}">${esc(mine?'Tum':(p?.name||'User'))}${ownerBadge(p)}</div>`:''}
    ${rp?`<div class="quoteblock${rp.mid?' quotetap':''}"${rp.mid?` data-quote-mid="${esc(rp.mid)}"`:''}><b>${esc(rp.name)}</b><span>${esc(rp.snip)}</span></div>`:''}${md?mediaBubbleHtml(md,mine,p,m.pending?{state:m.pending,progress:m.progress,uplabel:m.uplabel}:null):mentionHtml((v.kind==='room'||v.kind==='group')?cleanBadWords(rp?rp.rest:m.body):(rp?rp.rest:m.body))}
-   <span class="meta">${time(m.created_at)}${m.pending?(m.pending==='failed'?'<span class="ticks failed" title="Nahi gaya, tap karke dobara bhejo">⚠️</span>':'<span class="ticks clock" title="Ja raha hai">🕐</span>'):mine?`${tickHtml(m)}`:''}</span>
+   <span class="meta">${time(m.created_at)}${m.pending?(m.pending==='failed'?'<span class="ticks failed" title="Nahi gaya, tap karke dobara bhejo"></span>':'<span class="ticks clock" title="Ja raha hai"></span>'):mine?`${tickHtml(m)}`:''}</span>
    ${rx.length?reactPillHtml(rx,m.id,scope):''}
    </div></div>`}
  const box=$('#msgs'),key=v.kind+':'+v.id;
- const finalHtml=html||'<div class="empty">Abhi koi message nahi.<br>Pehla salaam tum karo 👋</div>';
+ const finalHtml=html||'<div class="empty">Abhi koi message nahi.<br>Pehla salaam tum karo </div>';
  const unchanged=key===lastMsgsKey&&finalHtml===lastMsgsHtml&&box.children.length;
  if(unchanged){
   /* kuch nahi badla — screen dobara nahi banegi (refresh/flicker khatam) */
@@ -5893,7 +5893,7 @@ async function loadMessagesInner(){
    if(grew&&!document.getElementById('newMsgPill')){
     const pill=document.createElement('button');
     pill.id='newMsgPill';pill.className='newmsgpill';
-    pill.textContent='⬇ Naya message';
+    pill.textContent=' Naya message';
     pill.onclick=()=>{box.scrollTo({top:box.scrollHeight,behavior:'smooth'});pill.remove()};
     box.parentElement.append(pill);
     box.addEventListener('scroll',()=>{
@@ -6012,7 +6012,7 @@ function paintPinBar(){
  const bar=$('#pinBar');if(!bar)return;
  const pin=roomPin();
  if(!pin){bar.innerHTML='';return}
- bar.innerHTML=`<div class="pinbar" id="pinBarIn"><span class="pinic">📌</span>
+ bar.innerHTML=`<div class="pinbar" id="pinBarIn"><span class="pinic"></span>
   <span class="grow"><b>${esc(pin.name||'Pinned message')}</b><small>${esc(pin.snip||'')}</small></span>
   ${iAmAdmin()?'<button class="iconbtn pinx" id="pinX" aria-label="Pin hatao">'+ic('x',18)+'</button>':''}</div>`;
  $('#pinBarIn').onclick=()=>scrollToMsg(pin.mid);
@@ -6025,7 +6025,7 @@ async function setRoomPin(pin){
   .upsert({id:v.id,title:roomMeta[v.id]?.title||v.title,kind,pinned:val})
   .select();
  if(error||!data?.length){
-  toast('📌 Pin wala control abhi on ho raha hai, thodi der baad try karo');return false}
+  toast(' Pin wala control abhi on ho raha hai, thodi der baad try karo');return false}
  roomMeta[v.id]={...(roomMeta[v.id]||{}),pinned:val};
  paintPinBar();return true}
 async function pinSelected(){
@@ -6034,7 +6034,7 @@ async function pinSelected(){
  const ok=await setRoomPin({mid:m.id,
   name:m.sender===me.id?'Tum':(p?.name||'User'),
   snip:msgPlainText(m.body).slice(0,90)});
- if(ok){exitMsgSelect();toast('📌 Message pin ho gaya — sab ko room ke upar dikhega')}}
+ if(ok){exitMsgSelect();toast(' Message pin ho gaya — sab ko room ke upar dikhega')}}
 function msgPlainText(body){
  const rp=parseReply(body);if(rp)body=rp.rest;
  const md=msgMedia(body);
@@ -6102,7 +6102,7 @@ async function copySelected(){
  const one=selMsgs();if(one.length!==1)return;
  const txt=msgPlainText(one[0].body);
  exitMsgSelect();
- try{await navigator.clipboard.writeText(txt);toast('Copy ho gaya 📋')}
+ try{await navigator.clipboard.writeText(txt);toast('Copy ho gaya ')}
  catch(e){toast('Copy nahi hua, dobara try karo')}
 }
 function replySelected(){
@@ -6179,7 +6179,7 @@ function openReactBar(bub){
  const bar=document.createElement('div');bar.id='reactbar';bar.className='reactbar';
  const own=bub.dataset.sender===me.id;
  bar.innerHTML=REACT_QUICK.map(e=>`<button class="reactemo${myRx?.emoji===e?' on':''}" data-emo="${e}">${e}</button>`).join('')
-  +`<button class="reactemo more" id="reactMore" aria-label="Aur emoji">➕</button>`;
+  +`<button class="reactemo more" id="reactMore" aria-label="Aur emoji">+</button>`;
  document.body.append(bar);
  const r=bub.getBoundingClientRect(),bw=bar.offsetWidth,bh=bar.offsetHeight;
  let x=Math.min(Math.max(8,r.left+r.width/2-bw/2),innerWidth-bw-8);
@@ -6192,7 +6192,7 @@ function openReactBar(bub){
    document.querySelectorAll('[data-emo2]').forEach(b=>b.onclick=()=>{closeSheet();setReaction(mid,scope,b.dataset.emo2)})})};
 }
 async function setReaction(mid,scope,emoji){
- if(!reactionsOk)return toast('😊 Emoji reaction jald aa raha hai');
+ if(!reactionsOk)return toast(' Emoji reaction jald aa raha hai');
  const prev=msgReactions.slice();
  const myRx=msgReactions.find(r=>r.message_id===mid&&r.user_id===me.id);
  const removing=myRx&&myRx.emoji===emoji;
@@ -6203,7 +6203,7 @@ async function setReaction(mid,scope,emoji){
  const q=removing?sb.from('message_reactions').delete().eq('message_id',mid).eq('user_id',me.id)
   :sb.from('message_reactions').upsert({message_id:mid,scope,user_id:me.id,emoji},{onConflict:'message_id,user_id'});
  const{error}=await q;
- if(error){msgReactions=prev;reactionsOk=false;refreshReactPills();toast('😊 Emoji reaction jald aa raha hai')}
+ if(error){msgReactions=prev;reactionsOk=false;refreshReactPills();toast(' Emoji reaction jald aa raha hai')}
 }
 function refreshReactPills(){
  document.querySelectorAll('.bub[data-mid]').forEach(bub=>{
@@ -6262,13 +6262,13 @@ function groupInfoView(){
   return `<button class="row" data-user="${p.id}">${av(p)}<div class="grow">
   <div class="name">${p.id===me.id?'Tum':esc(p.name)}</div>
   <div class="preview">${esc(aboutOf(p)||'@'+p.username)}</div></div>
-  ${isAdminP(p)?'<span class="ownerbadge">👑 Owner</span>':g.owner===p.id?'<span class="small" style="color:var(--grn)">Admin</span>':''}</button>`}).join('')}
+  ${isAdminP(p)?'<span class="ownerbadge"> Owner</span>':g.owner===p.id?'<span class="small" style="color:var(--grn)">Admin</span>':''}</button>`}).join('')}
  <div class="divider" style="margin:10px 14px"></div>
  <button class="setrow" id="gMute"><span class="ic">${ic('bell',23)}</span>
  <span class="grow"><div class="t">Mute notifications</div></span>
  <span class="switch ${myMem?.muted?'on':''}"></span></button>
- ${(iAmAdmin()||g.owner===me.id)?`<button class="setrow" id="gEdit"><span class="ic">✏️</span><span class="grow"><div class="t">Group badlo — naam, photo, tafseel</div></span><span class="chev">›</span></button>
- <button class="setrow" id="gClearAll"><span class="ic">🗑️</span><span class="grow"><div class="t">Saari chat delete karo (sab ke liye)</div></span></button>`:''}
+ ${(iAmAdmin()||g.owner===me.id)?`<button class="setrow" id="gEdit"><span class="ic">${ic('compose',20)}</span><span class="grow"><div class="t">Group badlo — naam, photo, tafseel</div></span><span class="chev">›</span></button>
+ <button class="setrow" id="gClearAll"><span class="ic">${ic('trash',20)}</span><span class="grow"><div class="t">Saari chat delete karo (sab ke liye)</div></span></button>`:''}
  <button class="setrow" id="gLeave"><span class="ic" style="color:#f15c6d">${ic('back',23)}</span>
  <span class="grow"><div class="t" style="color:#f15c6d">Exit group</div></span></button>
  </div>`;
@@ -6314,13 +6314,13 @@ function profileMenuSheet(id,ctx,ov){
  const banned=adm?banOf(ctx.scope,ctx.id,id,['ban','kick']):null;
  const muted=adm?banOf(ctx.scope,ctx.id,id,['mute']):null;
  sheet(`<h3 style="margin:2px 0 12px">${esc(p.name||'')}</h3>
- <button class="btn ghost" id="pmBlock">${blocks.includes(id)?'Unblock Karo':'🚫 Block Karo'}</button>
- <button class="btn danger" id="pmReport" style="margin-top:9px">⚠️ Report Karo</button>
- ${adm?`<div class="adminbox"><div class="adminttl">👑 Owner Control</div>
-  ${muted?`<button class="btn ghost" id="pmUnmute">🔊 Unmute karo</button>`:`<button class="btn ghost" id="pmMute">🔇 Mute karo (message nahi bhej sakega)</button>`}
-  ${banned?`<button class="btn" id="pmUnban" style="margin-top:9px">✅ Wapas aane do (unban)</button>`
-   :`<button class="btn danger" id="pmKick" style="margin-top:9px">🚪 Kick karo (nikalo)</button>
-     <button class="btn danger" id="pmBan" style="margin-top:9px">🚫 Ban karo (hamesha ke liye)</button>`}
+ <button class="btn ghost" id="pmBlock">${blocks.includes(id)?'Unblock Karo':' Block Karo'}</button>
+ <button class="btn danger" id="pmReport" style="margin-top:9px"> Report Karo</button>
+ ${adm?`<div class="adminbox"><div class="adminttl"> Owner Control</div>
+  ${muted?`<button class="btn ghost" id="pmUnmute"> Unmute karo</button>`:`<button class="btn ghost" id="pmMute"> Mute karo (message nahi bhej sakega)</button>`}
+  ${banned?`<button class="btn" id="pmUnban" style="margin-top:9px"> Wapas aane do (unban)</button>`
+   :`<button class="btn danger" id="pmKick" style="margin-top:9px"> Kick karo (nikalo)</button>
+     <button class="btn danger" id="pmBan" style="margin-top:9px"> Ban karo (hamesha ke liye)</button>`}
  </div>`:''}`,()=>{
   const done=fn=>()=>{closeSheet();if(ov)ov.remove();fn()};
   $('#pmBlock').onclick=done(()=>blockUser(id));
@@ -6339,7 +6339,7 @@ function userSheet(id,ctx){openCreatorProfile(id,ctx)}
    button dabane par saaf message aata hai, jhooti kamyabi nahi. */
 function adminFail(error){
  if(error&&/admin_bans|is_admin|description|photo_url|schema cache|does not exist/i.test(error.message||''))
-  return toast('👑 Owner control abhi on ho raha hai, thodi dair mein try karo');
+  return toast(' Owner control abhi on ho raha hai, thodi dair mein try karo');
  toast(error?error.message:'Kaam nahi hua, dobara try karo');
 }
 async function adminBan(scope,sid,uid,kind){
@@ -6352,9 +6352,9 @@ async function adminBan(scope,sid,uid,kind){
  if(scope==='group'&&(kind==='kick'||kind==='ban'))
   await sb.from('group_members').delete().eq('group_id',sid).eq('user_id',uid);
  await loadAll();
- toast(kind==='mute'?`🔇 ${p?.name||'User'} mute ho gaya`
-  :kind==='kick'?`🚪 ${p?.name||'User'} nikal diya gaya`
-  :`🚫 ${p?.name||'User'} ban ho gaya`);
+ toast(kind==='mute'?` ${p?.name||'User'} mute ho gaya`
+  :kind==='kick'?` ${p?.name||'User'} nikal diya gaya`
+  :` ${p?.name||'User'} ban ho gaya`);
  if(view&&(view.kind==='room'||view.kind==='group'))loadMessages();
  else if(!view)render();
 }
@@ -6363,7 +6363,7 @@ async function adminUnban(scope,sid,uid,kinds){
  const{error}=await sb.from('admin_bans').delete()
   .eq('scope',scope).eq('scope_id',String(sid)).eq('user_id',uid).in('kind',kinds);
  if(error)return adminFail(error);
- await loadAll();toast('✅ Pabandi hat gayi');
+ await loadAll();toast(' Pabandi hat gayi');
  if(view&&(view.kind==='room'||view.kind==='group'))loadMessages();
  else if(!view)render();
 }
@@ -6373,16 +6373,16 @@ async function adminDeleteMsg(mid,scope){
  const{error}=await sb.from(table).delete().eq('id',mid);
  if(error)return adminFail(error);
  await removeMsgMedia(dm);
- toast('🗑️ Message delete ho gaya');loadMessages();
+ toast(' Message delete ho gaya');loadMessages();
 }
 function adminMsgSheet(bub){
  const mid=bub.dataset.mid,scope=bub.dataset.scope,sender=bub.dataset.sender;
  const p=profiles[sender];
- sheet(`<h3>👑 Owner Control</h3>
+ sheet(`<h3> Owner Control</h3>
   <div class="small muted" style="margin-bottom:12px">${esc(p?.name||'User')} · @${esc(p?.username||'')}</div>
   <div class="reactgrid">${REACT_QUICK.map(e=>`<button class="reactemo big" data-aemo="${e}">${e}</button>`).join('')}</div>
-  <button class="btn danger" id="aDelMsg" style="margin-top:14px">🗑️ Ye message delete karo</button>
-  ${sender!==me.id&&!isAdminP(p)?`<button class="btn ghost" id="aUser" style="margin-top:9px">👤 ${esc(p?.name||'User')} ko control karo (kick / ban / mute)</button>`:''}
+  <button class="btn danger" id="aDelMsg" style="margin-top:14px"> Ye message delete karo</button>
+  ${sender!==me.id&&!isAdminP(p)?`<button class="btn ghost" id="aUser" style="margin-top:9px"> ${esc(p?.name||'User')} ko control karo (kick / ban / mute)</button>`:''}
   <button class="btn ghost" id="aClose" style="margin-top:9px">Band Karo</button>`,()=>{
   document.querySelectorAll('[data-aemo]').forEach(b=>b.onclick=()=>{closeSheet();setReaction(mid,scope,b.dataset.aemo)});
   $('#aDelMsg').onclick=()=>{closeSheet();adminDeleteMsg(mid,scope)};
@@ -6391,7 +6391,7 @@ function adminMsgSheet(bub){
 }
 async function adminClearChat(){
  const v=view;if(!v||(v.kind!=='room'&&v.kind!=='group'))return;
- confirmSheet('🗑️ Saari chat delete karo?',
+ confirmSheet(' Saari chat delete karo?',
   'Is '+(v.kind==='room'?'room':'group')+' ke <b>saare message sab ke liye</b> delete ho jayenge. Ye wapas nahi aayenge.',
   'Haan, sab delete karo',async()=>{
    const table=v.kind==='room'?'room_messages':'group_messages';
@@ -6400,7 +6400,7 @@ async function adminClearChat(){
    const{error}=await sb.from(table).delete().eq(col,v.id);
    if(error)return adminFail(error);
    await removeMsgMedia(dm);
-   toast('🗑️ Saari chat saaf ho gayi');loadMessages();});
+   toast(' Saari chat saaf ho gayi');loadMessages();});
 }
 function roomMembersList(roomId){
  const all=Object.values(profiles);
@@ -6423,18 +6423,18 @@ function roomInfoView(){
   <div class="bigroom-shade"></div><div class="roominfotxt">
   <div class="bigroom-name" style="font-size:28px">${esc(meta.title||v.title)}</div>
   <div class="bigroom-tag">${esc(meta.description||'Sab log baat kar sakte hain')}</div></div></div>
- <div class="small muted" style="text-align:center;padding:10px">👥 ${mem.length} Members · <span class="green">● ${mem.filter(p=>online(p.id)).length} Online</span>
- ${own?`<div style="margin-top:6px"><span class="ownerbadge">👑 Owner</span> <b>${esc(own.name)}</b> <span class="muted">@${esc(own.username)}</span></div>`:''}</div>
- ${iAmAdmin()?`<button class="setrow" id="rAdd"><span class="ic">➕</span><span class="grow"><div class="t">Log add karo</div><div class="d">Kisi ko is room mein shamil karo</div></span><span class="chev">›</span></button>
- <button class="setrow" id="rEdit"><span class="ic">✏️</span><span class="grow"><div class="t">Room badlo — naam, photo, tafseel</div></span><span class="chev">›</span></button>
- <button class="setrow" id="rClear"><span class="ic">🗑️</span><span class="grow"><div class="t">Saari chat delete karo (sab ke liye)</div></span></button>`:''}
+ <div class="small muted" style="text-align:center;padding:10px"> ${mem.length} Members · <span class="green">● ${mem.filter(p=>online(p.id)).length} Online</span>
+ ${own?`<div style="margin-top:6px"><span class="ownerbadge"> Owner</span> <b>${esc(own.name)}</b> <span class="muted">@${esc(own.username)}</span></div>`:''}</div>
+ ${iAmAdmin()?`<button class="setrow" id="rAdd"><span class="ic">${ic('plus',20)}</span><span class="grow"><div class="t">Log add karo</div><div class="d">Kisi ko is room mein shamil karo</div></span><span class="chev">›</span></button>
+ <button class="setrow" id="rEdit"><span class="ic">${ic('compose',20)}</span><span class="grow"><div class="t">Room badlo — naam, photo, tafseel</div></span><span class="chev">›</span></button>
+ <button class="setrow" id="rClear"><span class="ic">${ic('trash',20)}</span><span class="grow"><div class="t">Saari chat delete karo (sab ke liye)</div></span></button>`:''}
  <h4 style="padding-left:14px">Log (${mem.length})</h4>
  ${mem.map(p=>{const b=banOf('room',v.id,p.id,['ban','kick']),mu=banOf('room',v.id,p.id,['mute']);
   return `<button class="row" data-user="${p.id}">${av(p)}<div class="grow">
   <div class="name">${p.id===me.id?'Tum':esc(p.name)}${ownerBadge(p)}</div>
-  <div class="preview">@${esc(p.username)} · 📍 ${esc(p.city)}${b?' · 🚫 Nikala hua':mu?' · 🔇 Mute':''}</div></div>
+  <div class="preview">@${esc(p.username)} ·  ${esc(p.city)}${b?' ·  Nikala hua':mu?' ·  Mute':''}</div></div>
   ${online(p.id)?'<span class="green small">● Online</span>':''}</button>`}).join('')}
- ${iAmAdmin()&&banned.length?`<h4 style="padding-left:14px">🚫 Nikale hue log (${banned.length})</h4>
+ ${iAmAdmin()&&banned.length?`<h4 style="padding-left:14px"> Nikale hue log (${banned.length})</h4>
   ${banned.map(b=>{const p=profiles[b.user_id];if(!p)return '';
    return `<div class="row">${av(p)}<div class="grow"><div class="name">${esc(p.name)}</div>
    <div class="preview">@${esc(p.username)} · ${b.kind==='ban'?'Ban':'Kick'}</div></div>
@@ -6460,13 +6460,13 @@ function roomAddSheet(roomId,roomTitle){
  const cands=Object.values(profiles).filter(p=>p.id!==me.id&&!isAdminP(p))
   .filter(p=>isCity?normCity(p.city)!==cityName:bannedIds.has(p.id))
   .sort((a,b)=>a.name.localeCompare(b.name));
- sheet(`<h3>➕ Log add karo</h3>
+ sheet(`<h3> Log add karo</h3>
   <div class="small muted" style="margin-bottom:12px">${isCity
    ?`Jise add karoge us ka sheher <b>${esc(cityName)}</b> ho jayega aur woh ${esc(cityName)} Room mein aa jayega.`
    :'Is room mein app ke saare log pehle se hain. Nikale hue logon ko yahan se wapas add kar sakte ho.'}</div>
   ${cands.length?cands.map(p=>`<div class="row">${av(p)}<div class="grow">
     <div class="name">${esc(p.name)}</div>
-    <div class="preview">@${esc(p.username)} · 📍 ${esc(p.city||'')}</div></div>
+    <div class="preview">@${esc(p.username)} ·  ${esc(p.city||'')}</div></div>
     <button class="btn sm" data-adduser="${p.id}">Add karo</button></div>`).join('')
    :'<div class="small muted" style="text-align:center;padding:14px">Add karne ke liye koi banda nahi hai.</div>'}
   <button class="btn ghost" id="raClose" style="margin-top:12px">Band Karo</button>`,()=>{
@@ -6477,24 +6477,24 @@ function roomAddSheet(roomId,roomTitle){
    if(isCity){
     const{data,error}=await sb.from('profiles').update({city:cityName}).eq('id',uid).select('id');
     if(error||!data||!data.length){b.disabled=false;
-     return toast('👑 Add wala control abhi on ho raha hai, thodi dair mein try karo')}
+     return toast(' Add wala control abhi on ho raha hai, thodi dair mein try karo')}
     await sb.from('rooms').upsert({id:roomId,title:cityName+' Room',kind:'city'});
    }
    await loadAll();closeSheet();
-   toast(`✅ ${p?.name||'User'} room mein add ho gaya`);
+   toast(` ${p?.name||'User'} room mein add ho gaya`);
    view={kind:'room',id:roomId,title:roomTitle};roomInfoView();
   });});
 }
 function roomEditSheet(roomId){
  const id=roomId||view.id,meta=roomMeta[id]||{};
  let photoUrl=meta.photo_url||'';
- sheet(`<h3>✏️ Room Badlo</h3>
+ sheet(`<h3> Room Badlo</h3>
   <label class="flabel">Room ka naam</label>
   <input id="reTitle" class="finput" maxlength="60" value="${esc(meta.title||view.title||'')}">
   <label class="flabel">Tafseel (naam ke neeche wali line)</label>
   <input id="reDesc" class="finput" maxlength="80" value="${esc(meta.description||'')}" placeholder="Talk • Make Friends • Enjoy">
   <label class="flabel">Room ki photo</label>
-  <button class="btn ghost" id="rePhotoBtn">📷 Gallery se photo chuno</button>
+  <button class="btn ghost" id="rePhotoBtn"> Gallery se photo chuno</button>
   <input type="file" id="rePhoto" accept="image/*" hidden>
   <div id="rePrev">${photoUrl?`<img class="editprev" src="${esc(photoUrl)}" alt="">`:''}</div>
   <button class="btn" id="reSave" style="margin-top:14px">Save Karo</button>
@@ -6510,19 +6510,19 @@ function roomEditSheet(roomId){
    const{error}=await sb.from('rooms').upsert(
     {id,title,kind,description:$('#reDesc').value.trim(),photo_url:photoUrl||null});
    if(error)return adminFail(error);
-   closeSheet();await loadAll();toast('✅ Room badal gaya');
+   closeSheet();await loadAll();toast(' Room badal gaya');
    view={kind:'room',id,title};renderView();};});
 }
 function groupEditSheet(groupId){
  const g=groups.find(x=>x.id===(groupId||view.id));if(!g)return;
  let photoUrl=/^https?:\/\//.test(g.icon||'')?g.icon:'';
- sheet(`<h3>✏️ Group Badlo</h3>
+ sheet(`<h3> Group Badlo</h3>
   <label class="flabel">Group ka naam</label>
   <input id="geName" class="finput" maxlength="60" value="${esc(g.name)}">
   <label class="flabel">Tafseel</label>
   <input id="geDesc" class="finput" maxlength="120" value="${esc(g.description||'')}">
   <label class="flabel">Group ki photo</label>
-  <button class="btn ghost" id="gePhotoBtn">📷 Gallery se photo chuno</button>
+  <button class="btn ghost" id="gePhotoBtn"> Gallery se photo chuno</button>
   <input type="file" id="gePhoto" accept="image/*" hidden>
   <div id="gePrev">${photoUrl?`<img class="editprev" src="${esc(photoUrl)}" alt="">`:''}</div>
   <button class="btn" id="geSave" style="margin-top:14px">Save Karo</button>
@@ -6538,7 +6538,7 @@ function groupEditSheet(groupId){
    if(photoUrl)patch.icon=photoUrl;
    const{error}=await sb.from('groups').update(patch).eq('id',g.id);
    if(error)return adminFail(error);
-   closeSheet();await loadAll();toast('✅ Group badal gaya');
+   closeSheet();await loadAll();toast(' Group badal gaya');
    view={kind:'group',id:g.id,title:name};renderView();};});
 }
 
@@ -6553,7 +6553,7 @@ async function deleteOwnMsg(mid,scope){
  const{error}=await sb.from(table).delete().eq('id',mid).eq('sender',me.id);
  if(error)return adminFail(error);
  await removeMsgMedia(dm);
- toast('🗑️ Message delete ho gaya (sab ke liye)');loadMessages();
+ toast(' Message delete ho gaya (sab ke liye)');loadMessages();
 }
 const BADWORDS=['madarchod','behenchod','bhenchod','bc','mc','chutiya','chutiye','gandu','randi','kanjar','harami','haramzada','haramzadi','kutta','kutti','kamine','kamina','beghairat','besharam','lanti','phudi','lund','choot','chut','tatti','fuck','fucking','fucker','shit','bitch','bastard','asshole','dick','pussy','porn','sex','nude','nudes'];
 function cleanBadWords(text){

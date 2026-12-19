@@ -1597,3 +1597,232 @@ body[data-theme="light"] .mentionrow{color:#111b21}
 .wpsavebar{display:flex;gap:10px;width:100%;max-width:420px;margin-top:14px}
 .wpsavebar[hidden]{display:none}
 .wpsavebtn{flex:1;font-size:17px;padding:15px 18px}
+
+/* ===== v80: asal app jaisa saaf interface — chamak/gradient/glow khatam ===== */
+:root{--bg:#0b141a;--bg2:#111b21;--head:#1f2c34;--panel:#111b21;--line:rgba(134,150,160,.16);--txt:#e9edef;--mut:#8696a0;--grn:#00a884;--grn2:#00a884;--cyan:#8696a0;--bubme:#005c4b;--bubthem:#1f2c34;--chip:#1f2c34;--navy:#0b141a;--glass:#111b21;--glow:none}
+html,body{background:#0b141a;color:var(--txt)}
+#app{background:#0b141a}
+*{box-shadow:none!important;text-shadow:none!important}
+h1{font-size:26px;font-style:normal;font-weight:600}
+h3{font-size:17px;font-weight:600}
+h4{color:var(--mut);text-transform:none;letter-spacing:0;font-size:13px;font-weight:600}
+.splash{background:#0b141a}
+.splash img{width:88px;height:88px;border-radius:20px}
+/* header */
+.whead{background:#1f2c34;border-bottom:1px solid var(--line);padding:10px 8px 10px 16px}
+.whead:after{display:none}
+.whead .logo{width:34px;height:34px;border-radius:9px}
+.whead .title{font-size:20px;font-weight:600;font-style:normal}
+.whead .title span{color:var(--txt)}
+.whead .tagline{display:none}
+.iconbtn{color:#aebac1;width:40px;height:40px}
+.chathead{background:#1f2c34!important;border-bottom:1px solid var(--line)}
+.chathead .sub{color:var(--mut)}
+.chathead .sub.typing{color:#00a884}
+/* search + chips */
+.searchbar{background:#1f2c34;border:0;border-radius:24px;padding:9px 16px}
+.fchip{background:#1f2c34;border:0;color:#aebac1;font-weight:500;border-radius:16px}
+.fchip.on{background:#00a884;color:#fff}
+/* status strip */
+.stitem{color:var(--txt)}
+.stitem .ringwrap{background:#00a884;padding:2.5px}
+.stitem .ringwrap.seen{background:#374248}
+.stitem .av{border:2px solid #0b141a}
+.stpromo{background:#1f2c34;border:0;border-radius:12px}
+.stpromo span{color:var(--mut)}
+/* chat list rows: seedhi list, card nahi */
+.row{background:transparent;border:0;border-radius:0;width:100%;margin:0;padding:10px 16px}
+.row:active{background:#1f2c34;transform:none}
+.av{background:#374248;font-weight:600}
+.name{font-size:16px;font-weight:500}
+.preview{color:var(--mut);font-size:13.5px}
+.rtime.unread{color:#00a884}
+.badge{background:#00a884;color:#fff;font-weight:600;min-width:20px;height:20px}
+.badge.blue{background:#00a884}
+.ticks{color:#53bdeb}.ticks.green{color:#53bdeb}
+.ondot{background:#00a884}
+.divider{display:block;height:1px;background:var(--line);margin-left:80px}
+/* hero/quick cards saade */
+.hero{background:#111b21;border:0;border-radius:12px;margin:6px 16px 14px}
+.hero .art{display:none}
+.hero p{color:var(--mut)}
+.qcard{border-radius:12px;border:0;background:#1f2c34!important}
+.qcard span{color:var(--mut)}
+.qcard .qi{display:none}
+.secttl{font-size:15px;font-weight:600;padding:8px 16px}
+/* bottom nav */
+.nav{background:#1f2c34;border-top:1px solid var(--line);height:62px}
+.nav button{color:#8696a0;font-weight:500;font-size:11.5px}
+.nav .nic{width:auto;height:auto;border-radius:0}
+.nav button.on{color:#00a884}
+.nav button.on .nic{background:transparent;color:#00a884}
+.fab{background:#00a884;color:#fff;border-radius:16px;width:54px;height:54px;bottom:78px}
+/* menus, sheets, dialog, toast */
+.menu{background:#233138;border:0;border-radius:10px;padding:6px 0}
+.menu button{font-size:15px;padding:11px 18px}
+.modal{background:rgba(0,0,0,.6);backdrop-filter:none}
+.sheet{background:#111b21;border-top:0;border-radius:16px 16px 0 0}
+.toast{background:#233138;border:0;color:var(--txt);border-radius:10px;font-weight:500}
+.card{background:#111b21;border:0;border-radius:12px;margin:8px 16px}
+.empty .big{display:none}
+.btn{background:#00a884;color:#fff;font-weight:600;border-radius:24px;padding:13px}
+.btn.ghost{background:#1f2c34;color:var(--txt);border:0}
+.btn.danger{background:transparent;color:#f15c6d;border:1px solid rgba(241,92,109,.5)}
+.field label{color:var(--mut);font-weight:500}
+.field input,.field select,.field textarea{background:#1f2c34;border:0;border-radius:10px}
+.field input:focus,.field select:focus,.field textarea:focus{border:0;outline:1.5px solid #00a884}
+.field select option{background:#233138}
+.chip{background:#1f2c34;border:0;color:var(--txt);font-weight:500}
+.ok{color:#00a884}
+/* chat bubbles */
+.msgs{background:#0b141a}
+.datechip span{background:#182229;border:0;color:var(--mut);font-weight:500}
+.bub{border-radius:10px}
+.bub.me{background:#005c4b}
+.bub.them{background:#1f2c34}
+.inputpill{background:#1f2c34!important;border:0!important}
+.sendbtn{background:#00a884!important;color:#fff!important}
+.voiceplay{background:#00a884}
+.selbar{background:#1f2c34!important}
+.wadialog{background:#233138!important;border-radius:14px!important}
+.waopt{color:#00a884!important}
+.pinbar{background:#182229!important;border-bottom:1px solid var(--line)}
+.replybar,.recbar,.recbar2{background:#1f2c34!important}
+.mention{color:#53bdeb}
+.mention.me{background:rgba(0,168,132,.25);color:#7fe3c3}
+/* settings: seedhi list */
+.prof-banner{margin:0;border-radius:0;border:0;min-height:0;background:#111b21;padding:18px 16px 14px;display:flex;align-items:center;gap:14px}
+.prof-banner .scenic,.prof-shade,.prof-banner .crown{display:none}
+.prof-photo{margin:0;position:relative;flex:0 0 auto}
+.av.profav{width:64px;height:64px;font-size:26px;border:0}
+.cambadge{background:#00a884;border:2px solid #111b21;width:26px;height:26px;right:-2px;bottom:-2px}
+.prof-info{position:static;flex:1;min-width:0}
+.prof-name{font-size:18px;font-weight:600}
+.prof-user{color:var(--mut);font-size:13.5px}
+.prof-city{color:var(--mut);font-weight:400;font-size:13.5px}
+.prof-bio{color:var(--mut);font-style:normal;font-size:13.5px;padding-right:0}
+.editprof{position:static;border:1px solid var(--line);color:#00a884;background:transparent;font-weight:600;padding:8px 14px;flex:0 0 auto}
+.setcards{padding:6px 0;gap:0}
+.setcard{background:transparent;border:0;border-radius:0;padding:13px 16px;gap:18px}
+.setcard:active{background:#1f2c34;transform:none}
+.setcard .tile{width:26px;height:26px;border-radius:0;background:transparent!important;color:#8696a0}
+.setcard .t{font-size:16px;font-weight:400}
+.setcard .d{font-size:13px;color:var(--mut)}
+.setcard .chev{color:#8696a0;font-size:18px;font-weight:400}
+.setrow{padding:13px 16px;gap:18px;border-bottom:0}
+.setrow .ic{width:26px;height:26px;border-radius:0;background:transparent!important;color:#8696a0}
+.setrow .t{font-size:16px;font-weight:400}
+.setrow .d{color:var(--mut)}
+.setrow .chev{font-size:18px}
+.premiumcard,.moncard{background:transparent;border:0;border-radius:0;padding:13px 16px;width:100%}
+.premiumcard .t{font-size:16px;font-weight:400}
+.premiumcard .t em{color:var(--txt)}
+.premiumcard .d{color:var(--mut)}
+.prem-star,.moncoin{display:none}
+.upgrade{background:transparent;color:#00a884;font-weight:600;padding:6px 4px;font-size:14px}
+.monbar{background:#233138}.monbar i{background:#00a884!important}
+.monlock{color:var(--mut)}
+.faq{background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0;margin:0;padding:14px 16px}
+.faq summary{font-weight:500}
+.faq summary:after{color:#8696a0}
+.faq p{color:var(--mut)}
+.radio{border-color:#8696a0}.radio.on{border-color:#00a884}
+.radio.on:after{background:#00a884}
+.switch{background:#374248}.switch.on{background:#00a884}
+/* rooms */
+.bigroom{border-radius:12px;border:0;margin:0 16px 14px;width:calc(100% - 32px);background:#111b21}
+.bigroom-art{height:132px}
+.bigroom-shade{background:linear-gradient(180deg,transparent 45%,rgba(0,0,0,.55))}
+.bigroom-txt{right:auto;left:16px;top:auto;bottom:12px;text-align:left}
+.bigroom-name{font-size:21px;font-weight:600;font-style:normal}
+.bigroom-name span{display:inline;color:#fff;font-size:21px}
+.bigroom-tag{font-weight:400;font-size:12.5px;color:#d1d7db}
+.joinroom{background:#00a884!important;color:#fff!important;font-weight:600!important;border-radius:20px!important;padding:8px 16px!important;font-size:13px!important}
+.bigroom-foot{background:#111b21;font-weight:400;color:var(--mut);padding:10px 16px}
+.bigroom-foot .roomowner{color:#00a884;font-weight:600}
+.ownerbadge{background:rgba(0,168,132,.18);color:#7fe3c3;border-radius:6px;padding:1px 7px;font-size:11px;font-weight:600;vertical-align:middle}
+.roomcard{border-radius:12px;border:0;background:#111b21;margin:0 16px 12px;width:calc(100% - 32px)}
+.roomcard .join{background:#00a884;color:#fff;font-weight:600}
+.newgroupbanner{background:#111b21!important;border:0!important;border-radius:12px!important}
+.gcard{background:#111b21;border:0;border-radius:12px}
+.gav .av{border:0}
+.gbadge{background:#00a884}
+.popchips button,.popchips .chip{background:#1f2c34!important;border:0!important;color:#aebac1!important}
+.homeroom{background:#111b21!important;border:0!important;border-radius:12px!important}
+/* wallpaper page */
+.wptabs button{background:#1f2c34!important;border:0!important;color:#aebac1!important;font-weight:500!important;border-radius:20px!important}
+.wptabs button.on{background:#00a884!important;color:#fff!important}
+.wpphotobtn{background:#111b21!important;border:1px solid var(--line)!important;border-radius:12px!important;padding:14px 16px!important}
+.wpphotobtn.on{border-color:#00a884!important}
+.wpphotobtn-ic{font-size:0!important;background:#1f2c34;border-radius:50%;width:44px;height:44px;display:grid;place-items:center;color:#00a884}
+.wpphotobtn-tx b{font-size:16px;font-weight:500}
+.wpphotobtn-tx small{color:var(--mut)}
+.wpphotobtn-tick{background:#00a884}
+.wptile{border-radius:10px;border:2px solid transparent;height:104px}
+.wptile.on{border-color:#00a884}
+.wptile span{background:rgba(0,0,0,.45);font-weight:500;font-size:12px}
+.wpsavebtn{background:#00a884!important;color:#fff!important;font-weight:600!important;border-radius:24px!important}
+.cropwrap{background:#0b141a}
+.cropbtn{background:#00a884;color:#fff;font-weight:600;border-radius:24px}
+.cropbtn.ghost{background:#1f2c34;border:0;color:var(--txt)}
+.croptitle{font-weight:600;font-size:17px}
+.crophint{color:var(--mut)}
+.croprot{border:0;background:#1f2c34;color:#aebac1}
+.cropprev{border:2px solid #00a884;background-color:#1f2c34}
+/* status */
+.stheadbtns button,.stheadadd{background:#1f2c34!important;color:var(--txt)!important;border:0!important}
+.segring{background:#00a884!important}
+.segring.plain{background:#374248!important}
+.plus{background:#00a884!important;border-color:#0b141a!important}
+.likepill,.likebanner{background:#1f2c34!important;border:0!important;color:var(--txt)!important}
+/* profile / videos */
+.cprofile{background:#0b141a!important}
+.cphead{background:#1f2c34!important}
+.cpfollow{background:#00a884!important;color:#fff!important;font-weight:600!important;border-radius:10px!important}
+.cpmsg{background:#1f2c34!important;color:var(--txt)!important;border:0!important;border-radius:10px!important}
+.cptabs button.on{color:#00a884!important;border-color:#00a884!important}
+.feedtop{background:transparent}
+.vfollow{background:#00a884!important;color:#fff!important;font-weight:600!important}
+.vsearch,.vshead{background:#0b141a!important}
+.vstabs button.on{color:#00a884!important;border-color:#00a884!important}
+.vspill{background:#1f2c34!important;border:0!important}
+.fptabs button.on{color:#00a884!important;border-color:#00a884!important}
+.fpsearch{background:#1f2c34!important;border:0!important}
+/* login / misc cards */
+.logcard{background:#111b21!important;border:0!important;border-radius:16px!important}
+.logbtn{background:#00a884!important;color:#fff!important;font-weight:600!important;border-radius:24px!important}
+.installbtn,.pushbanner{background:#111b21!important;border:0!important;border-radius:12px!important}
+.install-go,.pushgo{background:#00a884!important;color:#fff!important;font-weight:600!important}
+.addbtn{background:#00a884!important;color:#fff!important;font-weight:600!important;border-radius:18px!important}
+.addbtn.sent,.addbtn.friend{background:#1f2c34!important;color:#aebac1!important}
+.afrow{background:transparent!important;border:0!important;border-radius:0!important}
+.toneic{display:none}
+.tonerow{background:transparent!important;border:0!important;border-bottom:1px solid var(--line)!important;border-radius:0!important}
+.callui{background:#0b141a!important}
+.callact{background:#233138!important;color:#fff!important}
+.callact.accept{background:#00a884!important}
+.callact.reject{background:#f15c6d!important}
+.headsup{background:#1f2c34!important;border:0!important;border-radius:12px!important}
+.reactbar{background:#233138!important;border:0!important}
+.reactpill{background:#233138!important;border:0!important}
+.quoteblock{background:rgba(0,0,0,.22)!important;border-left:3px solid #00a884!important}
+.upcard,.uprow{background:#111b21!important;border:0!important;border-radius:12px!important}
+.upbtn{background:#00a884!important;color:#fff!important;font-weight:600!important}
+.upchip.on{background:#00a884!important;color:#fff!important}
+/* themes: flat tints, light saaf safed */
+body[data-theme="green"] #app{background:#0a1512}
+body[data-theme="blue"] #app{background:#0a1218}
+body[data-theme="light"]{background:#fff;color:#111b21}
+body[data-theme="light"] #app{background:#fff}
+body[data-theme="light"] .whead,body[data-theme="light"] .chathead,body[data-theme="light"] .nav{background:#f0f2f5!important;border-color:rgba(17,27,33,.08)}
+body[data-theme="light"] .whead .title,body[data-theme="light"] .whead .title span{color:#111b21}
+body[data-theme="light"] .row:active,body[data-theme="light"] .setcard:active{background:#f0f2f5}
+body[data-theme="light"] .searchbar,body[data-theme="light"] .fchip,body[data-theme="light"] .inputpill{background:#f0f2f5!important}
+body[data-theme="light"] .sheet,body[data-theme="light"] .card,body[data-theme="light"] .prof-banner,body[data-theme="light"] .bigroom,body[data-theme="light"] .bigroom-foot,body[data-theme="light"] .gcard,body[data-theme="light"] .wpphotobtn{background:#fff!important}
+body[data-theme="light"] .menu,body[data-theme="light"] .wadialog,body[data-theme="light"] .toast{background:#fff!important;color:#111b21}
+body[data-theme="light"] .msgs{background:#ece5dd}
+body[data-theme="light"] .bub.them{background:#fff;color:#111b21}
+body[data-theme="light"] .bub.me{background:#d9fdd3;color:#111b21}
+body[data-theme="light"] .field input,body[data-theme="light"] .field select,body[data-theme="light"] .field textarea{background:#f0f2f5;color:#111b21}
+body[data-theme="light"] .nav button.on,body[data-theme="light"] .nav button.on .nic{color:#008069}
+body[data-theme="light"] .btn,body[data-theme="light"] .fab,body[data-theme="light"] .badge{background:#008069}
