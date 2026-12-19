@@ -1530,3 +1530,26 @@ body[data-theme="light"] .tonerow.sel{background:rgba(0,179,92,.10)}
 .hu-app{flex:none;align-self:flex-start;font-size:10px;font-weight:700;color:#00a884;letter-spacing:.3px}
 body.light .headsup{background:rgba(255,255,255,.98);color:#111b21;border-color:rgba(0,0,0,.08)}
 body.light .hu-msg{color:#3b4a54}
+
+/* v75: TikTok jaisa Following/Followers poora page */
+.fpage{position:fixed;inset:0;z-index:90;background:linear-gradient(180deg,#071a30,#030c18);color:#eef6ff;display:flex;flex-direction:column;animation:upin .25s ease both}
+.fphead{display:flex;align-items:center;justify-content:space-between;padding:calc(10px + env(safe-area-inset-top)) 12px 6px;flex:none}
+.fptitle{font-size:17px;font-weight:800}
+.fptabs{display:flex;border-bottom:1px solid rgba(255,255,255,.1);flex:none}
+.fptabs button{flex:1;padding:13px 6px;color:#8fa9c4;font-size:15px;font-weight:700;position:relative}
+.fptabs button b{font-weight:800}
+.fptabs button.on{color:#fff}
+.fptabs button.on:after{content:"";position:absolute;left:30%;right:30%;bottom:-1px;height:2.5px;background:#fff;border-radius:3px}
+.fpsearch{display:flex;align-items:center;gap:9px;margin:12px 16px 4px;padding:0 14px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.1);border-radius:99px;color:#8fa9c4;flex:none}
+.fpsearch input{flex:1;background:none;border:0;outline:none;color:#fff;font-size:15px;padding:12px 0;min-width:0}
+.fpsearch input::placeholder{color:#7d94ad}
+.fpbody{flex:1;overflow-y:auto;min-height:0;padding:8px 16px calc(20px + env(safe-area-inset-bottom))}
+.fprow{display:flex;align-items:center;gap:10px;padding:10px 0}
+.fprow .flmain .av{width:50px;height:50px}
+.fprow .flmain b{font-size:15.5px}
+.fprow .flmain small{font-size:13px}
+.fpempty{text-align:center;color:#93a9c2;padding:64px 34px;line-height:1.6}
+.fpemptyic{font-size:46px;margin-bottom:12px}
+.fpempty b{color:#eef6ff;font-size:17px}
+.fpempty p{margin-top:8px;font-size:14px}
+.fphide{display:block;width:100%;margin-top:18px;padding:14px;border-radius:14px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);color:#eef6ff;font-weight:700;font-size:14px}
