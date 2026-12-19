@@ -1151,7 +1151,7 @@ function menuAction(k){
  if(k==='requests')return requestsSheet();
  if(k==='newchat')return newChatView();
  if(k==='settings'){tab='settings';view=null;return render()}
- if(k==='wallpaper')return wallpaperSheet();
+ if(k==='wallpaper')return wallpaperSheet('chat');
  if(k==='contact')return userSheet(view.other);
  if(k==='groupinfo')return groupInfoView();
  if(k==='block')return blockUser(view.other);
@@ -1199,7 +1199,7 @@ function deleteCurrentChat(){
   :{type:'group',id:view.id,g:groups.find(g=>g.id===view.id)||{name:view.title}};
  deleteChatItem(i,()=>{stopActivity();view=null;tab='chats';render()});
 }
-function render(){closeMenu();if(tab!=='videos'||view)document.querySelectorAll('.vslide video').forEach(x=>x.pause());if(view)return renderView();
+function render(){syncWpScreen();closeMenu();if(tab!=='videos'||view)document.querySelectorAll('.vslide video').forEach(x=>x.pause());if(view)return renderView();
  if(tab==='chats')return renderChats();if(tab==='videos')return renderVideos();if(tab==='status')return renderStatus();
  if(tab==='rooms')return renderRooms();return renderSettings()}
 
@@ -3315,7 +3315,7 @@ function renderRooms(){
 const DEFSET={
  privacy:{photo:'sab',about:'sab',online:'sab',status:'sab',statusSet:false,statusExclude:[],statusOnly:[],requests:'sab',groups:'dost',readReceipts:true},
  notifications:{messages:true,groups:true,rooms:false,requests:true,likes:true,sound:true,tone:'default',vibration:true,preview:true,phone:false},
- chats:{theme:'dark',wallpaper:'doodle',wpDim:45,fontSize:'normal',enterToSend:true,mediaAuto:true},
+ chats:{theme:'dark',wallpaper:'doodle',wpDim:15,homeWallpaper:null,homeWpDim:null,chatWallpaper:null,chatWpDim:null,fontSize:'normal',enterToSend:true,mediaAuto:true},
  roomsMuted:{city:false,pakistan:false,world:false}};
 function settings(){
  const s=(me&&me.settings)||{};
@@ -3683,7 +3683,8 @@ function settingsPage(k){
    .map(([p,t])=>line(t,'Mute karo to is room ki notification nahi aayegi',sw('roomsMuted.'+p,!!s.roomsMuted[p]))).join('');
  else if(k==='chats')body=sect('Dikhawat (Display)')
   +choice('chats.theme','Theme','App ka rang',[['dark','Dark Navy 🌙'],['green','Green 💚'],['blue','Blue 💙'],['light','Light ☀️']],s.chats.theme)
-  +`<button class="setrow" id="wpRow"><span class="grow"><div class="t">Wallpaper 🖼️</div><div class="d">Home screen aur chat ke peeche apni photo ya ready design lagao</div></span><span class="chev">›</span></button>`
+  +`<button class="setrow" id="wpHomeRow"><span class="grow"><div class="t">🏠 Home screen wallpaper</div><div class="d">Sirf home screen ke peeche apni photo ya mazay wala design</div></span><span class="chev">›</span></button>`
+  +`<button class="setrow" id="wpChatRow"><span class="grow"><div class="t">💬 Chat wallpaper</div><div class="d">Sirf chatting screen ke peeche, home se bilkul alag</div></span><span class="chev">›</span></button>`
   +choice('chats.fontSize','Font size','Message ke harf kitne bare hon',[['small','Chota'],['normal','Normal'],['large','Bada']],s.chats.fontSize)
   +sect('Chat settings')
   +line('Enter se message bhejo','Keyboard ka enter dabane par send ho',sw('chats.enterToSend',s.chats.enterToSend))
@@ -3709,7 +3710,7 @@ function settingsPage(k){
   +`<a class="setrow" href="mailto:tehsinu297@gmail.com?subject=GupShup%20madad"><span class="grow"><div class="t">Support se rabta karo</div><div class="d">Email bhejo, jawab milega</div></span><span class="chev">›</span></a>
     <a class="setrow" href="privacy.html" target="_blank" rel="noopener"><span class="grow"><div class="t">Privacy Policy</div><div class="d">Tumhara data kaise istemal hota hai</div></span><span class="chev">›</span></a>
     <a class="setrow" href="terms.html" target="_blank" rel="noopener"><span class="grow"><div class="t">Terms of Service</div><div class="d">App ke usool</div></span><span class="chev">›</span></a>`
-  +line('App version','GupShup Version 67','');
+  +line('App version','GupShup Version 68','');
  const titles={profile:'Profile',account:'Account',privacy:'Privacy',notif:'Notifications',chats:'Chats',storage:'Storage and data',block:'Blocked contacts',help:'Help'};
  app.innerHTML=`<div class="chathead"><button class="iconbtn" id="backBtn">${ic('back',23)}</button>
  <div class="grow" style="padding-left:4px"><div class="nm">${titles[k]||'Settings'}</div></div></div>
@@ -3744,7 +3745,8 @@ function settingsPage(k){
  });
  const pt=$('#pushTest');if(pt){pushStatusText().then(t=>{const el=$('#pushStatus');if(el)el.textContent=t});pt.onclick=testPush}
  const spr=$('#statusPrivRow');if(spr)spr.onclick=()=>statusAudienceSheet(()=>settingsPage('privacy'));
- const wpr=$('#wpRow');if(wpr)wpr.onclick=()=>wallpaperSheet();
+ const wph=$('#wpHomeRow');if(wph)wph.onclick=()=>wallpaperSheet('home');
+ const wpc=$('#wpChatRow');if(wpc)wpc.onclick=()=>wallpaperSheet('chat');
  const gb=$('#goBlock');if(gb)gb.onclick=()=>settingsPage('block');
  document.querySelectorAll('[data-unblock]').forEach(b=>b.onclick=async()=>{
   await sb.from('blocks').delete().eq('blocker',me.id).eq('blocked',b.dataset.unblock);
@@ -3876,6 +3878,11 @@ const wpScene=(inner,fb)=>`${wpSvg(`<svg xmlns='http://www.w3.org/2000/svg' widt
 const wpPat=(inner,w,h,fb)=>`${wpSvg(`<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}' viewBox='0 0 ${w} ${h}'>${inner}</svg>`)} 0 0/${w}px ${h}px repeat,${fb}`;
 const wpStars=(n,c)=>Array.from({length:n},(_,i)=>`<circle cx='${(i*67)%400}' cy='${(i*113)%560}' r='${1+(i%3)*.7}' fill='${c}' opacity='${.45+(i%5)*.12}'/>`).join('');
 const WALLPAPERS=[
+ ['rainbow','Rainbow 🌈',wpScene(`<defs><linearGradient id='g' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#19b5ff'/><stop offset='.55' stop-color='#7ee0ff'/><stop offset='1' stop-color='#fff3b0'/></linearGradient></defs><rect width='400' height='800' fill='url(#g)'/><circle cx='330' cy='105' r='48' fill='#fff176'/><circle cx='330' cy='105' r='68' fill='#ffee58' opacity='.45'/><g fill='none' stroke-width='22'><path d='M-30 620A260 260 0 0 1 430 620' stroke='#ff5252'/><path d='M-8 620A238 238 0 0 1 408 620' stroke='#ff9800'/><path d='M14 620A216 216 0 0 1 386 620' stroke='#ffee58'/><path d='M36 620A194 194 0 0 1 364 620' stroke='#69f0ae'/><path d='M58 620A172 172 0 0 1 342 620' stroke='#40c4ff'/><path d='M80 620A150 150 0 0 1 320 620' stroke='#b388ff'/></g><g fill='#ffffff'><ellipse cx='55' cy='625' rx='72' ry='34'/><ellipse cx='350' cy='625' rx='78' ry='36'/><ellipse cx='90' cy='180' rx='62' ry='26'/><ellipse cx='300' cy='250' rx='54' ry='22'/></g><path d='M0 800L0 720Q120 675 230 720T400 705L400 800Z' fill='#26c46a'/>`,'linear-gradient(180deg,#19b5ff,#fff3b0)')],
+ ['candy','Candy 🍭',wpPat(`<g><circle cx='48' cy='52' r='30' fill='#ff5c9e'/><path d='M48 24a28 28 0 0 1 24 42A28 28 0 0 1 30 76 28 28 0 0 1 48 24' fill='none' stroke='#ffffff' stroke-width='8'/><rect x='44' y='80' width='8' height='38' rx='4' fill='#fff'/><circle cx='145' cy='140' r='24' fill='#7c4dff'/><path d='M145 118a22 22 0 0 1 19 33A22 22 0 0 1 130 159 22 22 0 0 1 145 118' fill='none' stroke='#ffd54f' stroke-width='7'/><circle cx='160' cy='38' r='7' fill='#ffd54f'/><circle cx='28' cy='150' r='6' fill='#4dd0e1'/><path d='M95 92l4 11 11 4-11 4-4 11-4-11-11-4 11-4z' fill='#fff176'/></g>`,190,190,'linear-gradient(150deg,#ff8ac2,#8e6bff)')],
+ ['sky','Neela Aasmaan ☁️',wpScene(`<defs><linearGradient id='g' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#0ea5e9'/><stop offset='.6' stop-color='#7dd3fc'/><stop offset='1' stop-color='#e0f7ff'/></linearGradient></defs><rect width='400' height='800' fill='url(#g)'/><circle cx='72' cy='110' r='46' fill='#fff59d'/><circle cx='72' cy='110' r='66' fill='#fff59d' opacity='.4'/><g fill='#ffffff'><ellipse cx='250' cy='170' rx='82' ry='34'/><ellipse cx='105' cy='300' rx='70' ry='30'/><ellipse cx='315' cy='430' rx='88' ry='36'/><ellipse cx='80' cy='560' rx='76' ry='32'/></g><path d='M150 220q12-14 26 0M205 200q10-12 22 0' stroke='#075985' stroke-width='4' fill='none' stroke-linecap='round'/><path d='M0 800L0 715Q110 665 220 715T400 700L400 800Z' fill='#22c55e'/>`,'linear-gradient(180deg,#0ea5e9,#e0f7ff)')],
+ ['mint','Mint Fresh 🌿',wpPat(`<g><path d='M48 18Q92 52 64 108Q18 78 48 18z' fill='#00c853'/><path d='M48 24Q56 64 62 102' stroke='#e8fff1' stroke-width='4' fill='none'/><path d='M145 105Q185 135 162 185Q120 158 145 105z' fill='#00bfa5'/><circle cx='158' cy='42' r='16' fill='#fff176'/><circle cx='30' cy='158' r='10' fill='#ff8ac2'/><path d='M102 62l3.5 10 10 3.5-10 3.5L102 89l-3.5-10-10-3.5 10-3.5z' fill='#ffffff'/></g>`,195,205,'linear-gradient(160deg,#a7f3d0,#34d399)')],
+ ['peach','Peach Party 🍑',wpPat(`<g><circle cx='52' cy='58' r='34' fill='#ffb08a'/><circle cx='40' cy='46' r='20' fill='#ffd0ae'/><path d='M52 26q18-20 36-8q-12 20-36 8z' fill='#22c55e'/><circle cx='148' cy='145' r='27' fill='#ff8fab'/><circle cx='138' cy='135' r='15' fill='#ffc2d4'/><path d='M148 120q15-17 31-7q-10 17-31 7z' fill='#16a34a'/><circle cx='165' cy='40' r='6' fill='#ffffff'/><circle cx='28' cy='155' r='5' fill='#fff3b0'/></g>`,190,190,'linear-gradient(150deg,#ffe0c7,#ff9eb5)')],
  ['doodle','Doodle 💬',wpPat(`<g fill='none' stroke='#ffffff' stroke-opacity='.13' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M38 52S24 43 21 35a8 8 0 0 1 17-3 8 8 0 0 1 17 3c-3 8-17 17-17 17z'/><path d='M150 34l4 8 9 1-6.5 6 1.5 9-8-4.5-8 4.5 1.5-9L137 43l9-1z'/><path d='M196 110l-22 11 8 3 3 8z'/><circle cx='64' cy='148' r='13'/><path d='M128 178q18-20 38-6' stroke-dasharray='4 6'/><path d='M34 206h34M38 206l-3-16 9 7 5-11 5 11 9-7-3 16'/></g>`,240,240,'linear-gradient(180deg,#0d1b24,#0b141a)')],
  ['sunset','Sunset 🌅',wpScene(`<defs><linearGradient id='g' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#2b1055'/><stop offset='.45' stop-color='#93305e'/><stop offset='.72' stop-color='#e0653a'/><stop offset='1' stop-color='#f7b267'/></linearGradient></defs><rect width='400' height='800' fill='url(#g)'/><circle cx='200' cy='520' r='86' fill='#ffd97a'/><circle cx='200' cy='520' r='112' fill='#ffb35c' opacity='.35'/><path d='M60 210q10-12 22 0M92 196q9-10 19 0M300 170q10-12 22 0' stroke='#2b1055' stroke-width='4' fill='none' stroke-linecap='round'/><path d='M0 800L0 620L110 520L190 610L270 505L400 630L400 800Z' fill='#3a1745'/><path d='M0 800L0 700L130 615L230 695L320 620L400 700L400 800Z' fill='#1d0b2e'/>`,'linear-gradient(180deg,#93305e,#e0653a)')],
  ['ocean','Ocean 🌊',wpScene(`<defs><linearGradient id='g' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#0a4d7a'/><stop offset='.55' stop-color='#063a63'/><stop offset='1' stop-color='#03223e'/></linearGradient></defs><rect width='400' height='800' fill='url(#g)'/><circle cx='318' cy='120' r='42' fill='#eaf6ff'/><circle cx='300' cy='108' r='38' fill='#0a4d7a'/>${wpStars(26,'#cfeaff')}<path d='M0 470Q100 420 200 470T400 470L400 800L0 800Z' fill='#0a6ea8' opacity='.55'/><path d='M0 560Q100 505 200 560T400 560L400 800L0 800Z' fill='#085a8c' opacity='.7'/><path d='M0 660Q100 605 200 660T400 660L400 800L0 800Z' fill='#053d63'/><path d='M0 470Q100 420 200 470T400 470' stroke='#bfe9ff' stroke-width='5' fill='none' opacity='.8'/><path d='M0 560Q100 505 200 560T400 560' stroke='#8fd4ff' stroke-width='4' fill='none' opacity='.6'/>`,'linear-gradient(180deg,#0a4d7a,#03223e)')],
@@ -3891,44 +3898,77 @@ const WALLPAPERS=[
  ['dots','Confetti 🎉',wpPat(`<g><circle cx='30' cy='35' r='6' fill='#ff5c8a'/><rect x='90' y='20' width='14' height='6' rx='3' fill='#ffd54f' transform='rotate(30 97 23)'/><circle cx='155' cy='60' r='5' fill='#4dd0e1'/><rect x='45' y='95' width='14' height='6' rx='3' fill='#82e0aa' transform='rotate(-25 52 98)'/><circle cx='120' cy='130' r='6' fill='#b388ff'/><rect x='160' y='150' width='14' height='6' rx='3' fill='#ff8a65' transform='rotate(40 167 153)'/><circle cx='35' cy='165' r='5' fill='#ffd54f'/><path d='M85 70q10-14 22-4' stroke='#ff8fab' stroke-width='4' fill='none' stroke-linecap='round'/></g>`,190,190,'linear-gradient(180deg,#141433,#0a0a24)')],
  ['plain','Saada 🌙',wpScene(`<defs><linearGradient id='g' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#16283a'/><stop offset='1' stop-color='#0b141a'/></linearGradient></defs><rect width='400' height='800' fill='url(#g)'/>${wpStars(22,'#9db4cc')}<circle cx='322' cy='118' r='36' fill='#e8f1f8'/><circle cx='306' cy='106' r='32' fill='#16283a'/>`,'linear-gradient(180deg,#16283a,#0b141a)')],
 ];
-function wpPhotoKey(){return 'gupshup_wallpaper_photo_'+(me?.id||'guest')}
-function wpPhoto(){try{return localStorage.getItem(wpPhotoKey())||''}catch(e){return ''}}
-async function setWallpaper(id){const cur=settings();cur.chats.wallpaper=id;
- await saveSettings(cur);applyLook()}
-function wallpaperSheet(){
- const cur=settings().chats,photo=wpPhoto(),dim=cur.wpDim??45;
+function wpPhotoKey(t){return 'gupshup_wallpaper_photo_'+(t||'chat')+'_'+(me?.id||'guest')}
+function wpOldPhotoKey(){return 'gupshup_wallpaper_photo_'+(me?.id||'guest')}
+function wpPhoto(t){try{return localStorage.getItem(wpPhotoKey(t))||localStorage.getItem(wpOldPhotoKey())||''}catch(e){return ''}}
+/* v68: Home aur Chat ke wallpaper bilkul alag. Purani ek-wali setting
+   dono mein copy ho jati hai, lekin dim kam (roshan) kar diya hai. */
+function wpCfg(t){
+ const c=settings().chats;
+ const id=(t==='home'?c.homeWallpaper:c.chatWallpaper)??c.wallpaper??'doodle';
+ let dim=(t==='home'?c.homeWpDim:c.chatWpDim);
+ if(dim==null)dim=Math.min(c.wpDim??15,20);
+ return{id,dim};
+}
+async function setWallpaper(id,t){
+ const cur=settings();
+ if(t==='home')cur.chats.homeWallpaper=id;else cur.chats.chatWallpaper=id;
+ await saveSettings(cur);applyLook();
+}
+function syncWpScreen(){
+ const chat=view&&['chat','group','room'].includes(view.kind);
+ document.body.dataset.screen=chat?'chat':'home';
+}
+function wallpaperSheet(target){
+ const t=target==='home'?'home':'chat';
+ const cfg=wpCfg(t),photo=wpPhoto(t),dim=cfg.dim;
+ const lbl=t==='home'?'🏠 Home screen wallpaper':'💬 Chat wallpaper';
  sheet(`<h3>🖼️ Wallpaper</h3>
- <p class="small muted" style="margin:0 0 12px">Photo <b>poori screen par fixed</b> lagegi, scroll karne par upar-neeche nahi jayegi. Jo chuno ge woh <b>home aur chat dono</b> ke peeche lagega.</p>
+ <div class="wptabs">
+  <button class="${t==='home'?'on':''}" id="wpTabHome">🏠 Home screen</button>
+  <button class="${t==='chat'?'on':''}" id="wpTabChat">💬 Chat screen</button>
+ </div>
+ <p class="small muted" style="margin:0 0 12px"><b>${lbl}</b> alag set hoga, dusri screen wala nahi badlega. Photo poori screen par fixed lagegi, scroll par nahi hilegi.</p>
  <div class="wpgrid">
-  <button class="wptile ${cur.wallpaper==='photo'?'on':''}" id="wpMine" style="${photo?`background-image:linear-gradient(rgba(0,0,0,.25),rgba(0,0,0,.25)),url(${photo});background-size:cover;background-position:center`:'background:linear-gradient(150deg,#0e3a5c,#0a5c34)'}">
+  <button class="wptile ${cfg.id==='photo'?'on':''}" id="wpMine" style="${photo?`background-image:linear-gradient(rgba(0,0,0,.12),rgba(0,0,0,.12)),url(${photo});background-size:cover;background-position:center`:'background:linear-gradient(150deg,#0ea5e9,#22c55e)'}">
    <span>${photo?'📷 Meri photo':'📷<br>Apni photo<br>lagao'}</span></button>
-  ${WALLPAPERS.map(([id,lbl,bg])=>`<button class="wptile ${cur.wallpaper===id?'on':''}" data-wp="${id}" style="background:${bg}"><span>${lbl}</span></button>`).join('')}
+  ${WALLPAPERS.map(([id,l,bg])=>`<button class="wptile ${cfg.id===id?'on':''}" data-wp="${id}" style="background:${bg}"><span>${l}</span></button>`).join('')}
  </div>
  <input type="file" id="wpFile" accept="image/*" hidden>
- <div class="field" style="margin-top:14px"><label>🌑 Photo/design kitna gehra (dim) ho — likhai saaf parhne ke liye</label>
+ <div class="field" style="margin-top:14px"><label>🌑 Kitna gehra (dim) ho — kam rakho ge to design roshan aur mazay wala lagega</label>
  <input id="wpDim" type="range" min="0" max="80" step="5" value="${dim}" style="width:100%"></div>
  ${photo?`<button class="btn ghost" id="wpRecrop">✂️ Crop badlo</button>
  <button class="btn ghost" id="wpChange" style="margin-top:8px">📷 Photo badlo</button>
- <button class="btn danger" id="wpRemove" style="margin-top:8px">🗑️ Meri photo hatao</button>`:''}
+ <button class="btn danger" id="wpRemove" style="margin-top:8px">🗑️ Is screen ki photo hatao</button>`:''}
  <button class="btn ghost" id="wpClose" style="margin-top:8px">Band Karo</button>`,()=>{
+  $('#wpTabHome').onclick=()=>wallpaperSheet('home');
+  $('#wpTabChat').onclick=()=>wallpaperSheet('chat');
   const pick=()=>$('#wpFile').click();
-  $('#wpMine').onclick=async()=>{if(photo){await setWallpaper('photo');wallpaperSheet();toast('Tumhari photo wallpaper lag gayi 🖼️')}else pick()};
+  $('#wpMine').onclick=async()=>{if(photo){await setWallpaper('photo',t);wallpaperSheet(t);toast(lbl+' par tumhari photo lag gayi 🖼️')}else pick()};
   const ch=$('#wpChange');if(ch)ch.onclick=pick;
   const rm=$('#wpRemove');if(rm)rm.onclick=async()=>{
-   try{localStorage.removeItem(wpPhotoKey())}catch(e){}
-   if(settings().chats.wallpaper==='photo')await setWallpaper('doodle');else applyLook();
-   wallpaperSheet();toast('Photo hata di, Doodle design lag gaya')};
+   try{localStorage.removeItem(wpPhotoKey(t));
+    /* purani shared photo sirf tab hatao jab dusri screen use na kar rahi ho */
+    const other=t==='home'?'chat':'home';
+    if(wpCfg(other).id!=='photo'||localStorage.getItem(wpPhotoKey(other)))
+     localStorage.removeItem(wpOldPhotoKey());
+   }catch(e){}
+   if(wpCfg(t).id==='photo')await setWallpaper('rainbow',t);else applyLook();
+   wallpaperSheet(t);toast('Photo hata di, Rainbow design lag gaya 🌈')};
   document.querySelectorAll('[data-wp]').forEach(b=>b.onclick=async()=>{
-   await setWallpaper(b.dataset.wp);wallpaperSheet();toast('Wallpaper lag gaya 🖼️')});
-  $('#wpDim').oninput=async e=>{const c=settings();c.chats.wpDim=+e.target.value;
-   if(me)me.settings={...me.settings,chats:c.chats};applyLook()};
-  $('#wpDim').onchange=async e=>{const c=settings();c.chats.wpDim=+e.target.value;await saveSettings(c)};
+   await setWallpaper(b.dataset.wp,t);wallpaperSheet(t);toast(lbl+' lag gaya 🖼️')});
+  const setDim=(v,save)=>{const c=settings();
+   if(t==='home')c.chats.homeWpDim=v;else c.chats.chatWpDim=v;
+   if(me)me.settings={...me.settings,chats:c.chats};applyLook();
+   if(save)saveSettings(c)};
+  $('#wpDim').oninput=e=>setDim(+e.target.value,false);
+  $('#wpDim').onchange=e=>setDim(+e.target.value,true);
   $('#wpClose').onclick=closeSheet;
   const applyCropped=async dataUrl=>{
-   try{localStorage.setItem(wpPhotoKey(),dataUrl)}
+   try{localStorage.setItem(wpPhotoKey(t),dataUrl)}
    catch(err){return toast('Photo save nahi hui, chhoti photo try karo')}
-   await setWallpaper('photo');wallpaperSheet();
-   toast('Tumhari photo poori screen par lag gayi 🖼️')};
+   await setWallpaper('photo',t);wallpaperSheet(t);
+   toast(lbl+' par photo poori screen par lag gayi 🖼️')};
   const rc=$('#wpRecrop');if(rc)rc.onclick=async()=>{
    try{const b=await (await fetch(photo)).blob();
     const out=await wallpaperCrop(new File([b],'wallpaper.jpg',{type:b.type||'image/jpeg'}));
@@ -3940,23 +3980,25 @@ function wallpaperSheet(){
    if(out)await applyCropped(out)};
  });
 }
+function wpBg(t){
+ const cfg=wpCfg(t),photo=wpPhoto(t);
+ const id=(cfg.id==='photo'&&!photo)?'rainbow':cfg.id;
+ const dim=Math.max(0,Math.min(.8,(cfg.dim??15)/100));
+ if(id==='photo')
+  return `linear-gradient(rgba(2,10,18,${dim}),rgba(2,10,18,${dim})),url("${photo}") center/cover no-repeat`;
+ const w=WALLPAPERS.find(x=>x[0]===id)||WALLPAPERS[0];
+ const d2=(dim*.3).toFixed(3); /* designs par bohat halka dim, roshan rahen */
+ return `linear-gradient(rgba(2,10,18,${d2}),rgba(2,10,18,${d2})),${w[2]}`;
+}
 function applyLook(){
  const c=settings().chats;
  document.body.dataset.theme=c.theme||'dark';
- const photo=wpPhoto();
- const id=(c.wallpaper==='photo'&&!photo)?'doodle':(c.wallpaper||'doodle');
- document.body.dataset.wallpaper=id;
- const dim=Math.max(0,Math.min(.8,(c.wpDim??45)/100));
- document.documentElement.style.setProperty('--wpdim',String(dim));
- if(id==='photo'){
-  document.documentElement.style.setProperty('--wpbg',
-   `linear-gradient(rgba(2,10,18,${dim}),rgba(2,10,18,${dim})),url("${photo}") center/cover no-repeat`);
- }else{
-  const w=WALLPAPERS.find(x=>x[0]===id)||WALLPAPERS[0];
-  const d2=(dim*.55).toFixed(3);
-  document.documentElement.style.setProperty('--wpbg',
-   `linear-gradient(rgba(2,10,18,${d2}),rgba(2,10,18,${d2})),${w[2]}`);
- }
+ document.body.dataset.wallpaper=wpCfg('chat').id;
+ document.body.dataset.homeWallpaper=wpCfg('home').id;
+ document.documentElement.style.setProperty('--wpbg-home',wpBg('home'));
+ document.documentElement.style.setProperty('--wpbg-chat',wpBg('chat'));
+ document.documentElement.style.setProperty('--wpbg',wpBg('home'));
+ syncWpScreen();
  document.body.style.fontSize=c.fontSize==='small'?'14px':c.fontSize==='large'?'17px':'15px';
  document.documentElement.style.setProperty('--chatfont',c.fontSize==='small'?'14px':c.fontSize==='large'?'18px':'16px');
 }
@@ -4105,7 +4147,7 @@ function updateChatSub(){const el=$('#chatSub');if(!el||!view)return;
  el.className='sub'+(aa?' typing':isOn?' on':'');
  const dot=$('#headDot');if(dot)dot.style.display=isOn?'':'none'}
 function renderView(){
- exitMsgSelect();replyToMsg=null;
+ syncWpScreen();exitMsgSelect();replyToMsg=null;
  const v=view;
  if(v.kind==='settings')return settingsPage(v.page);
  if(v.kind==='addfriends')return addFriendsView();
