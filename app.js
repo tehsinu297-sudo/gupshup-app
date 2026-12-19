@@ -53,6 +53,8 @@ const I={
  key:'<circle cx="8" cy="15.5" r="4.5"/><path d="m11.2 12.3 8.3-8.3M16 7l3 3M13.5 9.5l2.5 2.5"/>',
  sliders:'<path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="12" r="2.2"/><circle cx="17" cy="17" r="2.2"/>',
  plus:'<path d="M12 5v14M5 12h14"/>',
+ copy:'<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+ reply:'<path d="M9 17l-5-5 5-5"/><path d="M4 12h9a7 7 0 0 1 7 7v1"/>',
  composechat:'<path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5c-1.5 0-3-.4-4.2-1.1L3 20l1.1-5.3A8.5 8.5 0 1 1 21 11.5z"/><path d="m15.8 8.2-5.6 5.6-2.2.7.7-2.2 5.6-5.6a1.6 1.6 0 0 1 2.3 0l.2.2a1.6 1.6 0 0 1 0 2.3z"/>',
 };
 const ic=(n,s=24)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${I[n]||''}</svg>`;
@@ -79,7 +81,7 @@ function usernameError(u){u=(u||'').trim().toLowerCase();if(u.length<8)return 'U
 function suggestions(name,base){const b=(base||name||'user').toLowerCase().replace(/[^a-z]/g,'').slice(0,10)||'user';const out=[];for(const s of ['786pk','123pk','786khan','123','007pk','786','1234','pk786']){const u=(b+s).slice(0,30);if(!usernameError(u)&&!out.includes(u))out.push(u)}return out.slice(0,5)}
 const COLORS=['#f15c6d','#53bdeb','#25d366','#ffb02e','#b388ff','#ff8a65','#4dd0e1','#aed581'];
 function nameColor(id){let h=0;for(const c of String(id))h=(h*31+c.charCodeAt(0))%997;return COLORS[h%COLORS.length]}
-const APP_V='62';
+const APP_V='63';
 /* v58: "Naya version" banner BILKUL hata diya (Ali: "New version khatao").
    Koi banner nahi, koi toast nahi, app khud reload bhi nahi hogi.
    Update khamoshi se sirf agli dafa app khulne par lagega: naya service
@@ -270,7 +272,7 @@ if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('messag
    Chats par back dabane se app restart/login par nahi jati (guard state). */
 let navStack=[],navSuppress=false,navReady=false;
 const navSnap=()=>JSON.stringify({tab,view:view?{...view,selected:undefined}:null});
-const overlayOpen=()=>!!($('#modal')||$('#viewer')||$('#scrim')||$('#reactoverlay')||$('.cropwrap')||$('.cprofile')||$('.vsearch'));
+const overlayOpen=()=>!!($('#modal')||$('#viewer')||$('#scrim')||$('#reactoverlay')||$('.cropwrap')||$('.cprofile')||$('.vsearch')||$('#selbar'));
 function navInit(){
  if(navReady||!me)return;navReady=true;
  try{history.replaceState({gup:1},'',location.pathname+location.search)}catch(e){}
@@ -295,9 +297,11 @@ window.addEventListener('popstate',()=>{
  if(navSuppress||!me)return;
  if(overlayOpen()){
   if(navStack[navStack.length-1]==='overlay')navStack.pop();
-  closeMenu();$('#reactoverlay')?.remove();$('.cropwrap')?.remove();
+  closeMenu();const hadReact=!!$('#reactbar');closeReactBar();$('.cropwrap')?.remove();
   if($('.cprofile'))$('.cprofile').remove(); /* profile search ke upar hai */
   else if($('#modal'))closeSheet(); /* sheet viewer ke upar hai — pehle sirf sheet band */
+  else if(hadReact&&msgSel){/* sirf emoji patti band, select rehne do */}
+  else if(msgSel){exitMsgSelect()}
   else if($('.vsearch')){$('.vsearch').remove();maybeResumeFeed()}
   else if($('#viewer')){closeViewer();render()}
   return}
@@ -325,6 +329,40 @@ function restoreLastNav(){
  return false;
 }
 let routedUserId=null,routing=false;
+/* v63: koi loading screen nahi — app cache se foran khulti hai,
+   asal data peeche chup chaap refresh hota hai (WhatsApp ki tarah). */
+let lastCacheSave=0;
+function saveAppCache(){
+ if(!me||Date.now()-lastCacheSave<4000)return;lastCacheSave=Date.now();
+ try{const snap={me,profiles,friends,requests,allFriendships,blocks,convs,
+   groups,myGroups,groupMembers,statuses,statusViews,statusLikes,roomMeta,
+   adminBans,lastByConv,lastByGroup,unreadByConv,unreadByGroup};
+  const j=JSON.stringify(snap);
+  if(j.length<1500000)localStorage.setItem('gupshup_cache',j)}catch(e){}}
+function restoreAppCache(uid){
+ try{const snap=JSON.parse(localStorage.getItem('gupshup_cache')||'null');
+  if(!snap||!snap.me||snap.me.id!==uid)return false;
+  me=snap.me;profiles=snap.profiles||{};friends=snap.friends||[];
+  requests=snap.requests||[];allFriendships=snap.allFriendships||[];
+  blocks=snap.blocks||[];convs=snap.convs||{};groups=snap.groups||[];
+  myGroups=snap.myGroups||[];groupMembers=snap.groupMembers||{};
+  statuses=(snap.statuses||[]).filter(x=>Date.now()-new Date(x.created_at).getTime()<864e5);
+  statusViews=snap.statusViews||[];statusLikes=snap.statusLikes||[];
+  roomMeta=snap.roomMeta||{};adminBans=snap.adminBans||[];
+  lastByConv=snap.lastByConv||{};lastByGroup=snap.lastByGroup||{};
+  unreadByConv=snap.unreadByConv||{};unreadByGroup=snap.unreadByGroup||{};
+  return true}catch(e){return false}}
+function silentRefreshRender(){
+ /* peeche refresh ho gaya — screen tabhi badlo jab banda kuch kar na raha ho */
+ if($('#modal')||$('#viewer')||$('.cprofile')||$('.vsearch')||call||msgSel)return;
+ if(view&&(view.kind==='chat'||view.kind==='room'||view.kind==='group')){
+  if($('#msgIn')?.value.trim())return;
+  loadMessages();updateChatSub();return}
+ if(view)return;
+ const main=$('.main'),top=main?main.scrollTop:0;
+ render();
+ const m2=$('.main');if(m2&&top)m2.scrollTop=top;
+}
 async function boot(){
  if(!CFG.SUPABASE_URL||!CFG.SUPABASE_ANON_KEY)return setupScreen();
  // Session phone/browser mein save rehti hai: ek dafa login, phir jab tak
@@ -359,9 +397,15 @@ async function route(){
 async function routeInner(){
  if(!user){routedUserId=null;return welcome()}
  routedUserId=user.id;
+ /* cache hai to app FORAN kholo, data peeche refresh hoga */
+ const cached=restoreAppCache(user.id);
+ if(cached){applyLook();render();restoreLastNav();navInit()}
  const {data}=await sb.from('profiles').select('*').eq('id',user.id).maybeSingle();me=data;
- if(!me||(me.settings&&me.settings.deleted))return profileSetup();
- await loadAll();subscribe();applyLook();render();syncPush();
+ if(!me||(me.settings&&me.settings.deleted)){
+  try{localStorage.removeItem('gupshup_cache')}catch(e){}
+  return profileSetup()}
+ await loadAll();subscribe();applyLook();saveAppCache();
+ if(cached)silentRefreshRender();else render();
  /* Notification se khula hai to seedha usi chat/group mein */
  const qp=new URLSearchParams(location.search);
  const chatId=qp.get('chat'),groupId=qp.get('group');
@@ -372,8 +416,8 @@ async function routeInner(){
   if(chatId&&profiles[chatId]){tab='chats';await openChat(chatId)}
   else if(groupId){const g=groups.find(x=>x.id===groupId);
    if(g){tab='rooms';view={kind:'group',id:g.id,title:g.name};renderView()}}}
- else restoreLastNav();
- navInit();
+ else if(!cached)restoreLastNav();
+ navInit();syncPush();
 }
 const GOOGLE_G='<svg width="21" height="21" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.6-.4-3.9z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C36.9 39.2 44 34 44 24c0-1.3-.1-2.6-.4-3.9z"/></svg>';
 function welcome(){
@@ -870,14 +914,14 @@ async function loadAll(){
  lastByConv={};unreadByConv={};lastByGroup={};unreadByGroup={};
  const jobs=[];
  if(myConvIds.length)jobs.push(sb.from('messages').select('*').in('conversation_id',myConvIds).order('created_at',{ascending:false}).limit(600)
-  .then(({data})=>{(data||[]).forEach(m=>{if(!lastByConv[m.conversation_id])lastByConv[m.conversation_id]=m;
+  .then(({data})=>{const dm=delMeSet();(data||[]).forEach(m=>{if(dm.has(m.id))return;if(!lastByConv[m.conversation_id])lastByConv[m.conversation_id]=m;
    if(m.sender!==me.id&&!m.read_at)unreadByConv[m.conversation_id]=(unreadByConv[m.conversation_id]||0)+1})}));
  if(myGroups.length)jobs.push(sb.from('group_messages').select('*').in('group_id',myGroups).order('created_at',{ascending:false}).limit(400)
-  .then(({data})=>{(data||[]).forEach(m=>{if(!lastByGroup[m.group_id])lastByGroup[m.group_id]=m;
+  .then(({data})=>{const dm=delMeSet();(data||[]).forEach(m=>{if(dm.has(m.id))return;if(!lastByGroup[m.group_id])lastByGroup[m.group_id]=m;
    const seenAt=+localStorage.getItem('gupshup_group_seen_'+m.group_id)||0;
    if(m.sender!==me.id&&new Date(m.created_at).getTime()>seenAt)unreadByGroup[m.group_id]=(unreadByGroup[m.group_id]||0)+1})}));
  await Promise.all(jobs);
- markDelivered();
+ markDelivered();saveAppCache();
 }
 function friendIds(){return friends.map(f=>f.requester===me.id?f.addressee:f.requester)}
 function subscribe(){if(channel)sb.removeChannel(channel);
@@ -1567,6 +1611,7 @@ function msgMedia(body){
  return{kind:m[1],url:raw.split('#')[0],d,w,caption:m[3]||''};
 }
 function mediaLabel(body){
+ const rp=parseReply(body);if(rp)body=rp.rest;
  const cr=callRecord(body);
  if(cr)return (cr.kind==='video'?'🎥 ':'📞 ')+cr.label;
  const md=msgMedia(body);
@@ -1576,6 +1621,16 @@ function mediaLabel(body){
 }
 /* ---------- v48: Videos tab (TikTok style feed) ---------- */
 let feedVideos=[],feedLikes=[],feedComments=[],myFollows=[],feedMode='foryou',feedQ='',feedOk=true,feedLoaded=false,feedCleaned=false,feedObs=null;
+function saveFeedCache(){try{
+  const j=JSON.stringify({v:feedVideos.slice(0,30),l:feedLikes,c:feedComments.slice(-200),f:myFollows});
+  if(j.length<900000)localStorage.setItem('gupshup_feed_cache',j)}catch(e){}}
+function hydrateFeedCache(){try{
+  const c=JSON.parse(localStorage.getItem('gupshup_feed_cache')||'null');
+  if(!c||!c.v||!c.v.length)return false;
+  const cut=Date.now()-FEED_MS;
+  feedVideos=c.v.filter(x=>new Date(x.created_at).getTime()>cut&&!blocks.includes(x.user_id));
+  if(!feedVideos.length)return false;
+  feedLikes=c.l||[];feedComments=c.c||[];myFollows=c.f||[];return true}catch(e){return false}}
 let feedCommentLikes=[],feedFocusId=null;const feedViewed=new Set();
 /* v53: upload/profile/comments/sheet khule, dusra tab, ya app background
    jaye to feed video khud ruk jaye; wapas aane par wahin se chale
@@ -1635,7 +1690,7 @@ async function loadFeed(){
   try{const cl=ids.length?await sb.from('video_comment_likes').select('*').in('comment_id',feedComments.map(x=>x.id).slice(0,300)):{data:[]};
    feedCommentLikes=cl.error?[]:(cl.data||[])}catch(e){feedCommentLikes=[]}
  }catch(e){feedOk=false;feedVideos=[]}
- feedLoaded=true;
+ feedLoaded=true;saveFeedCache();
 }
 const vLikes=id=>feedLikes.filter(x=>x.video_id===id);
 const vComments=id=>feedComments.filter(x=>x.video_id===id);
@@ -1972,9 +2027,12 @@ function openVideoSearch(initialQ,submitNow){
 }
 
 function renderVideos(){
- if(!feedLoaded){shell(`<div class="feedwrap"><div class="feedempty"><div class="fe-ic">🎬</div><p>Videos load ho rahi hain…</p></div></div>`);
-  const h=document.querySelector('.whead');if(h)h.style.display='none';
-  loadFeed().then(()=>{if(tab==='videos'&&!view)renderVideos()});return}
+ if(!feedLoaded){
+  if(hydrateFeedCache()){feedLoaded=true;
+   loadFeed().then(()=>{if(tab==='videos'&&!view&&!feedVideos.length)renderVideos()});}
+  else{shell(`<div class="feedwrap"><div class="feedskel"></div></div>`);
+   const h=document.querySelector('.whead');if(h)h.style.display='none';
+   loadFeed().then(()=>{if(tab==='videos'&&!view)renderVideos()});return}}
  const list=feedList();
  const slide=v=>{const p=profiles[v.user_id]||{name:'User',username:''};
   const liked=iLikedVideo(v.id),following=myFollows.includes(v.user_id),mine=v.user_id===me.id;
@@ -2097,15 +2155,47 @@ async function toggleFollow(uid){
 }
 /* ---------- v51: Creator profile (TikTok jaisa) ---------- */
 let cpTab='videos';
+function cpCacheGet(uid){try{return JSON.parse(localStorage.getItem('gupshup_cp_'+uid)||'null')}catch(e){return null}}
+function cpInstantHtml(uid,p){
+ const c=cpCacheGet(uid),mine=uid===me.id,isF=myFollows.includes(uid);
+ return `<div class="cpav">${av(p,'lg')}</div>
+  <div class="cpname">${esc(p.name||'')}${isAdminP(p)?' 👑':''}</div>
+  <div class="cpuser">@${esc(p.username||'')}</div>
+  <div class="cpcity">${p.city?'📍 '+esc(p.city):''}${mine?'':online(uid)?' · <span class="green">● Online hai</span>':''}</div>
+  ${aboutOf(p)?`<div class="cpbio">${esc(aboutOf(p))}</div>`:''}
+  <div class="cpstats">
+   <div><b>${c?fmtN(c.fo):'·'}</b><span>Following</span></div>
+   <div><b>${c?fmtN(c.fr):'·'}</b><span>Followers</span></div>
+   <div><b>${c?fmtN(c.likes):'·'}</b><span>Likes</span></div>
+  </div>
+  <div class="cpactions">
+   ${mine?`<button class="cpfollow on" id="cpEdit">Profile edit karo</button>
+           <button class="cpmsg" id="cpUpload">+ Video lagao</button>`
+    :`<button class="cpfollow${isF?' on':''}" data-followbtn="${uid}">${isF?'Following':'Follow'}</button>
+      <button class="cpmsg" id="cpMsg">Chat Karo</button>`}
+  </div>
+  <div class="cptabs"><button class="on">▦ Videos</button><button>♥ Liked</button></div>
+  <div id="cpGrid">${c&&c.grid?c.grid:'<div class="cpgrid">'+'<div class="vsskel"></div>'.repeat(6)+'</div>'}</div>`}
 async function openCreatorProfile(uid,ctx){pauseFeedForOverlay();closeSheet();
  const p=profiles[uid];if(!p){maybeResumeFeed();return}
  document.querySelector('.cprofile')?.remove();
  const ov=document.createElement('div');ov.className='cprofile';ov.id='cprofile';
  ov.innerHTML=`<div class="cphead"><button class="cpback" id="cpBack" aria-label="Wapas">${ic('back',24)}</button>
   <div class="cptitle">${esc(p.name||'')}</div>${uid===me.id?'<span style="width:40px"></span>':`<button class="cpback" id="cpMenu" aria-label="Menu">${ic('dots',24)}</button>`}</div>
-  <div class="cpbody" id="cpBody"><div class="cpload">Profile load ho raha hai…</div></div>`;
+  <div class="cpbody" id="cpBody">${cpInstantHtml(uid,p)}</div>`;
  document.body.append(ov);
  ov.querySelector('#cpBack').onclick=()=>ov.remove();
+ {const b0=ov.querySelector('#cpBody');
+  const fb0=b0.querySelector('[data-followbtn]');if(fb0)fb0.onclick=()=>toggleFollow(uid);
+  const ed0=b0.querySelector('#cpEdit');
+  if(ed0)ed0.onclick=()=>{ov.remove();tab='settings';view=null;render()};
+  const up0=b0.querySelector('#cpUpload');
+  if(up0)up0.onclick=()=>{ov.remove();tab='videos';view=null;renderVideos();setTimeout(uploadVideoSheet,60)};
+  const ms0=b0.querySelector('#cpMsg');
+  if(ms0)ms0.onclick=()=>{if(relState(uid)==='friend'){ov.remove();openChat(uid)}};
+  b0.querySelectorAll('[data-cpvid]').forEach(b=>b.onclick=()=>{
+   ov.remove();closeSheet();tab='videos';view=null;feedMode='foryou';feedQ='';
+   feedFocusId=b.dataset.cpvid;feedLoaded=true;renderVideos()});}
  const cpm=ov.querySelector('#cpMenu');if(cpm)cpm.onclick=()=>profileMenuSheet(uid,ctx,ov);
  let following=[],followers=[],vids=[],likes=[],likedVids=[];
  try{
@@ -2172,6 +2262,10 @@ async function openCreatorProfile(uid,ctx){pauseFeedForOverlay();closeSheet();
    <button class="${cpTab==='liked'?'on':''}" data-cptab="liked">♥ Liked</button>
   </div>
   <div id="cpGrid">${grid(cpTab==='liked'?likedVids:vids)}</div>`;
+ try{const gj=body.querySelector('#cpGrid')?.innerHTML||'';
+  localStorage.setItem('gupshup_cp_'+uid,JSON.stringify(
+   {fo:following.length,fr:followers.length,likes:totalLikes,
+    grid:gj.length<120000?gj:''}))}catch(e){}
  const wireGrid=()=>body.querySelectorAll('[data-cpvid]').forEach(b=>b.onclick=()=>{
    ov.remove();closeSheet();tab='videos';view=null;feedMode='foryou';feedQ='';
    feedFocusId=b.dataset.cpvid;feedLoaded=true;renderVideos()});
@@ -3360,6 +3454,11 @@ const PRIVLBL={sab:'Everyone · Sab log',dost:'My friends · Sirf dost',koi:'Nob
 /* v51: Monetize — 10,000 followers + 10,00,000 likes par unlock */
 const MON_FOLLOWERS=10000,MON_LIKES=1000000;
 let monCache=null;
+function monCachedStats(){
+ if(monCache)return monCache;
+ try{const c=JSON.parse(localStorage.getItem('gupshup_mon')||'null');
+  if(c)return{followers:c.followers||0,likes:c.likes||0}}catch(e){}
+ return{followers:0,likes:0}}
 async function monetizeStats(){
  if(monCache&&Date.now()-monCache.at<60000)return monCache;
  let followers=0,likes=0;
@@ -3375,7 +3474,9 @@ async function monetizeStats(){
    if(ids.length){const{count}=await sb.from('video_likes')
     .select('video_id',{count:'exact',head:true}).in('video_id',ids);likes=count||0}}
  }catch(e){}
- monCache={followers,likes,at:Date.now()};return monCache;
+ monCache={followers,likes,at:Date.now()};
+ try{localStorage.setItem('gupshup_mon',JSON.stringify({followers,likes}))}catch(e){}
+ return monCache;
 }
 function monetizeHtml(st){
  const fp=Math.min(100,st.followers/MON_FOLLOWERS*100),lp=Math.min(100,st.likes/MON_LIKES*100);
@@ -3411,7 +3512,7 @@ function renderSettings(){
  ${items.map(([k,i,t,d,c])=>`<button class="setcard" data-set="${k}"><span class="tile ${c}">${ic(i,25)}</span>
   <span class="grow"><span class="t">${t}</span><span class="d">${d}</span></span><span class="chev">›</span></button>`).join('')}
  ${installRowHtml()}
- <button class="moncard" id="monetize"><div class="monload">🪙 Kamai (Monetize) load ho raha hai…</div></button>
+ <button class="moncard" id="monetize">${monetizeHtml(monCachedStats())}</button>
  <button class="premiumcard" id="premium"><span class="prem-star">⭐</span>
   <span class="grow"><span class="t">GupShup <em>Premium</em></span>
   <span class="d">Get more features & enjoy ad-free experience!</span></span>
@@ -3448,6 +3549,7 @@ function renderSettings(){
   <button class="btn ghost" id="loNo" style="margin-top:10px">Nahi, Rehne Do</button>`,()=>{
    $('#loNo').onclick=closeSheet;
    $('#loYes').onclick=async()=>{closeSheet();await sb.auth.signOut();
+    try{localStorage.removeItem('gupshup_cache')}catch(e){}
     me=null;user=null;view=null;routedUserId=null;tab='chats';welcome()}})};
 }
 /* notification sound (WebAudio, koi file nahi) */
@@ -3606,7 +3708,7 @@ function settingsPage(k){
   +`<a class="setrow" href="mailto:tehsinu297@gmail.com?subject=GupShup%20madad"><span class="grow"><div class="t">Support se rabta karo</div><div class="d">Email bhejo, jawab milega</div></span><span class="chev">›</span></a>
     <a class="setrow" href="privacy.html" target="_blank" rel="noopener"><span class="grow"><div class="t">Privacy Policy</div><div class="d">Tumhara data kaise istemal hota hai</div></span><span class="chev">›</span></a>
     <a class="setrow" href="terms.html" target="_blank" rel="noopener"><span class="grow"><div class="t">Terms of Service</div><div class="d">App ke usool</div></span><span class="chev">›</span></a>`
-  +line('App version','GupShup Version 62','');
+  +line('App version','GupShup Version 63','');
  const titles={profile:'Profile',account:'Account',privacy:'Privacy',notif:'Notifications',chats:'Chats',storage:'Storage and data',block:'Blocked contacts',help:'Help'};
  app.innerHTML=`<div class="chathead"><button class="iconbtn" id="backBtn">${ic('back',23)}</button>
  <div class="grow" style="padding-left:4px"><div class="nm">${titles[k]||'Settings'}</div></div></div>
@@ -3817,6 +3919,7 @@ function updateChatSub(){const el=$('#chatSub');if(!el||!view)return;
  el.className='sub'+(aa?' typing':isOn?' on':'');
  const dot=$('#headDot');if(dot)dot.style.display=isOn?'':'none'}
 function renderView(){
+ exitMsgSelect();replyToMsg=null;
  const v=view;
  if(v.kind==='settings')return settingsPage(v.page);
  if(v.kind==='addfriends')return addFriendsView();
@@ -3840,6 +3943,7 @@ function renderView(){
  <button class="callbtn" id="vidBtn" aria-label="Video call">${ic('video',24)}</button>
  <button class="iconbtn menubtn" id="menuBtn" aria-label="Menu">${ic('dots',24)}</button></div>
  <div class="msgs" id="msgs"></div>
+ <div id="replyBar"></div>
  <div id="emojiBox"></div>
  <div class="composer"><div class="inputpill">
   <button class="iconbtn emojibtn" id="emojiBtn">${ic('emoji',27)}</button>
@@ -3871,8 +3975,10 @@ function renderView(){
   if(inp.value.trim())sendActivity('typing');else stopActivity()};
  inp.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&settings().chats.enterToSend){
   e.preventDefault();sendMsg()}};
- const sendMsg=async()=>{const body=inp.value.trim();
+ const sendMsg=async()=>{let body=inp.value.trim();
   if(!body)return;
+  if(replyToMsg){body='[reply]'+replyToMsg.name.replace(/[|\n]/g,' ')+'|'+replyToMsg.snip.replace(/[|\n]/g,' ')+'\n'+body;
+   replyToMsg=null;paintReplyBar()}
   inp.value='';syncBtn();grow();stopActivity();
   inp.focus(); /* keyboard khula rahe, WhatsApp ki tarah */
   sendOptimistic(body)};
@@ -3902,6 +4008,7 @@ function renderView(){
   await insertMsg(pend.body,null,false,pend);
   setTimeout(()=>URL.revokeObjectURL(blobUrl),4000)};
  lastMsgsKey='';lastMsgsHtml='';lastMsgCount=0; /* nayi chat: seedha neeche se shuru */
+ paintCachedMsgs(v);
  joinAct(v.kind,v.id); /* v44: channel chat list ke liye bhi zinda rehta hai */
  if((v.kind==='room'||v.kind==='group')&&(iAmMuted(v.kind,v.id)||iAmBanned(v.kind,v.id))){
   inp.disabled=true;inp.placeholder=iAmBanned(v.kind,v.id)?'Tumhein yahan se nikala gaya hai 🚫':'Tumhein mute kiya gaya hai 🔇';
@@ -4683,7 +4790,8 @@ async function loadMessagesInner(){
  const{data}=await sb.from(table).select('*').eq(col,v.id).order('created_at').limit(300);
  const cleared=+localStorage.getItem('gupshup_clear_'+v.kind+'_'+v.id)||0;
  if(!$('#msgs')||view!==v)return;
- let msgs=(data||[]).filter(m=>!blocks.includes(m.sender)&&+new Date(m.created_at)>cleared);
+ const dmSet=delMeSet();
+ let msgs=(data||[]).filter(m=>!blocks.includes(m.sender)&&!dmSet.has(m.id)&&+new Date(m.created_at)>cleared);
  /* v36 pending voice bubbles: asal message aa jaye to pending hatao (duplicate nahi) */
  const realBodies=new Set(msgs.map(m=>m.body));
  pendingVoices=pendingVoices.filter(x=>!(x.state==='sent'&&x.realUrl&&
@@ -4695,6 +4803,8 @@ async function loadMessagesInner(){
   .map(x=>({id:x.id,sender:me.id,body:x.body,
   created_at:x.created_at,pending:x.state,read_at:null,delivered_at:null}));
  msgs=[...msgs,...pend].sort((a,b)=>new Date(a.created_at)-new Date(b.created_at));
+ lastMsgsData=new Map(msgs.map(m=>[m.id,m]));
+ if(msgSel&&msgSel.key!==v.kind+':'+v.id)exitMsgSelect();
  const scope=v.kind==='chat'?'private':v.kind==='room'?'room':'group';
  msgReactions=[];
  const realMsgs=msgs.filter(m=>!m.pending);
@@ -4709,11 +4819,11 @@ async function loadMessagesInner(){
   const mine=m.sender===me.id,p=profiles[m.sender];
   const cr=v.kind==='chat'?callRecord(m.body):null;
   if(cr){html+=`<div class="callrow${grew&&mi===msgs.length?' newmsg':''}"><span class="callpill${cr.missed?' missed':''}"><span class="callic">${ic(cr.kind==='video'?'video':'phone',15)}</span><span>${esc(cr.label)}</span><span class="calltime">${time(m.created_at)}</span></span></div>`;continue}
-  const md=msgMedia(m.body);
+  const rp=parseReply(m.body);const md=msgMedia(rp?rp.rest:m.body);
   const rx=msgReactions.filter(r=>r.message_id===m.id);
   html+=`<div class="bubrow ${mine?'me':''}${rx.length?' hasreact':''}${grew&&mi===msgs.length?' newmsg':''}"><div class="bub ${mine?'me':'them'}${md&&md.kind!=='voice'?' photo-bub':''}${md&&md.kind==='voice'?' voice-bub':''}${m.pending?' pending-bub':''}" data-mid="${m.id}" data-scope="${scope}" data-sender="${m.sender}"${m.pending?` data-pending="${m.pending}"`:''}>
    ${v.kind!=='chat'&&(!mine||isAdminP(p))?`<div class="sender" data-user="${m.sender}" style="color:${nameColor(m.sender)}">${esc(mine?'Tum':(p?.name||'User'))}${ownerBadge(p)}</div>`:''}
-   ${md?mediaBubbleHtml(md,mine,p):esc((v.kind==='room'||v.kind==='group')?cleanBadWords(m.body):m.body)}
+   ${rp?`<div class="quoteblock"><b>${esc(rp.name)}</b><span>${esc(rp.snip)}</span></div>`:''}${md?mediaBubbleHtml(md,mine,p):esc((v.kind==='room'||v.kind==='group')?cleanBadWords(rp?rp.rest:m.body):(rp?rp.rest:m.body))}
    <span class="meta">${time(m.created_at)}${m.pending?(m.pending==='failed'?'<span class="ticks failed" title="Nahi gaya, tap karke dobara bhejo">⚠️</span>':'<span class="ticks clock" title="Ja raha hai">🕐</span>'):mine?`${tickHtml(m)}`:''}</span>
    ${rx.length?reactPillHtml(rx,m.id,scope):''}
    </div></div>`}
@@ -4729,6 +4839,7 @@ async function loadMessagesInner(){
   const oldTop=box.scrollTop;
   box.innerHTML=finalHtml;
   lastMsgsHtml=finalHtml;lastMsgsKey=key;lastMsgCount=msgs.length;
+  saveMsgsCache(key,finalHtml,msgs);
   if(first||nearBottom||lastMine){
    if(first)box.scrollTop=box.scrollHeight;
    else box.scrollTo({top:box.scrollHeight,behavior:'smooth'});
@@ -4759,11 +4870,174 @@ async function loadMessagesInner(){
     const ok=await insertMsg(pm.retryBody,{kind:pm.vkind,id:pm.vid},false,pm);
     if(!ok){pm.state='failed';refreshPending(pm)}}}});
  bindReactions();
+ paintMsgSel();
  }
  markDelivered();
  if(v.kind==='chat'&&settings().privacy.readReceipts!==false)
   sb.from('messages').update({read_at:new Date().toISOString()})
    .eq('conversation_id',v.id).neq('sender',me.id).is('read_at',null).then(()=>{});
+}
+
+/* ---------- v63: WhatsApp jaisa message select + delete ----------
+   Message ko daba kar rakho (long-press) = select ho jayega, upar wali
+   patti mein count + reply/copy/delete/react aayega. Select mode mein
+   dusre message tap karo to woh bhi select/unselect honge.
+   Delete dabao to WhatsApp ki tarah poochha jayega:
+   - Sab ke liye delete (Delete for everyone): sirf apne bheje message
+     (Owner room/group mein kisi ka bhi) — server se delete + media file
+     bhi saaf, kisi ko show nahi hoga.
+   - Sirf mere liye delete (Delete for me): sirf is phone par chhup
+     jayega (chat list preview mein bhi nahi aayega), dusre ke paas rahega. */
+let msgSel=null,replyToMsg=null,lastMsgsData=new Map();
+/* chat khulte hi purane message cache se foran, naye peeche refresh */
+function saveMsgsCache(key,html,msgs){
+ if(!html||html.length>180000)return;
+ try{const all=JSON.parse(localStorage.getItem('gupshup_msgs_cache')||'{}');
+  all[key]={html,msgs:msgs.filter(m=>!m.pending).slice(-60),at:Date.now()};
+  const keys=Object.keys(all).sort((a,b)=>all[b].at-all[a].at);
+  keys.slice(8).forEach(k=>delete all[k]);
+  localStorage.setItem('gupshup_msgs_cache',JSON.stringify(all))}catch(e){}}
+function paintCachedMsgs(v){
+ try{const all=JSON.parse(localStorage.getItem('gupshup_msgs_cache')||'{}');
+  const c=all[v.kind+':'+v.id],box=$('#msgs');
+  if(!c||!box||!c.html)return;
+  const dm=delMeSet();
+  lastMsgsData=new Map((c.msgs||[]).filter(m=>!dm.has(m.id)).map(m=>[m.id,m]));
+  box.innerHTML=c.html;
+  box.querySelectorAll('.bub[data-mid]').forEach(b=>{
+   if(dm.has(b.dataset.mid))b.closest('.bubrow')?.remove()});
+  lastMsgsKey=v.kind+':'+v.id;lastMsgsHtml=c.html;
+  lastMsgCount=(c.msgs||[]).length;
+  box.scrollTop=box.scrollHeight;
+  document.querySelectorAll('[data-user]').forEach(el=>el.onclick=()=>
+   userSheet(el.dataset.user,(v.kind==='room'||v.kind==='group')?{scope:v.kind,id:v.id}:null));
+  bindMediaBubbles();bindReactions();
+ }catch(e){}}
+function delMeSet(){try{return new Set(JSON.parse(localStorage.getItem('gupshup_delme')||'[]'))}catch(e){return new Set()}}
+function addDelMe(ids){const s=delMeSet();ids.forEach(id=>s.add(id));
+ try{localStorage.setItem('gupshup_delme',JSON.stringify([...s].slice(-2000)))}catch(e){}}
+function parseReply(body){
+ const m=/^\[reply\]([^|\n]{1,60})\|([^\n]{0,120})\n([\s\S]*)$/.exec(String(body||''));
+ return m?{name:m[1],snip:m[2],rest:m[3]}:null}
+function msgPlainText(body){
+ const rp=parseReply(body);if(rp)body=rp.rest;
+ const md=msgMedia(body);
+ if(md)return md.kind==='sticker'?decodeURIComponent(md.url):(md.caption||mediaLabel(body));
+ return String(body||'')}
+function enterMsgSelect(bub){
+ if(!view)return;
+ const key=view.kind+':'+view.id;
+ if(!msgSel||msgSel.key!==key)msgSel={key,scope:bub.dataset.scope,ids:new Set()};
+ msgSel.ids.add(bub.dataset.mid);
+ showSelBar();paintMsgSel();
+ openReactBar(bub); /* WhatsApp ki tarah emoji react bhi saath aata hai */
+}
+function toggleMsgSelect(bub){
+ if(!msgSel)return enterMsgSelect(bub);
+ const id=bub.dataset.mid;
+ if(msgSel.ids.has(id))msgSel.ids.delete(id);else msgSel.ids.add(id);
+ closeReactBar();
+ if(!msgSel.ids.size)return exitMsgSelect();
+ paintMsgSel();
+}
+function exitMsgSelect(){
+ msgSel=null;closeReactBar();
+ $('#selbar')?.remove();
+ document.querySelectorAll('.bubrow.sel').forEach(r=>r.classList.remove('sel'));
+ document.querySelectorAll('.selcheck').forEach(el=>el.remove());
+}
+function selMsgs(){return msgSel?[...msgSel.ids].map(id=>lastMsgsData.get(id)).filter(Boolean):[]}
+function showSelBar(){
+ $('#selbar')?.remove();
+ const bar=document.createElement('div');bar.id='selbar';bar.className='selbar';
+ bar.innerHTML=`<button class="selbtn" id="selBack" aria-label="Band karo">${ic('back',24)}</button>
+  <span class="selcount" id="selCount">1</span>
+  <span class="selsp"></span>
+  <button class="selbtn" id="selReply" aria-label="Reply karo">${ic('reply',22)}</button>
+  <button class="selbtn" id="selCopy" aria-label="Copy karo">${ic('copy',21)}</button>
+  <button class="selbtn" id="selReact" aria-label="Emoji react karo">${ic('emoji',23)}</button>
+  <button class="selbtn" id="selDel" aria-label="Delete karo">${ic('trash',22)}</button>`;
+ document.body.append(bar);
+ $('#selBack').onclick=exitMsgSelect;
+ $('#selDel').onclick=selDeleteSheet;
+ $('#selCopy').onclick=copySelected;
+ $('#selReply').onclick=replySelected;
+ $('#selReact').onclick=()=>{
+  const one=selMsgs();if(one.length!==1)return;
+  const bub=document.querySelector(`.bub[data-mid="${one[0].id}"]`);
+  if(bub)openReactBar(bub)};
+}
+function paintMsgSel(){
+ if(!msgSel)return;
+ document.querySelectorAll('.bub[data-mid]').forEach(bub=>{
+  const on=msgSel.ids.has(bub.dataset.mid);
+  bub.closest('.bubrow')?.classList.toggle('sel',on);
+  let chk=bub.querySelector('.selcheck');
+  if(on&&!chk){chk=document.createElement('span');chk.className='selcheck';
+   chk.innerHTML=ic('check',13);bub.append(chk)}
+  if(!on&&chk)chk.remove();
+ });
+ const n=msgSel.ids.size,one=n===1;
+ const c=$('#selCount');if(c)c.textContent=n;
+ ['selReply','selCopy','selReact'].forEach(id=>{
+  const b=document.getElementById(id);
+  if(b){b.disabled=!one;b.style.opacity=one?'1':'.35'}});
+}
+async function copySelected(){
+ const one=selMsgs();if(one.length!==1)return;
+ const txt=msgPlainText(one[0].body);
+ exitMsgSelect();
+ try{await navigator.clipboard.writeText(txt);toast('Copy ho gaya 📋')}
+ catch(e){toast('Copy nahi hua, dobara try karo')}
+}
+function replySelected(){
+ const one=selMsgs();if(one.length!==1)return;
+ const m=one[0],p=profiles[m.sender];
+ replyToMsg={name:m.sender===me.id?'Tum':(p?.name||'User'),
+  snip:msgPlainText(m.body).slice(0,90)};
+ exitMsgSelect();paintReplyBar();
+ $('#msgIn')?.focus();
+}
+function paintReplyBar(){
+ const box=$('#replyBar');if(!box)return;
+ if(!replyToMsg){box.innerHTML='';return}
+ box.innerHTML=`<div class="replybar"><div class="quoteblock grow">
+  <b>${esc(replyToMsg.name)}</b><span>${esc(replyToMsg.snip)}</span></div>
+  <button class="iconbtn" id="replyX" aria-label="Reply band karo">${ic('x',20)}</button></div>`;
+ $('#replyX').onclick=()=>{replyToMsg=null;paintReplyBar()};
+}
+function selDeleteSheet(){
+ const list=selMsgs();if(!list.length)return exitMsgSelect();
+ const scope=msgSel.scope;
+ const canEveryone=list.every(m=>m.sender===me.id)
+  ||(iAmAdmin()&&scope!=='private');
+ const n=list.length;
+ sheet(`<h3>🗑️ ${n===1?'Message':n+' messages'} delete karo?</h3>
+  ${canEveryone?`<button class="btn danger" id="delEveryone">Sab ke liye delete karo
+   <span class="delsub">Delete for everyone — kisi ko show nahi hoga</span></button>`:''}
+  <button class="btn ghost" id="delMe" style="margin-top:9px">Sirf mere liye delete karo
+   <span class="delsub">Delete for me — sirf tumhari screen se hatega</span></button>
+  <button class="btn ghost" id="delCancel" style="margin-top:9px">Cancel</button>`,()=>{
+  $('#delCancel').onclick=closeSheet;
+  $('#delMe').onclick=async()=>{
+   closeSheet();addDelMe(list.map(m=>m.id));exitMsgSelect();
+   toast('🗑️ Sirf tumhare liye delete ho gaya');
+   lastMsgsHtml='';loadMessages();loadAll().then(()=>{if(!view)render()})};
+  const de=$('#delEveryone');
+  if(de)de.onclick=async()=>{
+   closeSheet();
+   const table=scope==='room'?'room_messages':scope==='group'?'group_messages':'messages';
+   const ids=list.map(m=>m.id);
+   let q=sb.from(table).delete().in('id',ids);
+   if(!(iAmAdmin()&&scope!=='private'))q=q.eq('sender',me.id);
+   const{error}=await q;
+   if(error)return adminFail(error);
+   try{await sb.from('message_reactions').delete().eq('scope',scope).in('message_id',ids)}catch(e){}
+   await removeMsgMedia(list); /* photo/video/voice file bhi storage se saaf */
+   exitMsgSelect();
+   toast('🗑️ Sab ke liye delete ho gaya');
+   lastMsgsHtml='';loadMessages();loadAll().then(()=>{if(!view)render()})};
+ });
 }
 
 /* ---------- message emoji reactions (v23) ---------- */
@@ -4785,15 +5059,13 @@ function openReactBar(bub){
  const bar=document.createElement('div');bar.id='reactbar';bar.className='reactbar';
  const own=bub.dataset.sender===me.id;
  bar.innerHTML=REACT_QUICK.map(e=>`<button class="reactemo${myRx?.emoji===e?' on':''}" data-emo="${e}">${e}</button>`).join('')
-  +`<button class="reactemo more" id="reactMore" aria-label="Aur emoji">➕</button>`
-  +(own?`<button class="reactemo del" id="reactDel" aria-label="Message delete karo">🗑️</button>`:'');
+  +`<button class="reactemo more" id="reactMore" aria-label="Aur emoji">➕</button>`;
  document.body.append(bar);
  const r=bub.getBoundingClientRect(),bw=bar.offsetWidth,bh=bar.offsetHeight;
  let x=Math.min(Math.max(8,r.left+r.width/2-bw/2),innerWidth-bw-8);
  let y=r.top-bh-10;if(y<70)y=r.bottom+10;
  bar.style.left=x+'px';bar.style.top=y+'px';
  bar.querySelectorAll('[data-emo]').forEach(b=>b.onclick=()=>{closeReactBar();setReaction(mid,scope,b.dataset.emo)});
- const rd=bar.querySelector('#reactDel');if(rd)rd.onclick=()=>{closeReactBar();deleteOwnMsg(mid,scope)};
  bar.querySelector('#reactMore').onclick=()=>{closeReactBar();
   sheet(`<h3>Emoji Chuno</h3><div class="reactgrid">${[...REACT_QUICK,...REACT_MORE].map(e=>
    `<button class="reactemo big${myRx?.emoji===e?' on':''}" data-emo2="${e}">${e}</button>`).join('')}</div>`,()=>{
@@ -4845,7 +5117,9 @@ function bindReactions(){
   bub.addEventListener('pointermove',e=>{if(Math.hypot(e.clientX-sx,e.clientY-sy)>12)cancel()});
   ['pointerup','pointercancel','pointerleave'].forEach(ev=>bub.addEventListener(ev,cancel));
   bub.addEventListener('contextmenu',e=>{e.preventDefault();if(navigator.vibrate)navigator.vibrate(35);msgLongPress(bub)});
-  bub.addEventListener('click',e=>{if(fired){e.preventDefault();e.stopPropagation();fired=false}},true);
+  bub.addEventListener('click',e=>{
+   if(fired){e.preventDefault();e.stopPropagation();fired=false;return}
+   if(msgSel){e.preventDefault();e.stopPropagation();toggleMsgSelect(bub)}},true);
  });
 }
 /* ---------- group info ---------- */
@@ -5112,10 +5386,7 @@ function groupEditSheet(groupId){
    Media check phone ke andar hota hai (photo/video ke frame dekh kar).
    Ye best-effort hai, 100% guarantee koi app nahi de sakti — is liye
    Owner delete/ban aur report bhi saath hai. */
-function msgLongPress(bub){
- if(iAmAdmin()&&bub.dataset.scope!=='private')return adminMsgSheet(bub);
- openReactBar(bub);
-}
+function msgLongPress(bub){enterMsgSelect(bub)}
 async function deleteOwnMsg(mid,scope){
  const table=scope==='room'?'room_messages':scope==='group'?'group_messages':'messages';
  const{data:dm}=await sb.from(table).select('body').eq('id',mid).eq('sender',me.id);
