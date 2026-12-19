@@ -1,13 +1,14 @@
 // GupShup service worker — v28
 // Har deploy par CACHE version aur index.html ke ?v= number barhao.
-const CACHE = 'gupshup-v57';
-const ASSETS = ['./', 'index.html', 'styles.css?v=57', 'app.js?v=57', 'config.js?v=57', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-192.png', 'icons/icon-maskable-512.png', 'assets/room-city.jpg', 'assets/room-pakistan.jpg', 'assets/room-world.jpg'];
+const CACHE = 'gupshup-v58';
+const ASSETS = ['./', 'index.html', 'styles.css?v=58', 'app.js?v=58', 'config.js?v=58', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-192.png', 'icons/icon-maskable-512.png', 'assets/room-city.jpg', 'assets/room-pakistan.jpg', 'assets/room-world.jpg'];
 
 self.addEventListener('install', e => {
   e.waitUntil(
     caches.open(CACHE)
       .then(c => c.addAll(ASSETS))
-      .then(() => self.skipWaiting()) // naya SW foran active ho, purane ka intezaar nahi
+      // v58: skipWaiting NAHI — naya version khamoshi se intezaar karega,
+      // app band karke dobara khulne par khud lag jayega. Koi banner/reload nahi.
   );
 });
 
@@ -15,7 +16,7 @@ self.addEventListener('activate', e => {
   e.waitUntil(
     caches.keys()
       .then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))) // purane saare cache saaf
-      .then(() => self.clients.claim()) // khule hue pages foran naye SW ke control mein
+      // v58: clients.claim NAHI — khula hua page disturb nahi hoga.
   );
 });
 
