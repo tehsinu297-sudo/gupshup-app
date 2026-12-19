@@ -113,7 +113,7 @@ function usernameError(u){u=(u||'').trim().toLowerCase();if(u.length<8)return 'U
 function suggestions(name,base){const b=(base||name||'user').toLowerCase().replace(/[^a-z]/g,'').slice(0,10)||'user';const out=[];for(const s of ['786pk','123pk','786khan','123','007pk','786','1234','pk786']){const u=(b+s).slice(0,30);if(!usernameError(u)&&!out.includes(u))out.push(u)}return out.slice(0,5)}
 const COLORS=['#f15c6d','#53bdeb','#25d366','#ffb02e','#b388ff','#ff8a65','#4dd0e1','#aed581'];
 function nameColor(id){let h=0;for(const c of String(id))h=(h*31+c.charCodeAt(0))%997;return COLORS[h%COLORS.length]}
-const APP_V='74';
+const APP_V='75';
 /* v58: "Naya version" banner BILKUL hata diya (Ali: "New version khatao").
    Koi banner nahi, koi toast nahi, app khud reload bhi nahi hogi.
    Update khamoshi se sirf agli dafa app khulne par lagega: naya service
@@ -2298,8 +2298,8 @@ function cpInstantHtml(uid,p){
   <div class="cpcity">${p.city?'📍 '+esc(p.city):''}${mine?'':online(uid)?' · <span class="green">● Online hai</span>':''}</div>
   ${aboutOf(p)?`<div class="cpbio">${esc(aboutOf(p))}</div>`:''}
   <div class="cpstats">
-   <div><b>${c?fmtN(c.fo):'·'}</b><span>Following</span></div>
-   <div><b>${c?fmtN(c.fr):'·'}</b><span>Followers</span></div>
+   <button data-cplist0="following"><b>${c?fmtN(c.fo):'·'}</b><span>Following</span></button>
+   <button data-cplist0="followers"><b>${c?fmtN(c.fr):'·'}</b><span>Followers</span></button>
    <div><b>${c?fmtN(c.likes):'·'}</b><span>Likes</span></div>
   </div>
   <div class="cpactions">
@@ -2325,6 +2325,7 @@ async function openCreatorProfile(uid,ctx){pauseFeedForOverlay();closeSheet();
   if(ed0)ed0.onclick=()=>{ov.remove();tab='settings';view=null;render()};
   const up0=b0.querySelector('#cpUpload');
   if(up0)up0.onclick=()=>{ov.remove();tab='videos';view=null;renderVideos();setTimeout(uploadVideoSheet,60)};
+  b0.querySelectorAll('[data-cplist0]').forEach(b=>b.onclick=()=>openFollowPage(uid,b.dataset.cplist0));
   const ms0=b0.querySelector('#cpMsg');
   if(ms0)ms0.onclick=()=>{if(relState(uid)==='friend'){ov.remove();openChat(uid)}};
   b0.querySelectorAll('[data-cpvid]').forEach(b=>b.onclick=()=>{
@@ -2362,6 +2363,10 @@ async function openCreatorProfile(uid,ctx){pauseFeedForOverlay();closeSheet();
    .select('video_id',{count:'exact',head:true}).eq('owner_id',uid);
   if(!error&&count!=null)totalLikes=count}catch(e){}
  const mine=uid===me.id,isF=myFollows.includes(uid);
+ let foCount=following.length,frCount=followers.length;
+ try{const{data:fc,error:fe}=await sb.rpc('follow_counts',{uid});
+  const row=Array.isArray(fc)?fc[0]:fc;
+  if(!fe&&row){foCount=+row.following_count||0;frCount=+row.followers_count||0}}catch(e){}
  const grid=list=>list.length?`<div class="cpgrid">${list.map(v=>`
    <button class="cpcell" data-cpvid="${v.id}">
     ${v.cover_url?`<img src="${esc(v.cover_url)}" alt="" loading="lazy">`
@@ -2378,8 +2383,8 @@ async function openCreatorProfile(uid,ctx){pauseFeedForOverlay();closeSheet();
   <div class="cpcity">${p.city?'📍 '+esc(p.city):''}${mine?'':online(uid)?' · <span class="green">● Online hai</span>':(p.last_seen&&canSee(p,'online'))?' · Last seen '+listTime(p.last_seen)+' '+time(p.last_seen):''}</div>
   ${aboutOf(p)?`<div class="cpbio">${esc(aboutOf(p))}</div>`:''}
   <div class="cpstats">
-   <button data-cplist="following"><b>${fmtN(following.length)}</b><span>Following</span></button>
-   <button data-cplist="followers"><b data-followersof="${uid}" data-n="${followers.length}">${fmtN(followers.length)}</b><span>Followers</span></button>
+   <button data-cplist="following"><b>${fmtN(foCount)}${(!mine&&hideFollowingOf(p))?' 🔒':''}</b><span>Following</span></button>
+   <button data-cplist="followers"><b data-followersof="${uid}" data-n="${frCount}">${fmtN(frCount)}</b><span>Followers</span></button>
    <div><b>${fmtN(totalLikes)}</b><span>Likes</span></div>
   </div>
   <div class="cpactions">
@@ -2388,9 +2393,9 @@ async function openCreatorProfile(uid,ctx){pauseFeedForOverlay();closeSheet();
     :`<button class="cpfollow${isF?' on':''}" data-followbtn="${uid}">${isF?'Following':'Follow'}</button>
       <button class="cpmsg" id="cpMsg">${relState(uid)==='friend'?'Chat Karo':relState(uid)==='sent'?'Request Bheji Hai':relState(uid)==='incoming'?'Dost Banao':'Chat Karo'}</button>`}
   </div>
-  ${mine?`<button class="monstrip" id="cpMon">${(followers.length>=MON_FOLLOWERS&&totalLikes>=MON_LIKES)
+  ${mine?`<button class="monstrip" id="cpMon">${(frCount>=MON_FOLLOWERS&&totalLikes>=MON_LIKES)
      ?'🪙 Channel monetize ho gaya 🎉'
-     :'🪙 Monetize: '+fmtN(followers.length)+' / 10K followers · '+fmtN(totalLikes)+' / 10 lakh likes 🔒'}</button>`:''}
+     :'🪙 Monetize: '+fmtN(frCount)+' / 10K followers · '+fmtN(totalLikes)+' / 10 lakh likes 🔒'}</button>`:''}
   <div class="cptabs">
    <button class="${cpTab==='videos'?'on':''}" data-cptab="videos">▦ Videos</button>
    <button class="${cpTab==='liked'?'on':''}" data-cptab="liked">♥ Liked</button>
@@ -2398,7 +2403,7 @@ async function openCreatorProfile(uid,ctx){pauseFeedForOverlay();closeSheet();
   <div id="cpGrid">${grid(cpTab==='liked'?likedVids:vids)}</div>`;
  try{const gj=body.querySelector('#cpGrid')?.innerHTML||'';
   localStorage.setItem('gupshup_cp_'+uid,JSON.stringify(
-   {fo:following.length,fr:followers.length,likes:totalLikes,
+   {fo:foCount,fr:frCount,likes:totalLikes,
     grid:gj.length<120000?gj:''}))}catch(e){}
  const wireGrid=()=>body.querySelectorAll('[data-cpvid]').forEach(b=>b.onclick=()=>{
    ov.remove();closeSheet();tab='videos';view=null;feedMode='foryou';feedQ='';
@@ -2433,23 +2438,78 @@ async function openCreatorProfile(uid,ctx){pauseFeedForOverlay();closeSheet();
   if(error)return toast('Request nahi gayi, dobara try karo');
   await loadAll();msg.textContent='Request Bheji Hai';
   toast('Friend request bhej di ➕ Accept kare to chat khulegi')};
- body.querySelectorAll('[data-cplist]').forEach(b=>b.onclick=()=>{
-  const ids=b.dataset.cplist==='followers'?followers:following;
-  followListSheet(b.dataset.cplist==='followers'?'Followers':'Following',ids)});
+ body.querySelectorAll('[data-cplist]').forEach(b=>b.onclick=()=>
+  openFollowPage(uid,b.dataset.cplist,{following,followers,foCount,frCount}));
 }
-function followListSheet(title,ids){
- sheet(`<div class="vcsheet"><div class="vchead"><span></span><b>${title} · ${fmtN(ids.length)}</b>
-  <button class="vcx" id="flX" aria-label="Band karo">✕</button></div>
-  <div class="vclist">${ids.length?ids.map(id=>{const p=profiles[id];if(!p)return'';
-   const on=myFollows.includes(id);
-   return `<div class="flrow"><button class="flmain" data-fluser="${id}">${av(p)}
-    <span class="grow"><b>${esc(p.name||'')}</b><small>@${esc(p.username||'')}</small></span></button>
-    ${id===me.id?'':`<button class="cpfollow sm${on?' on':''}" data-followbtn="${id}">${on?'Following':'Follow'}</button>`}
-   </div>`}).join(''):'<div class="cpempty">Abhi koi nahi hai</div>'}</div></div>`,()=>{
-  $('#flX').onclick=closeSheet;
-  document.querySelectorAll('[data-fluser]').forEach(b=>b.onclick=()=>{closeSheet();openCreatorProfile(b.dataset.fluser)});
-  document.querySelectorAll('[data-followbtn]').forEach(b=>b.onclick=()=>toggleFollow(b.dataset.followbtn));
- });
+/* v75: TikTok jaisa poora Following/Followers page + following list chhupana */
+async function openFollowPage(uid,startTab,pre){
+ pauseFeedForOverlay();
+ const p=profiles[uid];if(!p){maybeResumeFeed();return}
+ document.querySelector('.fpage')?.remove();
+ const mine=uid===me.id,hidden=!mine&&hideFollowingOf(p);
+ let following=pre?.following||[],followers=pre?.followers||[];
+ let foCount=pre?.foCount??following.length,frCount=pre?.frCount??followers.length;
+ let cur=startTab==='following'?'following':'followers',q='';
+ const ov=document.createElement('div');ov.className='fpage';
+ ov.innerHTML=`<div class="fphead"><button class="cpback" id="fpBack" aria-label="Wapas">${ic('back',24)}</button>
+   <div class="fptitle">@${esc(p.username||'')}</div><span style="width:40px"></span></div>
+  <div class="fptabs">
+   <button data-fptab="following">Following <b id="fpFoN">${fmtN(foCount)}</b></button>
+   <button data-fptab="followers">Followers <b id="fpFrN" data-followersof="${uid}" data-n="${frCount}">${fmtN(frCount)}</b></button>
+  </div>
+  <div class="fpsearch">${ic('search',18)}<input id="fpQ" placeholder="Naam ya @username dhundo"
+    autocomplete="off" autocapitalize="none"></div>
+  <div class="fpbody" id="fpBody"></div>`;
+ document.body.append(ov);
+ const body=ov.querySelector('#fpBody');
+ ov.querySelector('#fpBack').onclick=()=>{ov.remove();maybeResumeFeed()};
+ const rowHtml=id=>{const u=profiles[id];if(!u||blocks.includes(id))return'';
+  const on=myFollows.includes(id),back=!on&&followers.includes(me.id)&&id!==me.id;
+  return `<div class="fprow"><button class="flmain" data-fpuser="${id}">${av(u)}
+   <span class="grow"><b>${esc(u.name||'')}${isAdminP(u)?' 👑':''}</b>
+   <small>@${esc(u.username||'')}${id===me.id?' · Tum':''}</small></span></button>
+   ${id===me.id?'':`<button class="cpfollow sm${on?' on':''}" data-followbtn="${id}">${on?'Following':back?'Follow back':'Follow'}</button>`}
+  </div>`};
+ const render=()=>{
+  ov.querySelectorAll('[data-fptab]').forEach(b=>b.classList.toggle('on',b.dataset.fptab===cur));
+  if(cur==='following'&&hidden){
+   body.innerHTML=`<div class="fpempty"><div class="fpemptyic">🔒</div>
+    <b>Following list private hai</b>
+    <p>${esc(p.name||'Is bande')} ne apni following list chhupa rakhi hai, TikTok ki tarah. Followers upar wale tab mein dekh sakte ho.</p></div>`;
+   return}
+  let ids=cur==='following'?following:followers;
+  if(q){const t=q.toLowerCase();
+   ids=ids.filter(id=>{const u=profiles[id];return u&&((u.name||'')+' @'+(u.username||'')).toLowerCase().includes(t)})}
+  body.innerHTML=ids.length?ids.map(rowHtml).join('')
+   :`<div class="fpempty"><div class="fpemptyic">${cur==='following'?'👥':'❤️'}</div>
+     <b>${q?'Koi nahi mila':cur==='following'?(mine?'Tum ne abhi kisi ko follow nahi kiya':'Abhi kisi ko follow nahi kiya'):'Abhi koi follower nahi hai'}</b>
+     <p>${q?'Dusra naam likh kar dekho.':cur==='following'?'Videos mein pasand aane wale bande ko follow karo, woh yahan dikhega.':'Jab log follow karenge, woh yahan dikhenge.'}</p></div>`
+   +(mine&&cur==='following'?`<button class="fphide" id="fpHide">${hideFollowingOf(me)
+     ?'🔒 Tumhari following list chhupi hui hai — setting badlo'
+     :'🙈 Apni following list chhupao (TikTok jaisa)'}</button>`:'');
+  body.querySelectorAll('[data-fpuser]').forEach(b=>b.onclick=()=>openCreatorProfile(b.dataset.fpuser));
+  body.querySelectorAll('[data-followbtn]').forEach(b=>b.onclick=()=>toggleFollow(b.dataset.followbtn));
+  const hb=body.querySelector('#fpHide');
+  if(hb)hb.onclick=()=>{ov.remove();tab='settings';view=null;render();settingsPage('privacy')};
+ };
+ ov.querySelectorAll('[data-fptab]').forEach(b=>b.onclick=()=>{cur=b.dataset.fptab;render()});
+ ov.querySelector('#fpQ').oninput=e=>{q=e.target.value.trim();render()};
+ render();
+ if(!pre){ /* seedha khula hai (instant profile se) — data peeche se lao */
+  try{const[fg,fr]=await Promise.all([
+    sb.from('follows').select('following_id').eq('follower_id',uid),
+    sb.from('follows').select('follower_id').eq('following_id',uid)]);
+   following=(fg.data||[]).map(x=>x.following_id);
+   followers=(fr.data||[]).map(x=>x.follower_id);
+   foCount=following.length;frCount=followers.length;
+   try{const{data:fc,error:fe}=await sb.rpc('follow_counts',{uid});
+    const row=Array.isArray(fc)?fc[0]:fc;
+    if(!fe&&row){foCount=+row.following_count||0;frCount=+row.followers_count||0}}catch(e){}
+   const a=ov.querySelector('#fpFoN'),b=ov.querySelector('#fpFrN');
+   if(a)a.textContent=fmtN(foCount);
+   if(b){b.textContent=fmtN(frCount);b.dataset.n=frCount}
+   if(document.body.contains(ov))render();
+  }catch(e){}}
 }
 async function shareVideo(id){
  const url=location.origin+location.pathname+'?tab=videos';
@@ -3446,7 +3506,7 @@ function renderRooms(){
 }
 /* ---------- settings tab (v10 WhatsApp style) ---------- */
 const DEFSET={
- privacy:{photo:'sab',about:'sab',online:'sab',status:'sab',statusSet:false,statusExclude:[],statusOnly:[],requests:'sab',groups:'dost',readReceipts:true},
+ privacy:{photo:'sab',about:'sab',online:'sab',status:'sab',statusSet:false,statusExclude:[],statusOnly:[],requests:'sab',groups:'dost',readReceipts:true,hideFollowing:false},
  notifications:{messages:true,groups:true,rooms:false,requests:true,likes:true,sound:true,tone:'tez',vibration:true,vibPattern:'tez',preview:true,phone:false},
  chats:{theme:'dark',wallpaper:'doodle',wpDim:15,homeWallpaper:null,homeWpDim:null,chatWallpaper:null,chatWpDim:null,fontSize:'normal',enterToSend:true,mediaAuto:true},
  roomsMuted:{city:false,pakistan:false,world:false}};
@@ -3472,6 +3532,7 @@ async function saveSettings(s){
 }
 /* Privacy gate: dusre ki setting ke mutabiq photo/about/online/status dikhao ya chhupao */
 function privOf(p){return {...DEFSET.privacy,...((p&&p.settings&&p.settings.privacy)||{})}}
+function hideFollowingOf(p){return !!privOf(p).hideFollowing}
 /* Status kis kis ko dikhe (v15): sab / dost / exclude (kuch logon ko chhupao) / only (sirf in logon ko) / koi */
 function statusAudienceOf(p){
  const pr=privOf(p);
@@ -3916,6 +3977,8 @@ function settingsPage(k){
   +choice('privacy.about','About','Tumhara about kaun dekh sakta hai',privOpts,s.privacy.about)
   +`<button class="setrow" id="statusPrivRow"><span class="grow"><div class="t">Status kis kis ko dikhe</div>
    <div class="d">Video status kaun dekh sakta hai · <span class="green">${esc(audienceLabel(statusAudienceOf(me)))}</span></div></span><span class="chev">›</span></button>`
+  +sect('Videos / Followers')
+  +line('Following list chhupao','TikTok ki tarah: on karo to koi nahi dekh sakega tum kin logon ko follow karte ho. Followers ki list aur ginti sab ko dikhegi',sw('privacy.hideFollowing',!!s.privacy.hideFollowing))
   +sect('Kaun rabta kar sakta hai')
   +choice('privacy.requests','Friend requests','Request kaun bhej sakta hai',privOpts,s.privacy.requests)
   +choice('privacy.groups','Groups','Group mein kaun add kar sakta hai',privOpts,s.privacy.groups)
