@@ -1351,3 +1351,27 @@ body[data-theme="light"] .voicemic,body[data-theme="light"] .voicenote.played .v
 body[data-theme="light"] .voicespeed{background:rgba(84,101,111,.22);color:#3b4a54}
 
 .voiceavimg{box-shadow:none}
+
+/* ===== v66 wallpaper: apni photo + ready designs, home + chat ===== */
+:root{--wpimg:none;--wpdim:.45}
+.wpgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.wptile{height:118px;border-radius:16px;border:2px solid rgba(255,255,255,.14);position:relative;overflow:hidden;display:flex;align-items:flex-end;justify-content:center;padding:8px;color:#fff;font-weight:700;font-size:13px;text-shadow:0 1px 6px rgba(0,0,0,.8);background-size:cover}
+.wptile.on{border-color:#00e065;box-shadow:0 0 0 2px rgba(0,224,101,.5),0 8px 22px rgba(0,0,0,.4)}
+.wptile.on:after{content:"✓";position:absolute;top:6px;right:8px;background:#00c853;color:#fff;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:13px;text-shadow:none}
+/* apni photo: home (#app) aur chat (.msgs), upar dim parat */
+body[data-wallpaper="photo"] #app{background-image:linear-gradient(rgba(2,10,18,var(--wpdim)),rgba(2,10,18,var(--wpdim))),var(--wpimg);background-size:cover;background-position:center}
+body[data-wallpaper="photo"] .msgs{background-image:linear-gradient(rgba(2,10,18,var(--wpdim)),rgba(2,10,18,var(--wpdim))),var(--wpimg);background-size:cover;background-position:center;background-attachment:local}
+/* ready designs: home + chat dono par */
+body[data-wallpaper="sunset"] #app,body[data-wallpaper="sunset"] .msgs{background:linear-gradient(180deg,#3a1450 0%,#8a2450 45%,#e0653a 78%,#2a1030 100%)}
+body[data-wallpaper="ocean"] #app,body[data-wallpaper="ocean"] .msgs{background:linear-gradient(180deg,#043a5c,#062a4a 55%,#03182e)}
+body[data-wallpaper="purple"] #app,body[data-wallpaper="purple"] .msgs{background:radial-gradient(420px 300px at 85% 0%,rgba(190,90,255,.45),transparent 62%),linear-gradient(180deg,#241040,#120826)}
+body[data-wallpaper="rose"] #app,body[data-wallpaper="rose"] .msgs{background:radial-gradient(420px 300px at 15% 0%,rgba(255,90,150,.4),transparent 62%),linear-gradient(180deg,#3a1028,#1c0814)}
+body[data-wallpaper="forest"] #app,body[data-wallpaper="forest"] .msgs{background:radial-gradient(420px 300px at 50% 0%,rgba(90,220,140,.32),transparent 62%),linear-gradient(180deg,#0a2e1e,#04170f)}
+body[data-wallpaper="night"] #app,body[data-wallpaper="night"] .msgs{background-image:radial-gradient(rgba(255,255,255,.75) 1px,transparent 1.4px),radial-gradient(rgba(255,255,255,.45) 1px,transparent 1.3px),linear-gradient(180deg,#060a24,#02040f);background-size:46px 46px,64px 64px,auto;background-position:0 0,22px 30px,0 0}
+body[data-wallpaper="hearts"] #app,body[data-wallpaper="hearts"] .msgs{background:radial-gradient(380px 280px at 80% 10%,rgba(255,70,110,.38),transparent 62%),linear-gradient(180deg,#2e0f24,#160714)}
+body[data-wallpaper="gold"] #app,body[data-wallpaper="gold"] .msgs{background:radial-gradient(420px 300px at 50% 0%,rgba(255,200,80,.4),transparent 62%),linear-gradient(180deg,#33240a,#171004)}
+body[data-wallpaper="teal"] #app,body[data-wallpaper="teal"] .msgs{background:radial-gradient(420px 300px at 0% 100%,rgba(0,220,200,.36),transparent 62%),linear-gradient(180deg,#06303a,#04181e)}
+body[data-wallpaper="green"] #app{background:radial-gradient(430px 300px at 100% 0%,rgba(43,255,106,.3),transparent 62%),linear-gradient(180deg,#06301e,#041a10)}
+body[data-wallpaper="blue"] #app{background:radial-gradient(430px 300px at 0% 0%,rgba(0,170,255,.34),transparent 62%),linear-gradient(180deg,#06264a,#041426)}
+body[data-wallpaper="dots"] #app{background-image:radial-gradient(rgba(255,255,255,.09) 1.4px,transparent 1.5px),linear-gradient(180deg,#06182c,#04101f);background-size:22px 22px,auto}
+body[data-wallpaper="plain"] #app{background:linear-gradient(180deg,#12202b,#0b141a)}
