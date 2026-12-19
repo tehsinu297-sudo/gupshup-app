@@ -3709,7 +3709,7 @@ function settingsPage(k){
   +`<a class="setrow" href="mailto:tehsinu297@gmail.com?subject=GupShup%20madad"><span class="grow"><div class="t">Support se rabta karo</div><div class="d">Email bhejo, jawab milega</div></span><span class="chev">›</span></a>
     <a class="setrow" href="privacy.html" target="_blank" rel="noopener"><span class="grow"><div class="t">Privacy Policy</div><div class="d">Tumhara data kaise istemal hota hai</div></span><span class="chev">›</span></a>
     <a class="setrow" href="terms.html" target="_blank" rel="noopener"><span class="grow"><div class="t">Terms of Service</div><div class="d">App ke usool</div></span><span class="chev">›</span></a>`
-  +line('App version','GupShup Version 66','');
+  +line('App version','GupShup Version 67','');
  const titles={profile:'Profile',account:'Account',privacy:'Privacy',notif:'Notifications',chats:'Chats',storage:'Storage and data',block:'Blocked contacts',help:'Help'};
  app.innerHTML=`<div class="chathead"><button class="iconbtn" id="backBtn">${ic('back',23)}</button>
  <div class="grow" style="padding-left:4px"><div class="nm">${titles[k]||'Settings'}</div></div></div>
@@ -3868,24 +3868,28 @@ function settingsPage(k){
    if(error)return toast(error.message);
    await loadAll();toast('Profile save ho gayi');view=null;tab='settings';render()}}
 }
-/* v66 wallpaper: apni photo (is phone par save) ya ready designs,
-   home screen (#app) aur chat (.msgs) dono par, dim ke saath taake
-   likhai saaf parhi jaye */
+/* v67 wallpaper: poori photo FIXED (scroll par upar-neeche nahi jati),
+   crop screen drag/pinch ke saath, aur mazay walay scene/pattern designs.
+   Home (#app) aur chat (.msgs) dono ke peeche ek fixed layer (body::before) */
+const wpSvg=s=>`url('data:image/svg+xml,${encodeURIComponent(s).replace(/'/g,'%27')}')`;
+const wpScene=(inner,fb)=>`${wpSvg(`<svg xmlns='http://www.w3.org/2000/svg' width='400' height='800' viewBox='0 0 400 800'>${inner}</svg>`)} center/cover no-repeat,${fb}`;
+const wpPat=(inner,w,h,fb)=>`${wpSvg(`<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}' viewBox='0 0 ${w} ${h}'>${inner}</svg>`)} 0 0/${w}px ${h}px repeat,${fb}`;
+const wpStars=(n,c)=>Array.from({length:n},(_,i)=>`<circle cx='${(i*67)%400}' cy='${(i*113)%560}' r='${1+(i%3)*.7}' fill='${c}' opacity='${.45+(i%5)*.12}'/>`).join('');
 const WALLPAPERS=[
- ['doodle','Doodle','linear-gradient(160deg,#0b2a3a,#0b141a)'],
- ['plain','Saada','linear-gradient(180deg,#12202b,#0b141a)'],
- ['dots','Dots','radial-gradient(rgba(255,255,255,.35) 1.4px,transparent 1.6px) 0 0/18px 18px,linear-gradient(180deg,#0a2036,#04101f)'],
- ['green','Green','radial-gradient(300px 200px at 100% 0%,rgba(43,255,106,.55),transparent 62%),linear-gradient(180deg,#06301e,#041a10)'],
- ['blue','Blue','radial-gradient(300px 200px at 0% 0%,rgba(0,170,255,.6),transparent 62%),linear-gradient(180deg,#06264a,#041426)'],
- ['sunset','Sunset 🌅','linear-gradient(180deg,#3a1450 0%,#8a2450 45%,#e0653a 78%,#2a1030 100%)'],
- ['ocean','Ocean 🌊','linear-gradient(180deg,#043a5c,#062a4a 55%,#03182e)'],
- ['purple','Purple 💜','radial-gradient(280px 200px at 85% 0%,rgba(190,90,255,.55),transparent 62%),linear-gradient(180deg,#241040,#120826)'],
- ['rose','Rose 🌹','radial-gradient(280px 200px at 15% 0%,rgba(255,90,150,.5),transparent 62%),linear-gradient(180deg,#3a1028,#1c0814)'],
- ['forest','Forest 🌲','radial-gradient(280px 200px at 50% 0%,rgba(90,220,140,.4),transparent 62%),linear-gradient(180deg,#0a2e1e,#04170f)'],
- ['night','Raat ⭐','radial-gradient(rgba(255,255,255,.8) 1px,transparent 1.4px) 0 0/46px 46px,radial-gradient(rgba(255,255,255,.5) 1px,transparent 1.3px) 22px 30px/64px 64px,linear-gradient(180deg,#060a24,#02040f)'],
- ['hearts','Hearts ❤️','radial-gradient(240px 180px at 80% 10%,rgba(255,70,110,.45),transparent 62%),linear-gradient(180deg,#2e0f24,#160714)'],
- ['gold','Gold ✨','radial-gradient(280px 200px at 50% 0%,rgba(255,200,80,.5),transparent 62%),linear-gradient(180deg,#33240a,#171004)'],
- ['teal','Teal 🩵','radial-gradient(280px 200px at 0% 100%,rgba(0,220,200,.45),transparent 62%),linear-gradient(180deg,#06303a,#04181e)'],
+ ['doodle','Doodle 💬',wpPat(`<g fill='none' stroke='#ffffff' stroke-opacity='.13' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M38 52S24 43 21 35a8 8 0 0 1 17-3 8 8 0 0 1 17 3c-3 8-17 17-17 17z'/><path d='M150 34l4 8 9 1-6.5 6 1.5 9-8-4.5-8 4.5 1.5-9L137 43l9-1z'/><path d='M196 110l-22 11 8 3 3 8z'/><circle cx='64' cy='148' r='13'/><path d='M128 178q18-20 38-6' stroke-dasharray='4 6'/><path d='M34 206h34M38 206l-3-16 9 7 5-11 5 11 9-7-3 16'/></g>`,240,240,'linear-gradient(180deg,#0d1b24,#0b141a)')],
+ ['sunset','Sunset 🌅',wpScene(`<defs><linearGradient id='g' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#2b1055'/><stop offset='.45' stop-color='#93305e'/><stop offset='.72' stop-color='#e0653a'/><stop offset='1' stop-color='#f7b267'/></linearGradient></defs><rect width='400' height='800' fill='url(#g)'/><circle cx='200' cy='520' r='86' fill='#ffd97a'/><circle cx='200' cy='520' r='112' fill='#ffb35c' opacity='.35'/><path d='M60 210q10-12 22 0M92 196q9-10 19 0M300 170q10-12 22 0' stroke='#2b1055' stroke-width='4' fill='none' stroke-linecap='round'/><path d='M0 800L0 620L110 520L190 610L270 505L400 630L400 800Z' fill='#3a1745'/><path d='M0 800L0 700L130 615L230 695L320 620L400 700L400 800Z' fill='#1d0b2e'/>`,'linear-gradient(180deg,#93305e,#e0653a)')],
+ ['ocean','Ocean 🌊',wpScene(`<defs><linearGradient id='g' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#0a4d7a'/><stop offset='.55' stop-color='#063a63'/><stop offset='1' stop-color='#03223e'/></linearGradient></defs><rect width='400' height='800' fill='url(#g)'/><circle cx='318' cy='120' r='42' fill='#eaf6ff'/><circle cx='300' cy='108' r='38' fill='#0a4d7a'/>${wpStars(26,'#cfeaff')}<path d='M0 470Q100 420 200 470T400 470L400 800L0 800Z' fill='#0a6ea8' opacity='.55'/><path d='M0 560Q100 505 200 560T400 560L400 800L0 800Z' fill='#085a8c' opacity='.7'/><path d='M0 660Q100 605 200 660T400 660L400 800L0 800Z' fill='#053d63'/><path d='M0 470Q100 420 200 470T400 470' stroke='#bfe9ff' stroke-width='5' fill='none' opacity='.8'/><path d='M0 560Q100 505 200 560T400 560' stroke='#8fd4ff' stroke-width='4' fill='none' opacity='.6'/>`,'linear-gradient(180deg,#0a4d7a,#03223e)')],
+ ['forest','Forest 🌲',wpScene(`<defs><linearGradient id='g' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#0d3b2e'/><stop offset='1' stop-color='#04170f'/></linearGradient></defs><rect width='400' height='800' fill='url(#g)'/><circle cx='80' cy='110' r='38' fill='#f4ffd8'/><circle cx='64' cy='98' r='34' fill='#0d3b2e'/>${wpStars(30,'#d8ffd8')}${[20,90,160,235,310,365].map((x,i)=>`<g fill='${i%2?'#0a5c3a':'#083f28'}'><path d='M${x} ${470+(i%3)*40}l34-110 34 110z'/><path d='M${x+6} ${400+(i%3)*40}l28-90 28 90z'/><rect x='${x+28}' y='${470+(i%3)*40}' width='12' height='34' fill='#3a2412'/></g>`).join('')}<path d='M0 800L0 690Q200 640 400 690L400 800Z' fill='#03120b'/>`,'linear-gradient(180deg,#0d3b2e,#04170f)')],
+ ['night','Raat ⭐',wpScene(`<defs><linearGradient id='g' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#101a4d'/><stop offset='1' stop-color='#02040f'/></linearGradient></defs><rect width='400' height='800' fill='url(#g)'/>${wpStars(70,'#ffffff')}<circle cx='300' cy='150' r='52' fill='#fff3c4'/><circle cx='276' cy='134' r='48' fill='#101a4d'/><path d='M0 800L0 660Q120 600 220 660T400 640L400 800Z' fill='#0a1030'/><path d='M0 800L0 730Q160 680 400 735L400 800Z' fill='#05081c'/>`,'linear-gradient(180deg,#101a4d,#02040f)')],
+ ['hearts','Hearts ❤️',wpPat(`<g fill='#ff5c8a'><path d='M40 58S18 42 15 30a11 11 0 0 1 25-4 11 11 0 0 1 25 4c-3 12-25 28-25 28z' opacity='.85'/><path d='M140 130s-16-12-18-21a9 9 0 0 1 20-3 9 9 0 0 1 20 3c-2 9-20 21-20 21z' fill='#ff8fab' opacity='.8'/><path d='M70 168s-11-8-12-15a7 7 0 0 1 15-2 7 7 0 0 1 15 2c-1 7-15 15-15 15z' fill='#ffc2d4' opacity='.75'/><circle cx='160' cy='40' r='4' fill='#ffd6e0'/><circle cx='30' cy='120' r='3' fill='#ffd6e0'/></g>`,190,190,'linear-gradient(180deg,#3d1230,#1c0818)')],
+ ['rose','Rose 🌹',wpPat(`<g><circle cx='45' cy='45' r='26' fill='#c2185b'/><circle cx='45' cy='45' r='17' fill='#e91e63'/><circle cx='45' cy='45' r='9' fill='#f48fb1'/><path d='M45 45m-6 0a6 6 0 1 1 6 6 5 5 0 1 1-5-5' stroke='#880e4f' stroke-width='2.5' fill='none'/><circle cx='140' cy='130' r='20' fill='#ad1457'/><circle cx='140' cy='130' r='12' fill='#ec407a'/><circle cx='140' cy='130' r='6' fill='#f8bbd0'/><path d='M85 90q22-16 34 2q-20 14-34-2z' fill='#2e7d32'/><path d='M20 150q20-12 30 2q-18 12-30-2z' fill='#388e3c'/></g>`,185,185,'linear-gradient(180deg,#33101f,#1a0710)')],
+ ['purple','Galaxy 💜',wpScene(`<defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='#2a0a4a'/><stop offset='1' stop-color='#0d0524'/></linearGradient></defs><rect width='400' height='800' fill='url(#g)'/>${wpStars(80,'#e6ccff')}<circle cx='110' cy='210' r='58' fill='#8e44ec'/><circle cx='92' cy='192' r='14' fill='#a86ef0'/><circle cx='130' cy='232' r='10' fill='#7a2fd0'/><ellipse cx='110' cy='214' rx='104' ry='24' fill='none' stroke='#d9b3ff' stroke-width='9' opacity='.75' transform='rotate(-14 110 214)'/><circle cx='320' cy='480' r='34' fill='#ff8fab'/><circle cx='70' cy='620' r='22' fill='#4dd0e1'/><path d='M250 120l70 44M300 96l52 32' stroke='#ffffff' stroke-width='4' stroke-linecap='round' opacity='.85'/>`,'linear-gradient(180deg,#2a0a4a,#0d0524)')],
+ ['gold','Gold ✨',wpPat(`<g fill='#ffd54f'><path d='M45 18l6 18 18 6-18 6-6 18-6-18-18-6 18-6z'/><path d='M140 105l4.5 13 13 4.5-13 4.5L140 140l-4.5-13-13-4.5 13-4.5z' fill='#ffecb3'/><path d='M70 150l3.5 10 10 3.5-10 3.5L70 177l-3.5-10-10-3.5 10-3.5z' fill='#ffb300'/><circle cx='165' cy='45' r='4'/><circle cx='25' cy='105' r='3' fill='#ffecb3'/><circle cx='110' cy='175' r='3.5'/></g>`,190,190,'linear-gradient(180deg,#33240a,#171004)')],
+ ['green','Leaves 🍃',wpPat(`<g fill='#2ecc71'><path d='M45 15Q85 45 60 95Q20 70 45 15z' opacity='.8'/><path d='M45 20Q52 55 58 90' stroke='#0a5c34' stroke-width='3' fill='none'/><path d='M140 105Q175 130 155 172Q120 150 140 105z' fill='#27ae60' opacity='.75'/><path d='M30 140Q58 158 44 192Q16 174 30 140z' fill='#82e0aa' opacity='.7'/></g>`,195,205,'linear-gradient(180deg,#06301e,#03170f)')],
+ ['blue','Bubbles 🫧',wpPat(`<g fill='none' stroke='#8fd4ff'><circle cx='45' cy='50' r='30' stroke-width='3' opacity='.8'/><circle cx='35' cy='40' r='8' fill='#cfeaff' stroke='none' opacity='.9'/><circle cx='140' cy='125' r='22' stroke-width='3' opacity='.7'/><circle cx='133' cy='117' r='6' fill='#cfeaff' stroke='none'/><circle cx='70' cy='165' r='15' stroke-width='2.5' opacity='.6'/><circle cx='165' cy='35' r='12' stroke-width='2.5' opacity='.65'/></g>`,195,195,'linear-gradient(180deg,#063a63,#02182e)')],
+ ['teal','Waves 🩵',wpPat(`<g fill='none' stroke='#2ee6c8' stroke-width='5' stroke-linecap='round'><path d='M-10 45Q40 15 90 45T190 45' opacity='.85'/><path d='M-10 95Q40 65 90 95T190 95' stroke='#00bfa5' opacity='.7'/><path d='M-10 145Q40 115 90 145T190 145' opacity='.55'/></g>`,180,170,'linear-gradient(180deg,#06303a,#02181e)')],
+ ['dots','Confetti 🎉',wpPat(`<g><circle cx='30' cy='35' r='6' fill='#ff5c8a'/><rect x='90' y='20' width='14' height='6' rx='3' fill='#ffd54f' transform='rotate(30 97 23)'/><circle cx='155' cy='60' r='5' fill='#4dd0e1'/><rect x='45' y='95' width='14' height='6' rx='3' fill='#82e0aa' transform='rotate(-25 52 98)'/><circle cx='120' cy='130' r='6' fill='#b388ff'/><rect x='160' y='150' width='14' height='6' rx='3' fill='#ff8a65' transform='rotate(40 167 153)'/><circle cx='35' cy='165' r='5' fill='#ffd54f'/><path d='M85 70q10-14 22-4' stroke='#ff8fab' stroke-width='4' fill='none' stroke-linecap='round'/></g>`,190,190,'linear-gradient(180deg,#141433,#0a0a24)')],
+ ['plain','Saada 🌙',wpScene(`<defs><linearGradient id='g' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#16283a'/><stop offset='1' stop-color='#0b141a'/></linearGradient></defs><rect width='400' height='800' fill='url(#g)'/>${wpStars(22,'#9db4cc')}<circle cx='322' cy='118' r='36' fill='#e8f1f8'/><circle cx='306' cy='106' r='32' fill='#16283a'/>`,'linear-gradient(180deg,#16283a,#0b141a)')],
 ];
 function wpPhotoKey(){return 'gupshup_wallpaper_photo_'+(me?.id||'guest')}
 function wpPhoto(){try{return localStorage.getItem(wpPhotoKey())||''}catch(e){return ''}}
@@ -3894,7 +3898,7 @@ async function setWallpaper(id){const cur=settings();cur.chats.wallpaper=id;
 function wallpaperSheet(){
  const cur=settings().chats,photo=wpPhoto(),dim=cur.wpDim??45;
  sheet(`<h3>🖼️ Wallpaper</h3>
- <p class="small muted" style="margin:0 0 12px">Jo chuno ge woh <b>home screen aur chat dono</b> ke peeche lagega.</p>
+ <p class="small muted" style="margin:0 0 12px">Photo <b>poori screen par fixed</b> lagegi, scroll karne par upar-neeche nahi jayegi. Jo chuno ge woh <b>home aur chat dono</b> ke peeche lagega.</p>
  <div class="wpgrid">
   <button class="wptile ${cur.wallpaper==='photo'?'on':''}" id="wpMine" style="${photo?`background-image:linear-gradient(rgba(0,0,0,.25),rgba(0,0,0,.25)),url(${photo});background-size:cover;background-position:center`:'background:linear-gradient(150deg,#0e3a5c,#0a5c34)'}">
    <span>${photo?'📷 Meri photo':'📷<br>Apni photo<br>lagao'}</span></button>
@@ -3903,7 +3907,8 @@ function wallpaperSheet(){
  <input type="file" id="wpFile" accept="image/*" hidden>
  <div class="field" style="margin-top:14px"><label>🌑 Photo/design kitna gehra (dim) ho — likhai saaf parhne ke liye</label>
  <input id="wpDim" type="range" min="0" max="80" step="5" value="${dim}" style="width:100%"></div>
- ${photo?`<button class="btn ghost" id="wpChange">📷 Photo badlo</button>
+ ${photo?`<button class="btn ghost" id="wpRecrop">✂️ Crop badlo</button>
+ <button class="btn ghost" id="wpChange" style="margin-top:8px">📷 Photo badlo</button>
  <button class="btn danger" id="wpRemove" style="margin-top:8px">🗑️ Meri photo hatao</button>`:''}
  <button class="btn ghost" id="wpClose" style="margin-top:8px">Band Karo</button>`,()=>{
   const pick=()=>$('#wpFile').click();
@@ -3919,32 +3924,140 @@ function wallpaperSheet(){
    if(me)me.settings={...me.settings,chats:c.chats};applyLook()};
   $('#wpDim').onchange=async e=>{const c=settings();c.chats.wpDim=+e.target.value;await saveSettings(c)};
   $('#wpClose').onclick=closeSheet;
+  const applyCropped=async dataUrl=>{
+   try{localStorage.setItem(wpPhotoKey(),dataUrl)}
+   catch(err){return toast('Photo save nahi hui, chhoti photo try karo')}
+   await setWallpaper('photo');wallpaperSheet();
+   toast('Tumhari photo poori screen par lag gayi 🖼️')};
+  const rc=$('#wpRecrop');if(rc)rc.onclick=async()=>{
+   try{const b=await (await fetch(photo)).blob();
+    const out=await wallpaperCrop(new File([b],'wallpaper.jpg',{type:b.type||'image/jpeg'}));
+    if(out)await applyCropped(out)}catch(e){toast('Crop nahi khula, photo dobara chuno')}};
   $('#wpFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
    if(!f.type.startsWith('image/'))return toast('Photo chuno');
    if(await mediaBlocked(f,false))return toast('🚫 Ye photo nahi laga sakte');
-   try{
-    const bmp=await createImageBitmap(f).catch(()=>null);
-    const img=bmp||await new Promise((res,rej)=>{const i=new Image();
-     i.onload=()=>res(i);i.onerror=rej;i.src=URL.createObjectURL(f)});
-    const W=img.width,H=img.height,sc=Math.min(1,1280/Math.max(W,H));
-    const cv=document.createElement('canvas');
-    cv.width=Math.max(1,Math.round(W*sc));cv.height=Math.max(1,Math.round(H*sc));
-    cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);
-    localStorage.setItem(wpPhotoKey(),cv.toDataURL('image/jpeg',.82));
-   }catch(err){return toast('Photo nahi lagi, dusri photo try karo')}
-   await setWallpaper('photo');wallpaperSheet();
-   toast('Tumhari photo home aur chat par lag gayi 🖼️')};
+   const out=await wallpaperCrop(f);
+   if(out)await applyCropped(out)};
  });
 }
 function applyLook(){
  const c=settings().chats;
  document.body.dataset.theme=c.theme||'dark';
  const photo=wpPhoto();
- document.body.dataset.wallpaper=(c.wallpaper==='photo'&&!photo)?'doodle':(c.wallpaper||'doodle');
- document.documentElement.style.setProperty('--wpimg',photo?`url("${photo}")`:'none');
- document.documentElement.style.setProperty('--wpdim',String(Math.max(0,Math.min(.8,(c.wpDim??45)/100))));
+ const id=(c.wallpaper==='photo'&&!photo)?'doodle':(c.wallpaper||'doodle');
+ document.body.dataset.wallpaper=id;
+ const dim=Math.max(0,Math.min(.8,(c.wpDim??45)/100));
+ document.documentElement.style.setProperty('--wpdim',String(dim));
+ if(id==='photo'){
+  document.documentElement.style.setProperty('--wpbg',
+   `linear-gradient(rgba(2,10,18,${dim}),rgba(2,10,18,${dim})),url("${photo}") center/cover no-repeat`);
+ }else{
+  const w=WALLPAPERS.find(x=>x[0]===id)||WALLPAPERS[0];
+  const d2=(dim*.55).toFixed(3);
+  document.documentElement.style.setProperty('--wpbg',
+   `linear-gradient(rgba(2,10,18,${d2}),rgba(2,10,18,${d2})),${w[2]}`);
+ }
  document.body.style.fontSize=c.fontSize==='small'?'14px':c.fontSize==='large'?'17px':'15px';
  document.documentElement.style.setProperty('--chatfont',c.fontSize==='small'?'14px':c.fontSize==='large'?'18px':'16px');
+}
+/* v67 wallpaper crop: poori phone screen jitna frame, drag/pinch/zoom,
+   upar chat bubbles preview taake pata chale asal mein kaisa lagega */
+async function wallpaperCrop(file){
+ let bmp;
+ try{bmp=await loadCropImage(file)}catch(e){
+  toast('Ye photo nahi khuli. Dusri photo try karo, JPG ya PNG wali');return null}
+ const iw=bmp.width,ih=bmp.height;
+ if(!iw||!ih){toast('Ye photo nahi khuli. Dusri photo try karo');return null}
+ return await new Promise(resolve=>{
+  let W=Math.min(window.innerWidth-32,400);
+  let H=Math.min(window.innerHeight-270,W*2.05);
+  H=Math.max(320,H);W=Math.min(W,H/1.55);
+  const minScale=Math.max(W/iw,H/ih);
+  const st={scale:minScale,ox:0,oy:0,rot:0};
+  const wrap=document.createElement('div');wrap.className='cropwrap wpcrop';
+  wrap.innerHTML=`<div class="crophead"><button class="cropbtn ghost" id="wpCropCancel">✕ Cancel</button>
+   <div class="croptitle">Wallpaper Crop Karo</div>
+   <button class="cropbtn" id="wpCropDone">✓ Lagao</button></div>
+   <div class="wpstage" style="width:${W}px;height:${H}px">
+    <canvas id="wpCropCv"></canvas>
+    <div class="wpprev">
+     <span class="wpdate">Aaj</span>
+     <span class="wpbub them">Assalam o Alaikum! 😊</span>
+     <span class="wpbub me">Walaikum Assalam, kaisay ho?</span>
+     <span class="wpbub them">Wallpaper bohat acha lag raha hai 🔥</span>
+    </div>
+   </div>
+   <p class="crophint">Ungli se photo ghumao · do ungliyon se bara/chota karo<br>Photo poori screen par fixed rahegi, scroll par nahi hilegi</p>
+   <div class="cropctl"><span>🔍</span>
+    <input type="range" id="wpCropZoom" min="100" max="400" value="100">
+    <button class="croprot" id="wpCropRot" aria-label="Photo ghumao">⟳</button></div>`;
+  document.body.append(wrap);
+  const cv=wrap.querySelector('#wpCropCv'),ctx=cv.getContext('2d');
+  const dpr=Math.min(2,window.devicePixelRatio||1);
+  cv.width=W*dpr;cv.height=H*dpr;cv.style.width=W+'px';cv.style.height=H+'px';
+  const zoom=wrap.querySelector('#wpCropZoom');
+  function clamp(){
+   const rot=((st.rot%180)+180)%180===90;
+   const w=(rot?ih:iw)*st.scale,h=(rot?iw:ih)*st.scale;
+   const mx=Math.max(0,(w-W)/2),my=Math.max(0,(h-H)/2);
+   st.ox=Math.min(mx,Math.max(-mx,st.ox));
+   st.oy=Math.min(my,Math.max(-my,st.oy));
+  }
+  function drawInto(c,outW,outH){
+   const k=outW/W;
+   c.save();c.fillStyle='#0b141a';c.fillRect(0,0,outW,outH);
+   c.translate(outW/2+st.ox*k,outH/2+st.oy*k);
+   c.rotate(st.rot*Math.PI/180);c.scale(st.scale*k,st.scale*k);
+   c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';
+   c.drawImage(bmp,-iw/2,-ih/2,iw,ih);c.restore();
+  }
+  function draw(){clamp();ctx.setTransform(1,0,0,1,0,0);
+   drawInto(ctx,W*dpr,H*dpr);zoom.value=Math.round(st.scale/minScale*100)}
+  function zoomAt(cx,cy,ns){
+   ns=Math.min(minScale*4,Math.max(minScale,ns));
+   const r=ns/st.scale;
+   st.ox=cx-(cx-st.ox)*r;st.oy=cy-(cy-st.oy)*r;st.scale=ns;draw();
+  }
+  const pointers=new Map();let pinchD=0,pinchMid=null;
+  cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);
+   pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+   if(pointers.size===2){const p=[...pointers.values()];
+    pinchD=Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y);
+    pinchMid={x:(p[0].x+p[1].x)/2,y:(p[0].y+p[1].y)/2}}});
+  cv.addEventListener('pointermove',e=>{
+   if(!pointers.has(e.pointerId))return;
+   const old=pointers.get(e.pointerId);
+   pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+   if(pointers.size===1){st.ox+=e.clientX-old.x;st.oy+=e.clientY-old.y;draw()}
+   else if(pointers.size===2){const p=[...pointers.values()];
+    const d=Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y);
+    const mid={x:(p[0].x+p[1].x)/2,y:(p[0].y+p[1].y)/2};
+    const rect=cv.getBoundingClientRect();
+    if(pinchD>0)zoomAt(mid.x-rect.left-W/2,mid.y-rect.top-H/2,st.scale*d/pinchD);
+    if(pinchMid){st.ox+=mid.x-pinchMid.x;st.oy+=mid.y-pinchMid.y;draw()}
+    pinchD=d;pinchMid=mid}});
+  const endP=e=>{pointers.delete(e.pointerId);
+   if(pointers.size<2){pinchD=0;pinchMid=null}};
+  cv.addEventListener('pointerup',endP);
+  cv.addEventListener('pointercancel',endP);
+  cv.addEventListener('wheel',e=>{e.preventDefault();
+   const rect=cv.getBoundingClientRect();
+   zoomAt(e.clientX-rect.left-W/2,e.clientY-rect.top-H/2,
+    st.scale*(e.deltaY<0?1.08:0.92))},{passive:false});
+  zoom.oninput=()=>zoomAt(0,0,minScale*zoom.value/100);
+  wrap.querySelector('#wpCropRot').onclick=()=>{st.rot=(st.rot+90)%360;draw()};
+  function close(val){wrap.remove();document.removeEventListener('keydown',onKey);
+   if(bmp.close)bmp.close();resolve(val)}
+  function onKey(e){if(e.key==='Escape')close(null)}
+  document.addEventListener('keydown',onKey);
+  wrap.querySelector('#wpCropCancel').onclick=()=>close(null);
+  wrap.querySelector('#wpCropDone').onclick=()=>{
+   const out=document.createElement('canvas');
+   out.width=900;out.height=Math.round(900*H/W);
+   drawInto(out.getContext('2d'),out.width,out.height);
+   close(out.toDataURL('image/jpeg',.85))};
+  draw();
+ });
 }
 function sheet(html,onReady){closeSheet();const m=document.createElement('div');m.className='modal';m.id='modal';
  m.innerHTML=`<div class="sheet">${html}</div>`;document.body.append(m);
