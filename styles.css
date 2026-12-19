@@ -892,7 +892,13 @@ body[data-theme="light"] .likebanner .lbsub{color:#a63a55}
 .vslide{position:relative;height:100%;scroll-snap-align:start;scroll-snap-stop:always;background:#000;overflow:hidden}
 .vslide video{width:100%;height:100%;object-fit:cover;display:block}
 .vgrad{position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(0,0,0,.25),transparent 28%,transparent 55%,rgba(0,0,0,.72))}
-.vheartfly{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+/* v74: Videos feed like par status jaisi 3 lal dil upar udte hain */
+.vheartfly{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:4}
+.vheartfly i{position:absolute;bottom:34%;font-style:normal;line-height:1;opacity:0;
+ will-change:transform,opacity;filter:drop-shadow(0 4px 14px rgba(255,45,85,.55));
+ animation:heartFly 1.9s cubic-bezier(.22,.61,.36,1) forwards}
+.vheartfly .bigheart{bottom:42%;animation:bigHeart 1s ease forwards}
+@media (prefers-reduced-motion:reduce){.vheartfly i{animation-duration:.01s}}
 .vplayic{position:absolute;inset:0;display:grid;place-items:center;font-size:74px;color:rgba(255,255,255,.9);pointer-events:none;text-shadow:0 4px 30px rgba(0,0,0,.7)}
 .vrail{position:absolute;right:10px;bottom:96px;z-index:5;display:flex;flex-direction:column;align-items:center;gap:18px}
 .vavwrap{position:relative;margin-bottom:4px}
