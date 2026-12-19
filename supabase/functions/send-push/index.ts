@@ -17,6 +17,7 @@ function preview(body: string): string {
   if (b.startsWith('[photo]')) return '📷 Photo bheji hai';
   if (b.startsWith('[video]')) return '🎬 Video bheji hai';
   if (b.startsWith('[voice]')) return '🎤 Voice note bheja hai';
+  if (b.startsWith('[sticker]')) return '😊 Sticker bheja hai';
   return b.length > 90 ? b.slice(0, 90) + '…' : b;
 }
 
@@ -31,9 +32,20 @@ Deno.serve(async (req) => {
   const table = payload.table;
   const rec = payload.record || {};
   const old = payload.old_record || {};
-  const okTables = ['messages','group_messages','friendships','status_likes'];
+  const okTables = ['messages','group_messages','friendships','status_likes','call_invites'];
   if (!okTables.includes(table)) return new Response('skip', { status: 200 });
-  if (table === 'friendships') {
+  let ttl = 60 * 60 * 12;
+  if (table === 'call_invites') {
+    recipientIds = [rec.callee_id].filter(Boolean);
+    title = senderName;
+    bodyText = rec.kind === 'video'
+      ? '🎥 Video call aa rahi hai — GupShup kholo'
+      : '📞 Voice call aa rahi hai — GupShup kholo';
+    chat = rec.caller_id;
+    url = APP_URL + '?chat=' + rec.caller_id;
+    tag = 'call-' + rec.id;
+    ttl = 60; // call ki khabar sirf 1 minute kaam ki hai
+  } else if (table === 'friendships') {
     const isReq = payload.type === 'INSERT' && rec.status === 'pending';
     const isAcc = payload.type === 'UPDATE' && old.status === 'pending' && rec.status === 'accepted';
     if (!isReq && !isAcc) return new Response('skip', { status: 200 });
@@ -41,7 +53,8 @@ Deno.serve(async (req) => {
   // Kis ne kiya (actor) — message bhejne wala / request karne wala / like karne wala
   const actorId = table === 'friendships'
     ? (payload.type === 'UPDATE' ? rec.addressee : rec.requester)
-    : table === 'status_likes' ? rec.user_id : rec.sender;
+    : table === 'status_likes' ? rec.user_id
+    : table === 'call_invites' ? rec.caller_id : rec.sender;
   if (!actorId) return new Response('skip', { status: 200 });
 
   const sb = createClient(
@@ -107,7 +120,7 @@ Deno.serve(async (req) => {
     sb.from('blocks').select('blocker').eq('blocked', actorId).in('blocker', recipientIds),
   ]);
   const blockedBy = new Set((blk || []).map((b: any) => b.blocker));
-  const kind = table === 'messages' ? 'messages' : table === 'group_messages' ? 'groups' : table === 'friendships' ? 'requests' : 'likes';
+  const kind = table === 'messages' || table === 'call_invites' ? 'messages' : table === 'group_messages' ? 'groups' : table === 'friendships' ? 'requests' : 'likes';
   recipientIds = recipientIds.filter((id) => {
     if (blockedBy.has(id)) return false;
     const p = (profs || []).find((x: any) => x.id === id);
@@ -136,7 +149,7 @@ Deno.serve(async (req) => {
       await webpush.sendNotification(
         { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
         note,
-        { TTL: 60 * 60 * 12, urgency: 'high' },
+        { TTL: ttl, urgency: 'high' },
       );
       sent++;
     } catch (err: any) {
