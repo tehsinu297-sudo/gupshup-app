@@ -81,7 +81,7 @@ function usernameError(u){u=(u||'').trim().toLowerCase();if(u.length<8)return 'U
 function suggestions(name,base){const b=(base||name||'user').toLowerCase().replace(/[^a-z]/g,'').slice(0,10)||'user';const out=[];for(const s of ['786pk','123pk','786khan','123','007pk','786','1234','pk786']){const u=(b+s).slice(0,30);if(!usernameError(u)&&!out.includes(u))out.push(u)}return out.slice(0,5)}
 const COLORS=['#f15c6d','#53bdeb','#25d366','#ffb02e','#b388ff','#ff8a65','#4dd0e1','#aed581'];
 function nameColor(id){let h=0;for(const c of String(id))h=(h*31+c.charCodeAt(0))%997;return COLORS[h%COLORS.length]}
-const APP_V='63';
+const APP_V='65';
 /* v58: "Naya version" banner BILKUL hata diya (Ali: "New version khatao").
    Koi banner nahi, koi toast nahi, app khud reload bhi nahi hogi.
    Update khamoshi se sirf agli dafa app khulne par lagega: naya service
@@ -3708,7 +3708,7 @@ function settingsPage(k){
   +`<a class="setrow" href="mailto:tehsinu297@gmail.com?subject=GupShup%20madad"><span class="grow"><div class="t">Support se rabta karo</div><div class="d">Email bhejo, jawab milega</div></span><span class="chev">›</span></a>
     <a class="setrow" href="privacy.html" target="_blank" rel="noopener"><span class="grow"><div class="t">Privacy Policy</div><div class="d">Tumhara data kaise istemal hota hai</div></span><span class="chev">›</span></a>
     <a class="setrow" href="terms.html" target="_blank" rel="noopener"><span class="grow"><div class="t">Terms of Service</div><div class="d">App ke usool</div></span><span class="chev">›</span></a>`
-  +line('App version','GupShup Version 64','');
+  +line('App version','GupShup Version 65','');
  const titles={profile:'Profile',account:'Account',privacy:'Privacy',notif:'Notifications',chats:'Chats',storage:'Storage and data',block:'Blocked contacts',help:'Help'};
  app.innerHTML=`<div class="chathead"><button class="iconbtn" id="backBtn">${ic('back',23)}</button>
  <div class="grow" style="padding-left:4px"><div class="nm">${titles[k]||'Settings'}</div></div></div>
@@ -4024,17 +4024,22 @@ function mediaBubbleHtml(md,mine,senderP){
  if(md.kind==='video')return `<button class="vidbub" data-video="${esc(md.url)}" aria-label="Video chalao">
   <video muted playsinline preload="metadata" src="${esc(md.url)}#t=0.1"></video>
   <span class="vidplay">▶</span>${md.d?`<span class="viddur">${fmtDur(md.d)}</span>`:''}</button>`+cap;
- /* voice (v35 WhatsApp style: avatar + mic badge, asal waveform) */
+ /* voice v65: asal WhatsApp reference jaisa — incoming avatar RIGHT,
+    outgoing avatar LEFT, saada play triangle, grey waveform, neela dot,
+    avatar par neela mic, neeche left duration (time/ticks meta right par) */
  const peaks=md.w?[...md.w].map(c=>parseInt(c,36)/35)
   :Array.from({length:30},(_,i)=>.25+((i*7+md.url.length)%16)/22);
- const bars=peaks.map(v=>`<i style="height:${Math.max(4,Math.round(4+v*24))}px"></i>`).join('');
+ const NB=44,bars=Array.from({length:NB},(_,i)=>{
+  const pos=i/(NB-1)*(peaks.length-1),lo=Math.floor(pos),hi=Math.min(peaks.length-1,lo+1);
+  const v=peaks[lo]+(peaks[hi]-peaks[lo])*(pos-lo);
+  return `<i style="height:${Math.max(3,Math.round(3+v*23))}px"></i>`}).join('');
  const played=voicePlayed(md.url);
- return `<div class="voicenote${played?' played':''}" data-voice="${esc(md.url)}" data-dur="${md.d||0}">
-  <button class="voiceplay" aria-label="Voice suno">▶</button>
+ const vav=`<span class="voiceav">${av(senderP||me,'voiceavimg')}<span class="voicemic">${ic('micfill',17)}</span></span>`;
+ return `<div class="voicenote ${mine?'mine':'them'}${played?' played':''}" data-voice="${esc(md.url)}" data-dur="${md.d||0}">
+  ${mine?vav:''}<button class="voiceplay" aria-label="Voice suno">${ic('playfill',31)}</button>
   <span class="voicecol"><span class="voicebars">${bars}<span class="voicedot"></span></span>
-  <span class="voicedur">${fmtDur(md.d)}</span></span>
-  <button class="voicespeed" aria-label="Speed">1x</button>
-  <span class="voiceav">${av(senderP||me,'voiceavimg')}<span class="voicemic">${ic('micfill',12)}</span></span></div>`+cap;
+  <span class="voicerow"><span class="voicedur">${fmtDur(md.d)}</span><button class="voicespeed" aria-label="Speed">1x</button></span></span>
+  ${mine?'':vav}</div>`+cap;
 }
 let voiceAudio=null,voiceEl=null;
 const voiceCache=new Map(); /* v36: voice pehle se tayyar, play dabate hi direct chale */
@@ -4056,28 +4061,31 @@ function bindMediaBubbles(){
    barsEl=el.querySelector('.voicebars'),dot=el.querySelector('.voicedot'),
    speedBtn=el.querySelector('.voicespeed'),bars=[...barsEl.querySelectorAll('i')];
   const total=parseFloat(el.dataset.dur)||0;
+  const setPlay=on=>{playBtn.innerHTML=ic(on?'pausefill':'playfill',31);
+   el.classList.toggle('playing',!!on)};
   const paint=(cur,dur)=>{const r=dur?Math.min(1,cur/dur):0;
    bars.forEach((b,i)=>b.classList.toggle('on',(i+0.5)/bars.length<=r));
-   dot.style.left=(r*100)+'%';dot.style.opacity=r>0?1:0;
+   dot.style.left=`calc(${r*100}% + ${7-r*14}px)`;dot.style.opacity=1;
    durEl.textContent=fmtDur(cur>0?cur:(dur||total))};
   const stopOther=()=>{if(voiceAudio&&voiceEl!==el){voiceAudio.pause();
-   const pb=voiceEl?.querySelector('.voiceplay');if(pb)pb.textContent='▶'}};
+   const pb=voiceEl?.querySelector('.voiceplay');
+   if(pb)pb.innerHTML=ic('playfill',31);voiceEl?.classList.remove('playing')}};
   const startAt=frac=>{
    stopOther();
    if(voiceEl!==el||!voiceAudio){voiceAudio=preloadVoice(el.dataset.voice)||new Audio(el.dataset.voice);voiceEl=el;
     voiceAudio.playbackRate=parseFloat(speedBtn.textContent)||1;
     voiceAudio.ontimeupdate=()=>{if(voiceAudio.duration){paint(voiceAudio.currentTime,voiceAudio.duration);
      if(voiceAudio.currentTime/voiceAudio.duration>.9)markVoicePlayed(el.dataset.voice,el)}};
-    voiceAudio.onended=()=>{playBtn.textContent='▶';markVoicePlayed(el.dataset.voice,el);
+    voiceAudio.onended=()=>{setPlay(false);markVoicePlayed(el.dataset.voice,el);
      paint(0,voiceAudio.duration||total);try{voiceAudio.currentTime=0}catch(e){}voiceAudio=null;voiceEl=null};
     voiceAudio.onloadedmetadata=()=>{if(frac)voiceAudio.currentTime=frac*voiceAudio.duration};}
    else if(frac&&voiceAudio.duration)voiceAudio.currentTime=frac*voiceAudio.duration;
-   playBtn.textContent='⏸'; /* direct play, loading ka intezaar nahi */
-   voiceAudio.play().catch(()=>{playBtn.textContent='▶';toast('Voice nahi chali, dobara try karo')});};
+   setPlay(true); /* direct play, loading ka intezaar nahi */
+   voiceAudio.play().catch(()=>{setPlay(false);toast('Voice nahi chali, dobara try karo')});};
   playBtn.onclick=()=>{
    if(voiceEl===el&&voiceAudio){
-    if(voiceAudio.paused){voiceAudio.play();playBtn.textContent='⏸'}
-    else{voiceAudio.pause();playBtn.textContent='▶'}
+    if(voiceAudio.paused){voiceAudio.play();setPlay(true)}
+    else{voiceAudio.pause();setPlay(false)}
     return}
    startAt(0)};
   barsEl.onclick=e=>{const r=barsEl.getBoundingClientRect();
@@ -4821,7 +4829,7 @@ async function loadMessagesInner(){
   if(cr){html+=`<div class="callrow${grew&&mi===msgs.length?' newmsg':''}"><span class="callpill${cr.missed?' missed':''}"><span class="callic">${ic(cr.kind==='video'?'video':'phone',15)}</span><span>${esc(cr.label)}</span><span class="calltime">${time(m.created_at)}</span></span></div>`;continue}
   const rp=parseReply(m.body);const md=msgMedia(rp?rp.rest:m.body);
   const rx=msgReactions.filter(r=>r.message_id===m.id);
-  html+=`<div class="bubrow ${mine?'me':''}${rx.length?' hasreact':''}${grew&&mi===msgs.length?' newmsg':''}"><div class="bub ${mine?'me':'them'}${md&&md.kind!=='voice'?' photo-bub':''}${md&&md.kind==='voice'?' voice-bub':''}${m.pending?' pending-bub':''}" data-mid="${m.id}" data-scope="${scope}" data-sender="${m.sender}"${m.pending?` data-pending="${m.pending}"`:''}>
+  html+=`<div class="bubrow ${mine?'me':''}${rx.length?' hasreact':''}${grew&&mi===msgs.length?' newmsg':''}"><div class="bub ${mine?'me':'them'}${md&&md.kind!=='voice'?' photo-bub':''}${md&&md.kind==='voice'?' voice-bub '+(mine?'voice-me':'voice-them'):''}${m.pending?' pending-bub':''}" data-mid="${m.id}" data-scope="${scope}" data-sender="${m.sender}"${m.pending?` data-pending="${m.pending}"`:''}>
    ${v.kind!=='chat'&&(!mine||isAdminP(p))?`<div class="sender" data-user="${m.sender}" style="color:${nameColor(m.sender)}">${esc(mine?'Tum':(p?.name||'User'))}${ownerBadge(p)}</div>`:''}
    ${rp?`<div class="quoteblock"><b>${esc(rp.name)}</b><span>${esc(rp.snip)}</span></div>`:''}${md?mediaBubbleHtml(md,mine,p):esc((v.kind==='room'||v.kind==='group')?cleanBadWords(rp?rp.rest:m.body):(rp?rp.rest:m.body))}
    <span class="meta">${time(m.created_at)}${m.pending?(m.pending==='failed'?'<span class="ticks failed" title="Nahi gaya, tap karke dobara bhejo">⚠️</span>':'<span class="ticks clock" title="Ja raha hai">🕐</span>'):mine?`${tickHtml(m)}`:''}</span>
