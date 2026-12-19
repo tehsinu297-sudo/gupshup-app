@@ -85,6 +85,7 @@ const I={
  volume:'<path d="M4 9.5v5h3.5L12 19V5L7.5 9.5H4z"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/>',
  mute:'<path d="M4 9.5v5h3.5L12 19V5L7.5 9.5H4z"/><path d="m16 9.5 5 5m0-5-5 5"/>',
  reply:'<path d="M9 17l-5-5 5-5"/><path d="M4 12h9a7 7 0 0 1 7 7v1"/>',
+ pin:'<path d="M9 4h6l-1 7 3 3v2H7v-2l3-3z"/><path d="M12 16v5"/>',
  composechat:'<path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5c-1.5 0-3-.4-4.2-1.1L3 20l1.1-5.3A8.5 8.5 0 1 1 21 11.5z"/><path d="m15.8 8.2-5.6 5.6-2.2.7.7-2.2 5.6-5.6a1.6 1.6 0 0 1 2.3 0l.2.2a1.6 1.6 0 0 1 0 2.3z"/>',
 };
 const ic=(n,s=24)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${I[n]||''}</svg>`;
@@ -138,7 +139,7 @@ function usernameError(u){u=(u||'').trim().toLowerCase();if(u.length<8)return 'U
 function suggestions(name,base){const b=(base||name||'user').toLowerCase().replace(/[^a-z]/g,'').slice(0,10)||'user';const out=[];for(const s of ['786pk','123pk','786khan','123','007pk','786','1234','pk786']){const u=(b+s).slice(0,30);if(!usernameError(u)&&!out.includes(u))out.push(u)}return out.slice(0,5)}
 const COLORS=['#f15c6d','#53bdeb','#25d366','#ffb02e','#b388ff','#ff8a65','#4dd0e1','#aed581'];
 function nameColor(id){let h=0;for(const c of String(id))h=(h*31+c.charCodeAt(0))%997;return COLORS[h%COLORS.length]}
-const APP_V='77';
+const APP_V='78';
 /* v58: "Naya version" banner BILKUL hata diya (Ali: "New version khatao").
    Koi banner nahi, koi toast nahi, app khud reload bhi nahi hogi.
    Update khamoshi se sirf agli dafa app khulne par lagega: naya service
@@ -1277,7 +1278,7 @@ function totalUnread(){return Object.values(unreadByConv).reduce((a,b)=>a+b,0)}
 
 /* ---------- shell ---------- */
 function shell(inner,fab='',opts={}){
- const tabs=[['chats','chat','Chats',totalUnread()],['status','status','Status',unseenLikes().length],['videos','video','Videos',0],['rooms','rooms','Rooms',0],['settings','gear','Settings',requests.length]];
+ const tabs=[['chats','chat','Chats',totalUnread()],['status','status','Status',unseenLikes().length],['videos','video','Videos',0],['rooms','rooms','Rooms',mentionBadgeTotal()],['settings','gear','Settings',requests.length]];
  app.innerHTML=`<div class="whead"><svg class="logo2" viewBox="0 0 68 50" aria-hidden="true"><defs><linearGradient id="lg1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5cff7a"/><stop offset="1" stop-color="#00b33c"/></linearGradient><linearGradient id="lg2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#37c8ff"/><stop offset="1" stop-color="#0066e0"/></linearGradient></defs><path d="M46 4c10 0 18 6.6 18 15S56 34 46 34c-2.4 0-4.7-.4-6.8-1.2L32 37l1.6-6.6C29.4 27.4 28 23.4 28 19 28 10.6 36 4 46 4z" fill="url(#lg2)"/><circle cx="41" cy="19" r="2.6" fill="#dff4ff"/><circle cx="50" cy="19" r="2.6" fill="#dff4ff"/><path d="M24 6c12.2 0 22 8 22 18S36.2 42 24 42c-3 0-5.8-.5-8.4-1.5L6 46l2-8.4C4.4 34.2 2 29.4 2 24 2 14 11.8 6 24 6z" fill="url(#lg1)"/><circle cx="15" cy="24" r="3" fill="#eaffef"/><circle cx="24" cy="24" r="3" fill="#eaffef"/><circle cx="33" cy="24" r="3" fill="#eaffef"/></svg>
  <div class="titlewrap"><div class="title">Gup<span>Shup</span></div><div class="tagline">Chat • Share • Connect <span class="heart">💚</span></div></div>
  ${opts.gear?`<button class="iconbtn headgear" id="headGear" aria-label="Settings">${ic('gear',30)}</button>`:`${opts.noAdd?'':`<button class="iconbtn" id="headAdd" aria-label="Dost add karo">${ic('adduser',26)}</button>`}
@@ -3903,10 +3904,17 @@ function vibPickerSheet(){
   });
  });
 }
+/* v78: room @mention badge (Rooms tab par number, room khulte hi saaf) */
+function mentionBadges(){try{return JSON.parse(localStorage.getItem('gupshup_mentions_'+(me?.id||''))||'{}')}catch(e){return{}}}
+function mentionBadgeTotal(){return Object.values(mentionBadges()).reduce((a,b)=>a+(+b||0),0)}
+function bumpMentionBadge(roomId){const b=mentionBadges();b[roomId]=(+b[roomId]||0)+1;
+ try{localStorage.setItem('gupshup_mentions_'+(me?.id||''),JSON.stringify(b))}catch(e){}}
+function clearMentionBadge(roomId){const b=mentionBadges();if(!b[roomId])return;delete b[roomId];
+ try{localStorage.setItem('gupshup_mentions_'+(me?.id||''),JSON.stringify(b))}catch(e){}}
 function notifyNew(table,row){
  if(!row||!me||row.sender===me.id)return;
  const n=settings().notifications;
- let kind=null,title='GupShup';
+ let kind=null,title='GupShup',mentioned=false;
  if(table==='messages'){kind='messages';title=profiles[row.sender]?.name||'Naya message';
   if(chatPrefs().muted.includes('chat:'+row.sender))return;
   if(view&&view.kind==='chat'&&view.id===row.conversation_id)return;}
@@ -3920,14 +3928,18 @@ function notifyNew(table,row){
   const key=row.room_id==='pakistan'?'pakistan':row.room_id==='world'?'world':'city';
   if(settings().roomsMuted[key])return;
   title=row.room_id==='pakistan'?'Pakistan Room':row.room_id==='world'?'World Room':'Sheher Room';
-  if(view&&view.kind==='room'&&view.id===row.room_id)return;}
+  if(view&&view.kind==='room'&&view.id===row.room_id)return;
+  /* v78: @mention par room notification band ho tab bhi khabar aayegi
+     + Rooms tab par badge (room mute ho to nahi) */
+  mentioned=!!me?.username&&new RegExp('@'+me.username.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b','i').test(String(row.body||''));
+  if(mentioned)bumpMentionBadge(row.room_id);}
  else return;
- if(!n[kind])return;
+ if(!n[kind]&&!mentioned)return;
  const senderName=profiles[row.sender]?.name||'Dost';
  const msg=n.preview?mediaLabel(String(row.body||'')).slice(0,120):'Naya message aaya hai';
  /* GupShup jaisa: private mein title=naam, body=message;
     group/room mein title=group, body="Naam: message" */
- const body=kind==='messages'?msg:senderName+': '+msg;
+ const body=(mentioned?'📌 Tumhein mention kiya — ':'')+(kind==='messages'?msg:senderName+': '+msg);
  if(n.sound)playTone(n.tone,true);
  if(n.vibration&&navigator.vibrate){navigator.vibrate(notifVibrate());
   setTimeout(()=>{try{navigator.vibrate(notifVibrate())}catch(e){}},1800);}
@@ -4541,11 +4553,13 @@ function renderView(){
   <div class="grow"><div class="nm">${esc(v.title)}</div><div class="sub" id="chatSub"></div></div>`;
  app.innerHTML=`<div class="chathead chatview"><button class="iconbtn backbtn" id="backBtn">${ic('back',26)}</button>
  <button class="who" id="whoBtn">${head}</button>
- <button class="callbtn" id="callBtn" aria-label="Voice call">${ic('phone',22)}</button>
- <button class="callbtn" id="vidBtn" aria-label="Video call">${ic('video',24)}</button>
+ ${v.kind==='room'?'':`<button class="callbtn" id="callBtn" aria-label="Voice call">${ic('phone',22)}</button>
+ <button class="callbtn" id="vidBtn" aria-label="Video call">${ic('video',24)}</button>`}
  <button class="iconbtn menubtn" id="menuBtn" aria-label="Menu">${ic('dots',24)}</button></div>
+ <div id="pinBar"></div>
  <div class="msgs" id="msgs"></div>
  <div id="replyBar"></div>
+ <div id="mentionBox"></div>
  <div id="emojiBox"></div>
  <div class="composer"><div class="inputpill">
   <button class="iconbtn emojibtn" id="emojiBtn">${ic('emoji',27)}</button>
@@ -4558,8 +4572,10 @@ function renderView(){
  $('#whoBtn').onclick=()=>{if(v.kind==='chat')userSheet(v.other);
   else if(v.kind==='group')groupInfoView();
   else roomInfoView()};
- $('#vidBtn').onclick=()=>startCall('video');
- $('#callBtn').onclick=()=>startCall('voice');
+ const vb=$('#vidBtn'),cb=$('#callBtn');
+ if(vb)vb.onclick=()=>startCall('video');
+ if(cb)cb.onclick=()=>startCall('voice');
+ if(v.kind==='room'){clearMentionBadge(v.id);paintPinBar()}
  $('#menuBtn').onclick=e=>{e.stopPropagation();
   if(v.kind==='chat')dropdown([['contact','👤 Contact dekho'],['wallpaper','🖼️ Wallpaper badlo'],['clear','🧹 Chat saaf karo'],['delchat','🗑️ Chat delete karo'],['block','🚫 Block karo'],['report','⚠️ Report karo']]);
   else if(v.kind==='group')dropdown([['groupinfo','👥 Group info'],['wallpaper','🖼️ Wallpaper badlo'],...(iAmAdmin()||groups.find(g=>g.id===v.id)?.owner===me.id?[['groupedit','✏️ Group badlo (naam/photo)'],['adminclear','🗑️ Saari chat delete karo (sab ke liye)']]:[]),['clear','🧹 Chat saaf karo'],['delchat','🗑️ Chat delete karo']]);
@@ -4573,14 +4589,15 @@ function renderView(){
   sendBtn.classList.remove('btnpop');void sendBtn.offsetWidth;sendBtn.classList.add('btnpop')};
  const grow=()=>{inp.style.height='auto';
   inp.style.height=Math.min(120,inp.scrollHeight)+'px'};
- inp.oninput=()=>{syncBtn();grow();
+ inp.oninput=()=>{syncBtn();grow();paintMentionBox(inp);
   if(inp.value.trim())sendActivity('typing');else stopActivity()};
  inp.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&settings().chats.enterToSend){
   e.preventDefault();sendMsg()}};
  const sendMsg=async()=>{let body=inp.value.trim();
   if(!body)return;
-  if(replyToMsg){body='[reply]'+replyToMsg.name.replace(/[|\n]/g,' ')+'|'+replyToMsg.snip.replace(/[|\n]/g,' ')+'\n'+body;
+  if(replyToMsg){body='[reply]'+replyToMsg.name.replace(/[|\n]/g,' ')+'|'+replyToMsg.snip.replace(/[|\n]/g,' ')+'|'+(replyToMsg.mid||'')+'\n'+body;
    replyToMsg=null;paintReplyBar()}
+  const mb=$('#mentionBox');if(mb)mb.innerHTML='';
   inp.value='';syncBtn();grow();stopActivity();
   inp.focus(); /* keyboard khula rahe, GupShup ki tarah */
   sendOptimistic(body)};
@@ -5822,7 +5839,7 @@ async function loadMessagesInner(){
   const rx=msgReactions.filter(r=>r.message_id===m.id);
   html+=`<div class="bubrow ${mine?'me':''}${rx.length?' hasreact':''}${grew&&mi===msgs.length?' newmsg':''}"><div class="bub ${mine?'me':'them'}${md&&md.kind!=='voice'?' photo-bub':''}${md&&md.kind==='voice'?' voice-bub '+(mine?'voice-me':'voice-them'):''}${m.pending?' pending-bub':''}" data-mid="${m.id}" data-scope="${scope}" data-sender="${m.sender}"${m.pending?` data-pending="${m.pending}"`:''}>
    ${v.kind!=='chat'&&(!mine||isAdminP(p))?`<div class="sender" data-user="${m.sender}" style="color:${nameColor(m.sender)}">${esc(mine?'Tum':(p?.name||'User'))}${ownerBadge(p)}</div>`:''}
-   ${rp?`<div class="quoteblock"><b>${esc(rp.name)}</b><span>${esc(rp.snip)}</span></div>`:''}${md?mediaBubbleHtml(md,mine,p,m.pending?{state:m.pending,progress:m.progress,uplabel:m.uplabel}:null):esc((v.kind==='room'||v.kind==='group')?cleanBadWords(rp?rp.rest:m.body):(rp?rp.rest:m.body))}
+   ${rp?`<div class="quoteblock${rp.mid?' quotetap':''}"${rp.mid?` data-quote-mid="${esc(rp.mid)}"`:''}><b>${esc(rp.name)}</b><span>${esc(rp.snip)}</span></div>`:''}${md?mediaBubbleHtml(md,mine,p,m.pending?{state:m.pending,progress:m.progress,uplabel:m.uplabel}:null):mentionHtml((v.kind==='room'||v.kind==='group')?cleanBadWords(rp?rp.rest:m.body):(rp?rp.rest:m.body))}
    <span class="meta">${time(m.created_at)}${m.pending?(m.pending==='failed'?'<span class="ticks failed" title="Nahi gaya, tap karke dobara bhejo">⚠️</span>':'<span class="ticks clock" title="Ja raha hai">🕐</span>'):mine?`${tickHtml(m)}`:''}</span>
    ${rx.length?reactPillHtml(rx,m.id,scope):''}
    </div></div>`}
@@ -5868,7 +5885,7 @@ async function loadMessagesInner(){
    if(pm&&pm.retryBody){pm.state='sending';refreshPending(pm);
     const ok=await insertMsg(pm.retryBody,{kind:pm.vkind,id:pm.vid},false,pm);
     if(!ok){pm.state='failed';refreshPending(pm)}}}});
- bindReactions();
+ bindReactions();bindMsgTaps();paintPinBar();
  paintMsgSel();
  }
  markDelivered();
@@ -5910,14 +5927,86 @@ function paintCachedMsgs(v){
   box.scrollTop=box.scrollHeight;
   document.querySelectorAll('[data-user]').forEach(el=>el.onclick=()=>
    userSheet(el.dataset.user,(v.kind==='room'||v.kind==='group')?{scope:v.kind,id:v.id}:null));
-  bindMediaBubbles();bindReactions();
+  bindMediaBubbles();bindReactions();bindMsgTaps();
  }catch(e){}}
 function delMeSet(){try{return new Set(JSON.parse(localStorage.getItem('gupshup_delme')||'[]'))}catch(e){return new Set()}}
 function addDelMe(ids){const s=delMeSet();ids.forEach(id=>s.add(id));
  try{localStorage.setItem('gupshup_delme',JSON.stringify([...s].slice(-2000)))}catch(e){}}
 function parseReply(body){
- const m=/^\[reply\]([^|\n]{1,60})\|([^\n]{0,120})\n([\s\S]*)$/.exec(String(body||''));
- return m?{name:m[1],snip:m[2],rest:m[3]}:null}
+ /* v78: [reply]naam|snip|message-id — id se asal message par scroll hota hai.
+    Purane reply (bina id) bhi chalte hain. */
+ const m=/^\[reply\]([^|\n]{1,60})\|([^|\n]{0,120})(?:\|([^\n]{0,60}))?\n([\s\S]*)$/.exec(String(body||''));
+ return m?{name:m[1],snip:m[2],mid:m[3]||'',rest:m[4]}:null}
+function mentionHtml(text){
+ return esc(text).replace(/@([A-Za-z0-9_]{3,30})/g,(m,u)=>{
+  const p=Object.values(profiles).find(x=>x.username&&x.username.toLowerCase()===u.toLowerCase());
+  return p?`<span class="mention${p.id===me?.id?' me':''}" data-mention="${p.id}">@${esc(p.username)}</span>`:m})}
+function scrollToMsg(mid){
+ const bub=document.querySelector(`.bub[data-mid="${CSS.escape(String(mid))}"]`);
+ if(!bub)return toast('Asal message nahi mila — purana ya delete ho gaya hai');
+ bub.scrollIntoView({behavior:'smooth',block:'center'});
+ bub.classList.remove('flash');void bub.offsetWidth;bub.classList.add('flash');
+ setTimeout(()=>bub.classList.remove('flash'),1700)}
+function bindMsgTaps(){
+ document.querySelectorAll('[data-quote-mid]').forEach(el=>el.onclick=e=>{
+  if(msgSel)return;e.stopPropagation();scrollToMsg(el.dataset.quoteMid)});
+ document.querySelectorAll('[data-mention]').forEach(el=>el.onclick=e=>{
+  if(msgSel)return;e.stopPropagation();
+  userSheet(el.dataset.mention,view&&(view.kind==='room'||view.kind==='group')?{scope:view.kind,id:view.id}:null)});}
+/* v78: room mein @ likho to logon ki list aaye, tap = @username lag jaye */
+function paintMentionBox(inp){
+ const box=$('#mentionBox');if(!box)return;
+ if(!view||view.kind!=='room'){box.innerHTML='';return}
+ const upto=inp.value.slice(0,inp.selectionStart??inp.value.length);
+ const m=/(?:^|\s)@([A-Za-z0-9_]*)$/.exec(upto);
+ if(!m){box.innerHTML='';return}
+ const q=m[1].toLowerCase();
+ const mem=roomMembersList(view.id).filter(p=>p.id!==me.id&&p.username
+  &&(p.username.toLowerCase().includes(q)||p.name.toLowerCase().includes(q))).slice(0,6);
+ if(!mem.length){box.innerHTML='';return}
+ box.innerHTML=`<div class="mentionbox">${mem.map(p=>
+  `<button class="mentionrow" data-muser="${esc(p.username)}">${av(p,'sm')}
+   <span class="grow"><b>${esc(p.name)}</b><small>@${esc(p.username)}</small></span></button>`).join('')}</div>`;
+ box.querySelectorAll('[data-muser]').forEach(b=>b.onmousedown=e=>{
+  e.preventDefault();
+  const cur=inp.value,pos=inp.selectionStart??cur.length;
+  const before=cur.slice(0,pos).replace(/@([A-Za-z0-9_]*)$/,'@'+b.dataset.muser+' ');
+  inp.value=before+cur.slice(pos);
+  box.innerHTML='';inp.focus();
+  inp.setSelectionRange(before.length,before.length);
+  inp.dispatchEvent(new Event('input'))});}
+/* v78: Owner pinned message — room ke upar chipka rahe, tap = asal message */
+function roomPin(){
+ if(!view||view.kind!=='room')return null;
+ try{const p=JSON.parse(roomMeta[view.id]?.pinned||'null');
+  return p&&p.mid?p:null}catch(e){return null}}
+function paintPinBar(){
+ const bar=$('#pinBar');if(!bar)return;
+ const pin=roomPin();
+ if(!pin){bar.innerHTML='';return}
+ bar.innerHTML=`<div class="pinbar" id="pinBarIn"><span class="pinic">📌</span>
+  <span class="grow"><b>${esc(pin.name||'Pinned message')}</b><small>${esc(pin.snip||'')}</small></span>
+  ${iAmAdmin()?'<button class="iconbtn pinx" id="pinX" aria-label="Pin hatao">'+ic('x',18)+'</button>':''}</div>`;
+ $('#pinBarIn').onclick=()=>scrollToMsg(pin.mid);
+ const x=$('#pinX');if(x)x.onclick=async e=>{e.stopPropagation();await setRoomPin(null)}}
+async function setRoomPin(pin){
+ const v=view;if(!v||v.kind!=='room')return false;
+ const val=pin?JSON.stringify(pin):null;
+ const kind=v.id==='pakistan'?'country':v.id==='world'?'world':'city';
+ const{data,error}=await sb.from('rooms')
+  .upsert({id:v.id,title:roomMeta[v.id]?.title||v.title,kind,pinned:val})
+  .select();
+ if(error||!data?.length){
+  toast('📌 Pin wala control abhi on ho raha hai, thodi der baad try karo');return false}
+ roomMeta[v.id]={...(roomMeta[v.id]||{}),pinned:val};
+ paintPinBar();return true}
+async function pinSelected(){
+ const one=selMsgs();if(one.length!==1)return;
+ const m=one[0],p=profiles[m.sender];
+ const ok=await setRoomPin({mid:m.id,
+  name:m.sender===me.id?'Tum':(p?.name||'User'),
+  snip:msgPlainText(m.body).slice(0,90)});
+ if(ok){exitMsgSelect();toast('📌 Message pin ho gaya — sab ko room ke upar dikhega')}}
 function msgPlainText(body){
  const rp=parseReply(body);if(rp)body=rp.rest;
  const md=msgMedia(body);
@@ -5955,12 +6044,14 @@ function showSelBar(){
   <button class="selbtn" id="selReply" aria-label="Reply">${ic('reply',24)}</button>
   <button class="selbtn" id="selDel" aria-label="Delete">${ic('trash',24)}</button>
   <button class="selbtn" id="selCopy" aria-label="Copy">${ic('copy',23)}</button>
-  <button class="selbtn" id="selReact" aria-label="React">${ic('emoji',24)}</button>`;
+  <button class="selbtn" id="selReact" aria-label="React">${ic('emoji',24)}</button>
+  ${view&&view.kind==='room'&&iAmAdmin()?`<button class="selbtn" id="selPin" aria-label="Pin karo">${ic('pin',23)}</button>`:''}`;
  document.body.append(bar);
  $('#selBack').onclick=exitMsgSelect;
  $('#selDel').onclick=selDeleteSheet;
  $('#selCopy').onclick=copySelected;
  $('#selReply').onclick=replySelected;
+ const sp=$('#selPin');if(sp)sp.onclick=pinSelected;
  $('#selReact').onclick=()=>{
   const one=selMsgs();if(one.length!==1)return;
   const bub=document.querySelector(`.bub[data-mid="${one[0].id}"]`);
@@ -5975,7 +6066,7 @@ function paintMsgSel(){
  });
  const n=msgSel.ids.size,one=n===1;
  const c=$('#selCount');if(c)c.textContent=n;
- ['selReply','selCopy','selReact'].forEach(id=>{
+ ['selReply','selCopy','selReact','selPin'].forEach(id=>{
   const b=document.getElementById(id);
   if(b){b.disabled=!one;b.style.opacity=one?'1':'.35'}});
 }
@@ -5990,7 +6081,7 @@ function replySelected(){
  const one=selMsgs();if(one.length!==1)return;
  const m=one[0],p=profiles[m.sender];
  replyToMsg={name:m.sender===me.id?'Tum':(p?.name||'User'),
-  snip:msgPlainText(m.body).slice(0,90)};
+  snip:msgPlainText(m.body).slice(0,90),mid:m.id};
  exitMsgSelect();paintReplyBar();
  $('#msgIn')?.focus();
 }

@@ -1556,3 +1556,24 @@ body.light .hu-msg{color:#3b4a54}
 
 /* v77 room card par Owner ka naam */
 .roomowner{color:#ffd91a;font-weight:800;white-space:nowrap}
+
+/* v78 room chat: pinned bar, @mention, quote tap, flash */
+.pinbar{display:flex;align-items:center;gap:9px;background:#182229;color:#e9edef;padding:8px 12px;border-bottom:1px solid rgba(255,255,255,.08);cursor:pointer}
+.pinbar .pinic{font-size:17px}
+.pinbar .grow{display:flex;flex-direction:column;min-width:0}
+.pinbar b{font-size:13px;color:#06cf9c;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pinbar small{font-size:13px;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pinbar .pinx{color:#aebac1;flex:none}
+body[data-theme="light"] .pinbar{background:#f0f2f5;color:#111b21}
+.mention{color:#53bdeb;font-weight:600;cursor:pointer}
+.mention.me{background:rgba(0,168,132,.35);border-radius:5px;padding:0 3px;color:#fff}
+.mentionbox{background:#1f2c34;border-top:1px solid rgba(255,255,255,.08);max-height:264px;overflow:auto}
+.mentionrow{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:none;border:0;color:#e9edef;padding:8px 14px;cursor:pointer}
+.mentionrow:active{background:rgba(255,255,255,.07)}
+.mentionrow .grow{display:flex;flex-direction:column;min-width:0}
+.mentionrow small{opacity:.65}
+body[data-theme="light"] .mentionbox{background:#fff}
+body[data-theme="light"] .mentionrow{color:#111b21}
+.quotetap{cursor:pointer}
+.bub.flash{animation:bubflash 1.6s ease}
+@keyframes bubflash{0%,55%{box-shadow:0 0 0 3px #00a884}100%{box-shadow:0 0 0 0 transparent}}
