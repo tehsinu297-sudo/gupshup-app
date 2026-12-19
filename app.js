@@ -1533,6 +1533,24 @@ async function downloadStatusBlob(s,onProgress,signal){
  return url;}
 function fmtDur(sec){sec=Math.max(0,Math.round(sec||0));return Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0')}
 /* chat media: body = [photo|video|voice]url#d=seconds + optional newline caption */
+/* v60: call record WhatsApp ki tarah chhoti si darmiyan wali line.
+   Naya format [call]voice|missed / [call]video|1:27 hai; purane
+   "📞 Voice call · jawab nahi mila" walay record bhi isi style mein
+   dikhenge, baray haray bubble mein nahi. */
+function callRecord(body){
+ const b=String(body||'').trim();
+ let m=/^\[call\](voice|video)\|([^\s]+)$/.exec(b);
+ if(m){const kind=m[1],detail=m[2];
+  const dur=/^\d+:\d{2}(:\d{2})?$/.test(detail)?detail:'';
+  return{kind,missed:!dur,label:dur?(kind==='video'?'Video call':'Voice call')+' · '+dur
+   :'Missed '+(kind==='video'?'video':'voice')+' call'}}
+ m=/^(?:📞|🎥)?\s*(Voice|Video) call(?:\s*·\s*(.+))?$/i.exec(b);
+ if(!m)return null;
+ const kind=m[1].toLowerCase(),detail=(m[2]||'').trim();
+ const dur=/^\d+:\d{2}(:\d{2})?$/.test(detail)?detail:'';
+ return{kind,missed:!dur,label:dur?(kind==='video'?'Video call':'Voice call')+' · '+dur
+  :'Missed '+(kind==='video'?'video':'voice')+' call'};
+}
 function msgMedia(body){
  const m=/^\[(photo|video|voice|sticker)\](\S+)(?:\n([\s\S]*))?$/.exec(String(body||''));
  if(!m)return null;
@@ -1542,6 +1560,8 @@ function msgMedia(body){
  return{kind:m[1],url:raw.split('#')[0],d,w,caption:m[3]||''};
 }
 function mediaLabel(body){
+ const cr=callRecord(body);
+ if(cr)return (cr.kind==='video'?'🎥 ':'📞 ')+cr.label;
  const md=msgMedia(body);
  if(!md)return String(body||'');
  const base=md.kind==='photo'?'📷 Photo':md.kind==='video'?'🎬 Video':md.kind==='sticker'?'😊 Sticker':'🎤 Voice message'+(md.d?' ('+fmtDur(md.d)+')':'');
@@ -3558,7 +3578,7 @@ function settingsPage(k){
   +`<a class="setrow" href="mailto:tehsinu297@gmail.com?subject=GupShup%20madad"><span class="grow"><div class="t">Support se rabta karo</div><div class="d">Email bhejo, jawab milega</div></span><span class="chev">›</span></a>
     <a class="setrow" href="privacy.html" target="_blank" rel="noopener"><span class="grow"><div class="t">Privacy Policy</div><div class="d">Tumhara data kaise istemal hota hai</div></span><span class="chev">›</span></a>
     <a class="setrow" href="terms.html" target="_blank" rel="noopener"><span class="grow"><div class="t">Terms of Service</div><div class="d">App ke usool</div></span><span class="chev">›</span></a>`
-  +line('App version','GupShup Version 59','');
+  +line('App version','GupShup Version 60','');
  const titles={profile:'Profile',account:'Account',privacy:'Privacy',notif:'Notifications',chats:'Chats',storage:'Storage and data',block:'Blocked contacts',help:'Help'};
  app.innerHTML=`<div class="chathead"><button class="iconbtn" id="backBtn">${ic('back',23)}</button>
  <div class="grow" style="padding-left:4px"><div class="nm">${titles[k]||'Settings'}</div></div></div>
@@ -4049,7 +4069,7 @@ function callTone(freqs,at,dur,vol,type){
  (Array.isArray(freqs)?freqs:[freqs]).forEach(f=>{
   const o=ctx.createOscillator();o.type=type||'sine';o.frequency.value=f;
   o.connect(g);o.start(at);o.stop(at+dur+0.05);
-  (call._ringNodes=call._ringNodes||[]).push(o);});
+  (call._ringNodes=call._ringNodes||[]).push(o,g);});
 }
 function callRingtone(mode){
  if(mode===true)mode='incoming';else if(mode===false)mode='calling';
@@ -4084,21 +4104,30 @@ function callRingtone(mode){
  burst();
  call._ringInt=setInterval(burst,mode==='incoming'?2400:mode==='ringing'?4000:2200);
 }
-function stopCallRingtone(){
+function stopCallRingtone(closeCtx){
  const c=call;
  if(c){if(c._ringInt){clearInterval(c._ringInt);c._ringInt=null}
   c._ringMode=null;
-  (c._ringNodes||[]).forEach(o=>{try{o.stop()}catch(e){}});c._ringNodes=[];}
+  /* v60: tone ke saaray node foran band + disconnect — call connect honay
+     ke baad peeche "tu-tu" wali awaaz bilkul na aaye */
+  (c._ringNodes||[]).forEach(o=>{try{o.stop()}catch(e){}try{o.disconnect()}catch(e){}});
+  c._ringNodes=[];
+  if(closeCtx&&c._actx){try{c._actx.close()}catch(e){}c._actx=null}}
  if(navigator.vibrate)navigator.vibrate(0)}
 async function callMedia(kind){
- const audio={echoCancellation:true,noiseSuppression:true,autoGainControl:true};
+ /* v60 saaf awaaz: echo (apni awaaz wapas), shor aur volume ka utaar
+    charhao phone khud theek kare; ek hi channel, taake awaaz dohari
+    ya kati hui na aaye */
+ const audio={echoCancellation:{ideal:true},noiseSuppression:{ideal:true},
+  autoGainControl:{ideal:true},channelCount:{ideal:1}};
  try{return await navigator.mediaDevices.getUserMedia(kind==='video'
   ?{audio,video:{facingMode:'user',width:{ideal:960},height:{ideal:540},frameRate:{ideal:24}}}
   :{audio})}
  catch(e){
   /* kuch phones par size wali shart fail hoti hai — saada tareeqa try karo */
   if(kind==='video'&&e&&(e.name==='OverconstrainedError'||e.name==='NotReadableError')){
-   try{return await navigator.mediaDevices.getUserMedia({audio:true,video:true})}catch(e2){}
+   try{return await navigator.mediaDevices.getUserMedia(
+    {audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:true})}catch(e2){}
   }
   toast(kind==='video'
    ?'Camera/mic ki ijazat nahi mili. Browser setting mein Camera aur Mic Allow karo 📹'
@@ -4118,7 +4147,7 @@ function callUi(){
   <video id="callLocal" autoplay playsinline muted></video>
   <div class="callbtns" id="callBtns"></div>`;
  document.body.append(el);
- if(call.stream)$('#callLocal').srcObject=call.stream;
+ if(call.stream){const lv=$('#callLocal');lv.muted=true;lv.volume=0;lv.srcObject=call.stream}
  if(call.remoteStream)$('#callRemote').srcObject=call.remoteStream;
  updateCallUi();
 }
@@ -4175,17 +4204,34 @@ async function flipCamera(){
 function makePc(){
  const pc=new RTCPeerConnection(CALL_ICE);
  call.pc=pc;
- call.stream.getTracks().forEach(t=>pc.addTrack(t,call.stream));
+ /* v60: har qisam ka sirf EK track — dohra mic track awaaz ko
+    goonjdaar / tu-tu kar deta hai */
+ const seenKind={};
+ call.stream.getTracks().forEach(t=>{
+  if(seenKind[t.kind]){try{t.stop()}catch(e){}call.stream.removeTrack(t);return}
+  seenKind[t.kind]=1;
+  const sender=pc.addTrack(t,call.stream);
+  if(t.kind==='audio'){try{const pr=sender.getParameters();
+   pr.encodings=(pr.encodings&&pr.encodings.length)?pr.encodings:[{}];
+   pr.encodings[0].maxBitrate=40000;pr.encodings[0].priority='high';
+   sender.setParameters(pr).catch(()=>{})}catch(e){}}});
  pc.onicecandidate=e=>{if(e.candidate)
   callSend(call.peer,{type:'ice',callId:call.id,candidate:e.candidate.toJSON()})};
- pc.ontrack=e=>{call.remoteStream=e.streams[0];
-  const r=$('#callRemote');if(r){r.srcObject=call.remoteStream;
-   r.play().catch(()=>{})}
+ pc.ontrack=e=>{
+  if(!call.remoteStream)call.remoteStream=new MediaStream();
+  /* v60: ek hi remote stream, har qisam ka ek track — dohra track
+     awaaz dohari kar deta hai */
+  call.remoteStream.getTracks().filter(t=>t.kind===e.track.kind&&t.id!==e.track.id)
+   .forEach(t=>call.remoteStream.removeTrack(t));
+  if(!call.remoteStream.getTracks().some(t=>t.id===e.track.id))
+   call.remoteStream.addTrack(e.track);
+  const r=$('#callRemote');if(r){if(r.srcObject!==call.remoteStream)r.srcObject=call.remoteStream;
+   r.muted=false;r.volume=1;r.play().catch(()=>{})}
   updateCallUi()};
  pc.onconnectionstatechange=()=>{
   if(!call||call.pc!==pc)return;
   if(pc.connectionState==='connected'&&call.state!=='active'){
-   call.state='active';call.startedAt=Date.now();stopCallRingtone();
+   call.state='active';call.startedAt=Date.now();stopCallRingtone(true);
    clearTimeout(call._timeout);clearInterval(call._inviteInt);
    try{navigator.wakeLock&&navigator.wakeLock.request('screen')
      .then(w=>{if(call)call._wake=w}).catch(()=>{})}catch(e){}
@@ -4258,7 +4304,7 @@ async function startCall(kind){
 }
 async function acceptCall(){
  if(!call||call.state!=='incoming')return;
- stopCallRingtone();
+ stopCallRingtone(true);
  const stream=await callMedia(call.kind);
  if(!stream){callSend(call.peer,{type:'reject',callId:call.id});
   return endCall('reject')}
@@ -4305,7 +4351,7 @@ async function handleCallSignal(p){
    if(navigator.vibrate)navigator.vibrate(40);}
  }else if(p.type==='answer'&&call.dir==='out'){
   if(call.pc&&call.pc.remoteDescription)return; /* jawab pehle mil chuka */
-  stopCallRingtone();clearInterval(call._inviteInt);clearTimeout(call._ackTimer);
+  stopCallRingtone(true);clearInterval(call._inviteInt);clearTimeout(call._ackTimer);
   call.state='connecting';updateCallUi();
   try{await call.pc.setRemoteDescription(p.sdp);await flushIce()}
   catch(e){toast('Call connect nahi hui. WiFi par try karo 📞');endCall('failed')}
@@ -4348,13 +4394,11 @@ function endCall(how){
  document.getElementById('callUi')?.remove();
  /* Call ka record chat mein — sirf call karne wala likhta hai, ek hi dafa */
  if(c.dir==='out'&&c.convId){
-  const icon=c.kind==='video'?'🎥 Video call':'📞 Voice call';
   let body=null;
   if(how==='done'&&c.startedAt)
-   body=icon+' · '+fmtDur((Date.now()-c.startedAt)/1000);
-  else if(how==='rejected')body=icon+' · reject ho gayi';
-  else if(how==='busy')body=icon+' · banda busy tha';
-  else if(how==='missed'||how==='cancelled')body=icon+' · jawab nahi mila';
+   body='[call]'+c.kind+'|'+fmtDur((Date.now()-c.startedAt)/1000);
+  else if(how==='rejected'||how==='busy'||how==='missed'||how==='cancelled')
+   body='[call]'+c.kind+'|missed';
   if(body)sb.from('messages').insert(
    {conversation_id:c.convId,sender:me.id,body}).then(()=>loadMessages()).catch(()=>{});
  }
@@ -4629,6 +4673,8 @@ async function loadMessagesInner(){
   const day=new Date(m.created_at).toDateString();
   if(day!==lastDay){html+=`<div class="datechip"><span>${dateLabel(m.created_at)}</span></div>`;lastDay=day}
   const mine=m.sender===me.id,p=profiles[m.sender];
+  const cr=v.kind==='chat'?callRecord(m.body):null;
+  if(cr){html+=`<div class="callrow${grew&&mi===msgs.length?' newmsg':''}"><span class="callpill${cr.missed?' missed':''}"><span class="callic">${ic(cr.kind==='video'?'video':'phone',15)}</span><span>${esc(cr.label)}</span><span class="calltime">${time(m.created_at)}</span></span></div>`;continue}
   const md=msgMedia(m.body);
   const rx=msgReactions.filter(r=>r.message_id===m.id);
   html+=`<div class="bubrow ${mine?'me':''}${rx.length?' hasreact':''}${grew&&mi===msgs.length?' newmsg':''}"><div class="bub ${mine?'me':'them'}${md&&md.kind!=='voice'?' photo-bub':''}${md&&md.kind==='voice'?' voice-bub':''}${m.pending?' pending-bub':''}" data-mid="${m.id}" data-scope="${scope}" data-sender="${m.sender}"${m.pending?` data-pending="${m.pending}"`:''}>
