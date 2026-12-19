@@ -1,7 +1,7 @@
 // GupShup service worker — v28
 // Har deploy par CACHE version aur index.html ke ?v= number barhao.
-const CACHE = 'gupshup-v70';
-const ASSETS = ['./', 'index.html', 'styles.css?v=70', 'app.js?v=70', 'config.js?v=70', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-192.png', 'icons/icon-maskable-512.png', 'assets/room-city.jpg', 'assets/room-pakistan.jpg', 'assets/room-world.jpg'];
+const CACHE = 'gupshup-v71';
+const ASSETS = ['./', 'index.html', 'styles.css?v=71', 'app.js?v=71', 'config.js?v=71', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-192.png', 'icons/icon-maskable-512.png', 'assets/room-city.jpg', 'assets/room-pakistan.jpg', 'assets/room-world.jpg'];
 
 self.addEventListener('install', e => {
   e.waitUntil(
@@ -51,7 +51,7 @@ self.addEventListener('fetch', e => {
 // khulte hi chala jata hai. Awaaz: band app mein phone khud awaaz
 // deta hai, website apni awaaz nahi baja sakti — is liye vibration
 // ka andaaz GupShup wala rakha hai taake pehchan ho jaye.
-const NOTIF_VIBRATE = [70, 50, 70, 50, 140];
+const NOTIF_VIBRATE = [180, 80, 180, 80, 280];
 function swIdb() {
   return new Promise((res, rej) => {
     const r = indexedDB.open('gupshup-sw', 1);
@@ -185,7 +185,15 @@ self.addEventListener('push', e => {
     data: { url: d.url || './', chat: d.chat || '', group: d.group || '',
       conv: d.conv || '', open: d.open || '' },
   };
-  e.waitUntil(self.registration.showNotification(title, opts)
+  e.waitUntil((async () => {
+    /* v71: user ka chuna hua vibration andaaz (app ne IDB mein rakha hai) */
+    try {
+      const vib = await swKvGet('vib');
+      if (Array.isArray(vib) && vib.every(n => typeof n === 'number'))
+        opts.vibrate = vib.length ? vib : undefined;
+    } catch (err) {}
+    return self.registration.showNotification(title, opts);
+  })()
     .catch(() => { const o = { ...opts }; delete o.actions;
       return self.registration.showNotification(title, o); }));
 });
