@@ -79,7 +79,7 @@ function usernameError(u){u=(u||'').trim().toLowerCase();if(u.length<8)return 'U
 function suggestions(name,base){const b=(base||name||'user').toLowerCase().replace(/[^a-z]/g,'').slice(0,10)||'user';const out=[];for(const s of ['786pk','123pk','786khan','123','007pk','786','1234','pk786']){const u=(b+s).slice(0,30);if(!usernameError(u)&&!out.includes(u))out.push(u)}return out.slice(0,5)}
 const COLORS=['#f15c6d','#53bdeb','#25d366','#ffb02e','#b388ff','#ff8a65','#4dd0e1','#aed581'];
 function nameColor(id){let h=0;for(const c of String(id))h=(h*31+c.charCodeAt(0))%997;return COLORS[h%COLORS.length]}
-const APP_V='58';
+const APP_V='62';
 /* v58: "Naya version" banner BILKUL hata diya (Ali: "New version khatao").
    Koi banner nahi, koi toast nahi, app khud reload bhi nahi hogi.
    Update khamoshi se sirf agli dafa app khulne par lagega: naya service
@@ -1370,9 +1370,9 @@ function addFriendsView(){
   if(priv==='koi')return `<button class="addbtn off" disabled>Request Band Hai</button>`;
   if(priv==='dost')return `<button class="addbtn off" disabled>Sirf Doston Ke Liye</button>`;
   return `<button class="addbtn" data-afreq="${p.id}">➕ Request Bhejo</button>`};
- const rowFor=p=>`<div class="row afrow"><span class="avwrap">${av(p,'ring')}${online(p.id)?'<span class="ondot2"></span>':''}</span>
-  <div class="grow"><div class="name">${esc(p.name)}</div>
-  <div class="preview">@${esc(p.username)} · 📍 ${esc(p.city||'Pakistan')}${online(p.id)?' · <span class="green">online</span>':''}</div></div>
+ const rowFor=p=>`<div class="row afrow"><button class="afmain" data-afuser="${p.id}"><span class="avwrap">${av(p,'ring')}${online(p.id)?'<span class="ondot2"></span>':''}</span>
+  <span class="grow"><span class="name" style="display:block">${esc(p.name)}</span>
+  <span class="preview" style="display:block">@${esc(p.username)} · 📍 ${esc(p.city||'Pakistan')}${online(p.id)?' · <span class="green">online</span>':''}</span></span></button>
   ${btnFor(p)}</div>`;
  app.innerHTML=`<div class="chathead afhead"><button class="iconbtn" id="backBtn">${ic('back',23)}</button>
  <div class="grow" style="padding-left:4px"><div class="nm">Dost Add Karo</div>
@@ -1410,6 +1410,7 @@ function addFriendsView(){
   await sb.from('friendships').update({status:'rejected'}).eq('requester',b.dataset.afrej).eq('addressee',me.id);
   refresh('Request reject kar di')});
  document.querySelectorAll('[data-afchat]').forEach(b=>b.onclick=()=>openChat(b.dataset.afchat));
+ document.querySelectorAll('[data-afuser]').forEach(b=>b.onclick=()=>openCreatorProfile(b.dataset.afuser));
 }
 /* ---------- new chat ---------- */
 function newChatView(){
@@ -2096,15 +2097,16 @@ async function toggleFollow(uid){
 }
 /* ---------- v51: Creator profile (TikTok jaisa) ---------- */
 let cpTab='videos';
-async function openCreatorProfile(uid){pauseFeedForOverlay();
+async function openCreatorProfile(uid,ctx){pauseFeedForOverlay();closeSheet();
  const p=profiles[uid];if(!p){maybeResumeFeed();return}
  document.querySelector('.cprofile')?.remove();
  const ov=document.createElement('div');ov.className='cprofile';ov.id='cprofile';
  ov.innerHTML=`<div class="cphead"><button class="cpback" id="cpBack" aria-label="Wapas">${ic('back',24)}</button>
-  <div class="cptitle">${esc(p.name||'')}</div><span style="width:40px"></span></div>
+  <div class="cptitle">${esc(p.name||'')}</div>${uid===me.id?'<span style="width:40px"></span>':`<button class="cpback" id="cpMenu" aria-label="Menu">${ic('dots',24)}</button>`}</div>
   <div class="cpbody" id="cpBody"><div class="cpload">Profile load ho raha hai…</div></div>`;
  document.body.append(ov);
  ov.querySelector('#cpBack').onclick=()=>ov.remove();
+ const cpm=ov.querySelector('#cpMenu');if(cpm)cpm.onclick=()=>profileMenuSheet(uid,ctx,ov);
  let following=[],followers=[],vids=[],likes=[],likedVids=[];
  try{
   const cut=new Date(Date.now()-FEED_MS).toISOString();
@@ -2149,6 +2151,7 @@ async function openCreatorProfile(uid){pauseFeedForOverlay();
   <div class="cpav">${av(p,'lg')}</div>
   <div class="cpname">${esc(p.name||'')}${isAdminP(p)?' 👑':''}</div>
   <div class="cpuser">@${esc(p.username||'')}</div>
+  <div class="cpcity">${p.city?'📍 '+esc(p.city):''}${mine?'':online(uid)?' · <span class="green">● Online hai</span>':(p.last_seen&&canSee(p,'online'))?' · Last seen '+listTime(p.last_seen)+' '+time(p.last_seen):''}</div>
   ${aboutOf(p)?`<div class="cpbio">${esc(aboutOf(p))}</div>`:''}
   <div class="cpstats">
    <button data-cplist="following"><b>${fmtN(following.length)}</b><span>Following</span></button>
@@ -2159,7 +2162,7 @@ async function openCreatorProfile(uid){pauseFeedForOverlay();
    ${mine?`<button class="cpfollow on" id="cpEdit">Profile edit karo</button>
            <button class="cpmsg" id="cpUpload">+ Video lagao</button>`
     :`<button class="cpfollow${isF?' on':''}" data-followbtn="${uid}">${isF?'Following':'Follow'}</button>
-      <button class="cpmsg" id="cpMsg">Message</button>`}
+      <button class="cpmsg" id="cpMsg">${relState(uid)==='friend'?'Chat Karo':relState(uid)==='sent'?'Request Bheji Hai':relState(uid)==='incoming'?'Dost Banao':'Chat Karo'}</button>`}
   </div>
   ${mine?`<button class="monstrip" id="cpMon">${(followers.length>=MON_FOLLOWERS&&totalLikes>=MON_LIKES)
      ?'🪙 Channel monetize ho gaya 🎉'
@@ -2185,8 +2188,23 @@ async function openCreatorProfile(uid){pauseFeedForOverlay();
  const up=body.querySelector('#cpUpload');
  if(up)up.onclick=()=>{ov.remove();tab='videos';view=null;renderVideos();setTimeout(uploadVideoSheet,60)};
  const msg=body.querySelector('#cpMsg');
- if(msg)msg.onclick=()=>{ov.remove();
-  if(friendIds().includes(uid))openChat(uid);else userSheet(uid)};
+ if(msg)msg.onclick=async()=>{const rel=relState(uid);
+  if(rel==='friend'){ov.remove();openChat(uid);return}
+  if(rel==='sent')return toast('Friend request pehle se bheji hui hai ⏳');
+  if(rel==='incoming'){const f=allFriendships.find(x=>x.requester===uid&&x.addressee===me.id&&x.status==='pending');
+   if(f)await sb.from('friendships').update({status:'accepted'}).eq('id',f.id);
+   await loadAll();ov.remove();toast('Dost ban gaya 🎉');openChat(uid);return}
+  const reqPriv=p.settings?.privacy?.requests||'sab';
+  if(reqPriv==='koi')return toast('🔒 Ye banda friend request nahi leta');
+  if(reqPriv==='dost')return toast('🔒 Sirf doston ke liye hai');
+  msg.disabled=true;
+  const old=allFriendships.find(x=>x.requester===me.id&&x.addressee===uid);
+  const{error}=old?await sb.from('friendships').update({status:'pending'}).eq('id',old.id)
+   :await sb.from('friendships').insert({requester:me.id,addressee:uid});
+  msg.disabled=false;
+  if(error)return toast('Request nahi gayi, dobara try karo');
+  await loadAll();msg.textContent='Request Bheji Hai';
+  toast('Friend request bhej di ➕ Accept kare to chat khulegi')};
  body.querySelectorAll('[data-cplist]').forEach(b=>b.onclick=()=>{
   const ids=b.dataset.cplist==='followers'?followers:following;
   followListSheet(b.dataset.cplist==='followers'?'Followers':'Following',ids)});
@@ -2920,9 +2938,10 @@ function statusViewer(uid,list,idx){
  const myViewers=viewsFor(s.id),myLikers=likesFor(s.id),liked=iLiked(s.id);
  v.style.background=s.image_url?'#000':grads[h%grads.length];
  v.innerHTML=`<div class="bars">${list.map((_,i)=>`<div class="bar"><i id="bar${i}" style="transform:scaleX(${i<idx?1:0})"></i></div>`).join('')}</div>
- <div class="vhead"><button class="iconbtn" id="vBack" style="color:#fff">${ic('back',23)}</button>${av(p,'sm')}
- <div class="grow"><div style="font-weight:700">${uid===me.id?'My Status':esc(p?.name||'')}</div>
- <div class="small" style="color:rgba(255,255,255,.78)">${agoRoman(s.created_at)} · ${time(s.created_at)}${uid===me.id?' · '+remainRoman(s):''}</div></div>
+ <div class="vhead"><button class="iconbtn" id="vBack" style="color:#fff">${ic('back',23)}</button>
+ <button class="vwho" id="vWho" aria-label="Profile dekho">${av(p,'sm')}
+ <span class="grow" style="text-align:left"><span style="font-weight:700;display:block">${uid===me.id?'My Status':esc(p?.name||'')}</span>
+ <span class="small" style="color:rgba(255,255,255,.78);display:block">${agoRoman(s.created_at)} · ${time(s.created_at)}${uid===me.id?' · '+remainRoman(s):''}</span></span></button>
  ${isVid?`<button class="iconbtn" id="vMute" style="color:#fff;font-size:19px">🔊</button>`:''}
  ${uid===me.id?`<button class="vdelbtn" id="vDel" aria-label="Status delete karo">🗑️ Delete</button>`:''}</div>
  <div class="vbody">${isVid?`<video id="vVid" playsinline disablepictureinpicture preload="auto" poster="" style="width:100%;height:100%;object-fit:contain;background:#000"></video><button class="vtapplay" id="vTapPlay" style="display:none">▶<span>Awaaz ke saath chalao</span></button>`:s.image_url?`<img src="${esc(s.image_url)}">`:`<div class="vtext">${esc(s.text||'')}</div>`}</div>
@@ -3032,6 +3051,7 @@ function statusViewer(uid,list,idx){
   z.onpointercancel=()=>{clearTimeout(holdT);if(held){held=false;resumeAll()}};
  });
  v.querySelector('#vBack').onclick=()=>{closeViewer();render()};
+ const vw=v.querySelector('#vWho');if(vw)vw.onclick=()=>{closeViewer();openCreatorProfile(uid)};
  const del=v.querySelector('#vDel');
  if(del)del.onclick=async()=>{pauseAll();del.disabled=true;
   closeViewer();render();
@@ -3065,9 +3085,9 @@ function statusViewer(uid,list,idx){
   const likerIds=new Set(likers.map(x=>x.user_id));
   const onlySeen=viewers.filter(x=>!likerIds.has(x.viewer_id));
   const personRow=(uid2,when,icon)=>{const vp=profiles[uid2];
-   return `<div class="row" style="margin:0 0 8px;width:100%">${av(vp)}<div class="grow">
+   return `<button class="row" data-eyeuser="${uid2}" style="margin:0 0 8px;width:100%;text-align:left">${av(vp)}<div class="grow">
     <div class="name">${esc(vp?.name||'User')}</div>
-    <div class="preview">@${esc(vp?.username||'')} · ${agoRoman(when)}</div></div><span style="font-size:18px">${icon}</span></div>`};
+    <div class="preview">@${esc(vp?.username||'')} · ${agoRoman(when)}</div></div><span style="font-size:18px">${icon}</span></button>`};
   sheet(`<h3>👁 ${viewers.length} logo ne dekha · ❤️ ${likers.length} likes</h3>
   <div class="secttl wa">❤️ Dekha + Like kiya (${likers.length})</div>
   ${!likesOk?'<p class="small muted">Like wala option jald aa raha hai.</p>'
@@ -3078,7 +3098,9 @@ function statusViewer(uid,list,idx){
    :onlySeen.length?onlySeen.map(x=>personRow(x.viewer_id,x.viewed_at,'👁')).join('')
    :'<p class="small muted">Abhi kisi ne nahi dekha. Status 24 ghante rahega.</p>'}
   <button class="btn ghost" id="eyeClose" style="margin-top:12px">Band Karo</button>`,
-  ()=>{$('#eyeClose').onclick=()=>{closeSheet();resumeAll()}});};
+  ()=>{$('#eyeClose').onclick=()=>{closeSheet();resumeAll()};
+   document.querySelectorAll('[data-eyeuser]').forEach(b=>b.onclick=()=>{
+    closeSheet();closeViewer();openCreatorProfile(b.dataset.eyeuser)})});};
  const vadd=v.querySelector('#vAdd');
  if(vadd)vadd.onclick=()=>{closeViewer();addStatusSheet()};
  const fr=v.querySelector('#vFriend');
@@ -3584,7 +3606,7 @@ function settingsPage(k){
   +`<a class="setrow" href="mailto:tehsinu297@gmail.com?subject=GupShup%20madad"><span class="grow"><div class="t">Support se rabta karo</div><div class="d">Email bhejo, jawab milega</div></span><span class="chev">›</span></a>
     <a class="setrow" href="privacy.html" target="_blank" rel="noopener"><span class="grow"><div class="t">Privacy Policy</div><div class="d">Tumhara data kaise istemal hota hai</div></span><span class="chev">›</span></a>
     <a class="setrow" href="terms.html" target="_blank" rel="noopener"><span class="grow"><div class="t">Terms of Service</div><div class="d">App ke usool</div></span><span class="chev">›</span></a>`
-  +line('App version','GupShup Version 61','');
+  +line('App version','GupShup Version 62','');
  const titles={profile:'Profile',account:'Account',privacy:'Privacy',notif:'Notifications',chats:'Chats',storage:'Storage and data',block:'Blocked contacts',help:'Help'};
  app.innerHTML=`<div class="chathead"><button class="iconbtn" id="backBtn">${ic('back',23)}</button>
  <div class="grow" style="padding-left:4px"><div class="nm">${titles[k]||'Settings'}</div></div></div>
@@ -3755,11 +3777,12 @@ function sheet(html,onReady){closeSheet();const m=document.createElement('div');
 function closeSheet(){$('#modal')?.remove()}
 function requestsSheet(){
  sheet(`<h3>Friend Requests</h3>${requests.length?requests.map(r=>{const p=profiles[r.requester];
-  return `<div class="row" style="padding-left:0;padding-right:0">${av(p)}
-  <div class="grow"><div class="name">${esc(p?.name||'')}</div><div class="preview">@${esc(p?.username||'')} · ${esc(p?.city||'')}</div></div>
+  return `<div class="row" style="padding-left:0;padding-right:0"><button class="afmain" data-requser="${r.requester}">${av(p)}
+  <span class="grow"><span class="name" style="display:block">${esc(p?.name||'')}</span><span class="preview" style="display:block">@${esc(p?.username||'')} · ${esc(p?.city||'')}</span></span></button>
   <button class="btn sm" data-acc="${r.id}">Accept</button>
   <button class="btn sm danger" data-rej="${r.id}" style="margin-left:6px">Reject</button></div>`}).join('')
   :'<div class="empty" style="padding:26px">Koi nayi request nahi hai</div>'}`,()=>{
+  document.querySelectorAll('[data-requser]').forEach(b=>b.onclick=()=>openCreatorProfile(b.dataset.requser));
   document.querySelectorAll('[data-acc]').forEach(b=>b.onclick=async()=>{
    await sb.from('friendships').update({status:'accepted'}).eq('id',b.dataset.acc);
    closeSheet();await loadAll();view=null;tab='chats';render();toast('Dost ban gaya, ab chat kar sakte ho')});
@@ -4888,47 +4911,34 @@ async function reportUser(id){
  await sb.from('reports').insert({reporter:me.id,reported:id,reason:'User report'});
  toast('Report bhej di, shukriya');
 }
-function userSheet(id,ctx){
- const p=profiles[id];if(!p)return;
- if(id===me.id){if(iAmAdmin())toast('👑 Tum GupShup ke Owner ho — poora control tumhare paas hai');return}
- const isF=friendIds().includes(id);
+/* v62: profile tap = seedha poora profile (TikTok/WhatsApp jaisa).
+   Darmiyan wali sheet khatam — Block/Report/Owner control ab
+   profile ke upar walay ⋮ menu mein hain. */
+function profileMenuSheet(id,ctx,ov){
+ const p=profiles[id];if(!p||id===me.id)return;
  const adm=iAmAdmin()&&ctx&&(ctx.scope==='room'||ctx.scope==='group')&&!isAdminP(p);
  const banned=adm?banOf(ctx.scope,ctx.id,id,['ban','kick']):null;
  const muted=adm?banOf(ctx.scope,ctx.id,id,['mute']):null;
- sheet(`<div style="text-align:center;padding-top:6px">${av(p,'lg')}
- <h3 style="margin:10px 0 2px;font-size:21px">${esc(p.name)}${ownerBadge(p)}</h3>
- <div class="muted">@${esc(p.username)} · 📍 ${esc(p.city)}</div>
- ${aboutOf(p)?`<p style="margin:10px 0 0">${esc(aboutOf(p))}</p>`:''}
- <div class="small ${online(id)?'green':'muted'}" style="margin-top:6px">${online(id)?'● Online hai':(p.last_seen&&canSee(p,'online'))?'Last seen '+listTime(p.last_seen)+' '+time(p.last_seen):''}</div></div>
- <div style="margin-top:18px">
- <button class="btn" id="uVideos">🎬 Videos Profile Dekho</button>
- <button class="btn ghost" id="uFollow" data-followbtn="${id}" style="margin-top:9px;width:100%">${myFollows.includes(id)?'Following':'Follow Karo'}</button>
- ${isF?`<button class="btn" id="uChat" style="margin-top:9px">Chat Karo</button>`
-  :`<button class="btn" id="uReq" style="margin-top:9px">Friend Request Bhejo</button>`}
- <button class="btn ghost" id="uBlock" style="margin-top:9px">${blocks.includes(id)?'Unblock Karo':'Block Karo'}</button>
- <button class="btn danger" id="uReport" style="margin-top:9px">Report Karo</button>
+ sheet(`<h3 style="margin:2px 0 12px">${esc(p.name||'')}</h3>
+ <button class="btn ghost" id="pmBlock">${blocks.includes(id)?'Unblock Karo':'🚫 Block Karo'}</button>
+ <button class="btn danger" id="pmReport" style="margin-top:9px">⚠️ Report Karo</button>
  ${adm?`<div class="adminbox"><div class="adminttl">👑 Owner Control</div>
-  ${muted?`<button class="btn ghost" id="uUnmute">🔊 Unmute karo</button>`:`<button class="btn ghost" id="uMute">🔇 Mute karo (message nahi bhej sakega)</button>`}
-  ${banned?`<button class="btn" id="uUnban" style="margin-top:9px">✅ Wapas aane do (unban)</button>`
-   :`<button class="btn danger" id="uKick" style="margin-top:9px">🚪 Kick karo (nikalo)</button>
-     <button class="btn danger" id="uBan" style="margin-top:9px">🚫 Ban karo (hamesha ke liye)</button>`}
- </div>`:''}</div>`,()=>{
-  const uv=$('#uVideos');if(uv)uv.onclick=()=>{closeSheet();openCreatorProfile(id)};
-  const uf=$('#uFollow');if(uf)uf.onclick=async()=>{await toggleFollow(id);
-   uf.textContent=myFollows.includes(id)?'Following':'Follow Karo'};
-  const c=$('#uChat');if(c)c.onclick=()=>{closeSheet();openChat(id)};
-  const r=$('#uReq');if(r)r.onclick=async()=>{
-   const{error}=await sb.from('friendships').insert({requester:me.id,addressee:id});
-   toast(error?'Request pehle se bheji hui hai':'Friend request bhej di');closeSheet()};
-  $('#uBlock').onclick=()=>{closeSheet();blockUser(id)};
-  $('#uReport').onclick=()=>{closeSheet();reportUser(id)};
-  const bind=(sel,fn)=>{const el=$(sel);if(el)el.onclick=()=>{closeSheet();fn()}};
-  bind('#uMute',()=>adminBan(ctx.scope,ctx.id,id,'mute'));
-  bind('#uUnmute',()=>adminUnban(ctx.scope,ctx.id,id,['mute']));
-  bind('#uKick',()=>adminBan(ctx.scope,ctx.id,id,'kick'));
-  bind('#uBan',()=>adminBan(ctx.scope,ctx.id,id,'ban'));
-  bind('#uUnban',()=>adminUnban(ctx.scope,ctx.id,id,['ban','kick']));});
+  ${muted?`<button class="btn ghost" id="pmUnmute">🔊 Unmute karo</button>`:`<button class="btn ghost" id="pmMute">🔇 Mute karo (message nahi bhej sakega)</button>`}
+  ${banned?`<button class="btn" id="pmUnban" style="margin-top:9px">✅ Wapas aane do (unban)</button>`
+   :`<button class="btn danger" id="pmKick" style="margin-top:9px">🚪 Kick karo (nikalo)</button>
+     <button class="btn danger" id="pmBan" style="margin-top:9px">🚫 Ban karo (hamesha ke liye)</button>`}
+ </div>`:''}`,()=>{
+  const done=fn=>()=>{closeSheet();if(ov)ov.remove();fn()};
+  $('#pmBlock').onclick=done(()=>blockUser(id));
+  $('#pmReport').onclick=done(()=>reportUser(id));
+  const bind=(sel,fn)=>{const el=$(sel);if(el)el.onclick=done(fn)};
+  bind('#pmMute',()=>adminBan(ctx.scope,ctx.id,id,'mute'));
+  bind('#pmUnmute',()=>adminUnban(ctx.scope,ctx.id,id,['mute']));
+  bind('#pmKick',()=>adminBan(ctx.scope,ctx.id,id,'kick'));
+  bind('#pmBan',()=>adminBan(ctx.scope,ctx.id,id,'ban'));
+  bind('#pmUnban',()=>adminUnban(ctx.scope,ctx.id,id,['ban','kick']));});
 }
+function userSheet(id,ctx){openCreatorProfile(id,ctx)}
 /* ---------- v28 Owner/Admin control (Ali) ----------
    Asal taqat server par hai (supabase/admin-controls.sql): sirf is_admin
    wala user kick/ban/mute/delete/edit kar sakta hai. SQL lagne se pehle
