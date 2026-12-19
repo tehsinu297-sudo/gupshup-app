@@ -450,7 +450,7 @@ a{color:#7ee8c7}
 .cropprev.big{width:72px;height:72px;font-size:30px}
 .gcover-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 
-/* ===== v10 settings: WhatsApp style options, themes, wallpaper ===== */
+/* ===== v10 settings: GupShup style options, themes, wallpaper ===== */
 .bub{font-size:var(--chatfont,16px)}
 .radio{width:24px;height:24px;border-radius:50%;border:2px solid #5b7d9e;flex:0 0 auto;position:relative}
 .radio.on{border-color:#1ee06a}
@@ -558,7 +558,7 @@ body[data-theme="light"] .toppills button{color:#33506e}
 .inststep p{margin:3px 0 0;line-height:1.55;font-size:14.5px}
 .welcome{padding-top:22px}
 
-/* ===== v14: Status WhatsApp style (sirf video, sab ko, 24 ghante) ===== */
+/* ===== v14: Status GupShup style (sirf video, sab ko, 24 ghante) ===== */
 .sthead{display:flex;align-items:center;justify-content:space-between;padding:14px 18px 6px}
 .sthead h2{margin:0;font-size:24px;font-weight:800}
 .sthead p{margin:2px 0 0;font-size:12.5px;color:var(--mut);font-weight:600}
@@ -673,7 +673,7 @@ body[data-theme="light"] .pushbanner span span{color:#2c6b4a}
 @keyframes heartpop{0%{transform:scale(1)}40%{transform:scale(1.35)}100%{transform:scale(1)}}
 input[type=range]{accent-color:#22c55e;height:28px}
 
-/* v20: heart like — 3 lal dil beech se upar tak (WhatsApp jaisi mazay wali) */
+/* v20: heart like — 3 lal dil beech se upar tak (GupShup jaisi mazay wali) */
 .heartfly{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:5}
 .heartfly i{position:absolute;bottom:34%;font-style:normal;line-height:1;opacity:0;
  will-change:transform,opacity;
@@ -784,7 +784,7 @@ input[type=range]{accent-color:#22c55e;height:28px}
 .logbtn.sent{background:#24425f;color:#9fc3e8}
 .logbtn.friend{background:#0b6bcb}
 
-/* v35 voice note WhatsApp style */
+/* v35 voice note GupShup style */
 .sendbtn.recording{transform:scale(1.25);background:radial-gradient(circle at 32% 26%,#ff8a80,#e53935 55%,#b71c1c);box-shadow:0 13px 36px rgba(229,57,53,.6);z-index:95;position:relative}
 .sendbtn.micpulse{animation:micpulse .6s ease 2}
 @keyframes micpulse{40%{transform:scale(1.18)}}
@@ -858,7 +858,7 @@ body[data-theme="light"] .likebanner .lbsub{color:#a63a55}
 @keyframes micpulse{0%,100%{transform:scale(1)}50%{transform:scale(1.3)}}
 @media (prefers-reduced-motion:reduce){.tdots i,.actmic{animation:none}}
 
-/* v45: WhatsApp jaisa poora "voice record kar raha hai..." — katay nahi */
+/* v45: GupShup jaisa poora "voice record kar raha hai..." — katay nahi */
 .acttype,.actrec{display:flex;width:100%;min-width:0;white-space:nowrap;overflow:hidden;gap:4px;font-size:12.5px;letter-spacing:-.2px}
 .actname{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .actphrase{flex:0 0 auto;white-space:nowrap}
@@ -939,7 +939,7 @@ body[data-theme="light"] .likebanner .lbsub{color:#a63a55}
 .fupload{position:absolute;right:52px;top:calc(10px + env(safe-area-inset-top));width:42px;height:42px;border-radius:14px;display:grid;place-items:center;color:#02140a;background:linear-gradient(135deg,#2bff6a,#00a8ff);box-shadow:0 8px 24px rgba(0,230,110,.45)}
 .fupload svg{stroke-width:2.6}
 
-/* v50: TikTok jaisa upload flow */
+/* v50: Videos jaisa upload flow */
 .upflow{position:fixed;inset:0;z-index:90;background:#04101f;color:#eef6ff;display:flex;flex-direction:column;animation:upin .25s ease both}
 @keyframes upin{from{transform:translateY(26px);opacity:.4}to{transform:none;opacity:1}}
 .uphead{display:flex;align-items:center;justify-content:space-between;padding:calc(12px + env(safe-area-inset-top)) 14px 12px;flex:none}
@@ -1006,7 +1006,7 @@ body[data-theme="light"] .likebanner .lbsub{color:#a63a55}
 #upProgFill{height:100%;width:0%;border-radius:99px;background:linear-gradient(90deg,#ff2e63,#ff9100,#2bff6a);transition:width .25s}
 .upprogpct{font-size:30px;font-weight:900}
 
-/* v51: creator profile + TikTok comment sheet (adult pro) */
+/* v51: creator profile + Videos comment sheet (adult pro) */
 .vact .vic{display:grid;place-items:center;filter:drop-shadow(0 2px 7px rgba(0,0,0,.65))}
 .vact.liked .vic{animation:heartpop .45s ease;filter:drop-shadow(0 0 10px rgba(254,44,85,.8))}
 .cprofile{position:fixed;inset:0;z-index:92;background:linear-gradient(180deg,#071a30,#030c18);color:#eef6ff;display:flex;flex-direction:column;animation:upin .25s ease both}
@@ -1100,7 +1100,7 @@ body[data-theme="light"] .likebanner .lbsub{color:#a63a55}
 @keyframes vqfly{0%{opacity:0;transform:translateY(8px) scale(.6)}25%{opacity:1}100%{opacity:0;transform:translateY(-110px) scale(1.25) rotate(-8deg)}}
 [data-vcomment]{-webkit-touch-callout:none;user-select:none;touch-action:manipulation}
 
-/* v56: Videos search — poora TikTok jaisa search page */
+/* v56: Videos search — poora Videos jaisa search page */
 .vsearch{position:fixed;inset:0;z-index:91;background:linear-gradient(180deg,#071a30,#030c18);color:#eef6ff;display:flex;flex-direction:column;animation:upin .25s ease both}
 .vshead{display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 12px 10px;flex:none}
 .vsback{width:40px;height:40px;flex:none;border-radius:50%;display:grid;place-items:center;color:#fff;background:rgba(255,255,255,.08)}
@@ -1170,7 +1170,7 @@ body[data-theme="light"] .likebanner .lbsub{color:#a63a55}
 @keyframes vsskel{from{background-position:180% 0}to{background-position:-20% 0}}
 @media (prefers-reduced-motion:reduce){.vsfire,.vsskel{animation:none}}
 
-/* ===== v57 stability / WhatsApp feel ===== */
+/* ===== v57 stability / GupShup feel ===== */
 html,body{overscroll-behavior:none}
 .main,.msgs{-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
 .newmsgpill{position:absolute;left:50%;transform:translateX(-50%);bottom:96px;z-index:40;background:#00a884;color:#fff;font-weight:700;font-size:13.5px;padding:9px 16px;border-radius:999px;box-shadow:0 8px 22px rgba(0,0,0,.45)}
@@ -1180,7 +1180,7 @@ html,body{overscroll-behavior:none}
 body[data-theme="light"] .inputpill textarea{color:#10233a}
 .row:active{background:rgba(255,255,255,.05)}
 
-/* ===== v60: chat WhatsApp jaisi saaf dark, call record chhoti line ===== */
+/* ===== v60: chat GupShup jaisi saaf dark, call record chhoti line ===== */
 /* header: saada gehra rang, chamak walay golay nahi */
 body:not([data-theme="light"]) .chathead.chatview{background:#1f2c34;border-bottom:1px solid rgba(134,150,160,.18);box-shadow:0 1px 3px rgba(0,0,0,.35);padding:7px 6px 7px 2px}
 body:not([data-theme="light"]) .chathead.chatview:before{display:none}
@@ -1192,12 +1192,12 @@ body:not([data-theme="light"]) .chathead:has(.sub.typing) .av.chatav{width:42px;
 body:not([data-theme="light"]) .callbtn{width:42px;height:42px;background:none;border:0;box-shadow:none;color:#aebac1;margin-left:0}
 body:not([data-theme="light"]) .callbtn:active{background:rgba(255,255,255,.08);transform:none}
 body:not([data-theme="light"]) .chathead .backbtn,body:not([data-theme="light"]) .chathead .menubtn{color:#aebac1}
-/* wallpaper: gehra WhatsApp rang, halki si doodle */
+/* wallpaper: gehra GupShup rang, halki si doodle */
 body:not([data-theme="light"])[data-wallpaper="doodle"] .msgs{background-color:#0b141a;background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%27240%27%20height%3D%27240%27%20viewBox%3D%270%200%20240%20240%27%20fill%3D%27none%27%20stroke%3D%27%23ffffff%27%20stroke-opacity%3D%270.045%27%20stroke-width%3D%271.6%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M38%2052S24%2043%2021%2035a8%208%200%200%201%2017-3%208%208%200%200%201%2017%203c-3%208-17%2017-17%2017z%27%2F%3E%3Cpath%20d%3D%27M150%2034l4%208%209%201-6.5%206%201.5%209-8-4.5-8%204.5%201.5-9L137%2043l9-1z%27%2F%3E%3Cpath%20d%3D%27M196%20110l-22%2011%208%203%203%208z%27%2F%3E%3Ccircle%20cx%3D%2764%27%20cy%3D%27148%27%20r%3D%2713%27%2F%3E%3Cpath%20d%3D%27M128%20178q18-20%2038-6%27%20stroke-dasharray%3D%274%206%27%2F%3E%3Cpath%20d%3D%27M34%20206h34M38%20206l-3-16%209%207%205-11%205%2011%209-7-3%2016%27%2F%3E%3Cpath%20d%3D%27M196%20196l3%206%207%201-5%205%201%207-6-3.5L190%20215l1-7-5-5%207-1z%27%2F%3E%3C%2Fsvg%3E");background-size:240px 240px;padding:12px 14px 14px}
 /* date chip */
 body:not([data-theme="light"]) .datechip{margin:10px 0 12px}
 body:not([data-theme="light"]) .datechip span{background:#182229;border:0;color:#8696a0;font-size:12px;font-weight:500;padding:6px 14px;border-radius:8px;box-shadow:0 1px 2px rgba(0,0,0,.3);text-transform:uppercase;letter-spacing:.4px}
-/* bubbles: WhatsApp walay rang, chhoti nok, zyada chamak nahi */
+/* bubbles: GupShup walay rang, chhoti nok, zyada chamak nahi */
 body:not([data-theme="light"]) .bubrow{margin:2.5px 0}
 body:not([data-theme="light"]) .bub{max-width:82%;padding:7px 10px 6px;border-radius:9px;line-height:1.42;color:#e9edef;box-shadow:0 1px 1.5px rgba(0,0,0,.35)}
 body:not([data-theme="light"]) .bub.me{background:#005c4b;border-top-right-radius:0;color:#e7ffdb}
@@ -1236,7 +1236,7 @@ body:not([data-theme="light"]) .cambtn{width:42px;height:42px;background:none;bo
 body:not([data-theme="light"]) .voiceplay{background:#00a884;box-shadow:none}
 body:not([data-theme="light"]) .emojipick,body:not([data-theme="light"]) .stickerrow{background:#233138}
 
-/* v61: voice mic WhatsApp jaisa — bhara hua safed mic, hara gola */
+/* v61: voice mic GupShup jaisa — bhara hua safed mic, hara gola */
 .sendbtn{width:52px;height:52px;background:#00a884;color:#fff;box-shadow:0 2px 7px rgba(0,0,0,.42);transition:transform .15s ease,background .15s ease;-webkit-tap-highlight-color:transparent}
 .sendbtn svg{display:block;fill:none;filter:none}
 .sendbtn.typing svg{margin-left:2px}
@@ -1248,7 +1248,7 @@ body[data-theme="light"] .sendbtn{background:#00a884;color:#fff;box-shadow:0 2px
 .sendbtn.recording{background:#e53935;color:#fff;transform:scale(1.28);box-shadow:0 6px 20px rgba(229,57,53,.55);animation:recring 1.15s ease-out infinite;z-index:95;position:relative}
 @keyframes recring{0%{box-shadow:0 6px 20px rgba(229,57,53,.55),0 0 0 0 rgba(229,57,53,.45)}100%{box-shadow:0 6px 20px rgba(229,57,53,.55),0 0 0 17px rgba(229,57,53,0)}}
 @media (prefers-reduced-motion:reduce){.sendbtn.recording,.sendbtn.btnpop svg{animation:none}}
-/* recording / preview bar: WhatsApp dark, saada */
+/* recording / preview bar: GupShup dark, saada */
 .recbar2{background:#1f2c34;border:0;border-radius:28px;box-shadow:0 8px 28px rgba(0,0,0,.55);color:#e9edef}
 .recbar2 .reclive i{background:#00a884}
 .recbar2.preview{border:0}
@@ -1276,7 +1276,7 @@ body[data-theme="light"] .sendbtn{background:#00a884;color:#fff;box-shadow:0 2px
 .vwho{flex:1;display:flex;align-items:center;gap:10px;color:#fff;min-width:0;padding:2px 0}
 .afmain{flex:1;display:flex;align-items:center;gap:12px;text-align:left;color:inherit;min-width:0}
 
-/* v64: asal WhatsApp jaisa select bar + darmiyan wala delete dialog.
+/* v64: asal GupShup jaisa select bar + darmiyan wala delete dialog.
    Neeche se aane wali sheet NAHI — Ali ko woh nakli lagi thi. */
 .selbar{position:fixed;top:0;left:0;right:0;z-index:86;height:56px;display:flex;align-items:center;gap:2px;padding:0 6px;background:#1f2c34;color:#e9edef}
 .selcount{font-size:20px;font-weight:500;min-width:30px;margin-inline-start:6px}
@@ -1285,7 +1285,7 @@ body[data-theme="light"] .sendbtn{background:#00a884;color:#fff;box-shadow:0 2px
 .selbtn:active{background:rgba(255,255,255,.12)}
 .bubrow.sel{background:rgba(0,92,75,.45);margin-inline:-12px;padding-inline:12px}
 .selcheck{display:none}
-/* WhatsApp delete dialog: screen ke darmiyan, gehra grey card */
+/* GupShup delete dialog: screen ke darmiyan, gehra grey card */
 .wadim{position:fixed;inset:0;background:rgba(11,20,26,.72);display:grid;place-items:center;z-index:96;padding:24px}
 .wadialog{background:#233138;color:#e9edef;width:min(340px,100%);border-radius:24px;padding:24px 24px 14px;box-shadow:0 18px 50px rgba(0,0,0,.6);animation:wapop .14s ease both}
 @keyframes wapop{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:scale(1)}}
@@ -1305,7 +1305,7 @@ body[data-theme="light"] .selbtn{color:#fff}
 .feedskel{height:100%;background:linear-gradient(180deg,#0a141f,#050b12)}
 .cpload{display:none}
 
-/* ===== v65: voice bubble asal WhatsApp reference jaisa (dark adapted) =====
+/* ===== v65: voice bubble asal GupShup reference jaisa (dark adapted) =====
    Incoming: play + waveform + avatar RIGHT (neela mic avatar ke neeche-left)
    Outgoing: avatar LEFT (neela mic neeche-right) + play + waveform
    Neeche left duration, right time/ticks. Hara gola play NAHI, saada triangle. */
@@ -1419,7 +1419,7 @@ body[data-screen="chat"]::after{opacity:1}
 .wptabs button.on{background:linear-gradient(135deg,#00c853,#00b0ff);color:#fff;border-color:transparent;
  box-shadow:0 8px 22px rgba(0,200,120,.35)}
 
-/* ===== v69: WhatsApp jaisa media — full-screen viewer + preview ===== */
+/* ===== v69: GupShup jaisa media — full-screen viewer + preview ===== */
 .photobub{position:relative;display:block;width:100%;padding:0;border:0;background:#000;
  border-radius:7px;overflow:hidden;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .photobub img.photo{margin-bottom:0!important}
@@ -1517,7 +1517,7 @@ body[data-screen="chat"]::after{opacity:1}
 .toneic{flex:0 0 auto;width:43px;height:43px;border-radius:14px;display:grid;place-items:center;font-size:21px;background:rgba(120,200,255,.12)}
 body[data-theme="light"] .tonerow.sel{background:rgba(0,179,92,.10)}
 
-/* v73 heads-up banner (WhatsApp style) */
+/* v73 heads-up banner (GupShup style) */
 .headsup{position:fixed;top:calc(env(safe-area-inset-top,0px) + 8px);left:8px;right:8px;z-index:200;display:flex;gap:11px;align-items:center;background:rgba(31,44,52,.97);color:#e9edef;border:1px solid rgba(255,255,255,.08);border-radius:20px;padding:11px 14px 11px 11px;box-shadow:0 14px 40px rgba(0,0,0,.55);transform:translateY(-140%);transition:transform .34s cubic-bezier(.2,.9,.25,1.15),opacity .25s;touch-action:none;cursor:pointer;-webkit-tap-highlight-color:transparent;max-width:560px;margin:0 auto}
 .headsup.in{transform:translateY(0)}
 .headsup.out{transform:translateY(-140%);opacity:0}
@@ -1531,7 +1531,7 @@ body[data-theme="light"] .tonerow.sel{background:rgba(0,179,92,.10)}
 body.light .headsup{background:rgba(255,255,255,.98);color:#111b21;border-color:rgba(0,0,0,.08)}
 body.light .hu-msg{color:#3b4a54}
 
-/* v75: TikTok jaisa Following/Followers poora page */
+/* v75: Videos jaisa Following/Followers poora page */
 .fpage{position:fixed;inset:0;z-index:90;background:linear-gradient(180deg,#071a30,#030c18);color:#eef6ff;display:flex;flex-direction:column;animation:upin .25s ease both}
 .fphead{display:flex;align-items:center;justify-content:space-between;padding:calc(10px + env(safe-area-inset-top)) 12px 6px;flex:none}
 .fptitle{font-size:17px;font-weight:800}
