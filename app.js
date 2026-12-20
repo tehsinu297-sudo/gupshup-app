@@ -139,7 +139,7 @@ function usernameError(u){u=(u||'').trim().toLowerCase();if(u.length<8)return 'U
 function suggestions(name,base){const b=(base||name||'user').toLowerCase().replace(/[^a-z]/g,'').slice(0,10)||'user';const out=[];for(const s of ['786pk','123pk','786khan','123','007pk','786','1234','pk786']){const u=(b+s).slice(0,30);if(!usernameError(u)&&!out.includes(u))out.push(u)}return out.slice(0,5)}
 const COLORS=['#f15c6d','#53bdeb','#25d366','#ffb02e','#b388ff','#ff8a65','#4dd0e1','#aed581'];
 function nameColor(id){let h=0;for(const c of String(id))h=(h*31+c.charCodeAt(0))%997;return COLORS[h%COLORS.length]}
-const APP_V='80';
+const APP_V='81';
 /* v58: "Naya version" banner BILKUL hata diya (Ali: "New version khatao").
    Koi banner nahi, koi toast nahi, app khud reload bhi nahi hogi.
    Update khamoshi se sirf agli dafa app khulne par lagega: naya service
@@ -1213,15 +1213,8 @@ function updateOnlineDots(){ /* presence par sirf hari batti badlo, screen dobar
    aur block kiye hue bande ka kabhi nahi. */
 let actMap={},actChans={},actTimers={},actOrig={},actSendAt={},actCurrent=null;
 const actKey=(k,id)=>k+':'+id;
-function actFor(kind,id){const a=actMap[actKey(kind,id)];
- return a&&Date.now()<a.until?a:null}
-function actHtml(a,withName){
- /* v45 GupShup style: poora jumla hamesha dikhe, katay kabhi nahi.
-    Group/room mein naam chhota ho sakta hai, jumla poora rahega. */
- const nm=withName&&a.name?`<span class="actname">${esc(a.name)}</span>`:'';
- if(a.act==='recording')
-  return `<span class="actrec"><span class="actmic">${ic('micfill',14)}</span>${nm}<span class="actphrase">voice record kar raha hai...</span></span>`;
- return `<span class="acttype">${nm}<span class="actphrase">typing...</span><span class="tdots"><i></i><i></i><i></i></span></span>`}
+function actFor(kind,id){return null} /* v81: typing/recording indicator hata diya */
+function actHtml(a,withName){return ''} /* v81 indicator hata diya */
 function paintActivity(key){
  if(view&&actKey(view.kind,view.id)===key)updateChatSub();
  const a=actMap[key]&&Date.now()<actMap[key].until?actMap[key]:null;
@@ -1251,14 +1244,14 @@ function joinAct(kind,id){
  actChans[key]=sb.channel('typing:'+kind+':'+id)
   .on('broadcast',{event:'typing'},({payload})=>onActivity(kind,id,payload))
   .subscribe();}
-function ensureActChannels(){
+function ensureActChannels(){return; /* v81 indicator band */
  if(!sb||!me)return;
  Object.keys(convs).forEach(cid=>joinAct('chat',cid));
  myGroups.forEach(gid=>joinAct('group',gid));
  ['pakistan','world','city:'+(me.city||'').toLowerCase()]
   .forEach(rid=>joinAct('room',rid));
  if(view&&['chat','group','room'].includes(view.kind))joinAct(view.kind,view.id);}
-function sendActivity(act){
+function sendActivity(act){return; /* v81 indicator band, voice message waisa hi */
  if(!view||!['chat','group','room'].includes(view.kind)||!me)return;
  if(settings().privacy.online==='koi')return; /* online chhupaya = typing bhi chhupa */
  const key=actKey(view.kind,view.id),now=Date.now();
@@ -3663,13 +3656,15 @@ function canSee(p,field){
  return true;
 }
 function aboutOf(p){return canSee(p,'about')?(p.about||''):''}
-/* Ali ka tick rule: offline=1 safed tick, online pohanch gaya=2 safed tick, seen=2 HARAY tick */
+/* Ali ka tick rule v81: 1 tick = banda offline, 2 tick = banda online
+   message pohanch gaya, 2 BLUE tick = seen kar liya.
+   Text, voice, photo, video sab par yehi tick (meta wali jagah sab ki ek hai). */
 function tickHtml(m){
  if(!m||!('read_at' in m))return ''; /* group/room: tick nahi */
  const seen=m.read_at&&settings().privacy.readReceipts!==false;
- if(seen)return '<span class="ticks green" title="Seen kar liya"></span>';
- if(m.delivered_at||m.read_at)return '<span class="ticks white" title="Pohanch gaya, abhi seen nahi"></span>';
- return '<span class="ticks white one" title="Bhej diya, banda offline hai"></span>';
+ if(seen)return '<span class="ticks blue" title="Seen kar liya">\u2713\u2713</span>';
+ if(m.delivered_at||m.read_at)return '<span class="ticks white" title="Pohanch gaya, banda online hai">\u2713\u2713</span>';
+ return '<span class="ticks white one" title="Bhej diya, banda offline hai">\u2713</span>';
 }
 async function markDelivered(){
  if(!deliveredOk||!me||!sb)return;
@@ -4024,7 +4019,7 @@ function settingsPage(k){
   +choice('privacy.requests','Friend requests','Request kaun bhej sakta hai',privOpts,s.privacy.requests)
   +choice('privacy.groups','Groups','Group mein kaun add kar sakta hai',privOpts,s.privacy.groups)
   +sect('Messages')
-  +line('Read receipts (haray tick)','Band karo to na dusre ko tumhare haray (seen wale) tick dikhenge, na tumhein unke',sw('privacy.readReceipts',s.privacy.readReceipts!==false))
+  +line('Read receipts (neelay tick)','Band karo to na dusre ko tumhare neelay (seen wale) tick dikhenge, na tumhein unke',sw('privacy.readReceipts',s.privacy.readReceipts!==false))
   +sect('Blocked contacts')
   +`<button class="setrow" id="goBlock"><span class="grow"><div class="t">Blocked</div><div class="d">${blocks.length?blocks.length+' log block hain':'Koi block nahi hai'}</div></span><span class="chev">›</span></button>`
   +`<p class="small muted" style="padding:14px 20px;line-height:1.6"> Note: ye settings app ke andar sab par lagti hain. Photo ka purana link kisi ke paas ho to woh link se khul sakta hai.</p>`;
@@ -4544,7 +4539,6 @@ async function openChat(otherId){
 }
 function chatSubText(){
  const v=view;if(!v)return '';
- const aa=actFor(v.kind,v.id);if(aa)return aa.act==='recording'?' voice record kar raha hai...':'typing…';
  if(v.kind==='chat'){const p=profiles[v.other];
   if(online(v.other))return 'Online ●';
   if(p?.last_seen&&canSee(p,'online')){const d=new Date(p.last_seen);return 'last seen '+(d.toDateString()===new Date().toDateString()?'aaj '+time(p.last_seen):listTime(p.last_seen)+' '+time(p.last_seen))}
