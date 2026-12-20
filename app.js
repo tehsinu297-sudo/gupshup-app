@@ -383,7 +383,7 @@ async function testPush(){
   const reg=await navigator.serviceWorker.ready;
   playTone(settings().notifications.tone,true);
   if(navigator.vibrate)navigator.vibrate(notifVibrate());
-  await showNotifWithActions(reg,'GupShup ',{body:'Test notification — asal message par neeche Reply likh kar wahin se jawab jayega',
+  await showNotifWithActions(reg,'GupShup',{body:'Test notification — asal message par neeche Reply likh kar wahin se jawab jayega',
    icon:'icons/icon-192.png',badge:'icons/icon-192.png',vibrate:notifVibrate(),
    tag:'gupshup-test',renotify:true,silent:false,requireInteraction:true,timestamp:Date.now(),actions:notifActions(),data:{test:1}});
  }catch(e){}
@@ -1781,10 +1781,10 @@ function msgMedia(body){
 function mediaLabel(body){
  const rp=parseReply(body);if(rp)body=rp.rest;
  const cr=callRecord(body);
- if(cr)return (cr.kind==='video'?' ':' ')+cr.label;
+ if(cr)return cr.label;
  const md=msgMedia(body);
  if(!md)return String(body||'');
- const base=md.kind==='photo'?' Photo':md.kind==='video'?' Video':md.kind==='sticker'?' Sticker':' Voice message'+(md.d?' ('+fmtDur(md.d)+')':'');
+ const base=md.kind==='photo'?'Photo bheji hai':md.kind==='video'?'Video bheji hai':md.kind==='sticker'?'Sticker bheja hai':'Voice message'+(md.d?' ('+fmtDur(md.d)+')':'');
  return md.caption?base+' · '+md.caption:base;
 }
 /* ---------- v48: Videos tab (Videos style feed) ---------- */
@@ -3981,7 +3981,7 @@ function notifyNew(table,row){
  const msg=n.preview?mediaLabel(String(row.body||'')).slice(0,120):'Naya message aaya hai';
  /* GupShup jaisa: private mein title=naam, body=message;
     group/room mein title=group, body="Naam: message" */
- const body=(mentioned?' Tumhein mention kiya — ':'')+(kind==='messages'?msg:senderName+': '+msg);
+ const body=(mentioned?'Tumhein mention kiya: ':'')+(kind==='messages'?msg:senderName+': '+msg);
  if(n.sound)playTone(n.tone,true);
  if(n.vibration&&navigator.vibrate){navigator.vibrate(notifVibrate());
   setTimeout(()=>{try{navigator.vibrate(notifVibrate())}catch(e){}},1800);}
@@ -4005,8 +4005,11 @@ function notifyNew(table,row){
     &&'serviceWorker'in navigator){
   const tag=kind==='messages'?'chat-'+row.conversation_id
     :kind==='groups'?'group-'+row.group_id:'room-'+row.room_id;
+  const dpIcon=(kind==='groups'&&/^https?:\/\//.test(groups.find(x=>x.id===row.group_id)?.icon||''))
+    ?groups.find(x=>x.id===row.group_id).icon
+    :(profiles[row.sender]?.photo_url&&canSee(profiles[row.sender],'photo')?profiles[row.sender].photo_url:'icons/icon-192.png');
   navigator.serviceWorker.ready.then(reg=>showNotifWithActions(reg,title,{
-   body,icon:'icons/icon-192.png',badge:'icons/icon-192.png',
+   body,icon:dpIcon,badge:'icons/icon-192.png',
    vibrate:notifVibrate(),tag,renotify:true,silent:false,requireInteraction:true,timestamp:Date.now(),
    /* v70: notification par hi Reply + Mark as read (room par nahi) */
    actions:kind==='rooms'?[]:notifActions(),
@@ -4080,7 +4083,7 @@ function settingsPage(k){
   +`<div class="card"><b>Notification ki haalat</b><br><span id="pushStatus">Check ho raha hai…</span><br><br>
     <button class="btn ghost" id="pushTest"> Notification Test Karo</button></div>`
   +line('Message preview','Notification mein message bhi dikhe',sw('notifications.preview',s.notifications.preview))
-  +`<button class="setrow" id="lockRow"><span class="grow"><div class="t"> Band screen par message + tez awaaz</div><div class="d">Phone side rakha ho tab bhi pata chale — ye setting phone mein on karo</div></span><span class="chev">›</span></button>`
+  +`<button class="setrow" id="lockRow"><span class="grow"><div class="t">Screen ke upar notification pop karo</div><div class="d">Message aate hi screen ke upar dikhe, band screen par bhi — phone mein ye setting on karo</div></span><span class="chev">›</span></button>`
   +sect('Awaaz aur vibration')
   +line('Sound','Notification ki awaaz baje',sw('notifications.sound',s.notifications.sound))
   +`<button class="setrow" id="toneRow"><span class="grow"><div class="t">Notification tone</div><div class="d">Saari awaazein sun kar pasand ki chuno · <span class="green" id="toneCur">${toneOf(s.notifications.tone==='default'?'gupshup':s.notifications.tone).emoji} ${toneOf(s.notifications.tone==='default'?'gupshup':s.notifications.tone).label}</span></div></span><span class="chev">›</span></button>`
@@ -4152,16 +4155,16 @@ function settingsPage(k){
   if(b.dataset.sw==='notifications.vibration'&&on&&navigator.vibrate)navigator.vibrate(60);
  });
  const tr=$('#toneRow');if(tr)tr.onclick=tonePickerSheet;
- const lr=$('#lockRow');if(lr)lr.onclick=()=>sheet(`<h3> Band screen par message dikhao</h3>
-  <p class="small" style="line-height:1.8">Upar message aaye, tez awaaz baje aur phone vibrate kare — is ke liye phone ki ye setting on honi chahiye (ye phone deta hai, app khud nahi badal sakti):</p>
-  <p class="small" style="line-height:1.9">1⃣ Phone <b>Settings → Apps → GupShup</b> (na mile to <b>Chrome</b>) → <b>Notifications</b> ON karo<br>
-  2⃣ Wahan <b>Pop on screen / Heads-up</b> ON karo — message screen ke upar aayega<br>
-  3⃣ <b>Lock screen notifications → Show content</b> chuno — band screen par message dikhega<br>
-  4⃣ <b>Sound</b> mein tez wali awaaz chuno aur <b>Vibrate</b> ON karo<br>
-  5⃣ <b>Battery → Unrestricted</b> karo taake band app ki notification der se na aaye<br>
-  6⃣ <b>Do Not Disturb</b> band rakho, woh awaaz rok deta hai</p>
-  <p class="small muted" style="line-height:1.7">App ke andar ab default awaaz <b>Tez</b> hai, vibration sab se zor ki hai, aur notification do dafa awaaz/vibration degi taake side rakha phone bhi pata chal jaye.</p>
-  <button class="btn" id="lockTest"> Abhi Test Karo</button>`,()=>{
+ const lr=$('#lockRow');if(lr)lr.onclick=()=>sheet(`<h3>Screen ke upar notification pop karo</h3>
+  <p class="small" style="line-height:1.8">Message aate hi notification screen ke upar pop ho, band screen par bhi dikhe aur tez awaaz baje — ye phone ki setting hai, app khud nahi badal sakti. Ek dafa ye on kar do:</p>
+  <p class="small" style="line-height:1.9">1. Phone <b>Settings → Apps → GupShup</b> (na mile to <b>Chrome</b>) → <b>Notifications</b> ON karo<br>
+  2. Wahan <b>Pop on screen</b> ON karo — kuch phones mein is ka naam <b>Floating notifications</b> ya <b>Heads-up</b> hota hai. Yehi woh setting hai jis se message screen ke upar pop hota hai<br>
+  3. <b>Lock screen notifications → Show content</b> chuno — band screen par naam aur message dikhega<br>
+  4. <b>Sound</b> mein tez wali awaaz chuno aur <b>Vibrate</b> ON karo<br>
+  5. <b>Battery → Unrestricted</b> karo taake band app ki notification der se na aaye<br>
+  6. <b>Do Not Disturb</b> band rakho, woh awaaz aur pop dono rok deta hai</p>
+  <p class="small muted" style="line-height:1.7">App ki taraf se sab tayyar hai: har message ki notification foran, zor ki vibration ke saath aati hai, aur app khuli ho to screen ke upar GupShup ka apna banner bhi slide hota hai. Bas upar wali phone setting on honi chahiye.</p>
+  <button class="btn" id="lockTest">Abhi Test Karo</button>`,()=>{
    const lt=$('#lockTest');if(lt)lt.onclick=()=>{closeSheet();testPush()};});
  const vr=$('#vibRow');if(vr)vr.onclick=vibPickerSheet;
  const pt=$('#pushTest');if(pt){pushStatusText().then(t=>{const el=$('#pushStatus');if(el)el.textContent=t});pt.onclick=testPush}
