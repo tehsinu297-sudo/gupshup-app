@@ -2090,3 +2090,25 @@ body[data-theme="light"] .vcdrag span{background:rgba(0,0,0,.25)}
 .edaud{display:flex;align-items:center;gap:8px;background:#0b3d2e;color:#d9fdd3;border:0;border-radius:24px;padding:12px 18px;font-size:15px;font-weight:600;cursor:pointer;max-width:70%}
 .edaud span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .edsend{margin-left:auto;width:56px;height:56px;border-radius:50%;border:0;background:#00a884;color:#fff;display:grid;place-items:center;cursor:pointer;flex:0 0 auto}
+
+/* v102: status viewer picture jaisa — patli safed progress patti, DP par
+   green +, neeche left views pill, right gol share, caption kaali patti par */
+.viewer .bars{padding:10px 8px 4px;gap:3px}
+.viewer .bar{height:2.5px;background:rgba(255,255,255,.35)}
+.viewer .bar i{background:#fff}
+.viewer .vhead{padding:4px 8px 8px;gap:6px}
+.vdpwrap{position:relative;flex:0 0 auto;display:block}
+.vplus{position:absolute;bottom:-2px;right:-2px;width:18px;height:18px;border-radius:50%;
+ background:#25d366;color:#fff;display:grid;place-items:center;font-size:14px;font-weight:700;
+ line-height:1;border:2px solid #000;z-index:2}
+.viewer .vcap{position:absolute;left:0;right:0;bottom:calc(78px + env(safe-area-inset-bottom));
+ background:rgba(0,0,0,.45);padding:16px 20px;text-align:center;font-size:16px;color:#fff;z-index:3;margin:0}
+.viewer .vfoot.own{justify-content:space-between;padding:12px 14px calc(14px + env(safe-area-inset-bottom))}
+.veye{background:rgba(20,28,33,.92);border:0;border-radius:999px;padding:8px 18px 8px 8px;
+ display:inline-flex;align-items:center;gap:10px;color:#fff;font-size:15.5px;font-weight:500}
+.veye:has(>span:only-child){padding-left:18px}
+.veyedp{display:block}
+.av.xs{width:30px;height:30px;font-size:13px;box-shadow:none}
+.vshare{width:52px;height:52px;border-radius:50%;background:rgba(20,28,33,.92);color:#fff;
+ border:0;display:grid;place-items:center;flex:0 0 auto}
+.vshare:active,.veye:active{background:rgba(55,66,72,.95)}
