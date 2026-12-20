@@ -1350,10 +1350,10 @@ function totalUnread(){let t=0;for(const cid in unreadByConv){
 
 /* ---------- shell ---------- */
 function shell(inner,fab='',opts={}){
- const tabs=[['chats','chat','Chats',totalUnread()],['status','status','Status',unseenLikes().length],['videos','video','Videos',0],['rooms','rooms','Rooms',mentionBadgeTotal()],['settings','gear','Settings',requests.length]];
+ const tabs=[['chats','chat','Chats',totalUnread()+requests.length],['status','status','Status',unseenLikes().length],['videos','video','Videos',0],['rooms','rooms','Rooms',mentionBadgeTotal()],['settings','gear','Settings',requests.length]];
  app.innerHTML=`<div class="whead"><svg class="logo2" viewBox="0 0 68 50" aria-hidden="true"><defs><linearGradient id="lg1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5cff7a"/><stop offset="1" stop-color="#00b33c"/></linearGradient><linearGradient id="lg2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#37c8ff"/><stop offset="1" stop-color="#0066e0"/></linearGradient></defs><path d="M46 4c10 0 18 6.6 18 15S56 34 46 34c-2.4 0-4.7-.4-6.8-1.2L32 37l1.6-6.6C29.4 27.4 28 23.4 28 19 28 10.6 36 4 46 4z" fill="url(#lg2)"/><circle cx="41" cy="19" r="2.6" fill="#dff4ff"/><circle cx="50" cy="19" r="2.6" fill="#dff4ff"/><path d="M24 6c12.2 0 22 8 22 18S36.2 42 24 42c-3 0-5.8-.5-8.4-1.5L6 46l2-8.4C4.4 34.2 2 29.4 2 24 2 14 11.8 6 24 6z" fill="url(#lg1)"/><circle cx="15" cy="24" r="3" fill="#eaffef"/><circle cx="24" cy="24" r="3" fill="#eaffef"/><circle cx="33" cy="24" r="3" fill="#eaffef"/></svg>
  <div class="titlewrap"><div class="title">Gup<span>Shup</span></div><div class="tagline">Chat • Share • Connect <span class="heart"></span></div></div>
- ${opts.gear?`<button class="iconbtn headgear" id="headGear" aria-label="Settings">${ic('gear',30)}</button>`:`${opts.noAdd?'':`<button class="iconbtn" id="headAdd" aria-label="Dost add karo">${ic('adduser',26)}</button>`}
+ ${opts.gear?`<button class="iconbtn headgear" id="headGear" aria-label="Settings">${ic('gear',30)}</button>`:`${opts.noAdd?'':`<button class="iconbtn" id="headAdd" aria-label="Dost add karo">${ic('adduser',26)}${requests.length?`<span class="badge reqbadge">${requests.length}</span>`:''}</button>`}
  <button class="iconbtn" id="headSearch" aria-label="Search">${ic('search',25)}</button>
  <button class="iconbtn" id="headMenu" aria-label="Menu">${ic('dots',25)}</button>`}</div>
  <div class="main" id="main">${inner}</div>${fab}
@@ -1887,7 +1887,7 @@ function maybeResumeFeed(){
  v.play().then(()=>{if(ic)ic.style.display='none'})
   .catch(()=>{v.muted=true;v.play().then(()=>{if(ic)ic.style.display='none'}).catch(()=>{})});}
 function feedOverlayCheck(){
- const open=!!document.querySelector('.modal,.cprofile,.upflow,.vsearch,#viewer');
+ const open=!!document.querySelector('.cprofile,.upflow,.vsearch,#viewer')||[...document.querySelectorAll('.modal')].some(m=>!m.querySelector('.vcsheet'));
  if(open&&!feedOverlayOpen){feedOverlayOpen=true;pauseFeedForOverlay()}
  else if(!open&&feedOverlayOpen){feedOverlayOpen=false;maybeResumeFeed()}}
 new MutationObserver(feedOverlayCheck).observe(document.body,{childList:true});
@@ -2462,6 +2462,9 @@ function cpTopHtml(uid,p,o){
  </div>
  ${aboutOf(p)||o.sub?`<div class="cpBioWrap">${aboutOf(p)?`<div class="cpbio">${esc(aboutOf(p))}</div>`:''}${o.sub?`<div class="cpsub">${o.sub}</div>`:''}</div>`:''}
  <div class="cpactions">${o.actions}</div>${o.extra||''}`}
+function cpReqActions(uid){
+ return `<button class="cpfollow reqacc" data-cpacc="${uid}">Accept</button>
+      <button class="cpmsg reqrej" data-cprej="${uid}">Reject</button>`}
 function cpInstantHtml(uid,p){
  const c=cpCacheGet(uid),mine=uid===me.id,isF=myFollows.includes(uid);
  return cpTopHtml(uid,p,{
@@ -2470,6 +2473,7 @@ function cpInstantHtml(uid,p){
   sub:`${p.city?esc(p.city):''}${!mine&&online(uid)?(p.city?' · ':'')+'<span class="cponline">● Online hai</span>':''}`,
   actions:mine?`<button class="cpfollow on" id="cpEdit">Profile edit karo</button>
            <button class="cpmsg" id="cpShare">Profile share karo</button>`
+    :relState(uid)==='incoming'?cpReqActions(uid)
     :`<button class="cpfollow${isF?' on':''}" data-followbtn="${uid}">${isF?'Following':(myFollowers.includes(uid)?'Follow back':'Follow')}</button>
       <button class="cpmsg" id="cpMsg">Chat Karo</button>`})
  +cpTabsHtml(cpTab,'data-cptab0')
@@ -2488,12 +2492,20 @@ async function openCreatorProfile(uid,ctx){pauseFeedForOverlay();closeSheet();
   <div class="cpbody" id="cpBody">${cpInstantHtml(uid,p)}</div>`;
  document.body.append(ov);
  const goEdit=()=>{ov.remove();tab='settings';settingsPage('profile')};
- ov.querySelector('#cpBack').onclick=()=>mine0?goEdit():ov.remove();
+ ov.querySelector('#cpBack').onclick=()=>mine0?goEdit():(ov.remove(),ctx?.fromRequests?requestsPage():maybeResumeFeed());
  ov.querySelector('#cpAdd').onclick=()=>{if(mine0){ov.remove();addQ='';addFriendsView()}
   else ov.querySelector('#cpMsg')?.click()};
  ov.querySelector('#cpMenu').onclick=()=>{if(mine0){ov.remove();tab='settings';view=null;render()}
   else profileMenuSheet(uid,ctx,ov)};
  {const b0=ov.querySelector('#cpBody');
+  const wireReq=root=>{const a=root.querySelector('[data-cpacc]'),r=root.querySelector('[data-cprej]');
+   if(a)a.onclick=async()=>{a.disabled=true;
+    await sb.from('friendships').update({status:'accepted'}).eq('requester',uid).eq('addressee',me.id);
+    await loadAll();ov.remove();ctx?.fromRequests?requestsPage():openChat(uid)};
+   if(r)r.onclick=async()=>{r.disabled=true;
+    await sb.from('friendships').update({status:'rejected'}).eq('requester',uid).eq('addressee',me.id);
+    await loadAll();ov.remove();ctx?.fromRequests?requestsPage():maybeResumeFeed()}};
+  wireReq(b0);
   const fb0=b0.querySelector('[data-followbtn]');if(fb0)fb0.onclick=()=>toggleFollow(uid);
   const ed0=b0.querySelector('#cpEdit');
   if(ed0)ed0.onclick=()=>{ov.remove();tab='settings';settingsPage('profile')};
@@ -2573,8 +2585,9 @@ async function openCreatorProfile(uid,ctx){pauseFeedForOverlay();closeSheet();
   sub:`${p.city?esc(p.city):''}${mine?'':online(uid)?(p.city?' · ':'')+'<span class="cponline">● Online hai</span>':(p.last_seen&&canSee(p,'online'))?(p.city?' · ':'')+'Last seen '+listTime(p.last_seen)+' '+time(p.last_seen):''}`,
   actions:mine?`<button class="cpfollow on" id="cpEdit">Profile edit karo</button>
            <button class="cpmsg" id="cpShare">Profile share karo</button>`
+    :relState(uid)==='incoming'?cpReqActions(uid)
     :`<button class="cpfollow${isF?' on':''}" data-followbtn="${uid}">${isF?'Following':(myFollowers.includes(uid)?'Follow back':'Follow')}</button>
-      <button class="cpmsg" id="cpMsg">${relState(uid)==='friend'?'Chat Karo':relState(uid)==='sent'?'Request Bheji Hai':relState(uid)==='incoming'?'Dost Banao':'Chat Karo'}</button>`})
+      <button class="cpmsg" id="cpMsg">${relState(uid)==='friend'?'Chat Karo':relState(uid)==='sent'?'Request Bheji Hai':'Chat Karo'}</button>`})
   +cpTabsHtml(cpTab,'data-cptab')
   +`<div id="cpGrid">${grid(tabList())}</div>`;
  try{const gj=grid(publicVids);
@@ -2590,6 +2603,7 @@ async function openCreatorProfile(uid,ctx){pauseFeedForOverlay();closeSheet();
   body.querySelector('#cpGrid').innerHTML=grid(tabList());wireGrid()});
  const fb=body.querySelector('[data-followbtn]');
  if(fb)fb.onclick=()=>toggleFollow(uid);
+ wireReq(body);
  const pl=body.querySelector('#cpPlus');if(pl)pl.onclick=goEdit;
  const ed=body.querySelector('#cpEdit');
  if(ed)ed.onclick=()=>{ov.remove();tab='settings';settingsPage('profile')};
@@ -2719,7 +2733,7 @@ function shareVideo(id){
    catch(e){toast(url)}maybeResumeFeed()};
  });
 }
-function videoCommentsSheet(id,replyTo){pauseFeedForOverlay();
+function videoCommentsSheet(id,replyTo){/* v96: TikTok jaisa — video peeche chalta rahe */
  const v=feedVideos.find(x=>x.id===id);if(!v){maybeResumeFeed();return}
  const rows=vComments(id);
  const tops=rows.filter(c=>!c.parent_id);
@@ -2743,6 +2757,7 @@ function videoCommentsSheet(id,replyTo){pauseFeedForOverlay();
     <small>${clikes(c.id).length?fmtN(clikes(c.id).length):''}</small></button>
   </div>`};
  sheet(`<div class="vcsheet">
+  <div class="vcdrag" id="vcDrag"><span></span></div>
   <div class="vchead"><span></span><b>${fmtN(rows.length)} comments</b>
    <button class="vcx" id="vcX" aria-label="Band karo">×</button></div>
   <div class="vclist" id="vcList">${tops.length?tops.map(c=>row(c,false)).join('')
@@ -2756,6 +2771,14 @@ function videoCommentsSheet(id,replyTo){pauseFeedForOverlay();
       <button class="vcsend" id="vcSend" aria-label="Bhejo">${ic('send',21)}</button></div>`}
  </div>`,()=>{
   $('#vcX').onclick=closeSheet;
+  {const sh=document.querySelector('.modal .sheet'),hd=$('#vcDrag');
+   if(sh&&hd){let y0=null,dy=0;
+    hd.addEventListener('touchstart',e=>{y0=e.touches[0].clientY;dy=0;sh.style.transition='none'},{passive:true});
+    hd.addEventListener('touchmove',e=>{if(y0==null)return;dy=Math.max(0,e.touches[0].clientY-y0);
+     sh.style.transform=`translateY(${dy}px)`},{passive:true});
+    hd.addEventListener('touchend',()=>{sh.style.transition='transform .22s ease';
+     if(dy>90){sh.style.transform='translateY(105%)';setTimeout(closeSheet,200)}
+     else sh.style.transform='';y0=null});}}
   const list=$('#vcList');if(list)list.scrollTop=list.scrollHeight;
   document.querySelectorAll('[data-vcuser]').forEach(b=>b.onclick=()=>{closeSheet();openCreatorProfile(b.dataset.vcuser)});
   document.querySelectorAll('[data-vcreply]').forEach(b=>b.onclick=()=>
@@ -4770,21 +4793,58 @@ function sheet(html,onReady){closeSheet();const m=document.createElement('div');
  m.innerHTML=`<div class="sheet">${html}</div>`;document.body.append(m);
  m.onclick=e=>{if(e.target===m)closeSheet()};if(onReady)onReady()}
 function closeSheet(){$('#modal')?.remove()}
-function requestsSheet(){
- sheet(`<h3>Friend Requests</h3>${requests.length?requests.map(r=>{const p=profiles[r.requester];
-  return `<div class="row" style="padding-left:0;padding-right:0"><button class="afmain" data-requser="${r.requester}">${av(p)}
-  <span class="grow"><span class="name" style="display:block">${esc(p?.name||'')}</span><span class="preview" style="display:block">@${esc(p?.username||'')} · ${esc(p?.city||'')}</span></span></button>
-  <button class="btn sm" data-acc="${r.id}">Accept</button>
-  <button class="btn sm danger" data-rej="${r.id}" style="margin-left:6px">Reject</button></div>`}).join('')
-  :'<div class="empty" style="padding:26px">Koi nayi request nahi hai</div>'}`,()=>{
-  document.querySelectorAll('[data-requser]').forEach(b=>b.onclick=()=>openCreatorProfile(b.dataset.requser));
-  document.querySelectorAll('[data-acc]').forEach(b=>b.onclick=async()=>{
-   await sb.from('friendships').update({status:'accepted'}).eq('id',b.dataset.acc);
-   closeSheet();await loadAll();view=null;tab='chats';render();toast('Dost ban gaya, ab chat kar sakte ho')});
-  document.querySelectorAll('[data-rej]').forEach(b=>b.onclick=async()=>{
-   await sb.from('friendships').update({status:'rejected'}).eq('id',b.dataset.rej);
-   closeSheet();await loadAll();render();toast('Request reject kar di')})});
+/* v96: Friend requests — Snapchat jaisa poora saaf page */
+let reqDone={};
+function requestsPage(){
+ view={kind:'requests'};
+ const sent=allFriendships.filter(f=>f.status==='pending'&&f.requester===me.id);
+ const incoming=[...requests,...allFriendships.filter(f=>reqDone[f.id]&&f.addressee===me.id&&!requests.some(r=>r.id===f.id))];
+ const rowIn=r=>{const p=profiles[r.requester];if(!p)return '';
+  const done=reqDone[r.id];
+  return `<div class="reqrow">
+   <button class="reqmain" data-requser="${r.requester}">${av(p,'reqav')}
+    <span class="grow"><span class="reqname">${esc(p.name||'')}</span>
+    <span class="reqsub">@${esc(p.username||'')}${p.city?' · '+esc(p.city):''} · ${agoRoman(r.created_at)}</span></span></button>
+   ${done==='acc'?`<button class="reqbtn chat" data-reqchat="${r.requester}">Chat</button>`
+    :done==='rej'?`<span class="reqdone">Reject kar di</span>`
+    :`<span class="reqpair"><button class="reqbtn acc" data-acc="${r.id}">Accept</button>
+      <button class="reqbtn rej" data-rej="${r.id}">Reject</button></span>`}
+  </div>`};
+ const rowOut=f=>{const p=profiles[f.addressee];if(!p)return '';
+  return `<div class="reqrow">
+   <button class="reqmain" data-requser="${f.addressee}">${av(p,'reqav')}
+    <span class="grow"><span class="reqname">${esc(p.name||'')}</span>
+    <span class="reqsub">@${esc(p.username||'')}${p.city?' · '+esc(p.city):''} · ${agoRoman(f.created_at)}</span></span></button>
+   <button class="reqbtn rej" data-reqcancel="${f.id}">Cancel</button>
+  </div>`};
+ app.innerHTML=`<div class="chathead"><button class="iconbtn" id="backBtn">${ic('back',23)}</button>
+  <div class="grow" style="padding-left:4px"><div class="nm">Friend requests</div>
+  <div class="sub">${requests.length?requests.length+' nayi request aayi hai':'Koi nayi request nahi'}</div></div>
+  ${requests.length?`<span class="badge reqbadge big">${requests.length}</span>`:''}</div>
+  <div class="main">
+  <div class="secttl">Aayi hui requests${requests.length?' ('+requests.length+')':''}</div>
+  ${incoming.length?incoming.map(rowIn).join('')
+   :'<div class="empty" style="padding:26px">Koi nayi request nahi hai</div>'}
+  ${sent.length?`<div class="secttl">Bheji hui requests (${sent.length})</div>${sent.map(rowOut).join('')}`:''}
+  </div>`;
+ $('#backBtn').onclick=()=>{view=null;tab='chats';render()};
+ document.querySelectorAll('[data-requser]').forEach(b=>b.onclick=()=>
+  openCreatorProfile(b.dataset.requser,{fromRequests:true}));
+ document.querySelectorAll('[data-reqchat]').forEach(b=>b.onclick=()=>openChat(b.dataset.reqchat));
+ document.querySelectorAll('[data-acc]').forEach(b=>b.onclick=async()=>{
+  b.disabled=true;
+  await sb.from('friendships').update({status:'accepted'}).eq('id',b.dataset.acc);
+  reqDone[b.dataset.acc]='acc';await loadAll();requestsPage()});
+ document.querySelectorAll('[data-rej]').forEach(b=>b.onclick=async()=>{
+  b.disabled=true;
+  await sb.from('friendships').update({status:'rejected'}).eq('id',b.dataset.rej);
+  reqDone[b.dataset.rej]='rej';await loadAll();requestsPage()});
+ document.querySelectorAll('[data-reqcancel]').forEach(b=>b.onclick=async()=>{
+  b.disabled=true;
+  await sb.from('friendships').delete().eq('id',b.dataset.reqcancel);
+  await loadAll();requestsPage()});
 }
+function requestsSheet(){requestsPage()}
 /* ---------- chat screens ---------- */
 async function openChat(otherId){
  let cid=Object.keys(convs).find(c=>convs[c].includes(me.id)&&convs[c].includes(otherId));
@@ -4817,6 +4877,7 @@ function renderView(){
  if(v.kind==='chat'||v.kind==='group'||v.kind==='room')warmMicIfGranted();
  if(v.kind==='settings')return settingsPage(v.page);
  if(v.kind==='addfriends')return addFriendsView();
+ if(v.kind==='requests')return requestsPage();
  if(v.kind==='newchat')return newChatView();
  if(v.kind==='newgroup')return newGroupView(v.selected||[]);
  if(v.kind==='groupsubject')return groupSubjectView(v.selected||[]);
