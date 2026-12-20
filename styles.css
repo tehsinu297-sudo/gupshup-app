@@ -2008,3 +2008,15 @@ body[data-theme="light"] .secttl,body[data-theme="light"] .secttl.wa{color:#6677
 .vchead b{font-size:15.5px}
 body[data-theme="light"] .reqbtn.rej{background:rgba(0,0,0,.07)}
 body[data-theme="light"] .vcdrag span{background:rgba(0,0,0,.25)}
+
+/* v97: upar wali upload/download progress patti */
+#topProg{position:fixed;top:0;left:50%;transform:translateX(-50%);width:min(520px,100%);z-index:300;display:flex;flex-direction:column}
+.tprog{background:#1f2c34;color:#e9edef;padding:8px 14px 10px;box-shadow:0 4px 14px rgba(0,0,0,.35);animation:rise .25s ease both}
+.tprogtxt{font-size:13.5px;font-weight:600;margin-bottom:6px}
+.tprogbar{height:5px;border-radius:99px;background:rgba(255,255,255,.18);overflow:hidden}
+.tprogbar i{display:block;height:100%;background:#00a884;border-radius:99px;transition:width .25s ease}
+.tprog.indet .tprogbar i{animation:tprogindet 1.1s ease-in-out infinite alternate}
+@keyframes tprogindet{from{margin-left:0}to{margin-left:60%}}
+.tprog.fail .tprogtxt{color:#ff8fa0}
+.tprog.fail .tprogbar i{background:#e01e4f}
+body[data-theme="light"] .tprog{background:#fff;color:#111b21}
