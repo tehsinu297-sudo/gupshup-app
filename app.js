@@ -267,6 +267,8 @@ async function saveSwAuth(session){
   url:CFG.SUPABASE_URL,anon:CFG.SUPABASE_ANON_KEY});
 }
 async function clearSwAuth(){await swKvDel('auth')}
+/* v92: chhupayi chats ki list service worker ko do (sirf phone ke andar) */
+try{setTimeout(()=>{try{syncSecretKeys()}catch(e){}},1500)}catch(e){}
 /* Notification par likha jawab agar us waqt na ja saka ho to app khulte
    hi yahan se chala jata hai. */
 async function processNotifQueue(){
@@ -1339,7 +1341,10 @@ function stopActivity(){
  actChans[c.key]?.send({type:'broadcast',event:'typing',
   payload:{from:me.id,act:'stop'}});}
 
-function totalUnread(){return Object.values(unreadByConv).reduce((a,b)=>a+b,0)}
+function totalUnread(){let t=0;for(const cid in unreadByConv){
+  const other=(convs[cid]||[]).find(x=>x!==me?.id);
+  if(other&&isSecretKey('chat:'+other))continue;
+  t+=unreadByConv[cid]||0}return t}
 
 /* ---------- shell ---------- */
 function shell(inner,fab='',opts={}){
@@ -1351,7 +1356,7 @@ function shell(inner,fab='',opts={}){
  <button class="iconbtn" id="headMenu" aria-label="Menu">${ic('dots',25)}</button>`}</div>
  <div class="main" id="main">${inner}</div>${fab}
  <nav class="nav nav5">${tabs.map(([k,i,l,b])=>`<button data-tab="${k}" class="${tab===k?'on':''}" aria-label="${l}"><span class="nic">${ic(i,23)}${k==='status'?`<span class="badge likebadge" style="display:${b?'inline-grid':'none'}">${b?'❤️'+b:''}</span>`:b?`<span class="badge">${b}</span>`:''}</span>${l}</button>`).join('')}</nav>`;
- document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;view=null;searchQ='';showLocked=false;showHidden=false;render()});
+ document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;view=null;searchQ='';render()});
  const ha=$('#headAdd');if(ha)ha.onclick=()=>{addQ='';addFriendsView()};
  const hs=$('#headSearch');if(hs)hs.onclick=()=>{if(tab!=='chats'){tab='chats';render()}setTimeout(()=>$('#chatSearch')?.focus(),60)};
  const hm=$('#headMenu');if(hm)hm.onclick=e=>{e.stopPropagation();mainMenu()};
@@ -1380,6 +1385,10 @@ function menuAction(k){
  if(k==='groupinfo')return groupInfoView();
  if(k==='block')return blockUser(view.other);
  if(k==='report')return reportUser(view.other);
+ if(k==='hidechat'){const kk=view.kind==='group'?'group:'+view.id:'chat:'+view.other;
+  return hideEmojiSheet([kk])}
+ if(k==='unhidechat'){const kk=view.kind==='group'?'group:'+view.id:'chat:'+view.other;
+  unhideChatKey(kk);toast('Chat wapas aa gayi');return}
  if(k==='clear')return clearChatConfirm();
  if(k==='delchat')return deleteCurrentChat();
  if(k==='roominfo')return roomInfoView();
@@ -1404,7 +1413,7 @@ async function deleteChatItem(i,after){
  confirmSheet(' Chat delete karo?',`"${esc(name)}" wali chat tumhari list se delete ho jayegi. Tumhare bheje hue message bhi delete ho jayenge.`,'Haan, delete karo',async()=>{
   const k=itemKey(i),c2=chatPrefs();c2.deleted[k]=Date.now();
   c2.pinned=c2.pinned.filter(x=>x!==k);
-  c2.hidden=c2.hidden.filter(x=>x!==k);c2.locked=c2.locked.filter(x=>x!==k);
+  c2.hidden=c2.hidden.filter(x=>x!==k);c2.locked=c2.locked.filter(x=>x!==k);if(c2.secret)delete c2.secret[k];
   saveChatPrefs(c2);
   try{
    if(i.type==='chat'&&i.cid){const{data:dm}=await sb.from('messages').select('body').eq('conversation_id',i.cid).eq('sender',me.id);
@@ -1428,69 +1437,65 @@ function render(){syncWpScreen();closeMenu();if(tab!=='videos'||view)document.qu
  if(tab==='rooms')return renderRooms();return renderSettings()}
 
 
-/* ---------- v34: chat long-press menu + PIN locked chats ---------- */
-let showLocked=false,showHidden=false;
+/* ---------- v92: chat chhupao — emoji hi chaabi hai ----------
+   Chat chhupte hi list/search/notification kahin nahi dikhti, koi lock
+   wala nishan ya folder nahi. Search mein bilkul wohi emoji likho to
+   chat wapas aa jati hai. Emoji sirf is phone par save hota hai. */
+let legacyAskShown=false;
 const cpKey=()=>'gupshup_chatprefs_'+(me?.id||'');
-function chatPrefs(){try{return{pinned:[],muted:[],hidden:[],locked:[],deleted:{},...JSON.parse(localStorage.getItem(cpKey())||'{}')}}catch(e){return{pinned:[],muted:[],hidden:[],locked:[],deleted:{}}}}
-function saveChatPrefs(c){localStorage.setItem(cpKey(),JSON.stringify(c))}
+function chatPrefs(){try{return{pinned:[],muted:[],hidden:[],locked:[],secret:{},deleted:{},...JSON.parse(localStorage.getItem(cpKey())||'{}')}}catch(e){return{pinned:[],muted:[],hidden:[],locked:[],secret:{},deleted:{}}}}
+function saveChatPrefs(c){localStorage.setItem(cpKey(),JSON.stringify(c));syncSecretKeys(c)}
 const itemKey=i=>i.type==='chat'?'chat:'+i.id:'group:'+i.id;
-async function pinHash(pin){const buf=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('gupshup:'+me.id+':'+pin));
- return [...new Uint8Array(buf)].map(x=>x.toString(16).padStart(2,'0')).join('')}
-const hasPin=()=>!!localStorage.getItem('gupshup_pin_'+me.id);
-function pinSheet(title,sub,onOk){
- let pin='';
- sheet(`<h3> ${title}</h3><p class="small muted" style="text-align:center">${sub}</p>
- <div id="pinDots" style="text-align:center;font-size:30px;letter-spacing:12px;padding:14px">○○○○</div>
- <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-width:280px;margin:0 auto">
- ${[1,2,3,4,5,6,7,8,9,'',0,'⌫'].map(d=>d==='' ?'<span></span>':`<button class="btn ghost" data-pin="${d}" style="font-size:20px;padding:14px">${d}</button>`).join('')}
+const normEmoji=e=>String(e||'').trim().replace(/\uFE0F/g,'');
+function secretEmojiOf(k){const c=chatPrefs();return (c.secret&&c.secret[k])||''}
+function isSecretKey(k){const c=chatPrefs();
+ return !!((c.secret&&c.secret[k])||c.hidden.includes(k)||c.locked.includes(k))}
+/* Band app par push aaye to service worker ko bhi pata ho ke ye chat
+   chhupayi hai, taake notification mein naam/message na dikhe.
+   Sirf chat ki pehchan (id) phone ke andar rehti hai, server par nahi. */
+function syncSecretKeys(c){
+ try{const cc=c||chatPrefs();
+  const keys=[...Object.keys(cc.secret||{}),...(cc.hidden||[]),...(cc.locked||[])];
+  swKvSet('secretKeys',[...new Set(keys)])}catch(e){}}
+const HIDE_EMOJIS=['🔥','🌙','⭐','🌹','🦁','🐺','⚽','🎮','🚗','💎','👑','🦋','🌸','🍓','🐱','🦅','🎵','✈️','🏏','🍔','🐍','🎁','🔑','🌈'];
+function hideEmojiSheet(keys,title,sub){
+ sheet(`<h3>${esc(title||'Chat chhupao')}</h3>
+ <p class="small muted" style="text-align:center;line-height:1.6">${esc(sub||'Ek emoji chuno, yehi chaabi hai. Chat kahin nahi dikhegi. Search mein yehi emoji likho ge to chat wapas aa jayegi. Emoji yaad rakhna!')}</p>
+ <div style="display:grid;grid-template-columns:repeat(6,1fr);gap:8px;padding:10px 2px">
+ ${HIDE_EMOJIS.map(e=>`<button class="btn ghost" data-hide-emoji="${e}" style="font-size:26px;padding:10px 0">${e}</button>`).join('')}
  </div>
- ${localStorage.getItem('gupshup_fp_'+me.id)?'<button class="btn" id="pinFp" style="margin-top:14px"> Fingerprint se kholo</button>':''}`,()=>{
-  const dots=$('#pinDots');
-  document.querySelectorAll('[data-pin]').forEach(b=>b.onclick=async()=>{
-   const d=b.dataset.pin;
-   if(d==='⌫')pin=pin.slice(0,-1);else if(pin.length<4)pin+=d;
-   dots.textContent='●'.repeat(pin.length)+'○'.repeat(4-pin.length);
-   if(pin.length===4){const ok=await onOk(pin);if(!ok){pin='';dots.textContent='○○○○';toast('PIN ghalat hai ')}}});
-  const fp=$('#pinFp');if(fp)fp.onclick=async()=>{if(await fpUnlock()){closeSheet();showLocked=true;renderChats()}else toast('Fingerprint nahi chala, PIN lagao')};
+ <div style="display:flex;gap:8px;align-items:center;padding:4px 2px 2px">
+  <input id="hideEmojiIn" placeholder="Apna emoji likho" maxlength="8"
+   style="flex:1;min-width:0;padding:12px;border-radius:12px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:inherit;font-size:20px;text-align:center">
+  <button class="btn" id="hideEmojiOk" style="width:auto;padding:12px 18px">Chhupao</button>
+ </div>`,()=>{
+  const doHide=raw=>{
+   let e=normEmoji(raw);
+   try{const seg=[...new Intl.Segmenter().segment(e)];if(seg.length)e=normEmoji(seg[0].segment)}catch(err){}
+   if(!e||!/\p{Extended_Pictographic}/u.test(e)){toast('Pehle ek emoji chuno');return}
+   const c=chatPrefs();c.secret=c.secret||{};
+   keys.forEach(k=>{c.secret[k]=e;
+    c.hidden=c.hidden.filter(x=>x!==k);c.locked=c.locked.filter(x=>x!==k)});
+   saveChatPrefs(c);closeSheet();searchQ='';tab='chats';view=null;renderChats();
+   toast('Chat chhup gayi')};
+  document.querySelectorAll('[data-hide-emoji]').forEach(b=>b.onclick=()=>doHide(b.dataset.hideEmoji));
+  $('#hideEmojiOk').onclick=()=>doHide($('#hideEmojiIn').value);
  });
 }
-async function setPinFlow(then){
- pinSheet('Naya PIN banao','4 number ka PIN rakho. Ye PIN bhool gaye to locked chats nahi khulengi!',async pin1=>{
-  pinSheet('PIN dobara lagao','Wahi PIN ek dafa phir lagao',async pin2=>{
-   if(pin1!==pin2){toast('Dono PIN ek jaisay nahi hain');return false}
-   localStorage.setItem('gupshup_pin_'+me.id,await pinHash(pin1));
-   closeSheet();toast('PIN ban gaya ');fpRegister();then&&then();return true});
-  return true});
-}
-async function fpRegister(){
- try{
-  if(!window.PublicKeyCredential)return;
-  if(!await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable())return;
-  const cred=await navigator.credentials.create({publicKey:{
-   challenge:crypto.getRandomValues(new Uint8Array(32)),
-   rp:{name:'GupShup'},user:{id:new TextEncoder().encode(me.id),name:me.username,displayName:me.name},
-   pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],
-   authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required'},
-   timeout:60000}});
-  if(cred)localStorage.setItem('gupshup_fp_'+me.id,btoa(String.fromCharCode(...new Uint8Array(cred.rawId))));
- }catch(e){}
-}
-async function fpUnlock(){
- try{
-  const id=localStorage.getItem('gupshup_fp_'+me.id);if(!id)return false;
-  const raw=Uint8Array.from(atob(id),c=>c.charCodeAt(0));
-  const cred=await navigator.credentials.get({publicKey:{
-   challenge:crypto.getRandomValues(new Uint8Array(32)),
-   allowCredentials:[{type:'public-key',id:raw}],userVerification:'required',timeout:60000}});
-  return !!cred;
- }catch(e){return false}
-}
-function openLockedChats(){
- if(!hasPin())return toast('Pehle kisi chat ko lock karo, PIN ban jayega');
- pinSheet('Locked chats','Apna 4 number ka PIN lagao',async pin=>{
-  if(await pinHash(pin)!==localStorage.getItem('gupshup_pin_'+me.id))return false;
-  closeSheet();showLocked=true;renderChats();return true});
-}
+function unhideChatKey(k){
+ const c=chatPrefs();if(c.secret)delete c.secret[k];
+ c.hidden=c.hidden.filter(x=>x!==k);c.locked=c.locked.filter(x=>x!==k);
+ saveChatPrefs(c)}
+/* Purani PIN-lock / hidden chats: ek dafa emoji chunwa kar naye system
+   mein le aao, taake koi chat phansi na rahe aur lock entry bhi na dikhe. */
+function maybeMigrateLegacy(cp){
+ if(legacyAskShown||view||tab!=='chats'||searchQ)return;
+ const legacy=[...new Set([...(cp.hidden||[]),...(cp.locked||[])])]
+  .filter(k=>!(cp.secret&&cp.secret[k]));
+ if(!legacy.length)return;
+ legacyAskShown=true;
+ hideEmojiSheet(legacy,'Purani chhupayi chats',
+  'Tumhari purani chhupayi chats ke liye ek emoji chuno. Ab lock wala nishan nahi dikhega — search mein yehi emoji likho ge to ye chats aa jayengi. Emoji yaad rakhna!')}
 function chatMenu(i){
  const c=chatPrefs(),k=itemKey(i);
  const name=i.type==='chat'?i.p.name:i.g.name;
@@ -1499,8 +1504,7 @@ function chatMenu(i){
  sheet(`<h3>${esc(name)}</h3>
  ${[['pin',has('pinned')?' Pin hatao':' Pin karo (upar rakho)'],
     ['mute',has('muted')?' Mute hatao':' Mute karo'],
-    ['hide',has('hidden')?' Hide hatao':' Hide / Archive karo'],
-    ['lock',has('locked')?' Lock hatao':' Lock karo (PIN se chhupao)'],
+    isSecretKey(k)?['unhide',' Chat wapas lao']:['hide',' Chat chhupao'],
     ['del',' Chat delete karo'],
     ...(i.type==='chat'?[['block',' Block karo']]:[])]
    .map(([a,l])=>`<button class="setrow" data-cm="${a}"><span class="grow"><div class="t"${a==='del'?' style="color:#ff8fa0"':''}>${l}</div></span></button>`).join('')}`,()=>{
@@ -1508,12 +1512,8 @@ function chatMenu(i){
    const act=b.dataset.cm;
    if(act==='pin')return tog('pinned');
    if(act==='mute'){tog('muted');toast(has('muted')?'Chat mute ho gayi ':'Mute hat gaya');return}
-   if(act==='hide'){tog('hidden');toast('Chat hide ho gayi ');return}
-   if(act==='lock'){
-    if(has('locked'))return tog('locked');
-    const doLock=()=>{const c2=chatPrefs();if(!c2.locked.includes(k))c2.locked.push(k);saveChatPrefs(c2);closeSheet();renderChats();toast('Chat lock ho gayi ')};
-    if(hasPin())doLock();else{closeSheet();setPinFlow(doLock)}
-    return}
+   if(act==='hide'){closeSheet();hideEmojiSheet([k]);return}
+   if(act==='unhide'){unhideChatKey(k);closeSheet();searchQ='';renderChats();toast('Chat wapas aa gayi');return}
    if(act==='block'){closeSheet();blockUser(i.id);return}
    if(act==='del'){closeSheet();deleteChatItem(i);}
   });});
@@ -1535,24 +1535,27 @@ function renderChats(){
   const last=lastByGroup[g.id];
   items.push({type:'group',id:g.id,g,last,unread:0,ts:last?+new Date(last.created_at):+new Date(g.created_at)})}
  const cp=chatPrefs();
+ const secretQ=normEmoji(searchQ);
  items=items.filter(i=>{const k=itemKey(i);
   if(cp.deleted[k]&&i.ts<=cp.deleted[k])return false;
-  if(showLocked)return cp.locked.includes(k);
-  if(showHidden)return cp.hidden.includes(k)&&!cp.locked.includes(k);
+  /* v92: chhupayi chat sirf tab dikhe jab search mein bilkul wohi
+     emoji likha ho. Naam likhne se kabhi nahi aayegi. */
+  if(cp.secret&&cp.secret[k])return !!secretQ&&secretQ===normEmoji(cp.secret[k]);
   if(cp.locked.includes(k)||cp.hidden.includes(k))return false;
   return true});
  items.sort((a,b)=>(cp.pinned.includes(itemKey(b))?1:0)-(cp.pinned.includes(itemKey(a))?1:0)||b.ts-a.ts);
- if(chatFilter==='unread')items=items.filter(i=>i.unread>0);
- if(chatFilter==='groups')items=items.filter(i=>i.type==='group');
+ const isRevealed=i=>!!(cp.secret&&cp.secret[itemKey(i)]);
+ if(chatFilter==='unread')items=items.filter(i=>i.unread>0||isRevealed(i));
+ if(chatFilter==='groups')items=items.filter(i=>i.type==='group'||isRevealed(i));
  if(searchQ){const q=searchQ.toLowerCase();
-  items=items.filter(i=>(i.type==='chat'?(i.p.name+' '+i.p.username):i.g.name).toLowerCase().includes(q))}
+  items=items.filter(i=>isRevealed(i)||(i.type==='chat'?(i.p.name+' '+i.p.username):i.g.name).toLowerCase().includes(q))}
  ensureActChannels();
  const rowHtml=i=>{
   if(i.type==='chat'){const p=i.p;
    const ak=i.cid?actKey('chat',i.cid):'',aa=i.cid?actFor('chat',i.cid):null;
    if(ak)actOrig[ak]=i.last?previewText(i.last,i.last.sender===me.id):'@'+esc(p.username);
    return `<button class="row" data-chat="${i.id}" data-uid="${i.id}"><span class="avwrap">${av(p,'ring')}${online(i.id)?'<span class="ondot2"></span>':''}</span><div class="grow">
-    <div class="name">${esc(p.name)}${cp.pinned.includes(itemKey(i))?' ':''}${cp.muted.includes(itemKey(i))?' ':''}${cp.locked.includes(itemKey(i))?' ':''}</div>
+    <div class="name">${esc(p.name)}${cp.pinned.includes(itemKey(i))?' ':''}${cp.muted.includes(itemKey(i))?' ':''}</div>
     <div class="preview${aa?' actprev':''}"${ak?` data-actkey="${ak}"`:''}>${aa?actHtml(aa,false):actOrig[ak]||'@'+esc(p.username)}</div></div>
     <div class="rowmeta">${i.last?`<span class="rtime ${i.unread?'unread':''}">${listTime(i.last.created_at)}</span>`:''}
     <span class="metarow">${i.last&&i.last.sender===me.id?`${tickHtml(i.last)}`:''}${i.unread?`<span class="badge blue">${i.unread}</span>`:''}</span></div></button>`}
@@ -1560,7 +1563,7 @@ function renderChats(){
   const ak=actKey('group',g.id),aa=actFor('group',g.id);
   actOrig[ak]=last?previewText(last,last.sender===me.id):esc(g.description||'Group');
   return `<button class="row" data-group="${g.id}"><span class="avwrap">${gav(g,'ring')}</span><div class="grow">
-   <div class="name">${esc(g.name)}${cp.pinned.includes(itemKey(i))?' ':''}${cp.muted.includes(itemKey(i))?' ':''}${cp.locked.includes(itemKey(i))?' ':''}</div>
+   <div class="name">${esc(g.name)}${cp.pinned.includes(itemKey(i))?' ':''}${cp.muted.includes(itemKey(i))?' ':''}</div>
    <div class="preview${aa?' actprev':''}" data-actkey="${ak}">${aa?actHtml(aa,true):actOrig[ak]}</div></div>
    <div class="rowmeta">${last?`<span class="rtime">${listTime(last.created_at)}</span>
    <span class="metarow">${last.sender===me.id?`${tickHtml(last)}`:''}</span>`:''}</div></button>`};
@@ -1577,9 +1580,6 @@ function renderChats(){
  ${requests.length?`<button class="row" id="reqRow"><div class="av grp" style="color:#7ee8c7">${ic('adduser',24)}</div>
   <div class="grow"><div class="name">Friend requests</div><div class="preview">${requests.length} nayi request aayi hai</div></div>
   <span class="badge">${requests.length}</span></button><div class="divider"></div>`:''}
- ${(showLocked||showHidden)?`<button class="row" id="lockedBack"><div class="av grp"></div><div class="grow"><div class="name">${showLocked?' Locked chats':' Hidden chats'}</div><div class="preview">Wapas jaane ke liye dabao</div></div></button><div class="divider"></div>`
-  :`${cp.locked.length?`<button class="row" id="lockedRow"><div class="av grp"></div><div class="grow"><div class="name">Locked chats</div><div class="preview">${cp.locked.length} chat PIN se band hai</div></div><span class="chev">›</span></button><div class="divider"></div>`:''}
-    ${cp.hidden.length?`<button class="row" id="hiddenRow"><div class="av grp"></div><div class="grow"><div class="name">Hidden / Archived</div><div class="preview">${cp.hidden.length} chat chhupi hai — dabao to dikhegi</div></div><span class="chev">›</span></button><div class="divider"></div>`:''}`}
  ${items.length?items.map(rowHtml).join(''):(searchQ||chatFilter!=='all'
   ?'<div class="empty"><div class="big"></div>Kuch nahi mila.</div>'
   :'<div style="text-align:center;color:#7d93b2;font-size:13px;padding:14px 20px">Abhi koi chat nahi hai.</div>')}
@@ -1588,9 +1588,7 @@ function renderChats(){
  document.querySelectorAll('[data-chat]').forEach(b=>b.onclick=()=>openChat(b.dataset.chat));
  document.querySelectorAll('[data-group]').forEach(b=>b.onclick=()=>{const g=groups.find(x=>x.id===b.dataset.group);
   view={kind:'group',id:g.id,title:g.name};renderView()});
- const lr=$('#lockedRow');if(lr)lr.onclick=openLockedChats;
- const lb=$('#lockedBack');if(lb)lb.onclick=()=>{showLocked=false;showHidden=false;renderChats()};
- const hr=$('#hiddenRow');if(hr)hr.onclick=()=>{showHidden=true;renderChats()};
+ maybeMigrateLegacy(cp);
  /* Long-press (daba kar rakho) = chat menu */
  document.querySelectorAll('[data-chat],[data-group]').forEach(b=>{
   const key=b.dataset.chat?'chat:'+b.dataset.chat:'group:'+b.dataset.group;
@@ -1684,7 +1682,7 @@ function addFriendsView(){
 /* ---------- new chat ---------- */
 function newChatView(){
  view={kind:'newchat'};
- const ids=friendIds().filter(id=>!blocks.includes(id));
+ const ids=friendIds().filter(id=>!blocks.includes(id)&&!isSecretKey('chat:'+id));
  app.innerHTML=`<div class="chathead"><button class="iconbtn" id="backBtn">${ic('back',23)}</button>
  <div class="grow" style="padding-left:4px"><div class="nm">New chat</div><div class="sub">${ids.length} dost</div></div>
  <button class="iconbtn" id="ncSearchBtn">${ic('search',22)}</button></div>
@@ -4067,10 +4065,12 @@ function notifyNew(table,row){
  const n=settings().notifications;
  let kind=null,title='GupShup',mentioned=false;
  if(table==='messages'){kind='messages';title=profiles[row.sender]?.name||'Naya message';
+  if(isSecretKey('chat:'+row.sender))return; /* v92 chhupayi chat: koi banner/notification nahi */
   if(chatPrefs().muted.includes('chat:'+row.sender))return;
   if(view&&view.kind==='chat'&&view.id===row.conversation_id)return;}
  else if(table==='group_messages'){kind='groups';
   const g=groups.find(x=>x.id===row.group_id);title=g?g.name:'Group';
+  if(isSecretKey('group:'+row.group_id))return; /* v92 chhupaya group: koi banner/notification nahi */
   if(chatPrefs().muted.includes('group:'+row.group_id))return;
   const myMem=(groupMembers[row.group_id]||[]).find(m=>m.user_id===me.id);
   if(myMem&&myMem.muted)return;
@@ -4776,8 +4776,8 @@ function renderView(){
  if(cb)cb.onclick=()=>startCall('voice');
  if(v.kind==='room'){clearMentionBadge(v.id);paintPinBar()}
  $('#menuBtn').onclick=e=>{e.stopPropagation();
-  if(v.kind==='chat')dropdown([['contact',' Contact dekho'],['wallpaper',' Wallpaper badlo'],['clear',' Chat saaf karo'],['delchat',' Chat delete karo'],['block',' Block karo'],['report',' Report karo']]);
-  else if(v.kind==='group')dropdown([['groupinfo',' Group info'],['wallpaper',' Wallpaper badlo'],...(iAmAdmin()||groups.find(g=>g.id===v.id)?.owner===me.id?[['groupedit',' Group badlo (naam/photo)'],['adminclear',' Saari chat delete karo (sab ke liye)']]:[]),['clear',' Chat saaf karo'],['delchat',' Chat delete karo']]);
+  if(v.kind==='chat')dropdown([['contact',' Contact dekho'],isSecretKey('chat:'+v.other)?['unhidechat',' Chat wapas lao']:['hidechat',' Chat chhupao'],['wallpaper',' Wallpaper badlo'],['clear',' Chat saaf karo'],['delchat',' Chat delete karo'],['block',' Block karo'],['report',' Report karo']]);
+  else if(v.kind==='group')dropdown([['groupinfo',' Group info'],isSecretKey('group:'+v.id)?['unhidechat',' Chat wapas lao']:['hidechat',' Chat chhupao'],['wallpaper',' Wallpaper badlo'],...(iAmAdmin()||groups.find(g=>g.id===v.id)?.owner===me.id?[['groupedit',' Group badlo (naam/photo)'],['adminclear',' Saari chat delete karo (sab ke liye)']]:[]),['clear',' Chat saaf karo'],['delchat',' Chat delete karo']]);
   else dropdown([['roominfo','Room info · log dekho'],['wallpaper',' Wallpaper badlo'],...(iAmAdmin()?[['roomedit',' Room badlo (naam/photo)'],['adminclear',' Saari chat delete karo (sab ke liye)']]:[]),['mute','Room mute / unmute'],['clear',' Chat saaf karo']])};
  const inp=$('#msgIn'),sendBtn=$('#sendBtn');
  let btnMode='mic';const syncBtn=()=>{const m=inp.value.trim()?'send':'mic';
