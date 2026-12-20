@@ -3393,7 +3393,10 @@ function agoRoman(ts){const m=Math.floor((Date.now()-new Date(ts).getTime())/6e4
 function statusTimeLabel(ts){const dt=new Date(ts),now=new Date();
  const sameDay=dt.toDateString()===now.toDateString();
  const yest=new Date(now-864e5).toDateString()===dt.toDateString();
- if(LANG==='en')return (sameDay?'Today':yest?'Yesterday':dt.toLocaleDateString('en-GB',{day:'numeric',month:'short'}))+', '+time(ts);
+ if(LANG==='en'){const m=Math.floor((now-dt)/6e4);
+  if(m<1)return 'Just now';if(m<60)return m+(m===1?' minute ago':' minutes ago');
+  const hh=Math.floor(m/60);if(hh<24)return hh+(hh===1?' hour ago':' hours ago');
+  return (yest?'Yesterday':dt.toLocaleDateString('en-GB',{day:'numeric',month:'short'}))+', '+time(ts)}
  return agoRoman(ts)+' · '+time(ts)}
 function remainRoman(s){const left=new Date(s.created_at).getTime()+STATUS_MS-Date.now();
  if(left<=0)return 'khatam honay wala hai';
@@ -3429,8 +3432,9 @@ function showMyLikes(){ /* saare likes ki list, upar prominent — khulte hi bad
  ${rows.length?rows.map(personRow).join(''):'<p class="small muted">Abhi kisi ne like nahi kiya.</p>'}
  <button class="btn ghost" id="lkClose" style="margin-top:12px">Band Karo</button>`,
  ()=>{$('#lkClose').onclick=closeSheet});}
-function eyeBtnHtml(id){const vv=viewsFor(id).length,ll=likesFor(id).length;
- return `<span class="veyeup">⌃</span><span class="veyeic">${ic('eye',21)}</span><b>${viewsOk?vv:0}</b><span>Views</span><span class="veyedot">·</span><span class="veyeheart">${ic('heartfill',16)}</span><b>${likesOk?ll:0}</b><span>Likes</span>`}
+function eyeBtnHtml(id){const vs=viewsFor(id),vv=viewsOk?vs.length:0;
+ const first=vs.length?profiles[vs[vs.length-1].viewer_id]:null;
+ return `${first?`<span class="veyedp">${av(first,'xs')}</span>`:''}<span>${vv} ${vv===1?'view':'views'}</span>`}
 function viewsFor(id){return statusViews.filter(x=>x.status_id===id)
  .sort((a,b)=>new Date(b.viewed_at)-new Date(a.viewed_at))}
 function storagePathOf(url){try{const u=new URL((url||'').split('#')[0]);
@@ -3974,8 +3978,8 @@ function statusViewer(uid,list,idx){
  v.style.background=s.image_url?'#000':grads[h%grads.length];
  v.innerHTML=`<div class="bars">${list.map((_,i)=>`<div class="bar"><i id="bar${i}" style="transform:scaleX(${i<idx?1:0})"></i></div>`).join('')}</div>
  <div class="vhead"><button class="iconbtn" id="vBack" style="color:#fff">${ic('back',23)}</button>
- <button class="vwho" id="vWho" aria-label="Profile dekho">${av(p,'sm')}
- <span class="grow" style="text-align:left"><span style="font-weight:700;display:block">${uid===me.id?'My Status':esc(p?.name||'')}</span>
+ <button class="vwho" id="vWho" aria-label="Profile dekho"><span class="vdpwrap">${av(p,'sm')}${uid===me.id?'<span class="vplus">+</span>':''}</span>
+ <span class="grow" style="text-align:left"><span style="font-weight:700;display:block">${uid===me.id?'My status':esc(p?.name||'')}</span>
  <span class="small" style="color:rgba(255,255,255,.78);display:block">${statusTimeLabel(s.created_at)}</span></span></button>
  ${isVid?`<button class="iconbtn" id="vMute" style="color:#fff" aria-label="Awaaz band/chalu">${ic('volume',20)}</button>`:''}
  <button class="iconbtn" id="vMenu" style="color:#fff" aria-label="Menu">${ic('dots',22)}</button></div>
@@ -3983,7 +3987,7 @@ function statusViewer(uid,list,idx){
  ${s.image_url&&s.text?`<div class="vcap">${esc(s.text)}</div>`:''}
  ${uid===me.id
   ?`<div class="vfoot own"><button class="veye" id="vEye" aria-label="Dekhne walon ki list">${eyeBtnHtml(s.id)}</button>
-    <button class="vadd" id="vAdd"> Nayi video</button></div>`
+    <button class="vshare" id="vShare" aria-label="Share">${ic('share',22)}</button></div>`
   :isFriend
   ?`<div class="vfoot"><button class="vheart${liked?' on':''}" id="vHeart" aria-label="Like karo">${liked?'❤️':'🤍'}<span>${myLikers.length||''}</span></button>
     <input id="vReply" placeholder="Reply bhejo…">
@@ -4093,7 +4097,7 @@ function statusViewer(uid,list,idx){
   z.onpointercancel=()=>{clearTimeout(holdT);if(held){held=false;resumeAll()}};
  });
  v.querySelector('#vBack').onclick=()=>{closeViewer();render()};
- const vw=v.querySelector('#vWho');if(vw)vw.onclick=()=>{closeViewer();openCreatorProfile(uid)};
+ const vw=v.querySelector('#vWho');if(vw)vw.onclick=()=>{closeViewer();uid===me.id?addStatusSheet():openCreatorProfile(uid)};
  const vmenu=v.querySelector('#vMenu');
  if(vmenu)vmenu.onclick=()=>{pauseAll();
   sheet(`<button class="setrow" id="vmMute"><span class="grow"><div class="t">${vid&&vid.muted?'Unmute':'Mute'}</div></span></button>
@@ -4156,8 +4160,12 @@ function statusViewer(uid,list,idx){
   ()=>{$('#eyeClose').onclick=()=>{closeSheet();resumeAll()};
    document.querySelectorAll('[data-eyeuser]').forEach(b=>b.onclick=()=>{
     closeSheet();closeViewer();openCreatorProfile(b.dataset.eyeuser)})});};
- const vadd=v.querySelector('#vAdd');
- if(vadd)vadd.onclick=()=>{closeViewer();addStatusSheet()};
+ const vshare=v.querySelector('#vShare');
+ if(vshare)vshare.onclick=async e=>{e.stopPropagation();pauseAll();
+  const url='https://tehsinu297-sudo.github.io/gupshup-app/';
+  try{if(navigator.share)await navigator.share({title:'GupShup',text:'GupShup par mera status dekho',url});
+   else{await navigator.clipboard.writeText(url);toast('Link copy ho gaya')}}catch(err){}
+  resumeAll()};
  const fr=v.querySelector('#vFriend');
  if(fr)fr.onclick=async()=>{pauseAll();
   if(rel==='incoming'){
