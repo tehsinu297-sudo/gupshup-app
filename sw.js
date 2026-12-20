@@ -1,7 +1,7 @@
 // GupShup service worker — v28
 // Har deploy par CACHE version aur index.html ke ?v= number barhao.
-const CACHE = 'gupshup-v84';
-const ASSETS = ['./', 'index.html', 'styles.css?v=84', 'app.js?v=84', 'config.js?v=84', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-192.png', 'icons/icon-maskable-512.png', 'assets/room-city.jpg', 'assets/room-pakistan.jpg', 'assets/room-world.jpg'];
+const CACHE = 'gupshup-v85';
+const ASSETS = ['./', 'index.html', 'styles.css?v=85', 'app.js?v=85', 'config.js?v=85', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-192.png', 'icons/icon-maskable-512.png', 'assets/room-city.jpg', 'assets/room-pakistan.jpg', 'assets/room-world.jpg'];
 
 self.addEventListener('install', e => {
   e.waitUntil(
@@ -171,7 +171,7 @@ self.addEventListener('push', e => {
   const canReply = !isCall && !d.open && (d.chat || d.group);
   const opts = {
     body: d.body || 'Naya message aaya hai',
-    icon: 'icons/icon-192.png',
+    icon: (typeof d.icon === 'string' && /^https:\/\//.test(d.icon)) ? d.icon : 'icons/icon-192.png',
     badge: 'icons/icon-192.png',
     vibrate: NOTIF_VIBRATE,
     tag: d.tag || 'gupshup',
@@ -226,7 +226,7 @@ self.addEventListener('notificationclick', e => {
         // khuli app ko bata do taake chat mein jawab foran dikhe
         const wins = await clients.matchAll({ type: 'window', includeUncontrolled: true });
         wins.forEach(w => { try { w.postMessage({ type: 'open-chat', open: 'replied' }); } catch (err) {} });
-        await self.registration.showNotification('GupShup 💬', {
+        await self.registration.showNotification('GupShup', {
           body: 'Jawab bhej diya: ' + replyText.slice(0, 80),
           icon: 'icons/icon-192.png', badge: 'icons/icon-192.png',
           tag: 'gupshup-replied', silent: true,
