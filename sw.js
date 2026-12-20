@@ -1,7 +1,7 @@
 // GupShup service worker — v28
 // Har deploy par CACHE version aur index.html ke ?v= number barhao.
-const CACHE = 'gupshup-v102';
-const ASSETS = ['./', 'index.html', 'styles.css?v=102', 'app.js?v=102', 'config.js?v=102', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-192.png', 'icons/icon-maskable-512.png', 'assets/room-city.jpg', 'assets/room-pakistan.jpg', 'assets/room-world.jpg'];
+const CACHE = 'gupshup-v103';
+const ASSETS = ['./', 'index.html', 'styles.css?v=103', 'app.js?v=103', 'config.js?v=103', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-192.png', 'icons/icon-maskable-512.png', 'assets/room-city.jpg', 'assets/room-pakistan.jpg', 'assets/room-world.jpg'];
 
 self.addEventListener('install', e => {
   e.waitUntil(
@@ -220,10 +220,16 @@ self.addEventListener('push', e => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (err) { d = { body: e.data ? e.data.text() : '' }; }
   const title = d.title || 'GupShup';
+  if (typeof d.body === 'string') d.body = d.body
+    .replace('Voice message bheja hai','Voice message sent')
+    .replace('Sticker bheja hai','Sticker sent')
+    .replace('Photo bheji hai','Photo sent')
+    .replace('Video bheji hai','Video sent')
+    .replace('Naya message aaya hai','New message');
   const isCall = String(d.tag || '').startsWith('call-');
   const canReply = !isCall && !d.open && (d.chat || d.group);
   const opts = {
-    body: d.body || 'Naya message aaya hai',
+    body: d.body || 'New message',
     icon: (typeof d.icon === 'string' && /^https:\/\//.test(d.icon)) ? d.icon : 'icons/icon-192.png',
     image: (typeof d.icon === 'string' && /^https:\/\//.test(d.icon)) ? d.icon : undefined,
     badge: 'icons/icon-192.png',
@@ -236,10 +242,10 @@ self.addEventListener('push', e => {
     /* v89 WhatsApp walay actions: private Reply/Block/Mute, group Reply/Mute.
        Friend request/status (d.open) aur call par ye nahi aate. */
     actions: canReply ? (d.group ? [
-      { action: 'reply', type: 'text', title: 'Reply', placeholder: 'Jawab likho…' },
+      { action: 'reply', type: 'text', title: 'Reply', placeholder: 'Reply…' },
       { action: 'mute', title: 'Mute' },
     ] : [
-      { action: 'reply', type: 'text', title: 'Reply', placeholder: 'Jawab likho…' },
+      { action: 'reply', type: 'text', title: 'Reply', placeholder: 'Reply…' },
       { action: 'block', title: 'Block' },
       { action: 'mute', title: 'Mute' },
     ]) : [],
@@ -254,7 +260,7 @@ self.addEventListener('push', e => {
       const key = d.chat ? 'chat:' + d.chat : d.group ? 'group:' + d.group : '';
       if (key && Array.isArray(secretKeys) && secretKeys.includes(key)) {
         await self.registration.showNotification('GupShup', {
-          body: 'Naya message aaya hai', icon: 'icons/icon-192.png',
+          body: 'New message', icon: 'icons/icon-192.png',
           badge: 'icons/icon-192.png', vibrate: NOTIF_VIBRATE,
           tag: 'gupshup', renotify: true, silent: false,
           timestamp: Date.now(), data: { url: './' },
