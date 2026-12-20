@@ -1,7 +1,7 @@
 // GupShup service worker — v28
 // Har deploy par CACHE version aur index.html ke ?v= number barhao.
-const CACHE = 'gupshup-v89';
-const ASSETS = ['./', 'index.html', 'styles.css?v=89', 'app.js?v=89', 'config.js?v=89', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-192.png', 'icons/icon-maskable-512.png', 'assets/room-city.jpg', 'assets/room-pakistan.jpg', 'assets/room-world.jpg'];
+const CACHE = 'gupshup-v90';
+const ASSETS = ['./', 'index.html', 'styles.css?v=90', 'app.js?v=90', 'config.js?v=90', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-192.png', 'icons/icon-maskable-512.png', 'assets/room-city.jpg', 'assets/room-pakistan.jpg', 'assets/room-world.jpg'];
 
 self.addEventListener('install', e => {
   e.waitUntil(
@@ -197,6 +197,25 @@ async function focusOrOpen(d, openWhat) {
   await clients.openWindow(target);
   return false;
 }
+/* v90: push phone tak pohanchte hi delivered (2 tick) mark karo —
+   app band ho tab bhi. Login chabi app ne IDB mein rakhi hoti hai;
+   chabi purani ho to ye nahi hoga, app khulte hi mark ho jayega. */
+async function markDeliveredFromPush(d) {
+  if (!d.chat) return;
+  const auth = await swKvGet('auth');
+  const fresh = auth && auth.token && (!auth.expires_at
+    || auth.expires_at * 1000 > Date.now() + 30000);
+  if (!fresh) return;
+  try {
+    const cid = d.conv || await findConversation(auth, d.chat);
+    if (!cid) return;
+    await swApi(auth, '/rest/v1/messages?conversation_id=eq.' + cid
+      + '&sender=eq.' + d.chat + '&delivered_at=is.null', {
+      method: 'PATCH',
+      body: JSON.stringify({ delivered_at: new Date().toISOString() }),
+    });
+  } catch (err) {}
+}
 self.addEventListener('push', e => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (err) { d = { body: e.data ? e.data.text() : '' }; }
@@ -231,10 +250,17 @@ self.addEventListener('push', e => {
     /* v71: user ka chuna hua vibration andaaz (app ne IDB mein rakha hai) */
     try {
       const vib = await swKvGet('vib');
-      if (Array.isArray(vib) && vib.every(n => typeof n === 'number'))
-        opts.vibrate = vib.length ? vib : undefined;
+      if (Array.isArray(vib) && vib.every(n => typeof n === 'number') && vib.length)
+        opts.vibrate = vib;
     } catch (err) {}
+    /* v90: vibration kabhi khaali nahi — bina awaaz/vibration ke phone
+       notification screen par pop nahi karta, sirf shade mein rakhta hai.
+       Actions phone ki had (maxActions) se zyada nahi bhejte. */
+    if (!opts.vibrate || !opts.vibrate.length) opts.vibrate = NOTIF_VIBRATE;
+    const maxA = (typeof Notification !== 'undefined' && Notification.maxActions) || 3;
+    if (opts.actions && opts.actions.length > maxA) opts.actions = opts.actions.slice(0, maxA);
     await self.registration.showNotification(title, opts);
+    await markDeliveredFromPush(opts.data);
     /* v87: dobara alert NAHI — pehle 3.5s baad phir bajta tha, wahi
        tung-tung awaaz thi aur banner bhi ruk jata tha. Ek dafa saaf. */
   })()
