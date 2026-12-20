@@ -2343,7 +2343,7 @@ async function openCreatorProfile(uid,ctx){pauseFeedForOverlay();closeSheet();
  {const b0=ov.querySelector('#cpBody');
   const fb0=b0.querySelector('[data-followbtn]');if(fb0)fb0.onclick=()=>toggleFollow(uid);
   const ed0=b0.querySelector('#cpEdit');
-  if(ed0)ed0.onclick=()=>{ov.remove();tab='settings';view=null;render()};
+  if(ed0)ed0.onclick=()=>{ov.remove();tab='settings';settingsPage('profile')};
   const up0=b0.querySelector('#cpUpload');
   if(up0)up0.onclick=()=>{ov.remove();tab='videos';view=null;renderVideos();setTimeout(uploadVideoSheet,60)};
   b0.querySelectorAll('[data-cplist0]').forEach(b=>b.onclick=()=>openFollowPage(uid,b.dataset.cplist0));
@@ -2438,7 +2438,7 @@ async function openCreatorProfile(uid,ctx){pauseFeedForOverlay();closeSheet();
  const fb=body.querySelector('[data-followbtn]');
  if(fb)fb.onclick=()=>toggleFollow(uid);
  const ed=body.querySelector('#cpEdit');
- if(ed)ed.onclick=()=>{ov.remove();tab='settings';view=null;render()};
+ if(ed)ed.onclick=()=>{ov.remove();tab='settings';settingsPage('profile')};
  const up=body.querySelector('#cpUpload');
  if(up)up.onclick=()=>{ov.remove();tab='videos';view=null;renderVideos();setTimeout(uploadVideoSheet,60)};
  const msg=body.querySelector('#cpMsg');
@@ -3727,8 +3727,7 @@ function renderSettings(){
   ['help','help','Help','FAQ, support aur app info','ti-blue']];
  shell(`<div class="prof-banner">${scenicArt('city')}<div class="prof-shade"></div>
   <span class="crown"></span>
-  <button class="prof-photo" id="profPhoto" aria-label="Photo badlo">${av(me,'profav')}<span class="cambadge">${ic('camera',17)}</span></button>
-  <input type="file" id="profPhotoIn" accept="image/*" hidden>
+  <button class="prof-photo" id="profPhoto" aria-label="Mera profile kholo">${av(me,'profav')}</button>
   <div class="prof-info"><div class="prof-name">${esc(me.name)}${iAmAdmin()?'  Owner':''}</div>
    <div class="prof-user">@${esc(me.username)}</div>
    <div class="prof-city"> ${esc(me.city)}</div>
@@ -3749,13 +3748,10 @@ function renderSettings(){
  <p class="small muted" style="text-align:center;padding:16px"> GupShup · @${esc(me.username)} · Version ${APP_V}</p>`,
  '',{gear:true});
  $('#profHead').onclick=()=>settingsPage('profile');
- $('#profPhoto').onclick=()=>$('#profPhotoIn').click();
- $('#profPhotoIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
-  const b=await cropPhoto(f);if(!b)return;
-  toast('Photo lag rahi hai…');const url=await uploadPhoto(b);if(!url)return;
-  const{error}=await sb.from('profiles').update({photo_url:url}).eq('id',me.id);
-  if(error)return toast(error.message);
-  await loadAll();render();toast('Photo badal gayi')};
+ /* v81: DP/profile par click = apna POORA profile (videos, views,
+    followers/following/likes). Gallery yahan NAHI khulegi —
+    picture badalna sirf Edit Profile se hoga. */
+ $('#profPhoto').onclick=()=>openCreatorProfile(me.id);
  $('#premium').onclick=()=>toast('Premium jald aa raha hai ');
  monetizeStats().then(st=>{const mc=$('#monetize');if(mc)mc.innerHTML=monetizeHtml(st)});
  $('#monetize').onclick=async()=>{const st=await monetizeStats();
@@ -4679,7 +4675,41 @@ function mediaBubbleHtml(md,mine,senderP,pend){
   <span class="voicerow"><span class="voicedur">${fmtDur(md.d)}</span><button class="voicespeed" aria-label="Speed">1x</button></span></span>
   ${mine?'':vav}</div>`+cap;
 }
-let voiceAudio=null,voiceEl=null;
+let voiceAudio=null,voiceEl=null,voiceUrl=null,voiceMiniT=null;
+/* v81: voice ek hi persistent audio se chalta hai jo page ke re-render se
+   alag body mein rehta hai — scroll karo, chat badlo, kahin bhi jao,
+   voice tab tak chalta rahega jab tak user khud pause/stop na kare
+   ya voice khatam na ho jaye. Chat se bahar ho to neeche chhoti patti
+   se pause/stop kar sakte ho. */
+function voiceMini(){
+ let bar=document.getElementById('voiceMini');
+ const playing=voiceAudio&&voiceUrl&&!voiceAudio.paused&&!voiceAudio.ended;
+ let bubbleVisible=false;
+ if(playing){const el=document.querySelector('.voicenote[data-voice="'+CSS.escape(voiceUrl)+'"]');
+  if(el){const r=el.getBoundingClientRect();
+   bubbleVisible=r.bottom>70&&r.top<innerHeight-90}}
+ if(!playing||bubbleVisible){bar?.remove();return}
+ if(!bar){bar=document.createElement('div');bar.id='voiceMini';
+  bar.innerHTML='<button id="vmPlay" aria-label="Voice pause karo"></button>'
+   +'<span class="vmgrow"><b>Voice message</b><small id="vmTime"></small></span>'
+   +'<button id="vmStop" aria-label="Voice band karo">\u2715</button>';
+  document.body.append(bar);
+  bar.querySelector('#vmPlay').onclick=()=>{
+   if(!voiceAudio)return;
+   if(voiceAudio.paused)voiceAudio.play();else voiceAudio.pause();
+   voiceMini()};
+  bar.querySelector('#vmStop').onclick=()=>{
+   if(voiceAudio){voiceAudio.pause();try{voiceAudio.currentTime=0}catch(e){}}
+   voiceUrl=null;voiceEl=null;bar.remove();
+   document.querySelectorAll('.voicenote.playing').forEach(x=>{
+    x.classList.remove('playing');
+    const pb=x.querySelector('.voiceplay');if(pb)pb.innerHTML=ic('playfill',31)})};}
+ const pb=bar.querySelector('#vmPlay');
+ pb.innerHTML=ic(voiceAudio.paused?'playfill':'pausefill',24);
+ bar.querySelector('#vmTime').textContent=
+  fmtDur(voiceAudio.currentTime)+' / '+fmtDur(voiceAudio.duration||0);}
+function voiceMiniWatch(){clearInterval(voiceMiniT);
+ voiceMiniT=setInterval(voiceMini,500);voiceMini()}
 const voiceCache=new Map(); /* v36: voice pehle se tayyar, play dabate hi direct chale */
 function preloadVoice(url){if(!url||voiceCache.has(url))return voiceCache.get(url);
  const a=new Audio();a.preload='auto';a.src=url;try{a.load()}catch(e){}
@@ -4709,17 +4739,18 @@ function bindMediaBubbles(){
    bars.forEach((b,i)=>b.classList.toggle('on',(i+0.5)/bars.length<=r));
    dot.style.left=`calc(${r*100}% + ${7-r*14}px)`;dot.style.opacity=1;
    durEl.textContent=fmtDur(cur>0?cur:(dur||total))};
-  const stopOther=()=>{if(voiceAudio&&voiceEl!==el){voiceAudio.pause();
+  const stopOther=()=>{if(voiceAudio&&voiceUrl!==el.dataset.voice){voiceAudio.pause();
    const pb=voiceEl?.querySelector('.voiceplay');
    if(pb)pb.innerHTML=ic('playfill',31);voiceEl?.classList.remove('playing')}};
   const startAt=frac=>{
    stopOther();
-   if(voiceEl!==el||!voiceAudio){voiceAudio=preloadVoice(el.dataset.voice)||new Audio(el.dataset.voice);voiceEl=el;
+   if(voiceUrl!==el.dataset.voice||!voiceAudio){voiceAudio=preloadVoice(el.dataset.voice)||new Audio(el.dataset.voice);voiceEl=el;voiceUrl=el.dataset.voice;
+    if(!voiceAudio.isConnected){voiceAudio.style.display='none';document.body.append(voiceAudio)}
     voiceAudio.playbackRate=parseFloat(speedBtn.textContent)||1;
     voiceAudio.ontimeupdate=()=>{if(voiceAudio.duration){paint(voiceAudio.currentTime,voiceAudio.duration);
      if(voiceAudio.currentTime/voiceAudio.duration>.9)markVoicePlayed(el.dataset.voice,el)}};
     voiceAudio.onended=()=>{setPlay(false);markVoicePlayed(el.dataset.voice,el);
-     paint(0,voiceAudio.duration||total);try{voiceAudio.currentTime=0}catch(e){}voiceAudio=null;voiceEl=null;
+     paint(0,voiceAudio.duration||total);try{voiceAudio.currentTime=0}catch(e){}voiceAudio=null;voiceEl=null;voiceUrl=null;voiceMini();
      /* v66 GupShup: agli voice bhi usi bande ki ho to khud chal jaye */
      const row=el.closest('.bubrow'),sender=row?.querySelector('[data-sender]')?.dataset.sender;
      let nx=row?.nextElementSibling;
@@ -4730,14 +4761,19 @@ function bindMediaBubbles(){
       setTimeout(()=>nv._voiceStart(0),250)}};
     voiceAudio.onloadedmetadata=()=>{if(frac)voiceAudio.currentTime=frac*voiceAudio.duration};}
    else if(frac&&voiceAudio.duration)voiceAudio.currentTime=frac*voiceAudio.duration;
-   setPlay(true); /* direct play, loading ka intezaar nahi */
-   voiceAudio.play().catch(()=>{setPlay(false);toast('Voice nahi chali, dobara try karo')});};
+   voiceEl=el;setPlay(true); /* direct play, loading ka intezaar nahi */
+   voiceAudio.play().catch(()=>{setPlay(false);toast('Voice nahi chali, dobara try karo')});
+   voiceMiniWatch();};
   el._voiceStart=startAt;
+  if(voiceUrl===el.dataset.voice&&voiceAudio&&!voiceAudio.paused){
+   voiceEl=el;setPlay(true);
+   if(voiceAudio.duration)paint(voiceAudio.currentTime,voiceAudio.duration)}
   playBtn.onclick=()=>{
-   if(voiceEl===el&&voiceAudio){
+   if(voiceUrl===el.dataset.voice&&voiceAudio){
+    voiceEl=el;
     if(voiceAudio.paused){voiceAudio.play();setPlay(true)}
     else{voiceAudio.pause();setPlay(false)}
-    return}
+    voiceMini();return}
    startAt(0)};
   barsEl.onclick=e=>{const r=barsEl.getBoundingClientRect();
    startAt(Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)))};
@@ -4745,7 +4781,7 @@ function bindMediaBubbles(){
    const rates=[1,1.5,2];const cur=parseFloat(speedBtn.textContent)||1;
    const next=rates[(rates.indexOf(cur)+1)%rates.length];
    speedBtn.textContent=next+'x';
-   if(voiceEl===el&&voiceAudio)voiceAudio.playbackRate=next;
+   if(voiceUrl===el.dataset.voice&&voiceAudio)voiceAudio.playbackRate=next;
   };
  });
 }
