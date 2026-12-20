@@ -3,7 +3,7 @@ const $=s=>document.querySelector(s), app=$('#app');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const savedCfg=JSON.parse(localStorage.getItem('gupshup_cfg')||'{}');
 const CFG={...(window.GUPSHUP_CONFIG||{}),...savedCfg};
-let sb=null,user=null,me=null,tab='chats',view=null,profiles={},friends=[],requests=[],blocks=[],convs={},groups=[],myGroups=[],statuses=[],channel=null,presence={};
+let sb=null,user=null,me=null,tab='chats',view=null,profiles={},friends=[],requests=[],blocks=[],blockedBy=[],convs={},groups=[],myGroups=[],statuses=[],channel=null,presence={};
 let deliveredOk=true,heartbeatT=null,statusViews=[],viewsOk=true,statusCleanedAt=0;
 let statusLikes=[],likesOk=true;
 let msgReactions=[],reactionsOk=true;
@@ -149,7 +149,7 @@ function usernameError(u){u=(u||'').trim().toLowerCase();if(u.length<8)return 'U
 function suggestions(name,base){const b=(base||name||'user').toLowerCase().replace(/[^a-z]/g,'').slice(0,10)||'user';const out=[];for(const s of ['786pk','123pk','786khan','123','007pk','786','1234','pk786']){const u=(b+s).slice(0,30);if(!usernameError(u)&&!out.includes(u))out.push(u)}return out.slice(0,5)}
 const COLORS=['#f15c6d','#53bdeb','#25d366','#ffb02e','#b388ff','#ff8a65','#4dd0e1','#aed581'];
 function nameColor(id){let h=0;for(const c of String(id))h=(h*31+c.charCodeAt(0))%997;return COLORS[h%COLORS.length]}
-const APP_V='94';
+const APP_V='95';
 /* v58: "Naya version" banner BILKUL hata diya (Ali: "New version khatao").
    Koi banner nahi, koi toast nahi, app khud reload bhi nahi hogi.
    Update khamoshi se sirf agli dafa app khulne par lagega: naya service
@@ -1077,6 +1077,8 @@ async function loadAll(){
  profiles=Object.fromEntries((pr.data||[]).map(p=>[p.id,p]));me=profiles[me.id]||me;
  const all=fr.data||[];allFriendships=all;friends=all.filter(f=>f.status==='accepted');requests=all.filter(f=>f.status==='pending'&&f.addressee===me.id);
  blocks=(bl.data||[]).map(b=>b.blocked);groups=gr.data||[];
+ try{const bb=await sb.from('blocks').select('blocker').eq('blocked',me.id);
+  if(!bb.error)blockedBy=(bb.data||[]).map(b=>b.blocker)}catch(e){}
  statuses=(st.data||[]).filter(s=>Date.now()-new Date(s.created_at).getTime()<864e5);
  /* Apne 24 ghante purane status server se bhi saaf karo (ghante mein ek dafa koshish) */
  if(Date.now()-statusCleanedAt>36e5){statusCleanedAt=Date.now();
@@ -1470,57 +1472,36 @@ function applyHideEmoji(keys,e){
  keys.forEach(k=>{c.secret[k]=e;
   c.hidden=c.hidden.filter(x=>x!==k);c.locked=c.locked.filter(x=>x!==k)});
  saveChatPrefs(c)}
-function secretEmojiSheet(title,sub,btnLabel,onDone){
- sheet(`<h3>${esc(title)}</h3>
- <p class="small muted" style="text-align:center;line-height:1.6">${esc(sub)}</p>
- <div style="display:flex;gap:8px;align-items:center;padding:10px 2px 2px">
-  <input id="hideEmojiIn" placeholder="Apna khufiya emoji likho" maxlength="8" autocomplete="off"
-   style="flex:1;min-width:0;padding:12px;border-radius:12px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:inherit;font-size:20px;text-align:center">
-  <button class="btn" id="hideEmojiOk" style="width:auto;padding:12px 18px">${esc(btnLabel)}</button>
- </div>`,()=>{
-  const inp=$('#hideEmojiIn');inp.focus();
-  const go=()=>{const e=cleanEmoji(inp.value);
-   if(!e){toast('Phone ke keyboard se ek emoji likho');inp.focus();return}
-   onDone(e)};
-  $('#hideEmojiOk').onclick=go;
-  inp.onkeydown=ev=>{if(ev.key==='Enter')go()};
- });
-}
+/* v95: WhatsApp wala tareeqa — koi sheet/popup nahi. Khufiya emoji
+   Settings -> Privacy -> Chhupayi chats walay saaf page se set hota hai,
+   aur chhupayi chats bhi wahin se khulti hain. */
+let pendingHideKeys=null,hiddenUnlocked=false;
 function hideChatKeys(keys){
  const e=globalSecretEmoji();
  if(e){applyHideEmoji(keys,e);searchQ='';tab='chats';view=null;renderChats();
   toast('Chat chhup gayi');return}
- secretEmojiSheet('Chat chhupao',
-  'Apne phone ke keyboard se ek khufiya emoji likho. Chat kahin nahi dikhegi — search mein yehi emoji likho ge to chat wapas aa jayegi. Emoji yaad rakhna!',
-  'Chhupao',em=>{applyHideEmoji(keys,em);closeSheet();searchQ='';tab='chats';view=null;renderChats();
-   toast('Chat chhup gayi')});
-}
-function changeSecretEmojiSheet(){
- secretEmojiSheet('Chhupayi chat ka emoji badlo',
-  'Phone ke keyboard se naya khufiya emoji likho. Saari chhupayi chats ab isi naye emoji se search mein aayengi.',
-  'Badlo',em=>{const c=chatPrefs();c.secret=c.secret||{};
-   Object.keys(c.secret).forEach(k=>c.secret[k]=em);
-   [...(c.hidden||[]),...(c.locked||[])].forEach(k=>{c.secret[k]=em});
-   c.hidden=[];c.locked=[];c.secretEmoji=em;saveChatPrefs(c);
-   closeSheet();toast('Emoji badal gaya')});
-}
+ /* emoji set nahi — Settings walay page par le jao, wahan set hote hi
+    ye chat chhup jayegi. Beech mein koi sheet nahi. */
+ pendingHideKeys=keys;tab='settings';settingsPage('hidechats');
+ toast('Pehle apna khufiya emoji set karo')}
+function setSecretEmoji(em){
+ const c=chatPrefs();c.secret=c.secret||{};
+ Object.keys(c.secret).forEach(k=>c.secret[k]=em);
+ [...(c.hidden||[]),...(c.locked||[])].forEach(k=>{c.secret[k]=em});
+ c.hidden=[];c.locked=[];c.secretEmoji=em;saveChatPrefs(c)}
 function unhideChatKey(k){
  const c=chatPrefs();if(c.secret)delete c.secret[k];
  c.hidden=c.hidden.filter(x=>x!==k);c.locked=c.locked.filter(x=>x!==k);
  saveChatPrefs(c)}
-/* Purani PIN-lock / hidden chats: ek dafa emoji chunwa kar naye system
-   mein le aao, taake koi chat phansi na rahe aur lock entry bhi na dikhe. */
+/* Purani PIN-lock / hidden chats: emoji set ho to khamoshi se naye
+   system mein aa jayen; na ho to Settings walay page se set hoga.
+   Koi popup nahi, koi chat phansi nahi. */
 function maybeMigrateLegacy(cp){
- if(legacyAskShown||view||tab!=='chats'||searchQ)return;
  const legacy=[...new Set([...(cp.hidden||[]),...(cp.locked||[])])]
   .filter(k=>!(cp.secret&&cp.secret[k]));
  if(!legacy.length)return;
  const e=globalSecretEmoji(cp);
- if(e){applyHideEmoji(legacy,e);renderChats();return}
- legacyAskShown=true;
- secretEmojiSheet('Purani chhupayi chats',
-  'Apne phone ke keyboard se ek khufiya emoji likho. Ab lock wala nishan nahi dikhega — search mein yehi emoji likho ge to ye chats aa jayengi. Emoji yaad rakhna!',
-  'Chhupao',em=>{applyHideEmoji(legacy,em);closeSheet();renderChats()})}
+ if(e){applyHideEmoji(legacy,e);if(tab==='chats'&&!view)renderChats()}}
 function chatMenu(i){
  const c=chatPrefs(),k=itemKey(i);
  const name=i.type==='chat'?i.p.name:i.g.name;
@@ -1540,7 +1521,9 @@ function chatMenu(i){
    if(act==='pin')return tog('pinned');
    if(act==='mute'){tog('muted');toast(has('muted')?'Chat mute ho gayi ':'Mute hat gaya');return}
    if(act==='hide'){closeSheet();hideChatKeys([k]);return}
-   if(act==='unhide'){unhideChatKey(k);closeSheet();searchQ='';renderChats();toast('Chat wapas aa gayi');return}
+   if(act==='unhide'){unhideChatKey(k);closeSheet();toast('Chat wapas aa gayi');
+    if(view&&view.kind==='settings'&&view.page==='hidechats'){settingsPage('hidechats');if(hiddenUnlocked)renderHiddenList()}
+    else{searchQ='';renderChats()}return}
    if(act==='block'){closeSheet();blockUser(i.id);return}
    if(act==='del'){closeSheet();deleteChatItem(i);}
   });});
@@ -3186,7 +3169,7 @@ function confirmSheet(title,body,yesLabel,onYes){
   $('#cfYes').onclick=async()=>{closeSheet();await onYes()}})}
 /* Sab logged-in logon ke status (dost hona lazmi nahi) — privacy setting ka ehtaram phir bhi */
 function statusGroups(){const by={};
- statuses.filter(s=>s.user_id!==me.id&&statusFresh(s)&&profiles[s.user_id]&&!blocks.includes(s.user_id)
+ statuses.filter(s=>s.user_id!==me.id&&statusFresh(s)&&profiles[s.user_id]&&!blocks.includes(s.user_id)&&!blockedBy.includes(s.user_id)
   &&canSee(profiles[s.user_id],'status')).forEach(s=>{(by[s.user_id]??=[]).push(s)});
  const entries=Object.entries(by).map(([uid,l])=>[uid,l.sort((a,b)=>new Date(a.created_at)-new Date(b.created_at))]);
  entries.sort((a,b)=>new Date(b[1][b[1].length-1].created_at)-new Date(a[1][a[1].length-1].created_at));
@@ -3302,7 +3285,9 @@ function addStatusSheet(picked){
   </div>
   <div class="trimtimes"><span id="trimSLbl">0:00</span><span id="trimELbl">0:00</span></div>
  </div>
- <button class="btn" id="stGo" style="margin-top:14px">Send</button>`,()=>{
+ <button class="setrow" id="stAud" style="margin-top:10px"><span class="grow"><div class="t">Status kis ko show ho?</div><div class="d">${esc(audienceLabel(statusAudienceOf(me)))}</div></span><span class="chev">›</span></button>
+ <button class="btn" id="stGo" style="margin-top:10px">Send</button>`,()=>{
+  const sa=$('#stAud');if(sa)sa.onclick=()=>statusAudienceSheet(()=>addStatusSheet(picked));
   const prev=$('#stPrev'),trimBox=$('#stTrim');
   const pickVideo=f=>{if(!f)return;
    if(f.size>50*1024*1024){toast('Video bohat bari hai (50MB se zyada). Choti ya halki video chuno');return}
@@ -3751,11 +3736,11 @@ function statusAudienceOf(p){
   only:Array.isArray(pr.statusOnly)?pr.statusOnly:[]};
 }
 function audienceLabel(a){
- if(a.mode==='dost')return ' Sirf doston ko dikhega';
- if(a.mode==='exclude')return ' Sab ko dikhega, '+a.exclude.length+' logon ko chhupa hai';
- if(a.mode==='only')return ' Sirf '+a.only.length+' logon ko dikhega';
- if(a.mode==='koi')return ' Kisi ko nahi dikhega';
- return ' Sab ko dikhega';
+ if(a.mode==='dost')return 'Friends';
+ if(a.mode==='exclude')return 'All, '+a.exclude.length+' logon ko chhupa hai';
+ if(a.mode==='only')return 'Selected friends ('+a.only.length+')';
+ if(a.mode==='koi')return 'Kisi ko nahi dikhega';
+ return 'All';
 }
 async function saveStatusAudience(mode,exclude,only){
  const cur=settings();
@@ -3770,13 +3755,13 @@ async function saveStatusAudience(mode,exclude,only){
 }
 function statusAudienceSheet(onDone){
  const cur=statusAudienceOf(me);
- const opts=[['sab',' Sab ko dikhao','GupShup ke sab log status dekhenge'],
-  ['dost',' Sirf doston ko','Sirf tumhare dost dekhenge'],
-  ['exclude',' Kuch logon ko chhupao','Sab dekhenge, jin logon ko chuno ge woh nahi'],
-  ['only',' Sirf in logon ko dikhao','Sirf jin logon ko chuno ge wohi dekhenge'],
-  ['koi',' Kisi ko nahi','Status koi nahi dekhega']];
+ const opts=[['sab','All','App ke sab logon ko status show hoga, dost ho ya na ho'],
+  ['dost','Friends','Sirf doston ko status show hoga'],
+  ['only','Selected friends','Sirf chune hue doston ko status show hoga'],
+  ['exclude','Kuch logon ko chhupao','Sab ko show hoga, jin logon ko chuno ge woh nahi dekhenge'],
+  ['koi','Kisi ko nahi','Status koi nahi dekhega']];
  const finish=()=>{closeSheet();if(onDone)onDone();else render()};
- const showOpts=()=>sheet(`<h3> Status kis kis ko dikhana hai?</h3>
+ const showOpts=()=>sheet(`<h3>Status kis ko show ho?</h3>
   <p class="small muted" style="margin:-6px 0 10px">Abhi: <b>${esc(audienceLabel(cur))}</b>. Jo chuno ge, status sirf unhi ko show hoga.</p>
   ${opts.map(([v,t,d])=>`<button class="setrow" data-aud="${v}"><span class="grow">
    <div class="t">${t}</div><div class="d">${d}</div></span>
@@ -3791,12 +3776,13 @@ function statusAudienceSheet(onDone){
  const pickPeople=mode=>{
   const sel=new Set(mode==='exclude'?cur.exclude:cur.only);
   const fids=friendIds();
-  const people=Object.values(profiles).filter(x=>x.id!==me.id&&!blocks.includes(x.id))
+  const people=Object.values(profiles).filter(x=>x.id!==me.id&&!blocks.includes(x.id)
+   &&(mode!=='only'||fids.includes(x.id)))
    .sort((a,b)=>((fids.includes(b.id)?1:0)-(fids.includes(a.id)?1:0))||a.name.localeCompare(b.name));
-  sheet(`<h3>${mode==='exclude'?' Kin logon ko chhupana hai?':' Kin logon ko dikhana hai?'}</h3>
+  sheet(`<h3>${mode==='exclude'?'Kin logon ko chhupana hai?':'Selected friends'}</h3>
    <p class="small muted" style="margin:-6px 0 10px">${mode==='exclude'
      ?'Jin logon ko tick karo ge, unhein tumhara status nahi dikhega. Baaki sab ko dikhega.'
-     :'Sirf jin logon ko tick karo ge, unhi ko tumhara status dikhega.'}</p>
+     :'Sirf jin doston ko tick karo ge, unhi ko tumhara status show hoga. Baaki kisi ko nahi.'}</p>
    <div class="searchbar" style="margin:0 0 10px">${ic('search',18)}<input id="audQ" placeholder="Naam ya username likho..."></div>
    <div id="audList" style="max-height:46vh;overflow:auto"></div>
    <button class="btn" id="audSave" style="margin-top:12px"></button>
@@ -3829,6 +3815,7 @@ function canSee(p,field){
  if(!p||!me||p.id===me.id)return true;
  const pr=privOf(p);let v=pr[field];
  if(field==='status'){
+  if(blocks.includes(p.id)||blockedBy.includes(p.id))return false;
   const a=statusAudienceOf(p);
   if(a.mode==='koi')return false;
   if(a.mode==='dost')return friendIds().includes(p.id);
@@ -4172,6 +4159,35 @@ function notifyNew(table,row){
   toast(' '+title+': '+body);
  }
 }
+/* Settings -> Chhupayi chats: sahi emoji par chhupayi chats ki list.
+   Tap = chat khule, lamba press = menu (sab se upar Chat wapas lao). */
+function hiddenItems(){
+ const cp=chatPrefs();let items=[];
+ for(const id of friendIds().filter(x=>!blocks.includes(x))){
+  const p=profiles[id];if(!p)continue;
+  const cid=Object.keys(convs).find(c=>convs[c].includes(me.id)&&convs[c].includes(id));
+  const last=cid?lastByConv[cid]:null;
+  items.push({type:'chat',id,p,cid,last,unread:cid?(unreadByConv[cid]||0):0,ts:last?+new Date(last.created_at):0})}
+ for(const g of groups.filter(g=>myGroups.includes(g.id))){
+  const last=lastByGroup[g.id];
+  items.push({type:'group',id:g.id,g,last,unread:0,ts:last?+new Date(last.created_at):+new Date(g.created_at)})}
+ return items.filter(i=>isSecretKey(itemKey(i))).sort((a,b)=>b.ts-a.ts)}
+function renderHiddenList(){
+ const box=$('#hideList');if(!box)return;
+ const items=hiddenItems();
+ if(!items.length){box.innerHTML='<div class="empty">Koi chat chhupayi nahi hai</div>';return}
+ box.innerHTML=items.map(i=>i.type==='chat'
+  ?`<button class="row" data-hchat="${i.id}"><span class="avwrap">${av(i.p,'ring')}</span><div class="grow"><div class="name">${esc(i.p.name)}</div><div class="preview">@${esc(i.p.username)}</div></div></button>`
+  :`<button class="row" data-hgroup="${i.id}"><span class="avwrap">${gav(i.g,'ring')}</span><div class="grow"><div class="name">${esc(i.g.name)}</div><div class="preview">Group</div></div></button>`).join('');
+ const wire=(sel,fn)=>box.querySelectorAll(sel).forEach(b=>{
+  const i=items.find(x=>String(x.id)===b.dataset.hchat||String(x.id)===b.dataset.hgroup);
+  let t=null,long=false;
+  b.onclick=()=>{if(!long)fn(i)};
+  b.onpointerdown=()=>{long=false;t=setTimeout(()=>{long=true;chatMenu(i)},550)};
+  b.onpointerup=b.onpointerleave=()=>clearTimeout(t)});
+ wire('[data-hchat]',i=>openChat(i.id));
+ wire('[data-hgroup]',i=>{view={kind:'group',id:i.id,title:i.g.name};renderView()});
+}
 function settingsPage(k){
  view={kind:'settings',page:k};
  const s=settings();
@@ -4223,12 +4239,28 @@ function settingsPage(k){
   +sect('Messages')
   +line('Read receipts (neelay tick)','Band karo to na dusre ko tumhare neelay (seen wale) tick dikhenge, na tumhein unke',sw('privacy.readReceipts',s.privacy.readReceipts!==false))
   +sect('Chhupayi chats')
-  +`<button class="setrow" id="hideEmojiRow"><span class="grow"><div class="t">Chhupayi chat ka emoji badlo</div><div class="d">Search mein yehi emoji likhne se chhupayi chat aati hai</div></span><span class="chev">›</span></button>`
+  +`<button class="setrow" id="hideEmojiRow"><span class="grow"><div class="t">Chhupayi chats</div><div class="d">Chhupayi chats yahan se khulti hain</div></span><span class="chev">›</span></button>`
   +sect('Voice message')
   +`<button class="setrow" id="voiceAllowRow"><span class="grow"><div class="t">Voice ke liye Allow ek hi dafa</div><div class="d">Mic dabate hi recording direct start ho, Allow baar baar na aaye</div></span><span class="chev">›</span></button>`
   +sect('Blocked contacts')
   +`<button class="setrow" id="goBlock"><span class="grow"><div class="t">Blocked</div><div class="d">${blocks.length?blocks.length+' log block hain':'Koi block nahi hai'}</div></span><span class="chev">›</span></button>`
   +`<p class="small muted" style="padding:14px 20px;line-height:1.6"> Note: ye settings app ke andar sab par lagti hain. Photo ka purana link kisi ke paas ho to woh link se khul sakta hai.</p>`;
+ else if(k==='hidechats'){
+  const cp=chatPrefs(),cur=globalSecretEmoji(cp);
+  const hiddenCount=new Set([...Object.keys(cp.secret||{}),...(cp.hidden||[]),...(cp.locked||[])]).size;
+  body=`<div style="text-align:center;padding:26px 24px 6px;color:var(--muted,#8696a0)">${ic('lock',44)}
+   <p class="small" style="line-height:1.7;margin-top:12px">Chhupayi chats chat list mein nahi dikhtin. Woh sirf yahan se khulti hain — apna khufiya emoji likho to chhupayi chats saamne aa jayengi.</p></div>`
+  +sect('Khufiya emoji')
+  +`<div style="padding:0 20px"><div class="field"><label>${cur?'Khufiya emoji badlo':'Khufiya emoji set karo'}</label>
+    <input id="hideEmojiIn" placeholder="Phone ke keyboard se emoji likho" maxlength="8" autocomplete="off" style="font-size:20px;text-align:center"></div>
+    <button class="btn" id="hideEmojiSave" style="margin:6px 0 4px">${cur?'Emoji Badlo':'Emoji Set Karo'}</button>
+    <p class="small muted" style="line-height:1.6">Emoji sirf is phone par save hota hai. Yaad rakhna — yehi emoji likhne se chhupayi chats khulti hain.</p></div>`
+  +(cur?sect('Chhupayi chats kholo')
+   +`<div style="padding:0 20px"><div class="field"><label>Apna khufiya emoji likho</label>
+     <input id="hideOpenIn" placeholder="Phone ke keyboard se emoji likho" maxlength="8" autocomplete="off" style="font-size:20px;text-align:center"></div>
+     <button class="btn ghost" id="hideOpenBtn" style="margin:6px 0 4px">Chhupayi Chats Kholo</button></div>
+     <div id="hideList"></div>`:'');
+ }
  else if(k==='notif')body=sect('Notifications')
   +line('Message notifications','Private chat ke naye message',sw('notifications.messages',s.notifications.messages))
   +line('Group notifications','Group ke naye message',sw('notifications.groups',s.notifications.groups))
@@ -4278,11 +4310,11 @@ function settingsPage(k){
     <a class="setrow" href="privacy.html" target="_blank" rel="noopener"><span class="grow"><div class="t">Privacy Policy</div><div class="d">Tumhara data kaise istemal hota hai</div></span><span class="chev">›</span></a>
     <a class="setrow" href="terms.html" target="_blank" rel="noopener"><span class="grow"><div class="t">Terms of Service</div><div class="d">App ke usool</div></span><span class="chev">›</span></a>`
   +line('App version','GupShup Version '+APP_V,'');
- const titles={profile:'Profile',account:'Account',privacy:'Privacy',notif:'Notifications',chats:'Chats',storage:'Storage and data',block:'Blocked contacts',help:'Help'};
+ const titles={profile:'Profile',account:'Account',privacy:'Privacy',notif:'Notifications',chats:'Chats',storage:'Storage and data',block:'Blocked contacts',help:'Help',hidechats:'Chhupayi chats'};
  app.innerHTML=`<div class="chathead"><button class="iconbtn" id="backBtn">${ic('back',23)}</button>
  <div class="grow" style="padding-left:4px"><div class="nm">${titles[k]||'Settings'}</div></div></div>
  <div class="main">${body}</div>`;
- $('#backBtn').onclick=()=>{if(k==='block'){settingsPage('privacy')}else{view=null;tab='settings';render()}};
+ $('#backBtn').onclick=()=>{if(k==='block'||k==='hidechats'){settingsPage('privacy')}else{view=null;tab='settings';render()}};
  const setPath=async(path,val)=>{
   const[a,b]=path.split('.');const cur=settings();cur[a][b]=val;
   if(path==='privacy.status')cur.privacy.statusSet=true; /* user ne khud chuna hai */
@@ -4330,7 +4362,18 @@ function settingsPage(k){
  const wph=$('#wpHomeRow');if(wph)wph.onclick=()=>wallpaperSheet('home');
  const wpc=$('#wpChatRow');if(wpc)wpc.onclick=()=>wallpaperSheet('chat');
  const gb=$('#goBlock');if(gb)gb.onclick=()=>settingsPage('block');
- const her=$('#hideEmojiRow');if(her)her.onclick=changeSecretEmojiSheet;
+ const her=$('#hideEmojiRow');if(her)her.onclick=()=>settingsPage('hidechats');
+ const hes=$('#hideEmojiSave');if(hes)hes.onclick=()=>{
+  const e=cleanEmoji($('#hideEmojiIn').value);
+  if(!e){toast('Phone ke keyboard se ek emoji likho');$('#hideEmojiIn').focus();return}
+  setSecretEmoji(e);
+  if(pendingHideKeys){const keys=pendingHideKeys;pendingHideKeys=null;
+   applyHideEmoji(keys,e);searchQ='';tab='chats';view=null;renderChats();toast('Chat chhup gayi');return}
+  toast('Emoji save ho gaya');settingsPage('hidechats')};
+ const hob=$('#hideOpenBtn');if(hob)hob.onclick=()=>{
+  const e=cleanEmoji($('#hideOpenIn').value);
+  if(!e||e!==globalSecretEmoji()){toast('Emoji theek nahi hai');$('#hideOpenIn').focus();return}
+  hiddenUnlocked=true;renderHiddenList()};
  const varow=$('#voiceAllowRow');if(varow)varow.onclick=()=>sheet(`<h3>Voice ke liye Allow ek hi dafa</h3>
   <p class="small" style="line-height:1.9">Mic dabate hi recording direct start hogi, bas ek dafa ye pakka kar do:<br>
   1. Allow wala box aaye to sirf <b>Allow</b> dabao — <b>Allow this time</b> wala nahi, woh ek dafa ki ijazat hoti hai aur phir dobara maangta hai<br>
