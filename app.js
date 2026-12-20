@@ -2355,7 +2355,7 @@ function cpInstantHtml(uid,p){
   listAttr:'data-cplist0',
   sub:`${p.city?esc(p.city):''}${!mine&&online(uid)?(p.city?' · ':'')+'<span class="cponline">● Online hai</span>':''}`,
   actions:mine?`<button class="cpfollow on" id="cpEdit">Profile edit karo</button>
-           <button class="cpmsg" id="cpUpload">+ Video lagao</button>`
+           <button class="cpmsg" id="cpShare">Profile share karo</button>`
     :`<button class="cpfollow${isF?' on':''}" data-followbtn="${uid}">${isF?'Following':'Follow'}</button>
       <button class="cpmsg" id="cpMsg">Chat Karo</button>`})
  +cpTabsHtml(cpTab,'data-cptab0')
@@ -2383,8 +2383,8 @@ async function openCreatorProfile(uid,ctx){pauseFeedForOverlay();closeSheet();
   const fb0=b0.querySelector('[data-followbtn]');if(fb0)fb0.onclick=()=>toggleFollow(uid);
   const ed0=b0.querySelector('#cpEdit');
   if(ed0)ed0.onclick=()=>{ov.remove();tab='settings';settingsPage('profile')};
-  const up0=b0.querySelector('#cpUpload');
-  if(up0)up0.onclick=pickVideoDirect;
+  const sh0=b0.querySelector('#cpShare');
+  if(sh0)sh0.onclick=shareProfile;
   const pl0=b0.querySelector('#cpPlus');if(pl0)pl0.onclick=goEdit;
   b0.querySelectorAll('[data-cptab0]').forEach(b=>b.onclick=()=>{cpTab=b.dataset.cptab0;
    b0.querySelectorAll('[data-cptab0]').forEach(x=>x.classList.toggle('on',x===b))});
@@ -2450,12 +2450,9 @@ async function openCreatorProfile(uid,ctx){pauseFeedForOverlay();closeSheet();
   frAttr:` data-followersof="${uid}" data-n="${frCount}"`,
   sub:`${p.city?esc(p.city):''}${mine?'':online(uid)?(p.city?' · ':'')+'<span class="cponline">● Online hai</span>':(p.last_seen&&canSee(p,'online'))?(p.city?' · ':'')+'Last seen '+listTime(p.last_seen)+' '+time(p.last_seen):''}`,
   actions:mine?`<button class="cpfollow on" id="cpEdit">Profile edit karo</button>
-           <button class="cpmsg" id="cpUpload">+ Video lagao</button>`
+           <button class="cpmsg" id="cpShare">Profile share karo</button>`
     :`<button class="cpfollow${isF?' on':''}" data-followbtn="${uid}">${isF?'Following':'Follow'}</button>
-      <button class="cpmsg" id="cpMsg">${relState(uid)==='friend'?'Chat Karo':relState(uid)==='sent'?'Request Bheji Hai':relState(uid)==='incoming'?'Dost Banao':'Chat Karo'}</button>`,
-  extra:mine?`<button class="monstrip" id="cpMon">${(frCount>=MON_FOLLOWERS&&totalLikes>=MON_LIKES)
-     ?' Channel monetize ho gaya '
-     :' Monetize: '+fmtN(frCount)+' / 10K followers · '+fmtN(totalLikes)+' / 10 lakh likes '}</button>`:''})
+      <button class="cpmsg" id="cpMsg">${relState(uid)==='friend'?'Chat Karo':relState(uid)==='sent'?'Request Bheji Hai':relState(uid)==='incoming'?'Dost Banao':'Chat Karo'}</button>`})
   +cpTabsHtml(cpTab,'data-cptab')
   +`<div id="cpGrid">${grid(tabList())}</div>`;
  try{const gj=grid(publicVids);
@@ -2469,15 +2466,13 @@ async function openCreatorProfile(uid,ctx){pauseFeedForOverlay();closeSheet();
  body.querySelectorAll('[data-cptab]').forEach(b=>b.onclick=()=>{cpTab=b.dataset.cptab;
   body.querySelectorAll('[data-cptab]').forEach(x=>x.classList.toggle('on',x===b));
   body.querySelector('#cpGrid').innerHTML=grid(tabList());wireGrid()});
- const cm=body.querySelector('#cpMon');
- if(cm)cm.onclick=()=>{ov.remove();tab='settings';view=null;render()};
  const fb=body.querySelector('[data-followbtn]');
  if(fb)fb.onclick=()=>toggleFollow(uid);
  const pl=body.querySelector('#cpPlus');if(pl)pl.onclick=goEdit;
  const ed=body.querySelector('#cpEdit');
  if(ed)ed.onclick=()=>{ov.remove();tab='settings';settingsPage('profile')};
- const up=body.querySelector('#cpUpload');
- if(up)up.onclick=pickVideoDirect;
+ const sh=body.querySelector('#cpShare');
+ if(sh)sh.onclick=shareProfile;
  const msg=body.querySelector('#cpMsg');
  if(msg)msg.onclick=async()=>{const rel=relState(uid);
   if(rel==='friend'){ov.remove();openChat(uid);return}
@@ -2568,6 +2563,14 @@ async function openFollowPage(uid,startTab,pre){
    if(b){b.textContent=fmtN(frCount);b.dataset.n=frCount}
    if(document.body.contains(ov))render();
   }catch(e){}}
+}
+async function shareProfile(){
+ const url=location.origin+location.pathname;
+ const text='GupShup par mujhe follow karo  @'+(me.username||'');
+ pauseFeedForOverlay();
+ try{if(navigator.share){await navigator.share({title:'GupShup',text,url});maybeResumeFeed();return}}catch(e){maybeResumeFeed();if(e.name==='AbortError')return}
+ try{await navigator.clipboard.writeText(text+'\n'+url);toast('Profile link copy ho gaya, dost ko bhejo ')}
+ catch(e){toast(url)}
 }
 async function shareVideo(id){
  const url=location.origin+location.pathname+'?tab=videos';
