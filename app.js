@@ -149,7 +149,7 @@ function usernameError(u){u=(u||'').trim().toLowerCase();if(u.length<8)return 'U
 function suggestions(name,base){const b=(base||name||'user').toLowerCase().replace(/[^a-z]/g,'').slice(0,10)||'user';const out=[];for(const s of ['786pk','123pk','786khan','123','007pk','786','1234','pk786']){const u=(b+s).slice(0,30);if(!usernameError(u)&&!out.includes(u))out.push(u)}return out.slice(0,5)}
 const COLORS=['#f15c6d','#53bdeb','#25d366','#ffb02e','#b388ff','#ff8a65','#4dd0e1','#aed581'];
 function nameColor(id){let h=0;for(const c of String(id))h=(h*31+c.charCodeAt(0))%997;return COLORS[h%COLORS.length]}
-const APP_V='84';
+const APP_V='90';
 /* v58: "Naya version" banner BILKUL hata diya (Ali: "New version khatao").
    Koi banner nahi, koi toast nahi, app khud reload bhi nahi hogi.
    Update khamoshi se sirf agli dafa app khulne par lagega: naya service
@@ -315,6 +315,14 @@ async function processNotifQueue(){
  }catch(e){}
 }
 async function showNotifWithActions(reg,title,opts){
+ /* v90: phone jitne actions leta hai utne hi bhejo (Android par aam tor
+    par 3) — zyada hon to kuch phones par notification hi ruk jati hai.
+    Vibration khaali ho to bhi halki vibration lazmi: bina awaaz/vibration
+    ke phone notification ko screen par pop hi nahi karta. */
+ try{const max=(typeof Notification!=='undefined'&&Notification.maxActions)||3;
+  if(opts.actions&&opts.actions.length>max)opts={...opts,actions:opts.actions.slice(0,max)};
+  if(!opts.vibrate||!opts.vibrate.length)opts={...opts,vibrate:[200,100,200],silent:false};
+ }catch(e){}
  try{await reg.showNotification(title,opts)}
  catch(e){const o={...opts};delete o.actions;await reg.showNotification(title,o)}
 }
@@ -1110,11 +1118,18 @@ async function loadAll(){
 function friendIds(){return friends.map(f=>f.requester===me.id?f.addressee:f.requester)}
 function subscribe(){if(channel)sb.removeChannel(channel);
  clearInterval(heartbeatT);
- const beat=()=>{if(me&&document.visibilityState==='visible')sb.from('profiles').update({last_seen:new Date().toISOString()}).eq('id',me.id).then(()=>{})};
- heartbeatT=setInterval(beat,45000);
- document.onvisibilitychange=()=>{if(document.visibilityState==='visible'){
-   beat();markDelivered();syncPush();
+ /* v90: heartbeat background mein bhi chale (app peeche ho, doosri app
+    khuli ho) taake dost ko online dikhe aur tick theek rahe. App poori
+    band ho jaye to phone khud sula deta hai — woh had hai, jhoota
+    online nahi dikhate, last seen dikhta hai. */
+ const beat=()=>{if(me)sb.from('profiles').update({last_seen:new Date().toISOString()}).eq('id',me.id).then(()=>{},()=>{})};
+ beat();
+ heartbeatT=setInterval(beat,30000);
+ document.onvisibilitychange=()=>{beat();
+  if(document.visibilityState==='visible'){
+   markDelivered();syncPush();
    clearTimeout(rtTimer);rtTimer=setTimeout(rtRefresh,400);}};
+ window.onpagehide=()=>{beat()};
  let rtTimer=null,rtBusy=false,rtAgain=false;
  const rtRefresh=async()=>{
   if(document.hidden)return; /* background mein render nahi, wapas aane par hoga */
@@ -1167,7 +1182,12 @@ function subscribe(){if(channel)sb.removeChannel(channel);
      pehle yehi har update par poori screen dobara banata tha (loop). */
   if(payload.table==='profiles'&&payload.eventType==='UPDATE'&&payload.old&&payload.new){
    const changed=Object.keys(payload.new).filter(k=>JSON.stringify(payload.new[k])!==JSON.stringify(payload.old[k]));
-   if(changed.length&&changed.every(k=>k==='last_seen'||k==='updated_at'))return;}
+   if(changed.length&&changed.every(k=>k==='last_seen'||k==='updated_at')){
+    /* v90: screen dobara nahi banegi, lekin online wali batti aur chat
+       ke upar wala "Online/last seen" foran taaza ho jayega */
+    if(profiles[payload.new.id])profiles[payload.new.id].last_seen=payload.new.last_seen;
+    updateOnlineDots();if(view?.kind==='chat')updateChatSub();
+    return;}}
   if(['push_subscriptions'].includes(payload.table))return;
   if(payload.table==='status_views'&&payload.new&&me&&payload.eventType==='INSERT'){
    const nv=payload.new,mineV=statuses.find(x=>x.id===nv.status_id&&x.user_id===me.id);
@@ -1232,9 +1252,18 @@ function subscribe(){if(channel)sb.removeChannel(channel);
    /* v59: presence taaza rakho taake online/offline theek pata chale */
    clearInterval(window._presBeat);
    window._presBeat=setInterval(()=>{if(me)pres.track({at:Date.now()}).catch(()=>{})},30000);}});
+ clearInterval(window._onlineTick);
+ window._onlineTick=setInterval(()=>{updateOnlineDots();
+  if(view?.kind==='chat')updateChatSub()},30000);
  ensureActChannels();
 }
-function online(id){if(!presence[id])return false;if(me&&id===me.id)return true;const p=profiles[id];return !p||canSee(p,'online')}
+function online(id){if(me&&id===me.id)return true;const p=profiles[id];
+ if(p&&!canSee(p,'online'))return false;
+ if(presence[id])return true;
+ /* v90: app background mein ho to heartbeat se last_seen taaza rehta hai
+    — pichhle dhai minute mein active tha to online dikhao. Is se purana
+    ho to online NAHI, saaf last seen dikhega (fake online nahi). */
+ return !!(p&&p.last_seen&&Date.now()-new Date(p.last_seen).getTime()<150000)}
 function updateOnlineDots(){ /* presence par sirf hari batti badlo, screen dobara nahi */
  document.querySelectorAll('[data-uid]').forEach(el=>{
   const wrap=el.querySelector('.avwrap');if(!wrap)return;
@@ -4252,14 +4281,16 @@ function settingsPage(k){
  });
  const tr=$('#toneRow');if(tr)tr.onclick=tonePickerSheet;
  const lr=$('#lockRow');if(lr)lr.onclick=()=>sheet(`<h3>Screen ke upar notification pop karo</h3>
-  <p class="small" style="line-height:1.8">Message aate hi notification screen ke upar pop ho, band screen par bhi dikhe aur tez awaaz baje — ye phone ki setting hai, app khud nahi badal sakti. Ek dafa ye on kar do:</p>
-  <p class="small" style="line-height:1.9">1. Phone <b>Settings → Apps → GupShup</b> (na mile to <b>Chrome</b>) → <b>Notifications</b> ON karo<br>
-  2. Wahan <b>Pop on screen</b> ON karo — kuch phones mein is ka naam <b>Floating notifications</b> ya <b>Heads-up</b> hota hai. Yehi woh setting hai jis se message screen ke upar pop hota hai<br>
-  3. <b>Lock screen notifications → Show content</b> chuno — band screen par naam aur message dikhega<br>
-  4. <b>Sound</b> mein tez wali awaaz chuno aur <b>Vibrate</b> ON karo<br>
-  5. <b>Battery → Unrestricted</b> karo taake band app ki notification der se na aaye<br>
-  6. <b>Do Not Disturb</b> band rakho, woh awaaz aur pop dono rok deta hai</p>
-  <p class="small muted" style="line-height:1.7">App ki taraf se sab tayyar hai: har message ki notification foran, zor ki vibration ke saath aati hai, aur app khuli ho to screen ke upar GupShup ka apna banner bhi slide hota hai. Bas upar wali phone setting on honi chahiye.</p>
+  <p class="small" style="line-height:1.8">Message screen ke upar pop hoga ya sirf upar wali patti (shade) mein rahega — ye phone ki notification setting tay karti hai, app code se nahi badal sakti. Ek dafa ye kar do, phir har message upar pop hoga:</p>
+  <p class="small" style="line-height:1.9"><b>Sab se asaan tareeqa:</b><br>
+  1. Upar se screen neeche kheench kar GupShup ki koi notification dhoondho<br>
+  2. Us notification par <b>lamba press</b> karo, phir <b>Settings / gear</b> wala nishan dabao<br>
+  3. Wahan jo category dikhe us par tap karo aur <b>Urgent</b> chuno — kuch phones mein is ka naam <b>Pop on screen</b>, <b>Floating notifications</b> ya <b>Heads-up</b> hota hai, woh <b>ON</b> karo<br>
+  4. Usi jagah <b>Sound</b> ON karke awaaz chuno aur <b>Vibrate</b> ON karo — bina awaaz/vibration ke phone pop nahi karta<br>
+  5. <b>Lock screen → Show content</b> chuno taake band screen par naam aur message dikhe</p>
+  <p class="small" style="line-height:1.9"><b>Notification na mile to:</b> Phone <b>Settings → Apps → GupShup</b> (na mile to <b>Chrome</b>) → <b>Notifications</b> ON karo, phir andar wali category par tap karke upar wala <b>Urgent / Pop on screen</b> ON karo.<br>
+  Saath ye bhi: <b>Battery → Unrestricted</b> karo aur <b>Do Not Disturb</b> band rakho, warna pop aur awaaz ruk jate hain.</p>
+  <p class="small muted" style="line-height:1.7">App ki taraf se sab tayyar hai: har message ki notification foran awaaz aur vibration ke saath aati hai. Bas phone ki ye ek setting on honi chahiye.</p>
   <button class="btn" id="lockTest">Abhi Test Karo</button>`,()=>{
    const lt=$('#lockTest');if(lt)lt.onclick=()=>{closeSheet();testPush()};});
  const vr=$('#vibRow');if(vr)vr.onclick=vibPickerSheet;
