@@ -1,4 +1,4 @@
-// GupShup send-push — Supabase Edge Function (v85: notification mein sender ki DP (icon) jati hai, alfaaz saaf, emoji nahi)
+// GupShup send-push — Supabase Edge Function (v87: Urgency high + topic, DP image; v85: notification mein sender ki DP (icon) jati hai, alfaaz saaf, emoji nahi)
 // Database Webhooks isay bulate hain: messages/group_messages INSERT,
 // friendships INSERT (friend request) + UPDATE (accept), status_likes INSERT.
 // App band ho to bhi phone par notification bhejta hai (Web Push / VAPID).
@@ -163,7 +163,7 @@ Deno.serve(async (req) => {
       await webpush.sendNotification(
         { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
         note,
-        { TTL: ttl, urgency: 'high' },
+        { TTL: ttl, urgency: 'high', topic: tag.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 32) },
       );
       sent++;
     } catch (err: any) {
