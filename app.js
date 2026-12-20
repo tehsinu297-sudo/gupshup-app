@@ -86,6 +86,8 @@ const I={
  mute:'<path d="M4 9.5v5h3.5L12 19V5L7.5 9.5H4z"/><path d="m16 9.5 5 5m0-5-5 5"/>',
  reply:'<path d="M9 17l-5-5 5-5"/><path d="M4 12h9a7 7 0 0 1 7 7v1"/>',
  pin:'<path d="M9 4h6l-1 7 3 3v2H7v-2l3-3z"/><path d="M12 16v5"/>',
+ eye:'<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3.2"/>',
+ heartfill:'<path fill="currentColor" stroke="none" d="M12 20.5S3.5 15.3 3.5 9.6A4.6 4.6 0 0 1 12 6.7a4.6 4.6 0 0 1 8.5 2.9c0 5.7-8.5 10.9-8.5 10.9z"/>',
  composechat:'<path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5c-1.5 0-3-.4-4.2-1.1L3 20l1.1-5.3A8.5 8.5 0 1 1 21 11.5z"/><path d="m15.8 8.2-5.6 5.6-2.2.7.7-2.2 5.6-5.6a1.6 1.6 0 0 1 2.3 0l.2.2a1.6 1.6 0 0 1 0 2.3z"/>',
 };
 const ic=(n,s=24)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${I[n]||''}</svg>`;
@@ -1057,9 +1059,9 @@ async function loadAll(){
    await sb.from('statuses').delete().eq('user_id',me.id).lt('created_at',cut);
   }catch(e){}})();}
  /* Dekhne walon ki list (status_views table SQL ke baad; pehle khamoshi se band) */
- if(viewsOk){const myIds=statuses.filter(s=>s.user_id===me.id).map(s=>s.id);
+ {const myIds=statuses.filter(s=>s.user_id===me.id).map(s=>s.id);
   if(myIds.length){try{const vr=await sb.from('status_views').select('*').in('status_id',myIds);
-    if(vr.error)viewsOk=false;else statusViews=vr.data||[];}catch(e){viewsOk=false}}
+    if(vr.error)viewsOk=false;else{statusViews=vr.data||[];viewsOk=true;}}catch(e){viewsOk=false}}
   else statusViews=[];}
  /* Heart likes (status_likes table SQL ke baad; pehle khamoshi se band, like par toast) */
  if(likesOk){const allIds=statuses.map(s=>s.id);
@@ -1135,6 +1137,15 @@ function subscribe(){if(channel)sb.removeChannel(channel);
    const changed=Object.keys(payload.new).filter(k=>JSON.stringify(payload.new[k])!==JSON.stringify(payload.old[k]));
    if(changed.length&&changed.every(k=>k==='last_seen'||k==='updated_at'))return;}
   if(['push_subscriptions'].includes(payload.table))return;
+  if(payload.table==='status_views'&&payload.new&&me&&payload.eventType==='INSERT'){
+   const nv=payload.new,mineV=statuses.find(x=>x.id===nv.status_id&&x.user_id===me.id);
+   if(mineV&&nv.viewer_id!==me.id){
+    if(!statusViews.some(x=>x.status_id===nv.status_id&&x.viewer_id===nv.viewer_id))
+     statusViews.push(nv);
+    viewsOk=true;
+    const vw2=$('#viewer');
+    if(vw2&&vw2.dataset.statusUid===me.id&&vw2.dataset.statusId===nv.status_id){
+     const eye2=vw2.querySelector('#vEye');if(eye2)eye2.innerHTML=eyeBtnHtml(nv.status_id);}}}
   if(payload.table==='status_likes'&&payload.new&&me){
    const nw2=payload.new,mineSt=statuses.find(x=>x.id===nw2.status_id&&x.user_id===me.id);
    if(mineSt&&nw2.user_id!==me.id){
@@ -1148,7 +1159,7 @@ function subscribe(){if(channel)sb.removeChannel(channel);
       heartBurst(vw,false);
       const eye=vw.querySelector('#vEye');
       if(eye){const vv=viewsFor(nw2.status_id).length,ll=likesFor(nw2.status_id).length;
-       eye.textContent=' '+(viewsOk?vv+' dekha':'views jald')+' ·  '+(likesOk?ll+' like':'likes jald');}
+       eye.innerHTML=eyeBtnHtml(nw2.status_id);}
      }else{
       const nm=profiles[nw2.user_id]?.name||'Kisi';
       toast(' '+nm+' ne tumhara status like kiya');}
@@ -2981,6 +2992,8 @@ function showMyLikes(){ /* saare likes ki list, upar prominent — khulte hi bad
  ${rows.length?rows.map(personRow).join(''):'<p class="small muted">Abhi kisi ne like nahi kiya.</p>'}
  <button class="btn ghost" id="lkClose" style="margin-top:12px">Band Karo</button>`,
  ()=>{$('#lkClose').onclick=closeSheet});}
+function eyeBtnHtml(id){const vv=viewsFor(id).length,ll=likesFor(id).length;
+ return `<span class="veyeup">⌃</span><span class="veyeic">${ic('eye',21)}</span><b>${viewsOk?vv:0}</b><span>dekha</span><span class="veyedot">·</span><span class="veyeheart">${ic('heartfill',16)}</span><b>${likesOk?ll:0}</b><span>like</span>`}
 function viewsFor(id){return statusViews.filter(x=>x.status_id===id)
  .sort((a,b)=>new Date(b.viewed_at)-new Date(a.viewed_at))}
 function storagePathOf(url){try{const u=new URL((url||'').split('#')[0]);
@@ -3040,10 +3053,10 @@ function myStatusMenu(){
  const totV=new Set(statusViews.filter(v=>mine.some(x=>x.id===v.status_id)).map(v=>v.viewer_id)).size;
  const totL=statusLikes.filter(x=>mine.some(s=>s.id===x.status_id)).length;
  sheet(`<h3>My Status</h3>
- <p class="small muted" style="margin:-6px 0 10px"> ${viewsOk?totV:'–'} ·  ${likesOk?totL:'–'}</p>
+ <p class="small muted" style="margin:-6px 0 10px">${viewsOk?totV:0} logo ne dekha · ${likesOk?totL:0} likes</p>
  ${mine.map((st,i)=>`<div class="row" style="margin:0 0 8px;width:100%">${statusThumb(st)}
   <div class="grow"><div class="name">Video ${i+1} · ${agoRoman(st.created_at)}</div>
-  <div class="preview"> ${viewsFor(st.id).length} ·  ${likesFor(st.id).length}</div></div>
+  <div class="preview">${viewsFor(st.id).length} dekha · ${likesFor(st.id).length} like</div></div>
   <button class="btn sm danger" data-delst="${st.id}" aria-label="Delete">Delete</button></div>`).join('')}
  <button class="setrow" id="msPriv"><span class="grow"><div class="t">Status privacy</div><div class="d">${esc(audienceLabel(statusAudienceOf(me)))}</div></span><span class="chev">›</span></button>
  <button class="setrow" id="msView"><span class="grow"><div class="t">▶ View</div></span><span class="chev">›</span></button>
@@ -3084,7 +3097,7 @@ function renderStatus(){
     :`<span class="stwrap"><span class="segring plain">${av(me)}</span><span class="plus">+</span></span>`}
    <span class="grow"><span class="waname">My Status</span>
    <span class="wasub">${mine.length
-     ?agoRoman(mine[mine.length-1].created_at)+' ·  '+myViewers+' ·  '+myLikes
+     ?agoRoman(mine[mine.length-1].created_at)+' · '+myViewers+' dekha · '+myLikes+' like'
      :'Tap to add status update'}</span></span>
    ${pendingStatuses.length?`<span class="pendring" id="pendRing" style="--p:${pendingStatuses[0].progress||0}"><i>${pendingStatuses[0].progress||0}%</i></span>`:''}</button>
   ${mine.length?`<button class="waplus" id="myStatusAdd" aria-label="Nayi video lagao">+</button>
@@ -3234,9 +3247,9 @@ function statusViewer(uid,list,idx){
  const seen=seenSet();seen.add(s.id);
  localStorage.setItem('gupshup_seen_status',JSON.stringify([...seen].slice(-300)));
  /* Dekhne walon ki list ke liye nishan lagao (table SQL ke baad banti hai, pehle khamoshi) */
- if(uid!==me.id&&viewsOk){
+ if(uid!==me.id){
   sb.from('status_views').upsert({status_id:s.id,viewer_id:me.id,viewed_at:new Date().toISOString()},
-   {onConflict:'status_id,viewer_id'}).then(({error})=>{if(error)viewsOk=false}).catch(()=>{viewsOk=false});}
+   {onConflict:'status_id,viewer_id'}).then(({error})=>{viewsOk=!error}).catch(()=>{});}
  const grads=['linear-gradient(160deg,#0a4d3a,#04101f)','linear-gradient(160deg,#123a6d,#04101f)','linear-gradient(160deg,#5c2e0a,#160b04)','linear-gradient(160deg,#3a0a4d,#0d0416)'];
  let h=0;for(const c of s.id)h=(h*31+c.charCodeAt(0))%997;
  const v=document.createElement('div');v.className='viewer';v.id='viewer';
@@ -3256,7 +3269,7 @@ function statusViewer(uid,list,idx){
  <div class="vbody">${isVid?`<video id="vVid" playsinline disablepictureinpicture preload="auto" poster="" style="width:100%;height:100%;object-fit:contain;background:#000"></video><button class="vtapplay" id="vTapPlay" style="display:none">▶<span>Awaaz ke saath chalao</span></button>`:s.image_url?`<img src="${esc(s.image_url)}">`:`<div class="vtext">${esc(s.text||'')}</div>`}</div>
  ${s.image_url&&s.text?`<div class="vcap">${esc(s.text)}</div>`:''}
  ${uid===me.id
-  ?`<div class="vfoot own"><button class="veye" id="vEye"> ${viewsOk?myViewers.length+' dekha':'views jald'} ·  ${likesOk?myLikers.length+' like':'likes jald'}</button>
+  ?`<div class="vfoot own"><button class="veye" id="vEye" aria-label="Dekhne walon ki list">${eyeBtnHtml(s.id)}</button>
     <button class="vadd" id="vAdd"> Nayi video</button></div>`
   :isFriend
   ?`<div class="vfoot"><button class="vheart${liked?' on':''}" id="vHeart" aria-label="Like karo">${liked?'❤️':'🤍'}<span>${myLikers.length||''}</span></button>
@@ -3343,7 +3356,10 @@ function statusViewer(uid,list,idx){
    holdT=setTimeout(()=>{held=true;pauseAll()},220)};
   z.onpointermove=e=>{const dy=e.clientY-startY,dx=e.clientX-startX;
    if(dy>70&&Math.abs(dy)>Math.abs(dx)*1.4&&!swiped){swiped=true;clearTimeout(holdT);
-    closeViewer();render()}};
+    closeViewer();render()}
+   /* v82: apne status par upar swipe = dekhne walon ki list */
+   if(dy<-70&&Math.abs(dy)>Math.abs(dx)*1.4&&!swiped&&uid===me.id){swiped=true;clearTimeout(holdT);
+    const eb=v.querySelector('#vEye');if(eb)eb.click()}};
   z.onpointerup=()=>{clearTimeout(holdT);if(swiped)return;
    if(held){held=false;resumeAll();return}
    if(z.id==='tapPrev')prev();else if(z.id==='tapNext')next();
@@ -3380,6 +3396,13 @@ function statusViewer(uid,list,idx){
   const{error}=await q;
   if(error){likesOk=false;toast(' Like wala option jald aa raha hai')}};
  const eye=v.querySelector('#vEye');
+ if(eye){/* v82: apna status khultay hi taaza views lao, count foran sahi dikhe */
+  (async()=>{try{const[vs,ls]=await Promise.all([
+    sb.from('status_views').select('*').eq('status_id',s.id),
+    sb.from('status_likes').select('*').eq('status_id',s.id)]);
+   if(!vs.error){statusViews=statusViews.filter(x=>x.status_id!==s.id).concat(vs.data||[]);viewsOk=true}
+   if(!ls.error){statusLikes=statusLikes.filter(x=>x.status_id!==s.id).concat(ls.data||[]);likesOk=true}
+   if(document.body.contains(eye))eye.innerHTML=eyeBtnHtml(s.id);}catch(e){}})();}
  if(eye)eye.onclick=async()=>{pauseAll();
   /* Taaza views/likes server se lao, phir sheet viewer ke UPAR foran kholo */
   try{
@@ -3396,15 +3419,16 @@ function statusViewer(uid,list,idx){
   const personRow=(uid2,when,icon)=>{const vp=profiles[uid2];
    return `<button class="row" data-eyeuser="${uid2}" style="margin:0 0 8px;width:100%;text-align:left">${av(vp)}<div class="grow">
     <div class="name">${esc(vp?.name||'User')}</div>
-    <div class="preview">@${esc(vp?.username||'')} · ${agoRoman(when)}</div></div><span style="font-size:18px">${icon}</span></button>`};
-  sheet(`<h3> ${viewers.length} logo ne dekha ·  ${likers.length} likes</h3>
-  <div class="secttl wa"> Dekha + Like kiya (${likers.length})</div>
+    <div class="preview">@${esc(vp?.username||'')} · ${time(when)} · ${agoRoman(when)}</div></div><span class="eyeicon">${icon}</span></button>`};
+  sheet(`<h3 class="eyeh">${ic('eye',22)} ${viewers.length} logo ne dekha · <span class="veyeheart">${ic('heartfill',18)}</span> ${likers.length} likes</h3>
+  <div class="secttl wa">Dekha + Like kiya (${likers.length})</div>
   ${!likesOk?'<p class="small muted">Like wala option jald aa raha hai.</p>'
-   :likers.length?likers.map(x=>personRow(x.user_id,x.created_at,'❤️')).join('')
+   :likers.length?likers.map(x=>personRow(x.user_id,x.created_at,`<span class="veyeheart">${ic('heartfill',19)}</span>`)).join('')
    :'<p class="small muted">Abhi kisi ne like nahi kiya.</p>'}
-  <div class="secttl wa"> Sirf dekha (${onlySeen.length})</div>
+  <div class="secttl wa">Sirf dekha (${onlySeen.length})</div>
   ${!viewsOk?'<p class="small muted">Dekhne walon ki list abhi on nahi hui.</p>'
-   :onlySeen.length?onlySeen.map(x=>personRow(x.viewer_id,x.viewed_at,'')).join('')
+   :onlySeen.length?onlySeen.map(x=>personRow(x.viewer_id,x.viewed_at,ic('eye',20))).join('')
+   :viewers.length?'<p class="small muted">Baaki sab ne like bhi kiya hai.</p>'
    :'<p class="small muted">Abhi kisi ne nahi dekha. Status 24 ghante rahega.</p>'}
   <button class="btn ghost" id="eyeClose" style="margin-top:12px">Band Karo</button>`,
   ()=>{$('#eyeClose').onclick=()=>{closeSheet();resumeAll()};
