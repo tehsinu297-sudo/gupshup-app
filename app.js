@@ -103,13 +103,17 @@ function toast(m){const t=document.createElement('div');t.className='toast';t.te
 let headsEl=null,headsTimer=null;
 function headsDismiss(){if(!headsEl)return;const e=headsEl;headsEl=null;clearTimeout(headsTimer);
  e.classList.add('out');setTimeout(()=>e.remove(),300)}
-function headsUp(iconHtml,title,body,onTap){
+function headsUp(iconHtml,title,body,onTap,actions){
  headsDismiss();
  const e=document.createElement('div');e.className='headsup';e.setAttribute('role','button');
- e.innerHTML=`<div class="hu-ic">${iconHtml}</div><div class="hu-tx"><div class="hu-top"><b>${esc(title)}</b><span>abhi</span></div><div class="hu-msg">${esc(body)}</div></div><div class="hu-app">GupShup</div>`;
+ e.innerHTML=`<div class="hu-main"><div class="hu-ic">${iconHtml}</div><div class="hu-tx"><div class="hu-top"><b>${esc(title)}</b><span>now</span></div><div class="hu-msg">${esc(body)}</div></div></div>`
+  +((actions&&actions.length)?`<div class="hu-actions">${actions.map((a,i)=>`<button type="button" data-hu="${i}">${esc(a.label)}</button>`).join('')}</div>`:'');
+ if(actions)actions.forEach((a,i)=>{const b=e.querySelector(`[data-hu="${i}"]`);
+  if(b)b.addEventListener('pointerdown',ev=>ev.stopPropagation()),
+   b.onclick=ev=>{ev.stopPropagation();headsDismiss();a.fn&&a.fn()}});
  document.body.append(e);headsEl=e;
  requestAnimationFrame(()=>requestAnimationFrame(()=>e.classList.add('in')));
- headsTimer=setTimeout(headsDismiss,4500);
+ headsTimer=setTimeout(headsDismiss,(actions&&actions.length)?6500:4500);
  let sx=0,sy=0,dx=0,dy=0,drag=false;
  e.addEventListener('pointerdown',ev=>{drag=true;sx=ev.clientX;sy=ev.clientY;dx=dy=0;
   e.style.transition='none';clearTimeout(headsTimer);try{e.setPointerCapture(ev.pointerId)}catch(_){}});
@@ -272,6 +276,20 @@ async function processNotifQueue(){
   await swKvSet('queue',[]);
   for(const it of q){
    if(it.type==='test'){toast('Ye test notification thi — asal message par Reply wahin se chala jayega ');continue}
+   if(it.type==='block'&&it.chat){
+    if(!blocks.includes(it.chat)){
+     const{error}=await sb.from('blocks').insert({blocker:me.id,blocked:it.chat});
+     if(!error)blocks.push(it.chat);
+    }
+    continue;
+   }
+   if(it.type==='mute'&&(it.chat||it.group)){
+    const c=chatPrefs(),k=it.group?'group:'+it.group:'chat:'+it.chat;
+    if(!c.muted.includes(k)){c.muted.push(k);saveChatPrefs(c)}
+    if(it.group)await sb.from('group_members').update({muted:true})
+     .eq('group_id',it.group).eq('user_id',me.id);
+    continue;
+   }
    if(it.type==='read-group'&&it.group){
     localStorage.setItem('gupshup_group_seen_'+it.group,Date.now());
     unreadByGroup[it.group]=0;continue;
@@ -300,11 +318,13 @@ async function showNotifWithActions(reg,title,opts){
  try{await reg.showNotification(title,opts)}
  catch(e){const o={...opts};delete o.actions;await reg.showNotification(title,o)}
 }
-function notifActions(){
- return [
-  {action:'reply',type:'text',title:'Reply',placeholder:'Jawab likho…'},
-  {action:'read',title:'Mark as read'},
- ];
+/* v89: WhatsApp walay actions — private: Reply, Block, Mute.
+   Group: Reply, Mute. */
+function notifActions(kind){
+ const reply={action:'reply',type:'text',title:'Reply',placeholder:'Jawab likho…'};
+ const mute={action:'mute',title:'Mute'};
+ if(kind==='groups')return [reply,mute];
+ return [reply,{action:'block',title:'Block'},mute];
 }
 /* ---------- push notifications (v16): app band ho to bhi notification ---------- */
 const VAPID_PUBLIC_KEY='BFlhjhec-fBnH0MIdmgDLCVQSLhQXXHSn0qM52XBprI-ICzKpNIwd1BqFDxU1ZWfNp-rZVNPg3Min94dCb71_ss';
@@ -4055,11 +4075,24 @@ function notifyNew(table,row){
   const gIcon=kind==='groups'?gav(groups.find(x=>x.id===row.group_id),'hu-av')
    :kind==='rooms'?`<div class="av hu-av">R</div>`
    :av(profiles[row.sender],'hu-av');
-  headsUp(gIcon,title,body,()=>{
+  const openIt=()=>{
    if(kind==='messages'){tab='chats';openChat(row.sender)}
    else if(kind==='groups'){tab='rooms';view={kind:'group',id:row.group_id,title};renderView()}
    else{tab='rooms';view={kind:'room',id:row.room_id,title};renderView()}
-  });
+  };
+  const muteIt=async()=>{
+   const c=chatPrefs(),k=kind==='groups'?'group:'+row.group_id:'chat:'+row.sender;
+   if(!c.muted.includes(k)){c.muted.push(k);saveChatPrefs(c)}
+   if(kind==='groups')await sb.from('group_members').update({muted:true})
+    .eq('group_id',row.group_id).eq('user_id',me.id);
+   if(!view)renderChats();
+  };
+  headsUp(gIcon,title,body,openIt,
+   kind==='messages'?[{label:'Reply',fn:openIt},
+     {label:'Block',fn:()=>{if(!blocks.includes(row.sender))blockUser(row.sender)}},
+     {label:'Mute',fn:muteIt}]
+   :kind==='groups'?[{label:'Reply',fn:openIt},{label:'Mute',fn:muteIt}]
+   :null);
   return;
  }
  /* v57: Android par new Notification() chalta hi nahi — service worker
@@ -4075,7 +4108,7 @@ function notifyNew(table,row){
    body,icon:dpIcon,image:/^https?:\/\//.test(dpIcon)?dpIcon:undefined,badge:'icons/icon-192.png',
    vibrate:notifVibrate(),tag,renotify:true,silent:false,requireInteraction:false,timestamp:Date.now(),
    /* v70: notification par hi Reply + Mark as read (room par nahi) */
-   actions:kind==='rooms'?[]:notifActions(),
+   actions:kind==='rooms'?[]:notifActions(kind),
    data:{chat:kind==='messages'?row.sender:'',group:kind==='groups'?row.group_id:'',
     conv:kind==='messages'?row.conversation_id:'',open:''}
   })).catch(()=>{if(!document.hidden)toast(' '+title+': '+body)});

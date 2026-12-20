@@ -1975,3 +1975,10 @@ body[data-theme="light"] .secttl,body[data-theme="light"] .secttl.wa{color:#6677
 .vfollow{background:#fe2c55!important}
 .vfollow.on{background:#fff!important;color:#fe2c55!important;font-size:13px}
 .vrepost{position:absolute;top:64px;left:12px;z-index:5;color:#fff;font-size:13px;font-weight:700;text-shadow:0 1px 6px rgba(0,0,0,.85)}
+
+/* v89: WhatsApp jaisa notification banner — DP, naam, message, neelay Reply/Block/Mute */
+.headsup{display:block!important;padding:12px 14px!important}
+.hu-main{display:flex;gap:11px;align-items:center}
+.hu-actions{display:flex;gap:26px;padding:10px 4px 2px 57px}
+.hu-actions button{background:none;border:0;color:#53bdeb;font-size:14.5px;font-weight:600;padding:2px 0;cursor:pointer}
+.hu-top b{font-weight:700}
