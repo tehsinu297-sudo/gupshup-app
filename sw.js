@@ -1,7 +1,7 @@
 // GupShup service worker — v28
 // Har deploy par CACHE version aur index.html ke ?v= number barhao.
-const CACHE = 'gupshup-v88';
-const ASSETS = ['./', 'index.html', 'styles.css?v=87', 'app.js?v=87', 'config.js?v=87', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-192.png', 'icons/icon-maskable-512.png', 'assets/room-city.jpg', 'assets/room-pakistan.jpg', 'assets/room-world.jpg'];
+const CACHE = 'gupshup-v89';
+const ASSETS = ['./', 'index.html', 'styles.css?v=89', 'app.js?v=89', 'config.js?v=89', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-192.png', 'icons/icon-maskable-512.png', 'assets/room-city.jpg', 'assets/room-pakistan.jpg', 'assets/room-world.jpg'];
 
 self.addEventListener('install', e => {
   e.waitUntil(
@@ -149,6 +149,40 @@ async function notifMarkRead(d) {
     });
   } catch (err) {}
 }
+/* v89: notification se hi Block / Mute — WhatsApp ki tarah.
+   Block asal blocks table mein jata hai; group mute asal
+   group_members.muted; private mute app ki chatPrefs mein queue se
+   lagta hai (app khulte hi) aur khuli app ko foran bata bhi dete hain. */
+async function notifBlock(d) {
+  if (!d.chat) return;
+  const auth = await swKvGet('auth');
+  const fresh = auth && auth.token && (!auth.expires_at
+    || auth.expires_at * 1000 > Date.now() + 30000);
+  if (fresh) {
+    try {
+      await swApi(auth, '/rest/v1/blocks', { method: 'POST',
+        headers: { Prefer: 'resolution=ignore-duplicates' },
+        body: JSON.stringify({ blocker: auth.user_id, blocked: d.chat }) });
+    } catch (err) { await queueNotif({ type: 'block', chat: d.chat }); }
+  } else await queueNotif({ type: 'block', chat: d.chat });
+  const wins = await clients.matchAll({ type: 'window', includeUncontrolled: true });
+  wins.forEach(w => { try { w.postMessage({ type: 'open-chat', open: 'queue' }); } catch (err) {} });
+}
+async function notifMute(d) {
+  await queueNotif({ type: 'mute', chat: d.chat || '', group: d.group || '' });
+  const auth = await swKvGet('auth');
+  const fresh = auth && auth.token && (!auth.expires_at
+    || auth.expires_at * 1000 > Date.now() + 30000);
+  if (fresh && d.group) {
+    try {
+      await swApi(auth, '/rest/v1/group_members?group_id=eq.' + d.group
+        + '&user_id=eq.' + auth.user_id, { method: 'PATCH',
+        body: JSON.stringify({ muted: true }) });
+    } catch (err) {}
+  }
+  const wins = await clients.matchAll({ type: 'window', includeUncontrolled: true });
+  wins.forEach(w => { try { w.postMessage({ type: 'open-chat', open: 'queue' }); } catch (err) {} });
+}
 async function focusOrOpen(d, openWhat) {
   const target = new URL(d.url || './', self.location.href).href;
   const wins = await clients.matchAll({ type: 'window', includeUncontrolled: true });
@@ -180,10 +214,16 @@ self.addEventListener('push', e => {
     silent: false,
     requireInteraction: isCall, // v87 sirf call ruke, message banner khud hat jaye shade mein rahe
     timestamp: Date.now(),
-    actions: canReply ? [
+    /* v89 WhatsApp walay actions: private Reply/Block/Mute, group Reply/Mute.
+       Friend request/status (d.open) aur call par ye nahi aate. */
+    actions: canReply ? (d.group ? [
       { action: 'reply', type: 'text', title: 'Reply', placeholder: 'Jawab likho…' },
-      { action: 'read', title: 'Mark as read' },
-    ] : [],
+      { action: 'mute', title: 'Mute' },
+    ] : [
+      { action: 'reply', type: 'text', title: 'Reply', placeholder: 'Jawab likho…' },
+      { action: 'block', title: 'Block' },
+      { action: 'mute', title: 'Mute' },
+    ]) : [],
     data: { url: d.url || './', chat: d.chat || '', group: d.group || '',
       conv: d.conv || '', open: d.open || '' },
   };
@@ -212,6 +252,8 @@ self.addEventListener('notificationclick', e => {
       await focusOrOpen(d, 'queue');
       return;
     }
+    if (action === 'block') { await notifBlock(d); return; }
+    if (action === 'mute') { await notifMute(d); return; }
     if (action === 'read') {
       await notifMarkRead(d);
       return; // notification band, app nahi khulegi — GupShup ki tarah
