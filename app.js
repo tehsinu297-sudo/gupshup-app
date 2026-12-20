@@ -88,6 +88,10 @@ const I={
  pin:'<path d="M9 4h6l-1 7 3 3v2H7v-2l3-3z"/><path d="M12 16v5"/>',
  eye:'<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3.2"/>',
  heartfill:'<path fill="currentColor" stroke="none" d="M12 20.5S3.5 15.3 3.5 9.6A4.6 4.6 0 0 1 12 6.7a4.6 4.6 0 0 1 8.5 2.9c0 5.7-8.5 10.9-8.5 10.9z"/>',
+ menu:'<path d="M4 6.5h16M4 12h16M4 17.5h16"/>',
+ bookmark:'<path d="M6.5 3.5h11V21L12 16.8 6.5 21z"/>',
+ grid:'<path d="M5 4v16M12 4v16M19 4v16" stroke-width="2.6"/>',
+ heart:'<path d="M12 20.5S3.5 15.3 3.5 9.6A4.6 4.6 0 0 1 12 6.7a4.6 4.6 0 0 1 8.5 2.9c0 5.7-8.5 10.9-8.5 10.9z"/>',
  composechat:'<path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5c-1.5 0-3-.4-4.2-1.1L3 20l1.1-5.3A8.5 8.5 0 1 1 21 11.5z"/><path d="m15.8 8.2-5.6 5.6-2.2.7.7-2.2 5.6-5.6a1.6 1.6 0 0 1 2.3 0l.2.2a1.6 1.6 0 0 1 0 2.3z"/>',
 };
 const ic=(n,s=24)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${I[n]||''}</svg>`;
@@ -141,7 +145,7 @@ function usernameError(u){u=(u||'').trim().toLowerCase();if(u.length<8)return 'U
 function suggestions(name,base){const b=(base||name||'user').toLowerCase().replace(/[^a-z]/g,'').slice(0,10)||'user';const out=[];for(const s of ['786pk','123pk','786khan','123','007pk','786','1234','pk786']){const u=(b+s).slice(0,30);if(!usernameError(u)&&!out.includes(u))out.push(u)}return out.slice(0,5)}
 const COLORS=['#f15c6d','#53bdeb','#25d366','#ffb02e','#b388ff','#ff8a65','#4dd0e1','#aed581'];
 function nameColor(id){let h=0;for(const c of String(id))h=(h*31+c.charCodeAt(0))%997;return COLORS[h%COLORS.length]}
-const APP_V='81';
+const APP_V='83';
 /* v58: "Naya version" banner BILKUL hata diya (Ali: "New version khatao").
    Koi banner nahi, koi toast nahi, app khud reload bhi nahi hogi.
    Update khamoshi se sirf agli dafa app khulne par lagega: naya service
@@ -2322,48 +2326,75 @@ async function toggleFollow(uid){
 /* ---------- v51: Creator profile (Videos jaisa) ---------- */
 let cpTab='videos';
 function cpCacheGet(uid){try{return JSON.parse(localStorage.getItem('gupshup_cp_'+uid)||'null')}catch(e){return null}}
+/* v83: profile picture walay layout mein — left naam/@username/counts/bio,
+   right bari gol DP (+ gola sirf apne profile par), neeche icon tabs
+   (videos / private / saved / liked) aur 3-column video grid. */
+function cpTabsHtml(active,attr){
+ const t=[['videos','grid','Videos'],['private','lock','Private videos'],
+          ['saved','bookmark','Saved videos'],['liked','heart','Liked videos']];
+ return `<div class="cptabs">${t.map(([k,i,l])=>
+  `<button class="${active===k?'on':''}" ${attr}="${k}" aria-label="${l}">${ic(i,27)}</button>`).join('')}</div>`}
+function cpTopHtml(uid,p,o){
+ const mine=uid===me.id;
+ return `<div class="cpTop"><div class="cpLeft">
+   <div class="cpname">${esc(p.name||'')}</div>
+   <div class="cpuser">@${esc(p.username||'')}</div>
+   <div class="cpstats">
+    <button ${o.listAttr}="following"><b>${o.fo}</b><span>Following</span></button>
+    <button ${o.listAttr}="followers"><b${o.frAttr||''}>${o.fr}</b><span>Followers</span></button>
+    <div><b>${o.likes}</b><span>Likes</span></div>
+   </div>
+  </div>
+  <div class="cpDpWrap">${av(p,'cpdp')}${mine?`<button class="cpPlus" id="cpPlus" aria-label="Profile edit karo">${ic('plus',22)}</button>`:''}</div>
+ </div>
+ ${aboutOf(p)||o.sub?`<div class="cpBioWrap">${aboutOf(p)?`<div class="cpbio">${esc(aboutOf(p))}</div>`:''}${o.sub?`<div class="cpsub">${o.sub}</div>`:''}</div>`:''}
+ <div class="cpactions">${o.actions}</div>${o.extra||''}`}
 function cpInstantHtml(uid,p){
  const c=cpCacheGet(uid),mine=uid===me.id,isF=myFollows.includes(uid);
- return `<div class="cpav">${av(p,'lg')}</div>
-  <div class="cpname">${esc(p.name||'')}${isAdminP(p)?' ':''}</div>
-  <div class="cpuser">@${esc(p.username||'')}</div>
-  <div class="cpcity">${p.city?' '+esc(p.city):''}${mine?'':online(uid)?' · <span class="green">● Online hai</span>':''}</div>
-  ${aboutOf(p)?`<div class="cpbio">${esc(aboutOf(p))}</div>`:''}
-  <div class="cpstats">
-   <button data-cplist0="following"><b>${c?fmtN(c.fo):'·'}</b><span>Following</span></button>
-   <button data-cplist0="followers"><b>${c?fmtN(c.fr):'·'}</b><span>Followers</span></button>
-   <div><b>${c?fmtN(c.likes):'·'}</b><span>Likes</span></div>
-  </div>
-  <div class="cpactions">
-   ${mine?`<button class="cpfollow on" id="cpEdit">Profile edit karo</button>
+ return cpTopHtml(uid,p,{
+  fo:c?fmtN(c.fo):'·',fr:c?fmtN(c.fr):'·',likes:c?fmtN(c.likes):'·',
+  listAttr:'data-cplist0',
+  sub:`${p.city?esc(p.city):''}${!mine&&online(uid)?(p.city?' · ':'')+'<span class="cponline">● Online hai</span>':''}`,
+  actions:mine?`<button class="cpfollow on" id="cpEdit">Profile edit karo</button>
            <button class="cpmsg" id="cpUpload">+ Video lagao</button>`
     :`<button class="cpfollow${isF?' on':''}" data-followbtn="${uid}">${isF?'Following':'Follow'}</button>
-      <button class="cpmsg" id="cpMsg">Chat Karo</button>`}
-  </div>
-  <div class="cptabs"><button class="on">▦ Videos</button><button> Liked</button></div>
-  <div id="cpGrid">${c&&c.grid?c.grid:'<div class="cpgrid">'+'<div class="vsskel"></div>'.repeat(6)+'</div>'}</div>`}
+      <button class="cpmsg" id="cpMsg">Chat Karo</button>`})
+ +cpTabsHtml(cpTab,'data-cptab0')
+ +`<div id="cpGrid">${cpTab==='videos'&&c&&c.grid?c.grid:'<div class="cpgrid">'+'<div class="vsskel"></div>'.repeat(6)+'</div>'}</div>`}
 async function openCreatorProfile(uid,ctx){pauseFeedForOverlay();closeSheet();
  const p=profiles[uid];if(!p){maybeResumeFeed();return}
  document.querySelector('.cprofile')?.remove();
  const ov=document.createElement('div');ov.className='cprofile';ov.id='cprofile';
- ov.innerHTML=`<div class="cphead"><button class="cpback" id="cpBack" aria-label="Wapas">${ic('back',24)}</button>
-  <div class="cptitle">${esc(p.name||'')}</div>${uid===me.id?'<span style="width:40px"></span>':`<button class="cpback" id="cpMenu" aria-label="Menu">${ic('dots',24)}</button>`}</div>
+ const mine0=uid===me.id;
+ ov.innerHTML=`<div class="cphead">
+  <button class="cpheadbtn" id="cpBack" aria-label="${mine0?'Profile edit karo':'Wapas'}">${ic(mine0?'compose':'back',27)}</button>
+  <span class="cpheadright">
+   <button class="cpheadbtn" id="cpAdd" aria-label="Dost add karo">${ic('adduser',28)}</button>
+   <button class="cpheadbtn" id="cpMenu" aria-label="Menu">${ic('menu',28)}</button>
+  </span></div>
   <div class="cpbody" id="cpBody">${cpInstantHtml(uid,p)}</div>`;
  document.body.append(ov);
- ov.querySelector('#cpBack').onclick=()=>ov.remove();
+ const goEdit=()=>{ov.remove();tab='settings';settingsPage('profile')};
+ ov.querySelector('#cpBack').onclick=()=>mine0?goEdit():ov.remove();
+ ov.querySelector('#cpAdd').onclick=()=>{if(mine0){ov.remove();addQ='';addFriendsView()}
+  else ov.querySelector('#cpMsg')?.click()};
+ ov.querySelector('#cpMenu').onclick=()=>{if(mine0){ov.remove();tab='settings';view=null;render()}
+  else profileMenuSheet(uid,ctx,ov)};
  {const b0=ov.querySelector('#cpBody');
   const fb0=b0.querySelector('[data-followbtn]');if(fb0)fb0.onclick=()=>toggleFollow(uid);
   const ed0=b0.querySelector('#cpEdit');
   if(ed0)ed0.onclick=()=>{ov.remove();tab='settings';settingsPage('profile')};
   const up0=b0.querySelector('#cpUpload');
   if(up0)up0.onclick=()=>{ov.remove();tab='videos';view=null;renderVideos();setTimeout(uploadVideoSheet,60)};
+  const pl0=b0.querySelector('#cpPlus');if(pl0)pl0.onclick=goEdit;
+  b0.querySelectorAll('[data-cptab0]').forEach(b=>b.onclick=()=>{cpTab=b.dataset.cptab0;
+   b0.querySelectorAll('[data-cptab0]').forEach(x=>x.classList.toggle('on',x===b))});
   b0.querySelectorAll('[data-cplist0]').forEach(b=>b.onclick=()=>openFollowPage(uid,b.dataset.cplist0));
   const ms0=b0.querySelector('#cpMsg');
   if(ms0)ms0.onclick=()=>{if(relState(uid)==='friend'){ov.remove();openChat(uid)}};
   b0.querySelectorAll('[data-cpvid]').forEach(b=>b.onclick=()=>{
    ov.remove();closeSheet();tab='videos';view=null;feedMode='foryou';feedQ='';
    feedFocusId=b.dataset.cpvid;feedLoaded=true;renderVideos()});}
- const cpm=ov.querySelector('#cpMenu');if(cpm)cpm.onclick=()=>profileMenuSheet(uid,ctx,ov);
  let following=[],followers=[],vids=[],likes=[],likedVids=[];
  try{
   const cut=new Date(Date.now()-FEED_MS).toISOString();
@@ -2399,41 +2430,36 @@ async function openCreatorProfile(uid,ctx){pauseFeedForOverlay();closeSheet();
  try{const{data:fc,error:fe}=await sb.rpc('follow_counts',{uid});
   const row=Array.isArray(fc)?fc[0]:fc;
   if(!fe&&row){foCount=+row.following_count||0;frCount=+row.followers_count||0}}catch(e){}
+ const publicVids=vids.filter(v=>v.audience!=='onlyme');
+ const privateVids=mine?vids.filter(v=>v.audience==='onlyme'):[];
+ const tabList=()=>cpTab==='liked'?likedVids:cpTab==='private'?privateVids:cpTab==='saved'?[]:publicVids;
+ const emptyMsg=()=>cpTab==='liked'?'Abhi koi video like nahi ki'
+  :cpTab==='private'?(mine?'Abhi koi private video nahi hai':'Private videos sirf khud ko dikhti hain')
+  :cpTab==='saved'?'Abhi koi video save nahi ki':'Abhi koi video nahi lagayi';
  const grid=list=>list.length?`<div class="cpgrid">${list.map(v=>`
    <button class="cpcell" data-cpvid="${v.id}">
     ${v.cover_url?`<img src="${esc(v.cover_url)}" alt="" loading="lazy">`
      :`<video src="${esc(v.video_url)}#t=0.1" muted playsinline preload="metadata"></video>`}
-    <span class="cpviews">▶ ${fmtN(v.views||0)}</span>
+    <span class="cpviews">${ic('playfill',13)} ${fmtN(v.views||0)}</span>
     <span class="cplikes">${heartSvg(true)} ${fmtN(likeCount(v.id))}</span>
    </button>`).join('')}</div>`
-  :`<div class="cpempty">${cpTab==='liked'?'Abhi koi video like nahi ki':'Abhi koi video nahi lagayi'}</div>`;
+  :`<div class="cpempty">${emptyMsg()}</div>`;
  const body=ov.querySelector('#cpBody');if(!body)return;
- body.innerHTML=`
-  <div class="cpav">${av(p,'lg')}</div>
-  <div class="cpname">${esc(p.name||'')}${isAdminP(p)?' ':''}</div>
-  <div class="cpuser">@${esc(p.username||'')}</div>
-  <div class="cpcity">${p.city?' '+esc(p.city):''}${mine?'':online(uid)?' · <span class="green">● Online hai</span>':(p.last_seen&&canSee(p,'online'))?' · Last seen '+listTime(p.last_seen)+' '+time(p.last_seen):''}</div>
-  ${aboutOf(p)?`<div class="cpbio">${esc(aboutOf(p))}</div>`:''}
-  <div class="cpstats">
-   <button data-cplist="following"><b>${fmtN(foCount)}${(!mine&&hideFollowingOf(p))?' ':''}</b><span>Following</span></button>
-   <button data-cplist="followers"><b data-followersof="${uid}" data-n="${frCount}">${fmtN(frCount)}</b><span>Followers</span></button>
-   <div><b>${fmtN(totalLikes)}</b><span>Likes</span></div>
-  </div>
-  <div class="cpactions">
-   ${mine?`<button class="cpfollow on" id="cpEdit">Profile edit karo</button>
+ body.innerHTML=cpTopHtml(uid,p,{
+  fo:fmtN(foCount)+((!mine&&hideFollowingOf(p))?' ':''),
+  fr:fmtN(frCount),likes:fmtN(totalLikes),listAttr:'data-cplist',
+  frAttr:` data-followersof="${uid}" data-n="${frCount}"`,
+  sub:`${p.city?esc(p.city):''}${mine?'':online(uid)?(p.city?' · ':'')+'<span class="cponline">● Online hai</span>':(p.last_seen&&canSee(p,'online'))?(p.city?' · ':'')+'Last seen '+listTime(p.last_seen)+' '+time(p.last_seen):''}`,
+  actions:mine?`<button class="cpfollow on" id="cpEdit">Profile edit karo</button>
            <button class="cpmsg" id="cpUpload">+ Video lagao</button>`
     :`<button class="cpfollow${isF?' on':''}" data-followbtn="${uid}">${isF?'Following':'Follow'}</button>
-      <button class="cpmsg" id="cpMsg">${relState(uid)==='friend'?'Chat Karo':relState(uid)==='sent'?'Request Bheji Hai':relState(uid)==='incoming'?'Dost Banao':'Chat Karo'}</button>`}
-  </div>
-  ${mine?`<button class="monstrip" id="cpMon">${(frCount>=MON_FOLLOWERS&&totalLikes>=MON_LIKES)
+      <button class="cpmsg" id="cpMsg">${relState(uid)==='friend'?'Chat Karo':relState(uid)==='sent'?'Request Bheji Hai':relState(uid)==='incoming'?'Dost Banao':'Chat Karo'}</button>`,
+  extra:mine?`<button class="monstrip" id="cpMon">${(frCount>=MON_FOLLOWERS&&totalLikes>=MON_LIKES)
      ?' Channel monetize ho gaya '
-     :' Monetize: '+fmtN(frCount)+' / 10K followers · '+fmtN(totalLikes)+' / 10 lakh likes '}</button>`:''}
-  <div class="cptabs">
-   <button class="${cpTab==='videos'?'on':''}" data-cptab="videos">▦ Videos</button>
-   <button class="${cpTab==='liked'?'on':''}" data-cptab="liked"> Liked</button>
-  </div>
-  <div id="cpGrid">${grid(cpTab==='liked'?likedVids:vids)}</div>`;
- try{const gj=body.querySelector('#cpGrid')?.innerHTML||'';
+     :' Monetize: '+fmtN(frCount)+' / 10K followers · '+fmtN(totalLikes)+' / 10 lakh likes '}</button>`:''})
+  +cpTabsHtml(cpTab,'data-cptab')
+  +`<div id="cpGrid">${grid(tabList())}</div>`;
+ try{const gj=grid(publicVids);
   localStorage.setItem('gupshup_cp_'+uid,JSON.stringify(
    {fo:foCount,fr:frCount,likes:totalLikes,
     grid:gj.length<120000?gj:''}))}catch(e){}
@@ -2443,11 +2469,12 @@ async function openCreatorProfile(uid,ctx){pauseFeedForOverlay();closeSheet();
  wireGrid();
  body.querySelectorAll('[data-cptab]').forEach(b=>b.onclick=()=>{cpTab=b.dataset.cptab;
   body.querySelectorAll('[data-cptab]').forEach(x=>x.classList.toggle('on',x===b));
-  body.querySelector('#cpGrid').innerHTML=grid(cpTab==='liked'?likedVids:vids);wireGrid()});
+  body.querySelector('#cpGrid').innerHTML=grid(tabList());wireGrid()});
  const cm=body.querySelector('#cpMon');
  if(cm)cm.onclick=()=>{ov.remove();tab='settings';view=null;render()};
  const fb=body.querySelector('[data-followbtn]');
  if(fb)fb.onclick=()=>toggleFollow(uid);
+ const pl=body.querySelector('#cpPlus');if(pl)pl.onclick=goEdit;
  const ed=body.querySelector('#cpEdit');
  if(ed)ed.onclick=()=>{ov.remove();tab='settings';settingsPage('profile')};
  const up=body.querySelector('#cpUpload');

@@ -1931,3 +1931,43 @@ body[data-theme="light"] .row:active,body[data-theme="light"] .warow:active,
 body[data-theme="light"] .setcard:active,body[data-theme="light"] .setrow:active{background:#f0f2f5}
 body[data-theme="light"] .secttl,body[data-theme="light"] .secttl.wa{color:#667781}
 .vadd{background:#1f2c34;color:#e9edef;border:1px solid rgba(255,255,255,.14)}
+
+/* v83: profile picture walay layout mein — safed, left naam/counts/bio,
+   right bari gol DP neelay + ke saath, icon tabs, 3-column grid */
+.cprofile{background:#fff!important;color:#111!important}
+.cphead{background:#fff!important;padding:calc(8px + env(safe-area-inset-top)) 10px 4px}
+.cpheadbtn{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:#111;background:none;border:0}
+.cpheadbtn:active{background:#f0f2f5}
+.cpheadright{display:flex;align-items:center;gap:2px}
+.cpbody{padding-bottom:0}
+.cpTop{display:flex;align-items:flex-start;gap:14px;padding:14px 18px 0}
+.cpLeft{flex:1;min-width:0;padding-top:4px}
+.cpname{text-align:left;font-size:31px;font-weight:800;letter-spacing:-.4px;color:#111;line-height:1.15;overflow-wrap:anywhere}
+.cpuser{text-align:left;color:#6b7280;font-size:16px;margin-top:5px;overflow-wrap:anywhere}
+.cpstats{display:flex;justify-content:flex-start;gap:20px;margin:24px 0 0}
+.cpstats button,.cpstats>div{display:flex;flex-direction:column;align-items:flex-start;gap:3px;color:#111;background:none;border:0;padding:0;text-align:left}
+.cpstats b{font-size:21px;font-weight:800;line-height:1}
+.cpstats span{font-size:13.5px;color:#6b7280;white-space:nowrap}
+.cpBioWrap{padding:16px 18px 0}.cpbio{text-align:left;color:#111;font-size:16px;line-height:1.45;padding:0;overflow-wrap:anywhere}
+.cpsub{color:#6b7280;font-size:13.5px;margin-top:8px}
+.cponline{color:#00a884;font-weight:600}
+.cpDpWrap{position:relative;flex:none;margin-top:38px}
+.cpDpWrap .av.cpdp{width:108px;height:108px;font-size:46px;border:0;box-shadow:none;background:#f3c6d3}
+.cpDpWrap .av.cpdp img{width:100%;height:100%;object-fit:cover}
+.cpPlus{position:absolute;right:-2px;bottom:2px;width:40px;height:40px;border-radius:50%;background:#20c4e8;color:#fff;border:3px solid #fff;display:grid;place-items:center;box-shadow:0 2px 8px rgba(0,0,0,.18);padding:0}
+.cpPlus:active{transform:scale(.94)}
+.cpactions{display:flex;gap:10px;padding:18px 18px 2px}
+.cpactions .cpfollow{flex:1.3;background:#00a884!important;color:#fff!important;font-weight:700;font-size:15px;padding:12px 16px;border-radius:10px;box-shadow:none;border:0}
+.cpactions .cpfollow.on{background:#f0f2f5!important;color:#111!important;border:0}
+.cpactions .cpmsg{flex:1;background:#f0f2f5!important;color:#111!important;border:0!important;font-weight:700;font-size:15px;padding:12px 14px;border-radius:10px}
+.cprofile .monstrip{display:block;width:calc(100% - 36px);margin:12px 18px 0;background:#f0f2f5;color:#111;border:0;border-radius:10px;padding:11px 14px;font-size:13.5px;font-weight:600;text-align:left}
+.cptabs{display:flex;margin:16px 0 0;border-bottom:1px solid #e5e7eb}
+.cptabs button{flex:1;padding:12px 0 11px;color:#9ca3af;background:none;border:0;display:grid;place-items:center;position:relative}
+.cptabs button.on{color:#111!important}
+.cptabs button.on:after{content:"";position:absolute;left:18%;right:18%;bottom:-1px;height:2.5px;background:#111;border-radius:3px}
+.cpgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;margin-top:2px}
+.cpcell{position:relative;aspect-ratio:3/4;background:#e5e7eb;overflow:hidden;padding:0;border:0}
+.cpviews{position:absolute;left:7px;bottom:7px;color:#fff;font-size:13px;font-weight:700;display:flex;align-items:center;gap:4px;text-shadow:0 1px 6px rgba(0,0,0,.85)}
+.cplikes{position:absolute;right:7px;bottom:7px;color:#fff;font-size:12px;font-weight:700;display:flex;align-items:center;gap:3px;text-shadow:0 1px 6px rgba(0,0,0,.85)}
+.cpempty{text-align:center;color:#6b7280;padding:48px 30px;line-height:1.6;font-size:15px}
+@media (max-width:360px){.cpDpWrap .av.cpdp{width:96px;height:96px}.cpname{font-size:27px}.cpstats{gap:24px}}
