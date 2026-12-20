@@ -1982,3 +1982,29 @@ body[data-theme="light"] .secttl,body[data-theme="light"] .secttl.wa{color:#6677
 .hu-actions{display:flex;gap:26px;padding:10px 4px 2px 57px}
 .hu-actions button{background:none;border:0;color:#53bdeb;font-size:14.5px;font-weight:600;padding:2px 0;cursor:pointer}
 .hu-top b{font-weight:700}
+
+/* v96: friend requests page + comments bara panel */
+.badge.reqbadge{background:#e01e4f;color:#fff;box-shadow:none}
+.badge.reqbadge.big{min-width:26px;height:26px;font-size:13px;margin-right:10px}
+.iconbtn{position:relative}
+.iconbtn .badge.reqbadge{position:absolute;top:0;right:0}
+.reqrow{display:flex;align-items:center;gap:10px;padding:10px 14px}
+.reqmain{flex:1;min-width:0;display:flex;align-items:center;gap:13px;text-align:left;background:none;border:0;color:inherit;padding:0;cursor:pointer}
+.reqav{width:56px!important;height:56px!important;flex:0 0 auto;font-size:20px}
+.reqname{display:block;font-weight:700;font-size:16.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.reqsub{display:block;color:var(--mut);font-size:13px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.reqpair{display:flex;gap:8px;flex:0 0 auto}
+.reqbtn{border:0;border-radius:10px;padding:11px 16px;font-size:14.5px;font-weight:700;cursor:pointer}
+.reqbtn.acc{background:#00a884;color:#fff}
+.reqbtn.chat{background:#00a884;color:#fff}
+.reqbtn.rej{background:rgba(255,255,255,.1);color:var(--txt)}
+.reqbtn:disabled{opacity:.55}
+.reqdone{color:var(--mut);font-size:13px;flex:0 0 auto}
+.cpfollow.reqacc{background:#00a884!important;color:#fff!important}
+.cpmsg.reqrej{opacity:.85}
+.modal:has(.vcsheet) .sheet{height:78dvh;max-height:78dvh;border-radius:18px 18px 0 0}
+.vcdrag{display:flex;justify-content:center;padding:2px 0 6px;touch-action:none;cursor:grab}
+.vcdrag span{width:42px;height:5px;border-radius:99px;background:rgba(255,255,255,.35)}
+.vchead b{font-size:15.5px}
+body[data-theme="light"] .reqbtn.rej{background:rgba(0,0,0,.07)}
+body[data-theme="light"] .vcdrag span{background:rgba(0,0,0,.25)}
