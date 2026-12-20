@@ -1,7 +1,7 @@
 // GupShup service worker — v28
 // Har deploy par CACHE version aur index.html ke ?v= number barhao.
-const CACHE = 'gupshup-v98';
-const ASSETS = ['./', 'index.html', 'styles.css?v=94', 'app.js?v=94', 'config.js?v=94', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-192.png', 'icons/icon-maskable-512.png', 'assets/room-city.jpg', 'assets/room-pakistan.jpg', 'assets/room-world.jpg'];
+const CACHE = 'gupshup-v99';
+const ASSETS = ['./', 'index.html', 'styles.css?v=99', 'app.js?v=99', 'config.js?v=99', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-192.png', 'icons/icon-maskable-512.png', 'assets/room-city.jpg', 'assets/room-pakistan.jpg', 'assets/room-world.jpg'];
 
 self.addEventListener('install', e => {
   e.waitUntil(
@@ -292,6 +292,13 @@ self.addEventListener('notificationclick', e => {
     if (d.test) {
       await queueNotif({ type: 'test' });
       await focusOrOpen(d, 'queue');
+      return;
+    }
+    if (action === 'cancel-upload') {
+      /* v99: shade notification se upload cancel — khuli app ko batao,
+         upload wahi chal raha hai, wahi rukega. App na khulegi. */
+      const wins = await clients.matchAll({ type: 'window', includeUncontrolled: true });
+      wins.forEach(w => { try { w.postMessage({ type: 'cancel-progress', id: d.progressId || '' }); } catch (err) {} });
       return;
     }
     if (action === 'block') { await notifBlock(d); return; }
