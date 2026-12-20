@@ -145,7 +145,7 @@ function usernameError(u){u=(u||'').trim().toLowerCase();if(u.length<8)return 'U
 function suggestions(name,base){const b=(base||name||'user').toLowerCase().replace(/[^a-z]/g,'').slice(0,10)||'user';const out=[];for(const s of ['786pk','123pk','786khan','123','007pk','786','1234','pk786']){const u=(b+s).slice(0,30);if(!usernameError(u)&&!out.includes(u))out.push(u)}return out.slice(0,5)}
 const COLORS=['#f15c6d','#53bdeb','#25d366','#ffb02e','#b388ff','#ff8a65','#4dd0e1','#aed581'];
 function nameColor(id){let h=0;for(const c of String(id))h=(h*31+c.charCodeAt(0))%997;return COLORS[h%COLORS.length]}
-const APP_V='83';
+const APP_V='84';
 /* v58: "Naya version" banner BILKUL hata diya (Ali: "New version khatao").
    Koi banner nahi, koi toast nahi, app khud reload bhi nahi hogi.
    Update khamoshi se sirf agli dafa app khulne par lagega: naya service
@@ -5690,7 +5690,6 @@ function bindMicButton(btn,inp,sendMsg){
   if(Date.now()-downAt<350&&!recState?.locked){
    /* v38: sirf tap = recording lock, ⏹ dabao to preview (cancel nahi) */
    if(recState)recState.lockNow?.();
-   toast(' Recording chal rahi hai — ⏹ dabao, phir suno / delete / bhejo');
    return}
   recState?.release();};
  btn.addEventListener('pointerup',up);
@@ -5724,12 +5723,11 @@ async function startVoiceNote(btn){
  bar.innerHTML=`<button class="recpbtn del" id="recCancelBtn" aria-label="Cancel">${ic('trash',21)}</button>
   <span class="recdot"></span><span class="rectime">0:00</span>
   <span class="reclive" id="recLive"></span>
-  <span class="rechint" id="recHint">Recording…</span>
   <button class="recpbtn stop" id="recStopBtn" aria-label="Roko">${ic('stopfill',20)}</button>`;
  const lock=document.createElement('div');lock.className='reclock';lock.innerHTML='<span>▲</span>';
  document.body.append(bar,lock);
  btn?.classList.add('recording');
- const live=bar.querySelector('#recLive'),hint=bar.querySelector('#recHint'),
+ const live=bar.querySelector('#recLive'),
   timeEl=bar.querySelector('.rectime');
  const t0=Date.now();
  const tick=setInterval(()=>{
@@ -5756,7 +5754,7 @@ async function startVoiceNote(btn){
  let action='send';
  const finish=act=>{if(mode==='preview')return;action=act;
   if(rec.state!=='inactive')rec.stop();else rec.onstop&&rec.onstop()};
- bar.querySelector('#recCancelBtn').onclick=()=>{finish('cancel');toast('Voice cancel ho gayi ')};
+ bar.querySelector('#recCancelBtn').onclick=()=>finish('cancel');
  bar.querySelector('#recStopBtn').onclick=()=>finish('preview');
  rec.onstop=async()=>{
   const dur=Math.max(1,Math.round(secs));
@@ -5813,13 +5811,11 @@ async function startVoiceNote(btn){
   if(dy<-75){ /* lock: haath chhoro, recording chalti rahe */
    mode='locked';st.locked=true;lock.innerHTML='';lock.classList.add('on');
    btn?.classList.remove('recording');btn?.style.removeProperty('transform');
-   hint.remove();
-   toast(' Lock ho gaya — bolo, phir ⏹ dabao');
    return}
   if(btn)btn.style.transform=`translate(${Math.min(0,dx)}px,${Math.min(0,dy)}px) scale(1.25)`;
   lock.style.transform=`translateY(${Math.max(-46,Math.min(0,dy))}px)`;
   lock.classList.toggle('near',dy<-40);
-  hint.style.opacity=dx<-25?.35:1;};
+};
  st.release=()=>{if(mode==='rec')finish('preview')}; /* v37: release par direct send nahi, preview */
  st.cancel=silent=>{st.dead=true;
   if(mode==='rec'||mode==='locked')finish('cancel');
