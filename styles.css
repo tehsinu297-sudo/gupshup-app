@@ -1841,3 +1841,93 @@ body[data-theme="light"] .ticks.blue{color:#0099e6!important}
 #voiceMini .vmgrow{flex:1;display:flex;flex-direction:column;line-height:1.25}
 #voiceMini .vmgrow small{color:#8696a0}
 body[data-theme="light"] #voiceMini{background:#fff;color:#111b21}
+
+/* ===== v82: professional polish + status views saaf =====
+   Ek hi design system: saade rang, sahi spacing, halki divider,
+   naram press effect. Koi glow/gradient/chamak nahi. */
+:root{--r-sm:10px;--r-md:14px;--r-lg:18px;--pad:16px;--press:rgba(134,150,160,.14)}
+html{font-size:15px}
+body{letter-spacing:.1px;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+button{transition:background-color .15s ease,transform .12s ease,opacity .15s ease}
+button:active{transform:scale(.985)}
+.iconbtn:active,.nav button:active,.row:active,.warow:active,.setcard:active,.setrow:active{transform:none}
+:focus-visible{outline:2px solid #00a884;outline-offset:2px}
+/* headers */
+.whead{min-height:58px;padding:8px 10px 8px 16px}
+.whead .title{font-size:21px;letter-spacing:.2px}
+.chathead{min-height:58px;padding:6px 8px}
+.chathead .nm{font-size:16px;font-weight:600}
+.chathead .sub{font-size:12.5px;margin-top:1px}
+.sthead{padding:16px 16px 8px}
+.sthead h2{font-size:22px;font-weight:700;letter-spacing:.2px}
+.stheadadd{width:42px;height:42px}
+/* lists: ek jaisi saaf rows + divider */
+.row{padding:11px 16px;gap:14px;min-height:72px}
+.row:active,.warow:active{background:var(--press)}
+.name,.waname{font-size:16px;font-weight:500;line-height:1.3}
+.preview,.wasub{font-size:13.5px;line-height:1.35;margin-top:2px}
+.warow{width:100%;margin:0;padding:11px 16px;gap:14px;min-height:72px;background:transparent;border:0;border-radius:0;text-align:left}
+.warow.mine{margin-top:2px;border:0}
+.secttl{font-size:13px;font-weight:600;letter-spacing:.4px;text-transform:uppercase;color:var(--mut);padding:18px 16px 8px}
+.secttl.wa{font-size:12.5px;padding:18px 16px 8px;color:var(--mut)}
+.divider{margin-left:82px;opacity:.7}
+/* search + chips */
+.searchwrap{padding:12px 16px 6px}
+.searchbar{border-radius:12px;padding:10px 14px;font-size:15px}
+.chipsrow{padding:8px 16px 10px;gap:8px}
+.fchip{padding:7px 14px;font-size:13.5px;border-radius:999px}
+/* bottom nav */
+.nav{height:64px}
+.nav button{gap:3px;font-size:11.5px;padding:6px 0 4px}
+.nav button.on{font-weight:600}
+.fab{border-radius:16px}
+/* chat */
+.msgs{padding:14px 12px 16px}
+.bub{font-size:15px;line-height:1.45;padding:8px 11px 7px;border-radius:12px;max-width:82%}
+.bub.me{border-top-right-radius:4px}
+.bub.them{border-top-left-radius:4px;border:0}
+.bub .meta{font-size:11px;margin-top:10px}
+.datechip span{border-radius:8px;font-size:11.5px;padding:5px 12px}
+.composer{padding:8px 10px calc(8px + env(safe-area-inset-bottom));gap:8px}
+.inputpill{border-radius:26px;padding:3px 6px 3px 3px}
+.inputpill input{font-size:16px;padding:10px 4px}
+.sendbtn{width:48px;height:48px}
+/* sheets, menus, cards, buttons */
+.sheet{border-radius:20px 20px 0 0;padding:22px 18px calc(24px + env(safe-area-inset-bottom))}
+.sheet h3{font-size:17px;font-weight:600;margin:2px 0 14px}
+.menu{border-radius:12px;min-width:220px;padding:8px 0}
+.menu button{padding:12px 18px;font-size:15px}
+.menu button:active{background:var(--press)}
+.card{border-radius:var(--r-md);padding:16px;margin:10px 16px}
+.btn{border-radius:999px;padding:13px 20px;font-size:15px;font-weight:600}
+.btn:active{transform:scale(.985)}
+.field input,.field select,.field textarea{border-radius:12px;padding:13px 14px}
+.toast{border-radius:12px;padding:12px 18px;font-size:14px;bottom:calc(84px + env(safe-area-inset-bottom))}
+.empty{padding:52px 32px;line-height:1.65;font-size:14.5px}
+.empty .big{display:none}
+/* settings */
+.prof-banner{padding:20px 16px 16px}
+.setcard,.setrow{min-height:64px;padding:12px 16px}
+.setcard:active,.setrow:active{background:var(--press)}
+/* rooms */
+.bigroom,.roomcard,.gcard{border-radius:var(--r-md)}
+/* status viewer: neeche eye + views, bilkul saaf */
+.viewer .vfoot.own{justify-content:center;gap:12px;padding:12px 16px calc(16px + env(safe-area-inset-bottom))}
+.veye{display:inline-flex;align-items:center;gap:7px;background:rgba(31,44,52,.92);color:#fff;border:1px solid rgba(255,255,255,.22);border-radius:999px;padding:11px 20px;font-size:15px;font-weight:600;line-height:1}
+.veye:active{background:rgba(55,66,72,.95)}
+.veye b{font-size:16px;font-weight:700}
+.veyeup{font-size:15px;line-height:.6;color:#aebac1;margin-right:2px}
+.veyeic{display:inline-flex;color:#fff}
+.veyeheart{display:inline-flex;color:#f15c6d;vertical-align:-3px}
+.veyedot{color:#8696a0}
+.vadd{border-radius:999px;padding:11px 18px;font-size:14.5px;font-weight:600}
+.eyeh{display:flex;align-items:center;gap:8px}
+.eyeicon{display:inline-flex;color:#8696a0;flex:0 0 auto}
+/* naram screen transition, hang nahi */
+@keyframes v82in{from{opacity:.55}to{opacity:1}}
+.main{animation:v82in .18s ease both}
+@media (prefers-reduced-motion:reduce){.main{animation:none}button{transition:none}}
+body[data-theme="light"] .row:active,body[data-theme="light"] .warow:active,
+body[data-theme="light"] .setcard:active,body[data-theme="light"] .setrow:active{background:#f0f2f5}
+body[data-theme="light"] .secttl,body[data-theme="light"] .secttl.wa{color:#667781}
+.vadd{background:#1f2c34;color:#e9edef;border:1px solid rgba(255,255,255,.14)}
