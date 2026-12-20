@@ -149,7 +149,7 @@ function usernameError(u){u=(u||'').trim().toLowerCase();if(u.length<8)return 'U
 function suggestions(name,base){const b=(base||name||'user').toLowerCase().replace(/[^a-z]/g,'').slice(0,10)||'user';const out=[];for(const s of ['786pk','123pk','786khan','123','007pk','786','1234','pk786']){const u=(b+s).slice(0,30);if(!usernameError(u)&&!out.includes(u))out.push(u)}return out.slice(0,5)}
 const COLORS=['#f15c6d','#53bdeb','#25d366','#ffb02e','#b388ff','#ff8a65','#4dd0e1','#aed581'];
 function nameColor(id){let h=0;for(const c of String(id))h=(h*31+c.charCodeAt(0))%997;return COLORS[h%COLORS.length]}
-const APP_V='90';
+const APP_V='91';
 /* v58: "Naya version" banner BILKUL hata diya (Ali: "New version khatao").
    Koi banner nahi, koi toast nahi, app khud reload bhi nahi hogi.
    Update khamoshi se sirf agli dafa app khulne par lagega: naya service
@@ -5810,6 +5810,7 @@ function bindMicButton(btn,inp,sendMsg){
   if(inp.value.trim()||recState)return;
   e.preventDefault();holding=true;downAt=Date.now();sx=e.clientX;sy=e.clientY;
   try{btn.setPointerCapture(e.pointerId)}catch(err){}
+  btn.classList.add('recording'); /* v91: dabate hi direct start wala feel */
   startVoiceNote(btn);});
  btn.addEventListener('pointermove',e=>{
   if(!holding||!recState)return;
@@ -5826,6 +5827,38 @@ function bindMicButton(btn,inp,sendMsg){
  btn.addEventListener('pointercancel',()=>{holding=false;recState?.release?.()}); /* v38: cancel event par bhi preview, voice ghayab nahi */
  btn.addEventListener('contextmenu',e=>e.preventDefault());
 }
+/* v91: mic permission baar baar na maange.
+   Wajah: har recording ke baad stream poori band ho jati thi. Phone par
+   agar ijazat "Allow this time" (ek dafa wali) mili ho to stream band
+   hote hi ijazat khatam, agli voice par phone dobara Allow maangta tha.
+   Hal: mili hui stream thodi der (2 minute) zinda rakho aur agli voice
+   mein wohi istemal karo — mic dabate hi direct recording, koi Allow
+   wala box nahi. 2 minute koi voice na ho ya app band ho to stream
+   khud band ho jati hai. Ijazat pakki "Allow" mili ho to waise bhi
+   phone dobara nahi maangta. */
+let micStream=null,micReleaseTimer=null;
+function micAlive(){return !!micStream&&micStream.getAudioTracks()
+ .some(t=>t.readyState==='live')}
+function stopMicStream(){clearTimeout(micReleaseTimer);micReleaseTimer=null;
+ try{micStream?.getTracks().forEach(t=>t.stop())}catch(e){}
+ micStream=null}
+function scheduleMicRelease(){clearTimeout(micReleaseTimer);
+ micReleaseTimer=setTimeout(stopMicStream,120000)}
+window.addEventListener('pagehide',stopMicStream);
+async function getMicStream(){
+ clearTimeout(micReleaseTimer);micReleaseTimer=null;
+ if(micAlive())return micStream; /* pehle se mili ijazat — direct start */
+ micStream=null;
+ try{const q=await navigator.permissions?.query({name:'microphone'});
+  if(q&&q.state==='denied'){const e=new Error('mic-denied');
+   e.name='NotAllowedError';throw e}}catch(e){
+  if(e&&e.message==='mic-denied')throw e; /* query na chale to aage barho */}
+ try{micStream=await navigator.mediaDevices.getUserMedia(
+   {audio:{echoCancellation:true,noiseSuppression:true}})}
+ catch(e){if(e&&(e.name==='OverconstrainedError'||e.name==='NotReadableError'))
+   micStream=await navigator.mediaDevices.getUserMedia({audio:true});
+  else throw e}
+ return micStream}
 async function startVoiceNote(btn){
  if(recState)return;
  if(!navigator.mediaDevices?.getUserMedia||typeof MediaRecorder==='undefined')
@@ -5835,10 +5868,12 @@ async function startVoiceNote(btn){
  st.lockNow=()=>{st.pending='lock'};st.cancel=()=>{st.dead=true;if(recState===st)recState=null};
  recState=st;
  let stream;
- try{stream=await navigator.mediaDevices.getUserMedia({audio:true})}
- catch(e){if(recState===st)recState=null;
-  return toast('Mic ki ijazat nahi mili. Browser setting mein mic Allow karo ')}
- if(st.dead){stream.getTracks().forEach(t=>t.stop());return}
+ try{stream=await getMicStream()}
+ catch(e){if(recState===st)recState=null;btn?.classList.remove('recording');
+  return toast(e&&e.name==='NotAllowedError'
+   ?'Mic band hai. Phone Settings mein GupShup/Chrome ko Mic Allow karo, phir voice direct chalegi'
+   :'Mic nahi khula, dobara try karo')}
+ if(st.dead){scheduleMicRelease();btn?.classList.remove('recording');return}
  const mime=['audio/webm;codecs=opus','audio/webm','audio/ogg;codecs=opus','audio/mp4']
   .find(m=>{try{return MediaRecorder.isTypeSupported(m)}catch(e){return false}})||'';
  const rec=new MediaRecorder(stream,mime?{mimeType:mime}:undefined);
@@ -5873,7 +5908,7 @@ async function startVoiceNote(btn){
  },100);
  const cleanup=()=>{clearInterval(tick);clearInterval(actInt);stopActivity();bar.remove();lock.remove();
   btn?.classList.remove('recording');btn?.style.removeProperty('transform');
-  stream.getTracks().forEach(t=>t.stop());actx?.close().catch(()=>{});
+  scheduleMicRelease();actx?.close().catch(()=>{}); /* v91: stream zinda, agli voice direct */
   if(recState===st)recState=null};
  const peaksCode=()=>{ /* 30 hisso mein asal waveform, message ke saath jayegi */
   if(!peaks.length)return'';
@@ -5900,7 +5935,7 @@ async function startVoiceNote(btn){
  const showPreview=dur=>{
   mode='preview';clearInterval(tick);clearInterval(actInt);stopActivity();lock.remove();
   btn?.classList.remove('recording');
-  stream.getTracks().forEach(t=>t.stop());actx?.close().catch(()=>{});
+  scheduleMicRelease();actx?.close().catch(()=>{}); /* v91 */
   const type=(mime||'audio/webm').split(';')[0];
   const url=URL.createObjectURL(new Blob(chunks,{type}));
   const bars=[...peaksCode()].map(c=>`<i style="height:${Math.max(4,Math.round(4+parseInt(c,36)/35*24))}px"></i>`).join('');
@@ -5925,7 +5960,7 @@ async function startVoiceNote(btn){
    barEls.forEach(el=>el.classList.remove('played'))};
   bar.querySelector('#recDel').onclick=()=>{ /* direct delete, koi confirm/sawal nahi */
    mode='done';clearInterval(keepAlive);audio.pause();URL.revokeObjectURL(url);
-   bar.remove();if(recState===st)recState=null;toast('Voice delete ho gayi ')};
+   bar.remove();if(recState===st)recState=null}; /* v91: direct delete, koi message nahi */
   bar.querySelector('#recSendP').onclick=async()=>{
    mode='done';clearInterval(keepAlive);
    audio.pause();bar.remove();if(recState===st)recState=null;
