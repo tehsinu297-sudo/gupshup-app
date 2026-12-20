@@ -508,6 +508,9 @@ const I={
  bookmark:'<path d="M6.5 3.5h11V21L12 16.8 6.5 21z"/>',
  grid:'<path d="M5 4v16M12 4v16M19 4v16" stroke-width="2.6"/>',
  heart:'<path d="M12 20.5S3.5 15.3 3.5 9.6A4.6 4.6 0 0 1 12 6.7a4.6 4.6 0 0 1 8.5 2.9c0 5.7-8.5 10.9-8.5 10.9z"/>',
+ music:'<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
+ sticker:'<path d="M14 3H6a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3h12a3 3 0 0 0 3-3v-8z"/><path d="M14 21v-5a2 2 0 0 1 2-2h5"/><circle cx="9.5" cy="10" r="1" fill="currentColor" stroke="none"/><circle cx="14.5" cy="10" r="1" fill="currentColor" stroke="none"/><path d="M9 14.5a4 4 0 0 0 6 0"/>',
+ pencil:'<path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/><path d="m13.5 6.5 4 4"/>',
  composechat:'<path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5c-1.5 0-3-.4-4.2-1.1L3 20l1.1-5.3A8.5 8.5 0 1 1 21 11.5z"/><path d="m15.8 8.2-5.6 5.6-2.2.7.7-2.2 5.6-5.6a1.6 1.6 0 0 1 2.3 0l.2.2a1.6 1.6 0 0 1 0 2.3z"/>',
 };
 const ic=(n,s=24)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${I[n]||''}</svg>`;
@@ -2034,7 +2037,7 @@ function groupSubjectView(selected){
 /* ---------- video status helpers (v11) ---------- */
 const VID_EXT=/\.(mp4|webm|mov|m4v)(\?|#|$)/i;
 function isVideoStatus(s){return !!(s&&s.image_url&&VID_EXT.test(s.image_url))}
-function statusMeta(s){const m={d:0,s:0,e:0};try{const h=(s.image_url||'').split('#')[1]||'';
+function statusMeta(s){const m={d:0,s:0,e:0};try{const h=(s.image_url||'').split('#')[1]||'';m.ov=ovDecode(h);
  new URLSearchParams(h).forEach((v,k)=>{if(k in m)m[k]=parseFloat(v)||0})}catch(e){}
  if(!m.e&&m.d)m.e=m.d;return m}
 function statusBaseUrl(s){return (s.image_url||'').split('#')[0]}
@@ -2087,7 +2090,7 @@ function msgMedia(body){
  let d=0,cs=0,ce=0;try{const q=new URLSearchParams(hash);
   d=parseFloat(q.get('d'))||0;cs=parseFloat(q.get('s'))||0;ce=parseFloat(q.get('e'))||0}catch(e){}
  let w='';try{w=new URLSearchParams(hash).get('w')||''}catch(e){}
- return{kind:m[1],url:raw.split('#')[0],d,s:cs,e:ce,w,caption:m[3]||''};
+ return{kind:m[1],url:raw.split('#')[0],d,s:cs,e:ce,w,ov:ovDecode(hash),caption:m[3]||''};
 }
 function mediaLabel(body){
  const rp=parseReply(body);if(rp)body=rp.rest;
@@ -3563,98 +3566,372 @@ function renderStatus(){
  $('#fabStatus').onclick=()=>addStatusSheet();
  document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>openStatus(b.dataset.view));
 }
+/* v101: WhatsApp jaisa status/chat editor — text, sticker, draw, music
+   asal save hotay hain. Overlay data URL ke hash mein ov= ke saath jata
+   hai, video file asal direct rehti hai (conversion nahi). */
+function ovEncode(ov){
+ if(!ov||(!(ov.i&&ov.i.length)&&!ov.m&&!ov.mute))return '';
+ try{return btoa(unescape(encodeURIComponent(JSON.stringify(ov))))
+  .replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}catch(e){return ''}}
+function ovDecode(hash){
+ try{const q=new URLSearchParams(hash||'');const v=q.get('ov');if(!v)return null;
+  const j=JSON.parse(decodeURIComponent(escape(atob(v.replace(/-/g,'+').replace(/_/g,'/')))));
+  return j&&typeof j==='object'?j:null}catch(e){return null}}
+function ovHtml(ov){
+ if(!ov||!Array.isArray(ov.i)||!ov.i.length)return '';
+ const items=ov.i.map(it=>{
+  if(it.t==='d'&&Array.isArray(it.p)&&it.p.length>1)
+   return `<svg class="ovdraw" viewBox="0 0 100 100" preserveAspectRatio="none"><polyline points="${it.p.map(p=>p[0]+','+p[1]).join(' ')}" fill="none" stroke="${esc(it.c||'#fff')}" stroke-width="${(it.w||1.2)}" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>`;
+  if(it.t==='s')return `<span class="ovitem ovsticker" style="left:${it.x}%;top:${it.y}%;font-size:${it.s||44}px">${esc(it.v||'')}</span>`;
+  if(it.t==='x')return `<span class="ovitem ovtext" style="left:${it.x}%;top:${it.y}%;color:${esc(it.c||'#fff')};font-size:${it.s||26}px">${esc(it.v||'')}</span>`;
+  return ''}).join('');
+ return `<span class="ovlayer">${items}</span>`}
+function ovMusicPlay(ov,vid,container){
+ if(!ov||!ov.m||!vid)return null;
+ const a=new Audio(ov.m);a.loop=true;a.preload='auto';
+ const sync=()=>{if(vid.paused||vid.ended||vid.muted)a.pause();
+  else a.play().catch(()=>{})};
+ vid.addEventListener('play',sync);vid.addEventListener('pause',sync);
+ vid.addEventListener('ended',sync);vid.addEventListener('volumechange',sync);
+ if(container){const mo=new MutationObserver(()=>{
+   if(!document.body.contains(container)){a.pause();mo.disconnect()}});
+  mo.observe(document.body,{childList:true,subtree:true})}
+ return a}
+const ED_COLORS=['#ffffff','#25d366','#ffd60a','#ff3b30','#0a84ff','#ff2d92','#000000'];
+const ED_STICKERS=['❤️','😂','😍','🔥','👍','😢','😮','🎉','⭐','💯','🙏','😎','🥰','👏','💔','🌹'];
+function mediaEditor(o){
+ const file=o.file,isVid=o.kind==='video';
+ const url=URL.createObjectURL(file);
+ const ov={i:[],m:'',mute:0};
+ let dur=0,trimS=0,trimE=0,musicFile=null,musicUrl='',tool='';
+ document.getElementById('meditor')?.remove();
+ const el=document.createElement('div');el.id='meditor';el.className='meditor';
+ const sizeMb=(file.size/1048576).toFixed(1);
+ el.innerHTML=`
+ <div class="edtop">
+  <button class="edbtn" id="edClose" aria-label="Close">${ic('x',22)}</button>
+  <span class="grow"></span>
+  <button class="edbtn" id="edMusic" aria-label="Music">${ic('music',22)}</button>
+  <button class="edbtn" id="edSticker" aria-label="Sticker">${ic('sticker',22)}</button>
+  <button class="edbtn edaa" id="edText" aria-label="Text">Aa</button>
+  <button class="edbtn" id="edDraw" aria-label="Draw">${ic('pencil',21)}</button>
+ </div>
+ ${isVid?`<div class="edtrim" id="edTrim">
+   <div class="edframes" id="edFrames"></div>
+   <div class="edtrimsel" id="edTrimSel">
+    <span class="edhandle left" id="edHandleL"></span>
+    <span class="edhandle right" id="edHandleR"></span>
+   </div></div>
+  <div class="edmetarow">
+   <button class="edbtn small" id="edSound" aria-label="Sound on or off">${ic('volume',18)}</button>
+   <span class="edmeta" id="edMeta">0:00 · ${sizeMb} MB</span>
+   <span class="edmusicname" id="edMusicName"></span>
+  </div>`:''}
+ <div class="edstage" id="edStage">
+  ${isVid?`<video id="edVid" src="${url}" playsinline preload="auto"></video>
+   <button class="edbigplay" id="edBigPlay" aria-label="Play">${ic('playfill',40)}</button>`
+   :`<img id="edImg" src="${url}" alt="Photo" draggable="false">`}
+  <div class="edovlayer" id="edOvLayer"></div>
+  <canvas class="edcanvas" id="edCanvas"></canvas>
+ </div>
+ <div class="edpanel" id="edPanel" style="display:none"></div>
+ <div class="edcaprow">
+  <span class="edcapbox">${ic('camera',20)}
+   <input id="edCap" maxlength="300" placeholder="Add a caption..." autocomplete="off">
+   <button class="edat" id="edAt" aria-label="Mention">@</button>
+  </span>
+ </div>
+ <div class="edbottom">
+  ${o.mode==='status'
+   ?`<button class="edaud" id="edAud">${ic('status',17)}<span id="edAudLbl">Status</span></button>`
+   :'<span class="grow"></span>'}
+  <button class="edsend" id="edSend" aria-label="Send">${ic('sendfill',24)}</button>
+ </div>`;
+ document.body.append(el);
+ const q=s=>el.querySelector(s);
+ const vid=q('#edVid'),stage=q('#edStage'),layer=q('#edOvLayer'),
+  canvas=q('#edCanvas'),panel=q('#edPanel');
+ const musicAudio=new Audio();musicAudio.loop=true;
+ const close=()=>{vid?.pause();musicAudio.pause();el.remove();
+  URL.revokeObjectURL(url);if(musicUrl)URL.revokeObjectURL(musicUrl)};
+ q('#edClose').onclick=close;
+ /* --- overlay paint + drag --- */
+ const paintOv=()=>{
+  layer.innerHTML=ov.i.map((it,n)=>{
+   if(it.t==='d')return ovHtml({i:[it]});
+   const cls=it.t==='s'?'ovitem ovsticker':'ovitem ovtext';
+   const fs=it.s||(it.t==='s'?44:26);
+   return `<span class="${cls} editem" data-editem="${n}" style="left:${it.x}%;top:${it.y}%;font-size:${fs}px;${it.t==='x'?'color:'+esc(it.c||'#fff'):''}">${esc(it.v||'')}<button class="editemx" data-editemx="${n}" aria-label="Remove">✕</button></span>`}).join('');
+  layer.querySelectorAll('[data-editemx]').forEach(b=>b.onclick=e=>{
+   e.stopPropagation();ov.i.splice(+b.dataset.editemx,1);paintOv()});
+  layer.querySelectorAll('[data-editem]').forEach(node=>{
+   node.addEventListener('pointerdown',e=>{
+    if(e.target.closest('[data-editemx]'))return;
+    e.preventDefault();e.stopPropagation();
+    const it=ov.i[+node.dataset.editem];if(!it)return;
+    const r=stage.getBoundingClientRect();
+    const move=ev=>{it.x=Math.max(2,Math.min(98,(ev.clientX-r.left)/r.width*100));
+     it.y=Math.max(2,Math.min(98,(ev.clientY-r.top)/r.height*100));
+     node.style.left=it.x+'%';node.style.top=it.y+'%'};
+    const up=()=>{removeEventListener('pointermove',move);
+     removeEventListener('pointerup',up)};
+    addEventListener('pointermove',move);addEventListener('pointerup',up)});
+  });
+ };
+ /* --- video / trim --- */
+ const paintTrim=()=>{
+  const sel=q('#edTrimSel');if(!sel||!dur)return;
+  sel.style.left=(trimS/dur*100)+'%';
+  sel.style.width=Math.max(3,(trimE-trimS)/dur*100)+'%';
+  const m=q('#edMeta');
+  if(m)m.textContent=fmtDur(trimE-trimS)+' · '+sizeMb+' MB';};
+ if(vid){
+  vid.onloadedmetadata=()=>{
+   dur=isFinite(vid.duration)?vid.duration:0;trimS=0;trimE=dur;
+   paintTrim();makeFrames();
+   vid.play().catch(()=>{});};
+  vid.ontimeupdate=()=>{
+   if(dur&&trimE>trimS&&vid.currentTime>=trimE-0.05&&!vid.paused){
+    vid.pause();vid.currentTime=trimS;syncPlay()}};
+  const syncPlay=()=>{
+   const bp=q('#edBigPlay');if(bp)bp.style.display=vid.paused?'grid':'none';
+   if(musicFile){if(vid.paused||vid.muted)musicAudio.pause();
+    else musicAudio.play().catch(()=>{})}};
+  vid.onplay=syncPlay;vid.onpause=syncPlay;
+  q('#edBigPlay').onclick=e=>{e.stopPropagation();
+   if(vid.currentTime<trimS||vid.currentTime>=trimE-0.05)vid.currentTime=trimS;
+   vid.play().catch(()=>{})};
+  stage.addEventListener('click',e=>{
+   if(tool==='draw')return;
+   if(e.target.closest('.editem,.edbigplay'))return;
+   if(vid.paused){if(vid.currentTime<trimS||vid.currentTime>=trimE-0.05)vid.currentTime=trimS;
+    vid.play().catch(()=>{})}else vid.pause();});
+  const bar=q('#edTrim');
+  const drag=(node,side)=>{
+   node.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();
+    const move=ev=>{if(!dur)return;const r=bar.getBoundingClientRect();
+     const t=Math.max(0,Math.min(dur,(ev.clientX-r.left)/r.width*dur));
+     if(side==='l')trimS=Math.min(t,Math.max(0,trimE-1));
+     else trimE=Math.max(t,trimS+1);
+     paintTrim();if(side==='l')vid.currentTime=trimS};
+    const up=()=>{removeEventListener('pointermove',move);
+     removeEventListener('pointerup',up)};
+    addEventListener('pointermove',move);addEventListener('pointerup',up)});};
+  drag(q('#edHandleL'),'l');drag(q('#edHandleR'),'r');
+  const makeFrames=()=>{
+   const strip=q('#edFrames');if(!strip||!dur)return;
+   const cv=document.createElement('canvas');cv.width=72;cv.height=48;
+   const cx=cv.getContext('2d');let i=0;const N=8;
+   const grab=()=>{if(i>=N||!document.body.contains(el))return;
+    const t=dur*(i+0.5)/N;
+    const onSeek=()=>{vid.removeEventListener('seeked',onSeek);
+     try{cx.drawImage(vid,0,0,72,48);
+      const img=document.createElement('img');
+      img.src=cv.toDataURL('image/jpeg',0.6);strip.append(img)}catch(e){}
+     i++;grab()};
+    vid.addEventListener('seeked',onSeek);
+    try{vid.currentTime=t}catch(e){onSeek()}};
+   grab();};
+  q('#edSound').onclick=()=>{
+   ov.mute=ov.mute?0:1;vid.muted=!!ov.mute;
+   q('#edSound').innerHTML=ic(ov.mute?'mute':'volume',18);
+   if(ov.mute)musicAudio.pause();
+   else if(musicFile&&!vid.paused)musicAudio.play().catch(()=>{})};
+ }
+ /* --- tools --- */
+ const setTool=t=>{
+  tool=tool===t?'':t;
+  canvas.style.pointerEvents=tool==='draw'?'auto':'none';
+  ['edMusic','edSticker','edText','edDraw'].forEach(id=>
+   q('#'+id)?.classList.toggle('on',
+    (id==='edMusic'&&tool==='music')||(id==='edSticker'&&tool==='sticker')
+    ||(id==='edText'&&tool==='text')||(id==='edDraw'&&tool==='draw')));
+  if(!tool){panel.style.display='none';panel.innerHTML='';return}
+  panel.style.display='block';
+  if(tool==='text'){
+   panel.innerHTML=`<div class="edtoolrow">
+     <input id="edTextIn" maxlength="80" placeholder="Type text">
+     <button class="edadd" id="edTextAdd">Add</button></div>
+    <div class="edcolors">${ED_COLORS.map((c,i)=>
+     `<button class="edcolor${i===0?' on':''}" data-edcolor="${c}" style="background:${c}" aria-label="Color"></button>`).join('')}</div>`;
+   let col=ED_COLORS[0];
+   panel.querySelectorAll('[data-edcolor]').forEach(b=>b.onclick=()=>{
+    col=b.dataset.edcolor;
+    panel.querySelectorAll('.edcolor').forEach(x=>x.classList.toggle('on',x===b))});
+   const add=()=>{const v=q('#edTextIn').value.trim();if(!v)return;
+    ov.i.push({t:'x',v,x:50,y:45,c:col,s:28});paintOv();setTool('text')};
+   q('#edTextAdd').onclick=add;
+   q('#edTextIn').onkeydown=e=>{if(e.key==='Enter')add()};
+   q('#edTextIn').focus();
+  }else if(tool==='sticker'){
+   panel.innerHTML=`<div class="edstickers">${ED_STICKERS.map(s=>
+    `<button data-edsticker="${s}">${s}</button>`).join('')}</div>`;
+   panel.querySelectorAll('[data-edsticker]').forEach(b=>b.onclick=()=>{
+    ov.i.push({t:'s',v:b.dataset.edsticker,x:50,y:45,s:46});
+    paintOv();setTool('sticker')});
+  }else if(tool==='draw'){
+   panel.innerHTML=`<div class="edtoolrow">
+     <div class="edcolors grow">${ED_COLORS.map((c,i)=>
+      `<button class="edcolor${i===2?' on':''}" data-edcolor="${c}" style="background:${c}" aria-label="Color"></button>`).join('')}</div>
+     <button class="edadd ghost" id="edUndo">Undo</button>
+     <button class="edadd" id="edDrawDone">Done</button></div>`;
+   drawColor=ED_COLORS[2];
+   panel.querySelectorAll('[data-edcolor]').forEach(b=>b.onclick=()=>{
+    drawColor=b.dataset.edcolor;
+    panel.querySelectorAll('.edcolor').forEach(x=>x.classList.toggle('on',x===b))});
+   q('#edUndo').onclick=()=>{
+    for(let i=ov.i.length-1;i>=0;i--)if(ov.i[i].t==='d'){ov.i.splice(i,1);break}
+    paintOv();paintCanvas()};
+   q('#edDrawDone').onclick=()=>setTool('draw');
+  }else if(tool==='music'){
+   panel.innerHTML=`<div class="edtoolrow">
+     <span class="grow edmusiclbl">${musicFile?esc(musicFile.name):'No music added'}</span>
+     ${musicFile?'<button class="edadd ghost" id="edMusicDel">Remove</button>':''}
+     <button class="edadd" id="edMusicPick">${musicFile?'Change':'Add music'}</button></div>`;
+   q('#edMusicPick').onclick=()=>{
+    const inp=document.createElement('input');
+    inp.type='file';inp.accept='audio/*';
+    inp.onchange=()=>{const f=inp.files[0];inp.remove();if(!f)return;
+     if(f.size>15*1024*1024)return toast('Music file is too big (15MB max)');
+     musicFile=f;
+     if(musicUrl)URL.revokeObjectURL(musicUrl);
+     musicUrl=URL.createObjectURL(f);musicAudio.src=musicUrl;
+     const nm=q('#edMusicName');if(nm)nm.textContent='♪ '+f.name;
+     if(vid&&!vid.paused&&!vid.muted)musicAudio.play().catch(()=>{});
+     setTool('music');tool='';setTool('music')};
+    document.body.append(inp);inp.click()};
+   const del=q('#edMusicDel');
+   if(del)del.onclick=()=>{musicFile=null;musicAudio.pause();
+    musicAudio.removeAttribute('src');
+    const nm=q('#edMusicName');if(nm)nm.textContent='';
+    tool='';setTool('music')};
+  }
+ };
+ let drawColor=ED_COLORS[2];
+ q('#edMusic').onclick=()=>setTool('music');
+ q('#edSticker').onclick=()=>setTool('sticker');
+ q('#edText').onclick=()=>setTool('text');
+ q('#edDraw').onclick=()=>setTool('draw');
+ /* --- draw canvas --- */
+ const fitCanvas=()=>{const r=stage.getBoundingClientRect();
+  canvas.width=Math.max(2,r.width);canvas.height=Math.max(2,r.height);
+  paintCanvas()};
+ const paintCanvas=()=>{
+  const cx=canvas.getContext('2d');cx.clearRect(0,0,canvas.width,canvas.height);
+  for(const it of ov.i){if(it.t!=='d'||!it.p||it.p.length<2)continue;
+   cx.beginPath();cx.strokeStyle=it.c||'#fff';cx.lineWidth=5;
+   cx.lineCap='round';cx.lineJoin='round';
+   it.p.forEach((p,i)=>{const x=p[0]/100*canvas.width,y=p[1]/100*canvas.height;
+    i?cx.lineTo(x,y):cx.moveTo(x,y)});cx.stroke()}};
+ requestAnimationFrame(fitCanvas);
+ addEventListener('resize',fitCanvas);
+ let drawing=null;
+ canvas.addEventListener('pointerdown',e=>{
+  if(tool!=='draw')return;e.preventDefault();
+  const r=stage.getBoundingClientRect();
+  drawing={t:'d',c:drawColor,w:1.4,p:[[
+   Math.round((e.clientX-r.left)/r.width*1000)/10,
+   Math.round((e.clientY-r.top)/r.height*1000)/10]]};
+  ov.i.push(drawing);canvas.setPointerCapture(e.pointerId)});
+ canvas.addEventListener('pointermove',e=>{
+  if(!drawing)return;
+  const r=stage.getBoundingClientRect();
+  const p=[Math.round((e.clientX-r.left)/r.width*1000)/10,
+   Math.round((e.clientY-r.top)/r.height*1000)/10];
+  const last=drawing.p[drawing.p.length-1];
+  if(Math.hypot(p[0]-last[0],p[1]-last[1])<0.8)return;
+  drawing.p.push(p);paintCanvas()});
+ const endDraw=()=>{if(drawing&&drawing.p.length<2)
+   ov.i=ov.i.filter(x=>x!==drawing);
+  drawing=null;paintCanvas()};
+ canvas.addEventListener('pointerup',endDraw);
+ canvas.addEventListener('pointercancel',endDraw);
+ /* --- mention --- */
+ q('#edAt').onclick=()=>{
+  const ids=friendIds().map(id=>profiles[id]).filter(p=>p&&p.username);
+  if(!ids.length)return toast('No friends to mention yet');
+  tool='';panel.style.display='block';
+  panel.innerHTML=`<div class="edmentions">${ids.map(p=>
+   `<button data-edmention="${esc(p.username)}">${av(p,'sm')}<span><b>${esc(p.name||'')}</b><small>@${esc(p.username)}</small></span></button>`).join('')}</div>`;
+  panel.querySelectorAll('[data-edmention]').forEach(b=>b.onclick=()=>{
+   const cap=q('#edCap');
+   cap.value=(cap.value.trim()+' @'+b.dataset.edmention+' ').trimStart();
+   panel.style.display='none';cap.focus()})};
+ /* --- audience (status) --- */
+ const paintAud=()=>{const l=q('#edAudLbl');if(!l)return;
+  const a=statusAudienceOf(me);
+  l.textContent='Status'+(a.mode==='sab'?'':' ('+audienceLabel(a)+')')};
+ if(o.mode==='status'){paintAud();
+  q('#edAud').onclick=()=>statusAudienceSheet(()=>paintAud())}
+ /* --- send --- */
+ q('#edSend').onclick=async()=>{
+  const btn=q('#edSend');btn.disabled=true;btn.style.opacity=.55;
+  if(await mediaBlocked(file,isVid)){
+   btn.disabled=false;btn.style.opacity=1;
+   return toast('This '+(isVid?'video':'photo')+' cannot be sent')}
+  const res={caption:q('#edCap').value.trim(),dur,
+   trimS:isVid?trimS:0,trimE:isVid?trimE:0,
+   ov:{i:ov.i,m:'',mute:ov.mute},musicFile};
+  close();o.onSend(res)};
+ paintOv();
+}
+
 function addStatusSheet(picked){
- /* Status sirf gallery se: seedha video picker khulta hai, camera/caption nahi */
+ /* v101: WhatsApp jaisa editor — music/sticker/text/draw/caption/audience */
  if(!(picked instanceof File)){const inp=document.createElement('input');
   inp.type='file';inp.accept='video/mp4,video/webm,video/quicktime,video/*';
   inp.onchange=()=>{const f=inp.files[0];inp.remove();if(f)addStatusSheet(f)};
   document.body.append(inp);inp.click();return}
- let selFile=null,vidDur=0,trimS=0,trimE=0,prevUrl=null;
- sheet(`<div id="stPrev"></div>
- <div id="stTrim" class="trimwrap" style="display:none">
-  <div class="trimbar">
-   <div class="trimtrack"></div><div class="trimsel" id="trimSel"></div>
-   <input id="trimStart" class="trimrange" type="range" min="0" max="0" step="0.1" value="0" aria-label="Cut start">
-   <input id="trimEnd" class="trimrange" type="range" min="0" max="0" step="0.1" value="0" aria-label="Cut end">
-  </div>
-  <div class="trimtimes"><span id="trimSLbl">0:00</span><span id="trimELbl">0:00</span></div>
- </div>
- <button class="setrow" id="stAud" style="margin-top:10px"><span class="grow"><div class="t">Status kis ko show ho?</div><div class="d">${esc(audienceLabel(statusAudienceOf(me)))}</div></span><span class="chev">›</span></button>
- <button class="btn" id="stGo" style="margin-top:10px">Send</button>`,()=>{
-  const sa=$('#stAud');if(sa)sa.onclick=()=>statusAudienceSheet(()=>addStatusSheet(picked));
-  const prev=$('#stPrev'),trimBox=$('#stTrim');
-  const pickVideo=f=>{if(!f)return;
-   if(f.size>50*1024*1024){toast('Video bohat bari hai (50MB se zyada). Choti ya halki video chuno');return}
-   selFile=f;vidDur=0;
-   if(prevUrl)URL.revokeObjectURL(prevUrl);
-   prevUrl=URL.createObjectURL(f);
-   prev.innerHTML=`<video id="stVidPrev" src="${prevUrl}" controls playsinline disablepictureinpicture preload="auto" style="width:100%;max-height:56vh;border-radius:18px;background:#000"></video>`;
-   const v=$('#stVidPrev');
-   v.playbackRate=1;v.defaultPlaybackRate=1;
-   v.addEventListener('ratechange',()=>{if(v.playbackRate!==1)v.playbackRate=1});
-   v.onloadedmetadata=()=>{vidDur=v.duration||0;trimS=0;trimE=Math.min(vidDur,60);
-    const ts=$('#trimStart'),te=$('#trimEnd');
-    ts.max=vidDur;te.max=vidDur;ts.value=0;te.value=trimE;
-    trimBox.style.display='block';updTrim();
-    v.ontimeupdate=()=>{if(!v.paused&&trimE&&v.currentTime>=trimE){v.pause();try{v.currentTime=trimS}catch(e){}}};
-    v.onplay=()=>{if(v.currentTime<trimS||v.currentTime>=trimE){try{v.currentTime=trimS}catch(e){}}};
-   };
-   v.onerror=()=>{toast('Ye video is phone par nahi khuli. MP4 wali video try karo');selFile=null};
-   const updTrim=()=>{const ts=$('#trimStart'),te=$('#trimEnd');
-    trimS=parseFloat(ts.value);trimE=parseFloat(te.value);
-    if(trimE-trimS>60){if(document.activeElement===ts)trimE=trimS+60;else trimS=trimE-60;ts.value=trimS;te.value=trimE}
-    if(trimE-trimS<1){trimE=Math.min(vidDur,trimS+1);te.value=trimE}
-    $('#trimSLbl').textContent=fmtDur(trimS);$('#trimELbl').textContent=fmtDur(trimE);
-    const sel=$('#trimSel');
-    if(sel&&vidDur){sel.style.left=(trimS/vidDur*100)+'%';sel.style.width=((trimE-trimS)/vidDur*100)+'%'}
-    ts.style.zIndex=trimS>vidDur-5?5:3;te.style.zIndex=4;
-    const vv=$('#stVidPrev');if(vv&&vv.paused&&(vv.currentTime<trimS||vv.currentTime>trimE)){try{vv.currentTime=trimS}catch(e){}}};
-   $('#trimStart').oninput=updTrim;$('#trimEnd').oninput=updTrim;
-  };
-  pickVideo(picked);
-  $('#stGo').onclick=async()=>{
-   if(!selFile)return toast('Pehle video chuno ');
-   if(!vidDur)return;
-   if(await mediaBlocked(selFile,true))return toast(' Ye video nahi bhej sakte');
-   /* v25: Send dabate hi sheet band, status foran My Status mein.
-      Convert + upload background mein, chhoti ring progress ke saath. */
-   const file=selFile,dur=vidDur,s0=trimS,e0=trimE; /* v99 asal file direct */
-   const pend={id:'pending-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),
-    user_id:me.id,text:'',pending:true,progress:0,
-    created_at:new Date().toISOString(),
-    image_url:URL.createObjectURL(file)+'#d='+dur.toFixed(1)+'&s='+s0.toFixed(1)+'&e='+e0.toFixed(1)};
-   pend.token=makeCancelToken();
-   pendingStatuses.push(pend);
-   closeSheet();tab='status';view=null;render();
-   const setP=pct=>{pend.progress=Math.max(0,Math.min(100,Math.round(pct)));
-    const r=document.getElementById('pendRing');
-    if(r){r.style.setProperty('--p',pend.progress);const i=r.querySelector('i');if(i)i.textContent=pend.progress+'%'}};
-   (async()=>{
-    let f=file;
-    try{
-     if(!/\.(mp4|webm|mov|m4v)$/i.test(f.name||'')){
-      const ext=(f.type||'').includes('webm')?'webm':(f.type||'').includes('quicktime')?'mov':'mp4';
-      f=new File([f],'status-video.'+ext,{type:f.type||'video/mp4'})}
-     let image_url=await uploadPhoto(f,'status-',
-      {id:pend.id,token:pend.token,onProgress:p=>setP(p)});
-     if(pend.token.cancelled)return; /* cancel: status nahi lagega */
-     if(!image_url)throw new Error('upload');
-     image_url+='#d='+dur.toFixed(1)+'&s='+s0.toFixed(1)+'&e='+e0.toFixed(1);
-     const{error}=await sb.from('statuses').insert({user_id:me.id,image_url,text:''});
-     if(error)throw error;
-     setP(100);
-     try{statusBlobCache.set(pend.id,URL.createObjectURL(f))}catch(e){}
-     pendingStatuses=pendingStatuses.filter(x=>x.id!==pend.id);
-     await loadAll();if(tab==='status'&&!view)render();
-    }catch(e){
-     shadeDone(pend.id);
-     pendingStatuses=pendingStatuses.filter(x=>x.id!==pend.id);
-     if(tab==='status'&&!view)render();
-     if(!pend.token.cancelled)toast('Status nahi laga, dobara try karo');
-    }
-   })();
-  };
- });
+ if(picked.size>50*1024*1024)return toast('Video is too big (over 50MB). Choose a smaller video');
+ mediaEditor({file:picked,kind:'video',mode:'status',onSend:res=>{
+  const file=picked,dur=res.dur,s0=res.trimS,e0=res.trimE;
+  const ovEnc=ovEncode(res.ov);
+  const hash='#d='+dur.toFixed(1)+'&s='+s0.toFixed(1)+'&e='+e0.toFixed(1)
+   +(ovEnc?'&ov='+ovEnc:'');
+  const pend={id:'pending-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),
+   user_id:me.id,text:res.caption,pending:true,progress:0,
+   created_at:new Date().toISOString(),
+   image_url:URL.createObjectURL(file)+hash};
+  pend.token=makeCancelToken();
+  pendingStatuses.push(pend);
+  tab='status';view=null;render();
+  const setP=pct=>{pend.progress=Math.max(0,Math.min(100,Math.round(pct)));
+   const r=document.getElementById('pendRing');
+   if(r){r.style.setProperty('--p',pend.progress);const i=r.querySelector('i');if(i)i.textContent=pend.progress+'%'}};
+  (async()=>{
+   let f=file;
+   try{
+    if(!/\.(mp4|webm|mov|m4v)$/i.test(f.name||'')){
+     const ext=(f.type||'').includes('webm')?'webm':(f.type||'').includes('quicktime')?'mov':'mp4';
+     f=new File([f],'status-video.'+ext,{type:f.type||'video/mp4'})}
+    let ov=res.ov;
+    if(res.musicFile){
+     const mUrl=await uploadPhoto(res.musicFile,'music-',
+      {id:pend.id,token:pend.token});
+     if(pend.token.cancelled)return;
+     if(mUrl)ov={...ov,m:mUrl};}
+    let image_url=await uploadPhoto(f,'status-',
+     {id:pend.id,token:pend.token,onProgress:p=>setP(p)});
+    if(pend.token.cancelled)return;
+    if(!image_url)throw new Error('upload');
+    const enc2=ovEncode(ov);
+    image_url+='#d='+dur.toFixed(1)+'&s='+s0.toFixed(1)+'&e='+e0.toFixed(1)
+     +(enc2?'&ov='+enc2:'');
+    const{error}=await sb.from('statuses').insert(
+     {user_id:me.id,image_url,text:res.caption});
+    if(error)throw error;
+    setP(100);
+    try{statusBlobCache.set(pend.id,URL.createObjectURL(f))}catch(e){}
+    pendingStatuses=pendingStatuses.filter(x=>x.id!==pend.id);
+    await loadAll();if(tab==='status'&&!view)render();
+   }catch(e){
+    shadeDone(pend.id);
+    pendingStatuses=pendingStatuses.filter(x=>x.id!==pend.id);
+    if(tab==='status'&&!view)render();
+    if(!pend.token.cancelled)toast('Status nahi laga, dobara try karo');
+   }
+  })();
+ }});
 }
 
 function heartBurst(v,big){
@@ -3702,7 +3979,7 @@ function statusViewer(uid,list,idx){
  <span class="small" style="color:rgba(255,255,255,.78);display:block">${statusTimeLabel(s.created_at)}</span></span></button>
  ${isVid?`<button class="iconbtn" id="vMute" style="color:#fff" aria-label="Awaaz band/chalu">${ic('volume',20)}</button>`:''}
  <button class="iconbtn" id="vMenu" style="color:#fff" aria-label="Menu">${ic('dots',22)}</button></div>
- <div class="vbody">${isVid?`<video id="vVid" playsinline disablepictureinpicture preload="auto" poster="" style="width:100%;height:100%;object-fit:contain;background:#000"></video><button class="vtapplay" id="vTapPlay" style="display:none">▶<span>Awaaz ke saath chalao</span></button>`:s.image_url?`<img src="${esc(s.image_url)}">`:`<div class="vtext">${esc(s.text||'')}</div>`}</div>
+ <div class="vbody">${isVid?`<video id="vVid" playsinline disablepictureinpicture preload="auto" poster="" style="width:100%;height:100%;object-fit:contain;background:#000"></video>${ovHtml(meta.ov)}<button class="vtapplay" id="vTapPlay" style="display:none">▶<span>Awaaz ke saath chalao</span></button>`:s.image_url?`<img src="${esc(s.image_url)}">`:`<div class="vtext">${esc(s.text||'')}</div>`}</div>
  ${s.image_url&&s.text?`<div class="vcap">${esc(s.text)}</div>`:''}
  ${uid===me.id
   ?`<div class="vfoot own"><button class="veye" id="vEye" aria-label="Dekhne walon ki list">${eyeBtnHtml(s.id)}</button>
@@ -3749,12 +4026,14 @@ function statusViewer(uid,list,idx){
      wala rasta bhi khatam — play na ho to bara tap-to-play button aayega. */
   const startAt=meta.s||0,endAt=meta.e||0;
   const mb=v.querySelector('#vMute'),tapBtn=v.querySelector('#vTapPlay');
-  vid.playbackRate=1;vid.defaultPlaybackRate=1;vid.muted=false;
+  vid.playbackRate=1;vid.defaultPlaybackRate=1;
+  vid.muted=!!(meta.ov&&meta.ov.mute);
+  ovMusicPlay(meta.ov,vid,v);
   vid.addEventListener('ratechange',()=>{if(vid.playbackRate!==1)vid.playbackRate=1});
   let begun=false,seekDone=startAt<=0.05,srcReady=false;
   const showSpin=()=>{}; /* v25: koi loading screen nahi */
   const tryPlay=()=>{if(paused||!srcReady)return;
-   vid.muted=false;if(mb)mb.textContent='';
+   vid.muted=!!(meta.ov&&meta.ov.mute);if(mb)mb.innerHTML=ic(vid.muted?'mute':'volume',20);
    const pr=vid.play();
    if(pr&&pr.catch)pr.catch(()=>{if(tapBtn)tapBtn.style.display='grid'});};
   if(tapBtn)tapBtn.onclick=e=>{e.stopPropagation();tapBtn.style.display='none';
@@ -3784,7 +4063,9 @@ function statusViewer(uid,list,idx){
    if(bar)bar.style.transform='scaleX('+Math.min(1,Math.max(0,(vid.currentTime-startAt)/span))+')';
    if(endAt&&vid.currentTime>=endAt){vid.pause();next()}};
   vid.onended=()=>{if(!endAt)next()};
-  if(mb)mb.onclick=e=>{e.stopPropagation();vid.muted=!vid.muted;mb.textContent=vid.muted?'':''};
+  if(mb){mb.innerHTML=ic(vid.muted?'mute':'volume',20);
+   mb.onclick=e=>{e.stopPropagation();vid.muted=!vid.muted;
+    mb.innerHTML=ic(vid.muted?'mute':'volume',20)}}
  }else armTimer();
  /* Tap = agla/pichla · daba kar rakho = pause · neeche swipe = band */
  v.querySelectorAll('.tapzone').forEach(z=>{
@@ -5259,11 +5540,11 @@ function mediaBubbleHtml(md,mine,senderP,pend){
   :pend&&(pend.state==='failed'||pend.state==='cancelled')
   ?`<span class="upoverlay failed"><span class="upring failring">!</span><span class="upbtns"><span class="upbtn" data-upretry="${esc(pend.id||'')}" role="button">Dobara bhejo</span><span class="upbtn ghost2" data-updelete="${esc(pend.id||'')}" role="button">Delete</span></span></span>`:'';
  if(md.kind==='photo')return ((auto||md.url.startsWith('blob:'))
-  ?`<button class="photobub" data-mediaopen aria-label="Photo kholo"><img class="photo" loading="lazy" decoding="async" src="${esc(md.url)}" alt="Photo">${up}</button>`
+  ?`<button class="photobub" data-mediaopen aria-label="Photo kholo"><img class="photo" loading="lazy" decoding="async" src="${esc(md.url)}" alt="Photo">${ovHtml(md.ov)}${up}</button>`
   :`<button class="photoload" data-mediaopen> Photo dekho<br><span>Auto-download band hai, tap karke kholo</span></button>`)+cap;
  if(md.kind==='video')return `<button class="vidbub" data-mediaopen aria-label="Video chalao">
   <video muted playsinline preload="metadata" src="${esc(md.url)}#t=${((md.s||0)+0.1).toFixed(1)}"></video>
-  <span class="vidplay">${ic('playfill',30)}</span>${md.d?`<span class="viddur">${fmtDur(md.d)}</span>`:''}${up}</button>`+cap;
+  <span class="vidplay">${ic('playfill',30)}</span>${ovHtml(md.ov)}${md.d?`<span class="viddur">${fmtDur(md.d)}</span>`:''}${up}</button>`+cap;
  /* voice v65: asal GupShup reference jaisa — incoming avatar RIGHT,
     outgoing avatar LEFT, saada play triangle, grey waveform, neela dot,
     avatar par neela mic, neeche left duration (time/ticks meta right par) */
@@ -5499,8 +5780,9 @@ function openMediaViewer(mid){
   </div>
   <div class="mvstage" id="mvStage">
    ${item.kind==='photo'
-    ?`<img id="mvImg" src="${esc(item.url)}" alt="Photo" draggable="false">`
+    ?`<img id="mvImg" src="${esc(item.url)}" alt="Photo" draggable="false">${ovHtml(item.ov)}`
     :`<video id="mvVid" src="${esc(item.url)}" playsinline preload="auto"></video>
+      ${ovHtml(item.ov)}
       <button class="mvbigplay" id="mvBigPlay" aria-label="Video chalao">${ic('playfill',44)}</button>`}
    ${idx>0?`<button class="mvnav prev" id="mvPrev" aria-label="Pehli">‹</button>`:''}
    ${idx<items.length-1?`<button class="mvnav next" id="mvNext" aria-label="Agli">›</button>`:''}
@@ -5586,6 +5868,8 @@ function openMediaViewer(mid){
     playBtn=ov.querySelector('#mvPlay'),seek=ov.querySelector('#mvSeek'),
     cur=ov.querySelector('#mvCur'),tot=ov.querySelector('#mvTot');
    const ts=item.s||0,te=item.e||0,span=()=>te>ts?te-ts:(vid.duration||item.d||0);
+   if(item.ov&&item.ov.mute)vid.muted=true;
+   ovMusicPlay(item.ov,vid,ov);
    const sync=()=>{
     playBtn.innerHTML=ic(vid.paused?'playfill':'pausefill',24);
     big.style.display=vid.paused?'grid':'none';
@@ -5683,8 +5967,12 @@ function sendChatMedia(f,opts={}){
  const trimS=opts.trimS||0,trimE=opts.trimE||dur0;
  const trimmed=kind==='video'&&dur0>0&&(trimS>0.05||trimE<dur0-0.05);
  const showDur=trimmed?Math.max(0,trimE-trimS):dur0;
- const hash=kind==='video'?'#d='+showDur.toFixed(1)
-  +(trimmed?'&s='+trimS.toFixed(1)+'&e='+trimE.toFixed(1):''):'';
+ let ov=opts.ov||null;
+ const hashOf=()=>{const enc=ovEncode(ov);
+  return (kind==='video'?'#d='+showDur.toFixed(1)
+   +(trimmed?'&s='+trimS.toFixed(1)+'&e='+trimE.toFixed(1):''):'')
+   +(enc?(kind==='video'?'&ov=':'#ov=')+enc:'')};
+ let hash=hashOf();
  const body0='['+kind+']'+blobUrl+hash+(caption?'\n'+caption:'');
  const pend=makePending(body0,v);
  pend.progress=0;pend.retryBody=null;pend.blobUrl=blobUrl;
@@ -5704,6 +5992,11 @@ function sendChatMedia(f,opts={}){
     /* v99: video asal file direct — conversion nahi, offset nahi.
        Cut ho to chalne wala hissa s/e se bandha hai, file asal hai,
        is liye awaaz/lips bilkul asal waqt par rehte hain. */
+    if(opts.musicFile&&!(ov&&ov.m)){
+     const mUrl=await uploadPhoto(opts.musicFile,'music-',
+      {id:pend.id,token});
+     if(token.cancelled)throw Object.assign(new Error('cancel'),{cancelled:true});
+     if(mUrl){ov={...(ov||{i:[],mute:0}),m:mUrl};hash=hashOf()}}
     const up=await uploadWithProgress(out,kind==='video'?'chatvid-':'chat-',
      p=>{pend.progress=p;paintPendingProgress(pend)},
      kind==='video'?'Video bhej rahe hain':'Photo bhej rahe hain',
@@ -5747,6 +6040,13 @@ function mediaPreviewSheet(files){
  const bigPhoto=files.find(f=>f.type.startsWith('image/')&&f.size>25*1024*1024);
  if(bigPhoto)return toast('Photo bohat bari hai. Choti photo chuno');
  const v0=view;
+ if(files.length===1){
+  const f=files[0];
+  const kind=(f.type.startsWith('video/')||VID_EXT.test(f.name))?'video':'photo';
+  mediaEditor({file:f,kind,mode:'chat',onSend:res=>{
+   sendChatMedia(f,{kind,caption:res.caption,view:v0,dur:res.dur,
+    trimS:res.trimS,trimE:res.trimE,ov:res.ov,musicFile:res.musicFile})}});
+  return}
  const urls=files.map(f=>URL.createObjectURL(f));
  const kinds=files.map(f=>(f.type.startsWith('video/')||VID_EXT.test(f.name))?'video':'photo');
  const singleVideo=files.length===1&&kinds[0]==='video';
