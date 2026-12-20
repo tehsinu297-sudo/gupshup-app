@@ -1826,3 +1826,10 @@ body[data-theme="light"] .bub.me{background:#d9fdd3;color:#111b21}
 body[data-theme="light"] .field input,body[data-theme="light"] .field select,body[data-theme="light"] .field textarea{background:#f0f2f5;color:#111b21}
 body[data-theme="light"] .nav button.on,body[data-theme="light"] .nav button.on .nic{color:#008069}
 body[data-theme="light"] .btn,body[data-theme="light"] .fab,body[data-theme="light"] .badge{background:#008069}
+
+/* v81 ticks: 1 = offline, 2 safed/grey = online pohanch gaya, 2 BLUE = seen */
+.ticks.blue,.bub .ticks.blue,.row .ticks.blue{color:#1eb6ff!important;font-weight:900}
+.bub.me .ticks.white{color:rgba(255,255,255,.92)}
+.row .ticks.white{color:#8696a0}
+body[data-theme="light"] .bub.me .ticks.white{color:#8696a0}
+body[data-theme="light"] .ticks.blue{color:#0099e6!important}
