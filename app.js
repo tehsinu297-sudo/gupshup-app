@@ -1060,11 +1060,41 @@ function transcodeToggleHtml(id){
   <span class="muted">Video jitni lambi, utna waqt lagega. Band karne se asal video foran jayegi, lekin kuch video mein awaaz lips se aage ho sakti hai.</span></span></label>`;
 }
 
+/* v97: screen ke sab se upar upload/download progress patti.
+   Percentage asal hai (XHR/fetch progress). pct=null ho to sirf
+   "Tayyar ho raha hai" bharti patti, jhooti ginti nahi. */
+const topProgs=new Map();
+function topProg(id,label,pct){
+ topProgs.set(id,{label,pct:pct==null?null:Math.max(0,Math.min(100,Math.round(pct)))});
+ let box=document.getElementById('topProg');
+ if(!box){box=document.createElement('div');box.id='topProg';document.body.append(box)}
+ box.innerHTML=[...topProgs.values()].map(x=>
+  `<div class="tprog${x.pct==null?' indet':''}${x.fail?' fail':''}">
+    <div class="tprogtxt">${esc(x.label)}${x.pct==null?'':' · '+x.pct+'%'}</div>
+    <div class="tprogbar"><i style="width:${x.pct==null?40:x.pct}%"></i></div></div>`).join('');
+}
+function topProgDone(id){topProgs.delete(id);
+ const box=document.getElementById('topProg');
+ if(!box)return;
+ if(!topProgs.size){box.remove();return}
+ const keep=[...topProgs.entries()];topProgs.clear();
+ keep.forEach(([k,v])=>topProg(k,v.label,v.pct));}
+function topProgFail(id,label){
+ topProgs.set(id,{label,pct:null,fail:true});
+ const box=document.getElementById('topProg');
+ if(box){const keep=[...topProgs.entries()];topProgs.clear();
+  keep.forEach(([k,v])=>{topProg(k,v.label,v.pct);
+   if(v.fail){const el=document.querySelector('#topProg .tprog:last-child');
+    if(el)el.classList.add('fail')}})}
+ setTimeout(()=>topProgDone(id),4000);}
+
 async function uploadPhoto(f,prefix=''){
- const path=`${me?me.id:user.id}/${prefix}${Date.now()}-${(f.name||'photo.jpg').replace(/[^\w.\-]/g,'_')}`;
- const up=await sb.storage.from('gupshup').upload(path,f);
- if(up.error){toast(up.error.message);return null}
- return sb.storage.from('gupshup').getPublicUrl(path).data.publicUrl;
+ const label=prefix.startsWith('status-')?'Status upload ho raha hai'
+  :prefix.startsWith('voice-')?'Voice bhej rahe hain'
+  :prefix.startsWith('cover-')?'Cover lag raha hai':'Photo upload ho rahi hai';
+ const url=await uploadWithProgress(f,prefix,null,label);
+ if(!url)toast('Upload nahi hua, dobara try karo');
+ return url;
 }
 async function loadAll(){
  const [pr,fr,bl,cm,gr,gm,st]=await Promise.all([
@@ -2834,7 +2864,7 @@ function deleteFeedVideo(id){
    -> Post (cover, caption, hashtags, tag people, audience, toggles,
    sab se neeche High quality toggle) -> real progress.
    High quality OFF = normal saaf, ON = sab se saaf (bari file). */
-function uploadWithProgress(f,prefix,onProgress){
+function uploadWithProgress(f,prefix,onProgress,label){
  return new Promise(async resolve=>{
   const path=`${me?me.id:user.id}/${prefix}${Date.now()}-${(f.name||'video.mp4').replace(/[^\w.\-]/g,'_')}`;
   let token=CFG.SUPABASE_ANON_KEY;
@@ -2845,11 +2875,14 @@ function uploadWithProgress(f,prefix,onProgress){
   xhr.setRequestHeader('Authorization','Bearer '+token);
   xhr.setRequestHeader('x-upsert','false');
   if(f.type)xhr.setRequestHeader('Content-Type',f.type);
-  xhr.upload.onprogress=e=>{if(e.lengthComputable&&onProgress)onProgress(Math.round(e.loaded/e.total*100))};
-  xhr.onload=()=>{if(xhr.status>=200&&xhr.status<300)
-    resolve(sb.storage.from('gupshup').getPublicUrl(path).data.publicUrl);
-   else resolve(null)};
-  xhr.onerror=()=>resolve(null);
+  const pid='up-'+path;
+  if(label)topProg(pid,label,0);
+  xhr.upload.onprogress=e=>{if(e.lengthComputable){const pc=Math.round(e.loaded/e.total*100);
+   if(onProgress)onProgress(pc);if(label)topProg(pid,label,pc)}};
+  xhr.onload=()=>{if(xhr.status>=200&&xhr.status<300){if(label)topProgDone(pid);
+    resolve(sb.storage.from('gupshup').getPublicUrl(path).data.publicUrl)}
+   else{if(label)topProgFail(pid,label+' — nahi hua');resolve(null)}};
+  xhr.onerror=()=>{if(label)topProgFail(pid,label+' — nahi hua');resolve(null)};
   xhr.send(f);
  });
 }
@@ -3092,13 +3125,14 @@ function uploadVideoSheet(picked,draft){pauseFeedForOverlay();
    const qo=qualOpt();
    let f=await transcodeVideo(st.file,st.trimS,st.trimE,audioOffset(),
     {background:true,maxLong:qo.maxLong,maxShort:qo.maxShort,vBitrate:qo.v,aBitrate:qo.a,
-     onProgress:p=>setProg('Video tayyar ho rahi hai…',p)});
+     onProgress:p=>{setProg('Video tayyar ho rahi hai…',p);topProg('vidpost','Video tayyar ho rahi hai',p)}});
    if(!f)f=st.file; /* convert na ho sake to asal video (asal quality) */
    if(!/\.(mp4|webm|mov|m4v)$/i.test(f.name||'')){
     const ext=(f.type||'').includes('webm')?'webm':'mp4';
     f=new File([f],'gupshup-video.'+ext,{type:f.type||'video/mp4'})}
    setProg('Upload ho rahi hai…',0);
-   const url=await uploadWithProgress(f,'video-',p=>setProg('Upload ho rahi hai…',p));
+   topProgDone('vidpost');
+   const url=await uploadWithProgress(f,'video-',p=>setProg('Upload ho rahi hai…',p),'Video upload ho rahi hai');
    if(!url)throw new Error('upload');
    let cover_url=null;
    if(st.coverBlob){setProg('Cover lag raha hai…',100);
@@ -3112,7 +3146,7 @@ function uploadVideoSheet(picked,draft){pauseFeedForOverlay();
    if(st.draftId)await draftDel(st.draftId);
    st.busy=false;close();feedLoaded=false;feedMode='foryou';feedQ='';tab='videos';view=null;
    toast('Video post ho gayi ');renderVideos();
-  }catch(e){st.busy=false;toast('Video post nahi hui, dobara try karo');screenPost()}
+  }catch(e){st.busy=false;topProgDone('vidpost');toast('Video post nahi hui, dobara try karo');screenPost()}
  }
  if(picked instanceof File)setFile(picked);else{ov.remove();pickVideoDirect()}
 }
@@ -3364,10 +3398,10 @@ function addStatusSheet(picked){
     try{
      if(doTc){
       const conv=await transcodeVideo(file,s0,e0,off,{background:true,
-       onProgress:p=>setP(p*0.8)});
+       onProgress:p=>{setP(p*0.8);topProg(pend.id,'Status tayyar ho raha hai',p)}});
       if(conv){f=conv;outDur=e0-s0;outS=0;outE=outDur}
      }
-     setP(85);
+     topProgDone(pend.id);setP(85);
      if(!/\.(mp4|webm|mov|m4v)$/i.test(f.name||'')){
       const ext=(f.type||'').includes('webm')?'webm':(f.type||'').includes('quicktime')?'mov':'mp4';
       f=new File([f],'status-video.'+ext,{type:f.type||'video/mp4'})}
@@ -3381,6 +3415,7 @@ function addStatusSheet(picked){
      pendingStatuses=pendingStatuses.filter(x=>x.id!==pend.id);
      await loadAll();if(tab==='status'&&!view)render();
     }catch(e){
+     topProgDone(pend.id);
      pendingStatuses=pendingStatuses.filter(x=>x.id!==pend.id);
      if(tab==='status'&&!view)render();
      toast('Status nahi laga, dobara try karo');
@@ -5123,9 +5158,20 @@ function chatMediaItems(){
  return out;
 }
 async function mediaFileOf(item){
- const res=await fetch(item.url);
- if(!res.ok)throw new Error('download fail');
- const blob=await res.blob();
+ const label=item.kind==='video'?'Video download ho rahi hai':'Photo download ho rahi hai';
+ topProg('dl-'+item.id,label,0);
+ let blob;
+ try{
+  const res=await fetch(item.url);
+  if(!res.ok||!res.body)throw new Error('download fail');
+  const total=parseInt(res.headers.get('content-length')||'0',10);
+  const reader=res.body.getReader(),chunks=[];let got=0;
+  for(;;){const{done,value}=await reader.read();if(done)break;
+   chunks.push(value);got+=value.length;
+   topProg('dl-'+item.id,label,total?Math.round(got/total*100):null)}
+  blob=new Blob(chunks,{type:res.headers.get('content-type')||''});
+ }catch(e){topProgFail('dl-'+item.id,label+' — nahi hua');throw e}
+ topProgDone('dl-'+item.id);
  const ext=(item.url.split('?')[0].match(/\.(\w{3,4})$/)||[])[1]
   ||(item.kind==='video'?'mp4':'jpg');
  return new File([blob],'gupshup-'+item.kind+'.'+ext,{type:blob.type||(item.kind==='video'?'video/mp4':'image/jpeg')});
@@ -5375,7 +5421,8 @@ function sendChatMedia(f,opts={}){
   try{
    if(!pend.realUrl){
     let out=f,outDur=dur0;
-    if(kind==='photo')out=await maybeCompressPhoto(f);
+    if(kind==='photo'){topProg(pend.id,'Photo tayyar ho rahi hai',null);
+     out=await maybeCompressPhoto(f);topProgDone(pend.id)}
     else{
      if(!outDur)outDur=await probeVideoDur(f);
      const trimS=opts.trimS||0,trimE=opts.trimE||outDur;
@@ -5386,7 +5433,8 @@ function sendChatMedia(f,opts={}){
       if(transcodeSupported()){
        pend.uplabel='Video theek ho rahi hai…';paintPendingProgress(pend);
        const conv=await transcodeVideo(f,trimS,trimE,off,{background:true,
-        onProgress:p=>{pend.progress=Math.round(p*0.65);paintPendingProgress(pend)}});
+        onProgress:p=>{pend.progress=Math.round(p*0.65);paintPendingProgress(pend);
+        topProg(pend.id,'Video tayyar ho rahi hai',p)}});
        if(conv){out=conv;outDur=trimE-trimS}
        else if(trimmed)toast('Video cut nahi hui, poori video bhej rahe hain');
       }else if(trimmed)toast('Is phone par video cut nahi hoti, poori video jayegi');
@@ -5395,8 +5443,10 @@ function sendChatMedia(f,opts={}){
     }
     pend.uplabel='Upload ho raha hai…';paintPendingProgress(pend);
     const base=kind==='video'?65:0;
+    topProgDone(pend.id);
     const up=await uploadWithProgress(out,kind==='video'?'chatvid-':'chat-',
-     p=>{pend.progress=base+Math.round(p*(100-base)/100);paintPendingProgress(pend)});
+     p=>{pend.progress=base+Math.round(p*(100-base)/100);paintPendingProgress(pend)},
+     kind==='video'?'Video bhej rahe hain':'Photo bhej rahe hain');
     if(!up)throw new Error('upload fail');
     pend.realUrl=up;
    }
@@ -5411,6 +5461,7 @@ function sendChatMedia(f,opts={}){
    setTimeout(()=>URL.revokeObjectURL(blobUrl),5000);
    return true;
   }catch(e){
+   topProgDone(pend.id);
    pend.state='failed';pend.uplabel='Nahi gaya — tap karke dobara bhejo';
    refreshPending(pend);
    toast(kind==='video'?'Video nahi gayi  Bubble par tap karke dobara bhejo'
