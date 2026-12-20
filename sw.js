@@ -1,7 +1,7 @@
 // GupShup service worker — v28
 // Har deploy par CACHE version aur index.html ke ?v= number barhao.
-const CACHE = 'gupshup-v91';
-const ASSETS = ['./', 'index.html', 'styles.css?v=91', 'app.js?v=91', 'config.js?v=91', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-192.png', 'icons/icon-maskable-512.png', 'assets/room-city.jpg', 'assets/room-pakistan.jpg', 'assets/room-world.jpg'];
+const CACHE = 'gupshup-v92';
+const ASSETS = ['./', 'index.html', 'styles.css?v=92', 'app.js?v=92', 'config.js?v=92', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-192.png', 'icons/icon-maskable-512.png', 'assets/room-city.jpg', 'assets/room-pakistan.jpg', 'assets/room-world.jpg'];
 
 self.addEventListener('install', e => {
   e.waitUntil(
@@ -247,6 +247,22 @@ self.addEventListener('push', e => {
       conv: d.conv || '', open: d.open || '' },
   };
   e.waitUntil((async () => {
+    /* v92: chhupayi chat ka push — naam, message, DP kuch nahi dikhega.
+       Sirf aam si khabar aayegi, tap karne par app khulegi, chat nahi. */
+    try {
+      const secretKeys = await swKvGet('secretKeys');
+      const key = d.chat ? 'chat:' + d.chat : d.group ? 'group:' + d.group : '';
+      if (key && Array.isArray(secretKeys) && secretKeys.includes(key)) {
+        await self.registration.showNotification('GupShup', {
+          body: 'Naya message aaya hai', icon: 'icons/icon-192.png',
+          badge: 'icons/icon-192.png', vibrate: NOTIF_VIBRATE,
+          tag: 'gupshup', renotify: true, silent: false,
+          timestamp: Date.now(), data: { url: './' },
+        });
+        await markDeliveredFromPush(opts.data);
+        return;
+      }
+    } catch (err) {}
     /* v71: user ka chuna hua vibration andaaz (app ne IDB mein rakha hai) */
     try {
       const vib = await swKvGet('vib');
