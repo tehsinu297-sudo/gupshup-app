@@ -149,7 +149,7 @@ function usernameError(u){u=(u||'').trim().toLowerCase();if(u.length<8)return 'U
 function suggestions(name,base){const b=(base||name||'user').toLowerCase().replace(/[^a-z]/g,'').slice(0,10)||'user';const out=[];for(const s of ['786pk','123pk','786khan','123','007pk','786','1234','pk786']){const u=(b+s).slice(0,30);if(!usernameError(u)&&!out.includes(u))out.push(u)}return out.slice(0,5)}
 const COLORS=['#f15c6d','#53bdeb','#25d366','#ffb02e','#b388ff','#ff8a65','#4dd0e1','#aed581'];
 function nameColor(id){let h=0;for(const c of String(id))h=(h*31+c.charCodeAt(0))%997;return COLORS[h%COLORS.length]}
-const APP_V='91';
+const APP_V='93';
 /* v58: "Naya version" banner BILKUL hata diya (Ali: "New version khatao").
    Koi banner nahi, koi toast nahi, app khud reload bhi nahi hogi.
    Update khamoshi se sirf agli dafa app khulne par lagega: naya service
@@ -1386,7 +1386,7 @@ function menuAction(k){
  if(k==='block')return blockUser(view.other);
  if(k==='report')return reportUser(view.other);
  if(k==='hidechat'){const kk=view.kind==='group'?'group:'+view.id:'chat:'+view.other;
-  return hideEmojiSheet([kk])}
+  return hideChatKeys([kk])}
  if(k==='unhidechat'){const kk=view.kind==='group'?'group:'+view.id:'chat:'+view.other;
   unhideChatKey(kk);toast('Chat wapas aa gayi');return}
  if(k==='clear')return clearChatConfirm();
@@ -1437,13 +1437,13 @@ function render(){syncWpScreen();closeMenu();if(tab!=='videos'||view)document.qu
  if(tab==='rooms')return renderRooms();return renderSettings()}
 
 
-/* ---------- v92: chat chhupao — emoji hi chaabi hai ----------
+/* ---------- chat chhupao — phone keyboard ka emoji hi chaabi hai ----------
    Chat chhupte hi list/search/notification kahin nahi dikhti, koi lock
    wala nishan ya folder nahi. Search mein bilkul wohi emoji likho to
    chat wapas aa jati hai. Emoji sirf is phone par save hota hai. */
 let legacyAskShown=false;
 const cpKey=()=>'gupshup_chatprefs_'+(me?.id||'');
-function chatPrefs(){try{return{pinned:[],muted:[],hidden:[],locked:[],secret:{},deleted:{},...JSON.parse(localStorage.getItem(cpKey())||'{}')}}catch(e){return{pinned:[],muted:[],hidden:[],locked:[],secret:{},deleted:{}}}}
+function chatPrefs(){try{return{pinned:[],muted:[],hidden:[],locked:[],secret:{},secretEmoji:'',deleted:{},...JSON.parse(localStorage.getItem(cpKey())||'{}')}}catch(e){return{pinned:[],muted:[],hidden:[],locked:[],secret:{},secretEmoji:'',deleted:{}}}}
 function saveChatPrefs(c){localStorage.setItem(cpKey(),JSON.stringify(c));syncSecretKeys(c)}
 const itemKey=i=>i.type==='chat'?'chat:'+i.id:'group:'+i.id;
 const normEmoji=e=>String(e||'').trim().replace(/\uFE0F/g,'');
@@ -1457,30 +1457,52 @@ function syncSecretKeys(c){
  try{const cc=c||chatPrefs();
   const keys=[...Object.keys(cc.secret||{}),...(cc.hidden||[]),...(cc.locked||[])];
   swKvSet('secretKeys',[...new Set(keys)])}catch(e){}}
-const HIDE_EMOJIS=['🔥','🌙','⭐','🌹','🦁','🐺','⚽','🎮','🚗','💎','👑','🦋','🌸','🍓','🐱','🦅','🎵','✈️','🏏','🍔','🐍','🎁','🔑','🌈'];
-function hideEmojiSheet(keys,title,sub){
- sheet(`<h3>${esc(title||'Chat chhupao')}</h3>
- <p class="small muted" style="text-align:center;line-height:1.6">${esc(sub||'Ek emoji chuno, yehi chaabi hai. Chat kahin nahi dikhegi. Search mein yehi emoji likho ge to chat wapas aa jayegi. Emoji yaad rakhna!')}</p>
- <div style="display:grid;grid-template-columns:repeat(6,1fr);gap:8px;padding:10px 2px">
- ${HIDE_EMOJIS.map(e=>`<button class="btn ghost" data-hide-emoji="${e}" style="font-size:26px;padding:10px 0">${e}</button>`).join('')}
- </div>
- <div style="display:flex;gap:8px;align-items:center;padding:4px 2px 2px">
-  <input id="hideEmojiIn" placeholder="Apna emoji likho" maxlength="8"
+/* v93: koi apni emoji grid nahi — banda apne phone ke keyboard se
+   emoji type karta hai, bilkul asal app ki tarah. Ek hi khufiya emoji
+   sab chhupayi chats ke liye; pehli dafa set ho, phir seedha chhup jaye. */
+function globalSecretEmoji(c){const cc=c||chatPrefs();
+ return normEmoji(cc.secretEmoji||Object.values(cc.secret||{})[0]||'')}
+function cleanEmoji(raw){let e=normEmoji(raw);
+ try{const seg=[...new Intl.Segmenter().segment(e)];if(seg.length)e=normEmoji(seg[0].segment)}catch(err){}
+ return e&&/\p{Extended_Pictographic}/u.test(e)?e:''}
+function applyHideEmoji(keys,e){
+ const c=chatPrefs();c.secret=c.secret||{};c.secretEmoji=e;
+ keys.forEach(k=>{c.secret[k]=e;
+  c.hidden=c.hidden.filter(x=>x!==k);c.locked=c.locked.filter(x=>x!==k)});
+ saveChatPrefs(c)}
+function secretEmojiSheet(title,sub,btnLabel,onDone){
+ sheet(`<h3>${esc(title)}</h3>
+ <p class="small muted" style="text-align:center;line-height:1.6">${esc(sub)}</p>
+ <div style="display:flex;gap:8px;align-items:center;padding:10px 2px 2px">
+  <input id="hideEmojiIn" placeholder="Apna khufiya emoji likho" maxlength="8" autocomplete="off"
    style="flex:1;min-width:0;padding:12px;border-radius:12px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:inherit;font-size:20px;text-align:center">
-  <button class="btn" id="hideEmojiOk" style="width:auto;padding:12px 18px">Chhupao</button>
+  <button class="btn" id="hideEmojiOk" style="width:auto;padding:12px 18px">${esc(btnLabel)}</button>
  </div>`,()=>{
-  const doHide=raw=>{
-   let e=normEmoji(raw);
-   try{const seg=[...new Intl.Segmenter().segment(e)];if(seg.length)e=normEmoji(seg[0].segment)}catch(err){}
-   if(!e||!/\p{Extended_Pictographic}/u.test(e)){toast('Pehle ek emoji chuno');return}
-   const c=chatPrefs();c.secret=c.secret||{};
-   keys.forEach(k=>{c.secret[k]=e;
-    c.hidden=c.hidden.filter(x=>x!==k);c.locked=c.locked.filter(x=>x!==k)});
-   saveChatPrefs(c);closeSheet();searchQ='';tab='chats';view=null;renderChats();
-   toast('Chat chhup gayi')};
-  document.querySelectorAll('[data-hide-emoji]').forEach(b=>b.onclick=()=>doHide(b.dataset.hideEmoji));
-  $('#hideEmojiOk').onclick=()=>doHide($('#hideEmojiIn').value);
+  const inp=$('#hideEmojiIn');inp.focus();
+  const go=()=>{const e=cleanEmoji(inp.value);
+   if(!e){toast('Phone ke keyboard se ek emoji likho');inp.focus();return}
+   onDone(e)};
+  $('#hideEmojiOk').onclick=go;
+  inp.onkeydown=ev=>{if(ev.key==='Enter')go()};
  });
+}
+function hideChatKeys(keys){
+ const e=globalSecretEmoji();
+ if(e){applyHideEmoji(keys,e);searchQ='';tab='chats';view=null;renderChats();
+  toast('Chat chhup gayi');return}
+ secretEmojiSheet('Chat chhupao',
+  'Apne phone ke keyboard se ek khufiya emoji likho. Chat kahin nahi dikhegi — search mein yehi emoji likho ge to chat wapas aa jayegi. Emoji yaad rakhna!',
+  'Chhupao',em=>{applyHideEmoji(keys,em);closeSheet();searchQ='';tab='chats';view=null;renderChats();
+   toast('Chat chhup gayi')});
+}
+function changeSecretEmojiSheet(){
+ secretEmojiSheet('Chhupayi chat ka emoji badlo',
+  'Phone ke keyboard se naya khufiya emoji likho. Saari chhupayi chats ab isi naye emoji se search mein aayengi.',
+  'Badlo',em=>{const c=chatPrefs();c.secret=c.secret||{};
+   Object.keys(c.secret).forEach(k=>c.secret[k]=em);
+   [...(c.hidden||[]),...(c.locked||[])].forEach(k=>{c.secret[k]=em});
+   c.hidden=[];c.locked=[];c.secretEmoji=em;saveChatPrefs(c);
+   closeSheet();toast('Emoji badal gaya')});
 }
 function unhideChatKey(k){
  const c=chatPrefs();if(c.secret)delete c.secret[k];
@@ -1493,18 +1515,23 @@ function maybeMigrateLegacy(cp){
  const legacy=[...new Set([...(cp.hidden||[]),...(cp.locked||[])])]
   .filter(k=>!(cp.secret&&cp.secret[k]));
  if(!legacy.length)return;
+ const e=globalSecretEmoji(cp);
+ if(e){applyHideEmoji(legacy,e);renderChats();return}
  legacyAskShown=true;
- hideEmojiSheet(legacy,'Purani chhupayi chats',
-  'Tumhari purani chhupayi chats ke liye ek emoji chuno. Ab lock wala nishan nahi dikhega — search mein yehi emoji likho ge to ye chats aa jayengi. Emoji yaad rakhna!')}
+ secretEmojiSheet('Purani chhupayi chats',
+  'Apne phone ke keyboard se ek khufiya emoji likho. Ab lock wala nishan nahi dikhega — search mein yehi emoji likho ge to ye chats aa jayengi. Emoji yaad rakhna!',
+  'Chhupao',em=>{applyHideEmoji(legacy,em);closeSheet();renderChats()})}
 function chatMenu(i){
  const c=chatPrefs(),k=itemKey(i);
  const name=i.type==='chat'?i.p.name:i.g.name;
  const has=(arr)=>c[arr].includes(k);
  const tog=(arr)=>{c[arr]=has(arr)?c[arr].filter(x=>x!==k):[...c[arr],k];saveChatPrefs(c);closeSheet();renderChats()};
+ const secret=isSecretKey(k);
  sheet(`<h3>${esc(name)}</h3>
- ${[['pin',has('pinned')?' Pin hatao':' Pin karo (upar rakho)'],
+ ${[...(secret?[['unhide',' Chat wapas lao']]:[]),
+    ['pin',has('pinned')?' Pin hatao':' Pin karo (upar rakho)'],
     ['mute',has('muted')?' Mute hatao':' Mute karo'],
-    isSecretKey(k)?['unhide',' Chat wapas lao']:['hide',' Chat chhupao'],
+    ...(secret?[]:[['hide',' Chat chhupao']]),
     ['del',' Chat delete karo'],
     ...(i.type==='chat'?[['block',' Block karo']]:[])]
    .map(([a,l])=>`<button class="setrow" data-cm="${a}"><span class="grow"><div class="t"${a==='del'?' style="color:#ff8fa0"':''}>${l}</div></span></button>`).join('')}`,()=>{
@@ -1512,7 +1539,7 @@ function chatMenu(i){
    const act=b.dataset.cm;
    if(act==='pin')return tog('pinned');
    if(act==='mute'){tog('muted');toast(has('muted')?'Chat mute ho gayi ':'Mute hat gaya');return}
-   if(act==='hide'){closeSheet();hideEmojiSheet([k]);return}
+   if(act==='hide'){closeSheet();hideChatKeys([k]);return}
    if(act==='unhide'){unhideChatKey(k);closeSheet();searchQ='';renderChats();toast('Chat wapas aa gayi');return}
    if(act==='block'){closeSheet();blockUser(i.id);return}
    if(act==='del'){closeSheet();deleteChatItem(i);}
@@ -4195,6 +4222,8 @@ function settingsPage(k){
   +choice('privacy.groups','Groups','Group mein kaun add kar sakta hai',privOpts,s.privacy.groups)
   +sect('Messages')
   +line('Read receipts (neelay tick)','Band karo to na dusre ko tumhare neelay (seen wale) tick dikhenge, na tumhein unke',sw('privacy.readReceipts',s.privacy.readReceipts!==false))
+  +sect('Chhupayi chats')
+  +`<button class="setrow" id="hideEmojiRow"><span class="grow"><div class="t">Chhupayi chat ka emoji badlo</div><div class="d">Search mein yehi emoji likhne se chhupayi chat aati hai</div></span><span class="chev">›</span></button>`
   +sect('Blocked contacts')
   +`<button class="setrow" id="goBlock"><span class="grow"><div class="t">Blocked</div><div class="d">${blocks.length?blocks.length+' log block hain':'Koi block nahi hai'}</div></span><span class="chev">›</span></button>`
   +`<p class="small muted" style="padding:14px 20px;line-height:1.6"> Note: ye settings app ke andar sab par lagti hain. Photo ka purana link kisi ke paas ho to woh link se khul sakta hai.</p>`;
@@ -4299,6 +4328,7 @@ function settingsPage(k){
  const wph=$('#wpHomeRow');if(wph)wph.onclick=()=>wallpaperSheet('home');
  const wpc=$('#wpChatRow');if(wpc)wpc.onclick=()=>wallpaperSheet('chat');
  const gb=$('#goBlock');if(gb)gb.onclick=()=>settingsPage('block');
+ const her=$('#hideEmojiRow');if(her)her.onclick=changeSecretEmojiSheet;
  document.querySelectorAll('[data-unblock]').forEach(b=>b.onclick=async()=>{
   await sb.from('blocks').delete().eq('blocker',me.id).eq('blocked',b.dataset.unblock);
   await loadAll();settingsPage('block');toast('Unblock ho gaya')});
@@ -4776,8 +4806,8 @@ function renderView(){
  if(cb)cb.onclick=()=>startCall('voice');
  if(v.kind==='room'){clearMentionBadge(v.id);paintPinBar()}
  $('#menuBtn').onclick=e=>{e.stopPropagation();
-  if(v.kind==='chat')dropdown([['contact',' Contact dekho'],isSecretKey('chat:'+v.other)?['unhidechat',' Chat wapas lao']:['hidechat',' Chat chhupao'],['wallpaper',' Wallpaper badlo'],['clear',' Chat saaf karo'],['delchat',' Chat delete karo'],['block',' Block karo'],['report',' Report karo']]);
-  else if(v.kind==='group')dropdown([['groupinfo',' Group info'],isSecretKey('group:'+v.id)?['unhidechat',' Chat wapas lao']:['hidechat',' Chat chhupao'],['wallpaper',' Wallpaper badlo'],...(iAmAdmin()||groups.find(g=>g.id===v.id)?.owner===me.id?[['groupedit',' Group badlo (naam/photo)'],['adminclear',' Saari chat delete karo (sab ke liye)']]:[]),['clear',' Chat saaf karo'],['delchat',' Chat delete karo']]);
+  if(v.kind==='chat')dropdown([...(isSecretKey('chat:'+v.other)?[['unhidechat',' Chat wapas lao'],['contact',' Contact dekho']]:[['contact',' Contact dekho'],['hidechat',' Chat chhupao']]),['wallpaper',' Wallpaper badlo'],['clear',' Chat saaf karo'],['delchat',' Chat delete karo'],['block',' Block karo'],['report',' Report karo']]);
+  else if(v.kind==='group')dropdown([...(isSecretKey('group:'+v.id)?[['unhidechat',' Chat wapas lao'],['groupinfo',' Group info']]:[['groupinfo',' Group info'],['hidechat',' Chat chhupao']]),['wallpaper',' Wallpaper badlo'],...(iAmAdmin()||groups.find(g=>g.id===v.id)?.owner===me.id?[['groupedit',' Group badlo (naam/photo)'],['adminclear',' Saari chat delete karo (sab ke liye)']]:[]),['clear',' Chat saaf karo'],['delchat',' Chat delete karo']]);
   else dropdown([['roominfo','Room info · log dekho'],['wallpaper',' Wallpaper badlo'],...(iAmAdmin()?[['roomedit',' Room badlo (naam/photo)'],['adminclear',' Saari chat delete karo (sab ke liye)']]:[]),['mute','Room mute / unmute'],['clear',' Chat saaf karo']])};
  const inp=$('#msgIn'),sendBtn=$('#sendBtn');
  let btnMode='mic';const syncBtn=()=>{const m=inp.value.trim()?'send':'mic';
