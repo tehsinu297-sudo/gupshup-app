@@ -1,7 +1,7 @@
 // GupShup service worker — v28
 // Har deploy par CACHE version aur index.html ke ?v= number barhao.
-const CACHE = 'gupshup-v86';
-const ASSETS = ['./', 'index.html', 'styles.css?v=86', 'app.js?v=86', 'config.js?v=86', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-192.png', 'icons/icon-maskable-512.png', 'assets/room-city.jpg', 'assets/room-pakistan.jpg', 'assets/room-world.jpg'];
+const CACHE = 'gupshup-v87';
+const ASSETS = ['./', 'index.html', 'styles.css?v=87', 'app.js?v=87', 'config.js?v=87', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-192.png', 'icons/icon-maskable-512.png', 'assets/room-city.jpg', 'assets/room-pakistan.jpg', 'assets/room-world.jpg'];
 
 self.addEventListener('install', e => {
   e.waitUntil(
@@ -51,7 +51,7 @@ self.addEventListener('fetch', e => {
 // khulte hi chala jata hai. Awaaz: band app mein phone khud awaaz
 // deta hai, website apni awaaz nahi baja sakti — is liye vibration
 // ka andaaz GupShup wala rakha hai taake pehchan ho jaye.
-const NOTIF_VIBRATE = [450, 120, 450, 120, 700]; // v72 sab se zor ki
+const NOTIF_VIBRATE = [200, 100, 200]; // v87 halki saaf vibration, tung-tung nahi
 function swIdb() {
   return new Promise((res, rej) => {
     const r = indexedDB.open('gupshup-sw', 1);
@@ -172,12 +172,13 @@ self.addEventListener('push', e => {
   const opts = {
     body: d.body || 'Naya message aaya hai',
     icon: (typeof d.icon === 'string' && /^https:\/\//.test(d.icon)) ? d.icon : 'icons/icon-192.png',
+    image: (typeof d.icon === 'string' && /^https:\/\//.test(d.icon)) ? d.icon : undefined,
     badge: 'icons/icon-192.png',
     vibrate: NOTIF_VIBRATE,
     tag: d.tag || 'gupshup',
     renotify: true,
     silent: false,
-    requireInteraction: true,
+    requireInteraction: isCall, // v87 sirf call ruke, message banner khud hat jaye shade mein rahe
     timestamp: Date.now(),
     actions: canReply ? [
       { action: 'reply', type: 'text', title: 'Reply', placeholder: 'Jawab likho…' },
@@ -194,12 +195,8 @@ self.addEventListener('push', e => {
         opts.vibrate = vib.length ? vib : undefined;
     } catch (err) {}
     await self.registration.showNotification(title, opts);
-    /* v72 repeat alert: 3.5 second baad notification abhi bhi wahan ho
-       (parhi/band nahi ki) to ek dafa phir awaaz+vibration — side rakha
-       phone bhi pata chal jaye, GupShup reminder ki tarah. */
-    await new Promise(r => setTimeout(r, 3500));
-    const still = await self.registration.getNotifications({ tag: opts.tag });
-    if (still.length) await self.registration.showNotification(title, opts);
+    /* v87: dobara alert NAHI — pehle 3.5s baad phir bajta tha, wahi
+       tung-tung awaaz thi aur banner bhi ruk jata tha. Ek dafa saaf. */
   })()
     .catch(() => { const o = { ...opts }; delete o.actions;
       return self.registration.showNotification(title, o); }));
