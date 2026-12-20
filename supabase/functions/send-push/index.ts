@@ -1,4 +1,4 @@
-// GupShup send-push — Supabase Edge Function (v87: Urgency high + topic, DP image; v85: notification mein sender ki DP (icon) jati hai, alfaaz saaf, emoji nahi)
+// GupShup send-push — Supabase Edge Function (v90: push jaate hi delivered_at (2 tick); v87: Urgency high + topic, DP image; v85: notification mein sender ki DP (icon) jati hai, alfaaz saaf, emoji nahi)
 // Database Webhooks isay bulate hain: messages/group_messages INSERT,
 // friendships INSERT (friend request) + UPDATE (accept), status_likes INSERT.
 // App band ho to bhi phone par notification bhejta hai (Web Push / VAPID).
@@ -173,6 +173,16 @@ Deno.serve(async (req) => {
       }
     }
   }));
+  // v90: push phone ki taraf nikal gaya to delivered (2 tick) mark karo,
+  // taake dost app band karke bahar ho, data on ho, to bhi bhejne walay
+  // ko 2 tick dikhen. Asal phone-receipt service worker bhi mark karta hai.
+  if (table === 'messages' && sent > 0 && rec.id) {
+    try {
+      await sb.from('messages')
+        .update({ delivered_at: new Date().toISOString() })
+        .eq('id', rec.id).is('delivered_at', null);
+    } catch (err) { /* tick na lage to bhi notification ja chuki hai */ }
+  }
   return new Response(JSON.stringify({ sent }), {
     status: 200, headers: { 'Content-Type': 'application/json' },
   });
