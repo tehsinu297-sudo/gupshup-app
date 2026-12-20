@@ -149,7 +149,7 @@ function usernameError(u){u=(u||'').trim().toLowerCase();if(u.length<8)return 'U
 function suggestions(name,base){const b=(base||name||'user').toLowerCase().replace(/[^a-z]/g,'').slice(0,10)||'user';const out=[];for(const s of ['786pk','123pk','786khan','123','007pk','786','1234','pk786']){const u=(b+s).slice(0,30);if(!usernameError(u)&&!out.includes(u))out.push(u)}return out.slice(0,5)}
 const COLORS=['#f15c6d','#53bdeb','#25d366','#ffb02e','#b388ff','#ff8a65','#4dd0e1','#aed581'];
 function nameColor(id){let h=0;for(const c of String(id))h=(h*31+c.charCodeAt(0))%997;return COLORS[h%COLORS.length]}
-const APP_V='93';
+const APP_V='94';
 /* v58: "Naya version" banner BILKUL hata diya (Ali: "New version khatao").
    Koi banner nahi, koi toast nahi, app khud reload bhi nahi hogi.
    Update khamoshi se sirf agli dafa app khulne par lagega: naya service
@@ -4224,6 +4224,8 @@ function settingsPage(k){
   +line('Read receipts (neelay tick)','Band karo to na dusre ko tumhare neelay (seen wale) tick dikhenge, na tumhein unke',sw('privacy.readReceipts',s.privacy.readReceipts!==false))
   +sect('Chhupayi chats')
   +`<button class="setrow" id="hideEmojiRow"><span class="grow"><div class="t">Chhupayi chat ka emoji badlo</div><div class="d">Search mein yehi emoji likhne se chhupayi chat aati hai</div></span><span class="chev">›</span></button>`
+  +sect('Voice message')
+  +`<button class="setrow" id="voiceAllowRow"><span class="grow"><div class="t">Voice ke liye Allow ek hi dafa</div><div class="d">Mic dabate hi recording direct start ho, Allow baar baar na aaye</div></span><span class="chev">›</span></button>`
   +sect('Blocked contacts')
   +`<button class="setrow" id="goBlock"><span class="grow"><div class="t">Blocked</div><div class="d">${blocks.length?blocks.length+' log block hain':'Koi block nahi hai'}</div></span><span class="chev">›</span></button>`
   +`<p class="small muted" style="padding:14px 20px;line-height:1.6"> Note: ye settings app ke andar sab par lagti hain. Photo ka purana link kisi ke paas ho to woh link se khul sakta hai.</p>`;
@@ -4329,6 +4331,11 @@ function settingsPage(k){
  const wpc=$('#wpChatRow');if(wpc)wpc.onclick=()=>wallpaperSheet('chat');
  const gb=$('#goBlock');if(gb)gb.onclick=()=>settingsPage('block');
  const her=$('#hideEmojiRow');if(her)her.onclick=changeSecretEmojiSheet;
+ const varow=$('#voiceAllowRow');if(varow)varow.onclick=()=>sheet(`<h3>Voice ke liye Allow ek hi dafa</h3>
+  <p class="small" style="line-height:1.9">Mic dabate hi recording direct start hogi, bas ek dafa ye pakka kar do:<br>
+  1. Allow wala box aaye to sirf <b>Allow</b> dabao — <b>Allow this time</b> wala nahi, woh ek dafa ki ijazat hoti hai aur phir dobara maangta hai<br>
+  2. App ko <b>home screen par install</b> karke wahan se kholo, browser tab se nahi — install wali app mein ijazat pakki yaad rehti hai</p>
+  <p class="small muted" style="line-height:1.7">Ye ek dafa ho jaye to phone ijazat yaad rakh leta hai aur phir mic dabate hi voice direct start hoti hai, Allow wala box nahi aata.</p>`);
  document.querySelectorAll('[data-unblock]').forEach(b=>b.onclick=async()=>{
   await sb.from('blocks').delete().eq('blocker',me.id).eq('blocked',b.dataset.unblock);
   await loadAll();settingsPage('block');toast('Unblock ho gaya')});
@@ -4764,6 +4771,7 @@ function updateChatSub(){const el=$('#chatSub');if(!el||!view)return;
 function renderView(){
  syncWpScreen();exitMsgSelect();replyToMsg=null;
  const v=view;
+ if(v.kind==='chat'||v.kind==='group'||v.kind==='room')warmMicIfGranted();
  if(v.kind==='settings')return settingsPage(v.page);
  if(v.kind==='addfriends')return addFriendsView();
  if(v.kind==='newchat')return newChatView();
@@ -5857,7 +5865,7 @@ function bindMicButton(btn,inp,sendMsg){
  btn.addEventListener('pointercancel',()=>{holding=false;recState?.release?.()}); /* v38: cancel event par bhi preview, voice ghayab nahi */
  btn.addEventListener('contextmenu',e=>e.preventDefault());
 }
-/* v91: mic permission baar baar na maange.
+/* mic permission baar baar na maange (v91, v94 mein aur pakka).
    Wajah: har recording ke baad stream poori band ho jati thi. Phone par
    agar ijazat "Allow this time" (ek dafa wali) mili ho to stream band
    hote hi ijazat khatam, agli voice par phone dobara Allow maangta tha.
@@ -5873,7 +5881,22 @@ function stopMicStream(){clearTimeout(micReleaseTimer);micReleaseTimer=null;
  try{micStream?.getTracks().forEach(t=>t.stop())}catch(e){}
  micStream=null}
 function scheduleMicRelease(){clearTimeout(micReleaseTimer);
- micReleaseTimer=setTimeout(stopMicStream,120000)}
+ /* v94: chat khuli hai to mic stream zinda rakho — agli voice direct
+    start, Allow wala box nahi. Chat band ho jaye to 10 minute baad
+    khud band. Tawazun: stream zinda ho to phone par mic ka chhota
+    nishan dikh sakta hai, lekin recording nahi hoti; chat se bahar
+    jate hi ye had lag jati hai taake nishan hamesha na rahe. */
+ const check=()=>{if(view&&(view.kind==='chat'||view.kind==='group'||view.kind==='room')
+   &&document.visibilityState==='visible'){micReleaseTimer=setTimeout(check,600000);return}
+  stopMicStream()};
+ micReleaseTimer=setTimeout(check,600000)}
+/* Chat khulte hi, agar mic ijazat pehle se pakki mili hai to stream
+   khamoshi se tayyar kar lo — mic dabate hi recording direct start.
+   Ijazat na mili ho to kuch nahi maangte, box sirf mic dabane par. */
+async function warmMicIfGranted(){
+ try{if(micAlive()||!navigator.mediaDevices?.getUserMedia)return;
+  const q=await navigator.permissions?.query({name:'microphone'});
+  if(q&&q.state==='granted'){await getMicStream();scheduleMicRelease()}}catch(e){}}
 window.addEventListener('pagehide',stopMicStream);
 async function getMicStream(){
  clearTimeout(micReleaseTimer);micReleaseTimer=null;
