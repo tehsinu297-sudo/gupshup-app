@@ -1,4 +1,4 @@
-// GupShup send-push — Supabase Edge Function (v70: conv bhi bhejta hai taake notification Reply seedha usi chat mein jaye)
+// GupShup send-push — Supabase Edge Function (v85: notification mein sender ki DP (icon) jati hai, alfaaz saaf, emoji nahi)
 // Database Webhooks isay bulate hain: messages/group_messages INSERT,
 // friendships INSERT (friend request) + UPDATE (accept), status_likes INSERT.
 // App band ho to bhi phone par notification bhejta hai (Web Push / VAPID).
@@ -16,11 +16,11 @@ function preview(body: string): string {
   let b = String(body || '');
   const rp = /^\[reply\][^|\n]+\|[^\n]*\n([\s\S]*)$/.exec(b);
   if (rp) b = rp[1];
-  if (b.startsWith('[call]')) return b.includes('video') ? '🎥 Video call' : '📞 Voice call';
-  if (b.startsWith('[photo]')) return '📷 Photo bheji hai';
-  if (b.startsWith('[video]')) return '🎬 Video bheji hai';
-  if (b.startsWith('[voice]')) return '🎤 Voice note bheja hai';
-  if (b.startsWith('[sticker]')) return '😊 Sticker bheja hai';
+  if (b.startsWith('[call]')) return b.includes('video') ? 'Video call' : 'Voice call';
+  if (b.startsWith('[photo]')) return 'Photo bheji hai';
+  if (b.startsWith('[video]')) return 'Video bheji hai';
+  if (b.startsWith('[voice]')) return 'Voice message bheja hai';
+  if (b.startsWith('[sticker]')) return 'Sticker bheja hai';
   return b.length > 90 ? b.slice(0, 90) + '…' : b;
 }
 
@@ -42,20 +42,21 @@ Deno.serve(async (req) => {
   let title = 'GupShup';
   let url = APP_URL;
   let tag = 'gupshup';
-  let chat = '', group = '', open = '', conv = '';
+  let chat = '', group = '', open = '', conv = '', icon = '';
   let bodyText = '';
   const { data: senderEarly } = table === 'call_invites'
     ? await createClient(Deno.env.get('SUPABASE_URL')!,
         Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!)
-        .from('profiles').select('name').eq('id', rec.caller_id).maybeSingle()
+        .from('profiles').select('name,photo_url').eq('id', rec.caller_id).maybeSingle()
     : { data: null };
   const senderNameEarly = senderEarly?.name || 'GupShup dost';
   if (table === 'call_invites') {
     recipientIds = [rec.callee_id].filter(Boolean);
     title = senderNameEarly;
     bodyText = rec.kind === 'video'
-      ? '🎥 Video call aa rahi hai — GupShup kholo'
-      : '📞 Voice call aa rahi hai — GupShup kholo';
+      ? 'Video call aa rahi hai'
+      : 'Voice call aa rahi hai';
+    if (senderEarly?.photo_url) icon = senderEarly.photo_url;
     chat = rec.caller_id;
     url = APP_URL + '?chat=' + rec.caller_id;
     tag = 'call-' + rec.id;
@@ -79,16 +80,17 @@ Deno.serve(async (req) => {
 
   // Kis ko bhejna hai? (recipientIds/title/url/tag/chat/group/open/conv upar)
 
-  const { data: sender } = await sb.from('profiles').select('name').eq('id', actorId).maybeSingle();
+  const { data: sender } = await sb.from('profiles').select('name,photo_url').eq('id', actorId).maybeSingle();
   const senderName = sender?.name || 'GupShup dost';
+  if (!icon && sender?.photo_url) icon = sender.photo_url;
 
   if (table === 'friendships') {
     const accepted = payload.type === 'UPDATE';
     recipientIds = [accepted ? rec.requester : rec.addressee].filter(Boolean);
-    title = 'GupShup';
+    title = senderName;
     bodyText = accepted
-      ? '🎉 ' + senderName + ' ne tumhari friend request accept kar li'
-      : '👋 ' + senderName + ' ne tumhein friend request bheji hai';
+      ? 'Tumhari friend request accept kar li hai'
+      : 'Tumhein friend request bheji hai';
     open = 'requests';
     url = APP_URL + '?requests=1';
     tag = 'friend-request-' + rec.id;
@@ -96,8 +98,8 @@ Deno.serve(async (req) => {
     const { data: st } = await sb.from('statuses').select('user_id').eq('id', rec.status_id).maybeSingle();
     if (!st?.user_id || st.user_id === actorId) return new Response('skip own like', { status: 200 });
     recipientIds = [st.user_id];
-    title = 'GupShup';
-    bodyText = '❤️ ' + senderName + ' ne tumhara status like kiya';
+    title = senderName;
+    bodyText = 'Tumhara status like kiya hai';
     open = 'status';
     url = APP_URL + '?tab=status';
     tag = 'status-like-' + rec.status_id;
@@ -116,8 +118,10 @@ Deno.serve(async (req) => {
     recipientIds = (members || [])
       .filter((m: any) => m.user_id !== rec.sender && !m.muted)
       .map((m: any) => m.user_id);
-    const { data: g } = await sb.from('groups').select('name').eq('id', rec.group_id).maybeSingle();
-    title = (g?.name || 'Group') + ' · ' + senderName;
+    const { data: g } = await sb.from('groups').select('name,icon').eq('id', rec.group_id).maybeSingle();
+    title = g?.name || 'Group';
+    bodyText = senderName + ': ' + preview(rec.body);
+    if (g?.icon && /^https:\/\//.test(g.icon)) icon = g.icon;
     group = rec.group_id;
     url = APP_URL + '?group=' + rec.group_id;
     tag = 'group-' + rec.group_id;
@@ -151,7 +155,7 @@ Deno.serve(async (req) => {
     Deno.env.get('VAPID_PRIVATE_KEY')!,
   );
   if (!bodyText) bodyText = preview(rec.body);
-  const note = JSON.stringify({ title, body: bodyText, tag, url, chat, group, open, conv });
+  const note = JSON.stringify({ title, body: bodyText, tag, url, chat, group, open, conv, icon: /^https:\/\//.test(icon) ? icon : '' });
 
   let sent = 0;
   await Promise.all(subs.map(async (s: any) => {
