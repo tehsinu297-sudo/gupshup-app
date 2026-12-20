@@ -1833,3 +1833,11 @@ body[data-theme="light"] .btn,body[data-theme="light"] .fab,body[data-theme="lig
 .row .ticks.white{color:#8696a0}
 body[data-theme="light"] .bub.me .ticks.white{color:#8696a0}
 body[data-theme="light"] .ticks.blue{color:#0099e6!important}
+
+/* v81 voice mini patti: chat se bahar bhi voice chale, yahin se pause/stop */
+#voiceMini{position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:90;display:flex;align-items:center;gap:12px;background:#1f2c34;color:#e9edef;border-radius:18px;padding:10px 14px;box-shadow:0 12px 30px rgba(0,0,0,.45)}
+#voiceMini button{background:#00a884;color:#fff;border:0;width:42px;height:42px;border-radius:50%;display:grid;place-items:center;cursor:pointer;flex:0 0 auto}
+#voiceMini #vmStop{background:transparent;color:#8696a0;width:34px;height:34px;font-size:16px}
+#voiceMini .vmgrow{flex:1;display:flex;flex-direction:column;line-height:1.25}
+#voiceMini .vmgrow small{color:#8696a0}
+body[data-theme="light"] #voiceMini{background:#fff;color:#111b21}
