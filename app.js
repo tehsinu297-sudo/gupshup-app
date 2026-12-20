@@ -230,7 +230,7 @@ function setupScreen(){
    bajti hai. App poori band ho to awaaz phone khud deta hai — koi bhi
    website/PWA band haalat mein apni awaaz nahi baja sakti, ye phone ke
    haath mein hai (GupShup asal app hai, is liye woh kar sakta hai). */
-const NOTIF_VIBRATE=[450,120,450,120,700];
+const NOTIF_VIBRATE=[200,100,200];
 function swIdb(){
  return new Promise((res,rej)=>{
   const r=indexedDB.open('gupshup-sw',1);
@@ -381,11 +381,10 @@ async function testPush(){
  const cur=settings();cur.notifications.phone=true;await saveSettings(cur);
  try{
   const reg=await navigator.serviceWorker.ready;
-  playTone(settings().notifications.tone,true);
-  if(navigator.vibrate)navigator.vibrate(notifVibrate());
+  /* v87 system awaaz hi bajegi, custom tone saath nahi warna double tung */
   await showNotifWithActions(reg,'GupShup',{body:'Test notification — asal message par neeche Reply likh kar wahin se jawab jayega',
    icon:'icons/icon-192.png',badge:'icons/icon-192.png',vibrate:notifVibrate(),
-   tag:'gupshup-test',renotify:true,silent:false,requireInteraction:true,timestamp:Date.now(),actions:notifActions(),data:{test:1}});
+   tag:'gupshup-test',renotify:true,silent:false,requireInteraction:false,timestamp:Date.now(),actions:notifActions(),data:{test:1}});
  }catch(e){}
  const el=$('#pushStatus');if(el)el.textContent=await pushStatusText();
 }
@@ -3959,9 +3958,12 @@ function notifyNew(table,row){
  /* GupShup jaisa: private mein title=naam, body=message;
     group/room mein title=group, body="Naam: message" */
  const body=(mentioned?'Tumhein mention kiya: ':'')+(kind==='messages'?msg:senderName+': '+msg);
- if(n.sound)playTone(n.tone,true);
- if(n.vibration&&navigator.vibrate){navigator.vibrate(notifVibrate());
-  setTimeout(()=>{try{navigator.vibrate(notifVibrate())}catch(e){}},1800);}
+ /* v87: app screen par ho to apni tone ek dafa; peeche ho to system
+    notification ki awaaz hi kaafi hai — dono saath bajne se tung-tung hota tha */
+ if(!document.hidden){
+  if(n.sound)playTone(n.tone);
+  if(n.vibration&&navigator.vibrate)navigator.vibrate(notifVibrate());
+ }
  /* v73: app screen par khuli ho to GupShup jaisa heads-up banner
     upar se slide hoga (photo+naam+message, tap=chat, swipe=band).
     System notification sirf tab jab app peeche/band ho. */
@@ -3986,8 +3988,8 @@ function notifyNew(table,row){
     ?groups.find(x=>x.id===row.group_id).icon
     :(profiles[row.sender]?.photo_url&&canSee(profiles[row.sender],'photo')?profiles[row.sender].photo_url:'icons/icon-192.png');
   navigator.serviceWorker.ready.then(reg=>showNotifWithActions(reg,title,{
-   body,icon:dpIcon,badge:'icons/icon-192.png',
-   vibrate:notifVibrate(),tag,renotify:true,silent:false,requireInteraction:true,timestamp:Date.now(),
+   body,icon:dpIcon,image:/^https?:\/\//.test(dpIcon)?dpIcon:undefined,badge:'icons/icon-192.png',
+   vibrate:notifVibrate(),tag,renotify:true,silent:false,requireInteraction:false,timestamp:Date.now(),
    /* v70: notification par hi Reply + Mark as read (room par nahi) */
    actions:kind==='rooms'?[]:notifActions(),
    data:{chat:kind==='messages'?row.sender:'',group:kind==='groups'?row.group_id:'',
