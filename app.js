@@ -2,6 +2,422 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const $=s=>document.querySelector(s), app=$('#app');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const savedCfg=JSON.parse(localStorage.getItem('gupshup_cfg')||'{}');
+/* v100: Language — default English (WhatsApp jaisa), Settings se Urdu.
+   Urdu = app ki asal Roman Urdu. English mein DOM ke label badalte hain,
+   user ke apne message/caption ko haath nahi lagta. */
+const LANG=(()=>{try{return localStorage.getItem('gupshup_lang')||'en'}catch(e){return 'en'}})();
+document.documentElement.lang=LANG==='en'?'en':'ur';
+const TR=[
+['logo ne dekha','Views'],['ne dekha','Views'],['dekha','Views'],
+['Video lagao','Post video'],['Videos Lagao','Post videos'],['video lagao','post a video'],
+['Video dekho','Watch video'],['Nayi video','New video'],['nayi video lagao','post a new video'],
+['Profile edit karo','Edit profile'],['Profile share karo','Share profile'],['Chat Karo','Chat'],['Chat karo','Chat'],
+['Band Karo','Close'],['Band karo','Close'],['Wapas','Back'],['Bhejo','Send'],['bhejo','send'],
+['Theek hai','OK'],['Haan','Yes'],['Nahi, Rehne Do','No, keep it'],['Nahi','No'],
+['Dost banao','Add friend'],['Dost Hai','Friends'],['Dost hai','Friends'],['Request Bhejo','Send request'],
+['Request bheji hui hai','Request sent'],['Request Band Hai','Requests off'],['Sirf Doston Ke Liye','Friends only'],
+['Sirf doston ke liye','Friends only'],['Sirf dost','Friends only'],['Sirf main','Only me'],['Sab log','Everyone'],
+['Kisi ko nahi','Nobody'],['Kuch logon ko chhupao','Hide from some people'],
+['Status kis ko show ho?','Who can see my status?'],['Status kis kis ko dikhe','Status privacy'],
+['Status kaun dekh sakta hai?','Who can see my status?'],
+['Chhupayi chats yahan se khulti hain','Hidden chats open from here'],['Chhupayi chats','Hidden chats'],
+['Chat chhupao','Hide chat'],['Chat wapas lao','Unhide chat'],['Chat chhup gayi','Chat hidden'],
+['Chat wapas aa gayi','Chat unhidden'],['Koi chat chhupayi nahi hai','No hidden chats'],
+['Khufiya emoji badlo','Change secret emoji'],['Khufiya emoji set karo','Set secret emoji'],
+['Khufiya emoji','Secret emoji'],['Emoji Badlo','Change emoji'],['Emoji Set Karo','Set emoji'],
+['Emoji save ho gaya','Emoji saved'],['Emoji theek nahi hai','That emoji is not valid'],
+['Phone ke keyboard se ek emoji likho','Type one emoji with your phone keyboard'],
+['Phone ke keyboard se emoji likho','Type an emoji with your phone keyboard'],
+['Pehle apna khufiya emoji set karo','Set your secret emoji first'],
+['Account ki maloomat','Account info'],['Khatarnaak hissa','Danger zone'],
+['Kaun kya dekh sakta hai','Who can see what'],['Kaun rabta kar sakta hai','Who can contact me'],
+['Message, group aur room alerts','Message, group and room alerts'],
+['Cache aur data ka istemal','Cache and data usage'],['FAQ, support aur app info','FAQ, support and app info'],
+['Dobara login karna hoga','You will need to log in again'],
+['Awaaz aur vibration','Sound and vibration'],['Vibration ka andaaz','Vibration pattern'],
+['Rooms mute karo','Mute rooms'],['Dikhawat (Display)','Appearance'],
+['Madad aur maloomat','Help and info'],['Support se rabta karo','Contact support'],
+['Email bhejo, jawab milega','Send an email, you will get a reply'],
+['Tumhara data kaise istemal hota hai','How your data is used'],['App ke usool','App rules'],
+['Home screen par GupShup app lagao','Add GupShup to your home screen'],['App Download Karo','Download app'],
+['Screen ke upar notification pop karo','Pop notifications on screen'],
+['Voice ke liye Allow ek hi dafa','Allow voice only once'],
+['Following list hide karo','Hide following list'],
+['Group badlo — naam, photo, tafseel','Edit group — name, photo, description'],
+['Room badlo — naam, photo, tafseel','Edit room — name, photo, description'],
+['Log add karo','Add people'],['Kisi ko is room mein shamil karo','Add someone to this room'],
+['Saari chat delete karo (sab ke liye)','Delete all chat (for everyone)'],
+['Chat delete karo?','Delete chat?'],['Chat delete karo','Delete chat'],['Chat saaf karo?','Clear chat?'],['Chat saaf karo','Clear chat'],
+['Block Karo','Block'],['Block karo','Block'],['Unblock Karo','Unblock'],['Mute karo','Mute'],
+['Report karo','Report'],['Pin karo (upar rakho)','Pin'],['Pin karo','Pin'],
+['Repost karo','Repost'],['Repost khatam karo','Remove repost'],['Share karo','Share'],['Link copy karo','Copy link'],
+['Photo Badlo','Change photo'],['Wallpaper badlo','Change wallpaper'],['Apni photo lagao','Add your photo'],
+['Photo Crop Karo','Crop photo'],['Group Photo Crop Karo','Crop group photo'],
+['Comment likho…','Add a comment…'],['Reply bhejo…','Reply…'],['Message bhejo','Message'],
+['Naam ya @username dhundo…','Search name or @username…'],['Naam ya @username dhundo','Search name or @username'],
+['Naam ya username likho...','Type a name or username...'],['Naam likho','Enter your name'],
+['Username se dost dhoondho','Find friends by username'],
+['Abhi koi chat nahi hai.','No chats yet.'],['Abhi koi message nahi','No messages yet'],
+['Abhi koi dost nahi hai','No friends yet'],['Abhi koi video nahi hai','No videos yet'],
+['Abhi koi video nahi lagayi','No videos posted yet'],['Abhi koi video save nahi ki','No saved videos yet'],
+['Abhi koi video like nahi ki','No liked videos yet'],['Abhi koi private video nahi hai','No private videos yet'],
+['Abhi koi follower nahi hai','No followers yet'],['Abhi kisi ko follow nahi kiya','Not following anyone yet'],
+['Abhi koi comment nahi hai.','No comments yet.'],['Pehla comment tum karo!','Be the first to comment!'],
+['Koi banda nahi mila','No one found'],['Koi video nahi mili','No videos found'],
+['Kuch nahi mila.','Nothing found.'],['Koi block nahi hai','No one is blocked'],
+['Koi nayi request nahi hai','No new requests'],['Koi nayi request nahi','No new requests'],
+['Requests aayi hain','Requests received'],['nayi request aayi hai','new request received'],
+['Dost ban gaya','You are now friends'],['Ab reply kar sakte ho','Now you can reply'],
+['ab chat kar sakte ho','now you can chat'],
+['Status delete ho gaya','Status deleted'],['Saare status delete ho gaye','All statuses deleted'],
+['Saare status delete karo?','Delete all statuses?'],
+['Abhi kisi ne nahi dekha. Status 24 ghante rahega.','No views yet. Status stays for 24 hours.'],
+['Abhi kisi ne like nahi kiya.','No likes yet.'],['Dekhne walon ki list','Viewers'],
+['likes tumhare status par','likes on your status'],
+['Video bhej rahe hain','Sending video'],['Photo bhej rahe hain','Sending photo'],
+['Voice bhej rahe hain','Sending voice'],['Video bheji hai','Video sent'],['Photo bheji hai','Photo sent'],
+['Voice message bheja hai','Voice message sent'],['Sticker bheja hai','Sticker sent'],
+['Video upload ho rahi hai','Uploading video'],['Photo upload ho rahi hai','Uploading photo'],
+['Status upload ho raha hai','Uploading status'],['Video download ho rahi hai','Downloading video'],
+['Photo download ho rahi hai','Downloading photo'],
+['Dobara bhejo','Send again'],['dobara try karo','try again'],['Dobara try karo','Try again'],
+['Copy ho gaya','Copied'],['Link copy ho gaya','Link copied'],['Profile link copy ho gaya, dost ko bhejo','Profile link copied, send it to a friend'],
+['Profile save ho gayi','Profile saved'],['Setting save ho gayi','Setting saved'],
+['Block ho gaya','Blocked'],['Unblock ho gaya','Unblocked'],['Mute ho gaya','Muted'],['Mute hat gaya','Unmuted'],
+['Chat mute ho gayi','Chat muted'],['Room mute ho gaya','Room muted'],['Room unmute ho gaya','Room unmuted'],
+['Message delete ho gaya (sab ke liye)','Message deleted for everyone'],['Message delete ho gaya','Message deleted'],
+['Chat delete ho gayi','Chat deleted'],['Chat saaf ho gayi','Chat cleared'],['Saari chat saaf ho gayi','All chat cleared'],
+['Video delete ho gayi','Video deleted'],['Video delete karo?','Delete video?'],
+['Ye video sab ke liye delete ho jayegi aur storage se bhi saaf ho jayegi.','This video will be deleted for everyone and removed from storage.'],
+['Group ban gaya','Group created'],['Group chhor diya','Left the group'],['Group ka naam likho','Enter a group name'],
+['Group badal gaya','Group updated'],['Room badal gaya','Room updated'],['Member add ho gaya','Member added'],
+['ban ho gaya','was banned'],['mute ho gaya','was muted'],['nikal diya gaya','was removed'],
+['room mein add ho gaya','was added to the room'],['Pabandi hat gayi','Ban removed'],
+['Nikale hue log','Removed people'],['Member Add Karo','Add members'],
+['Add karne ke liye koi banda nahi hai.','No one to add.'],['Add karne ke liye koi dost baqi nahi hai','No friends left to add'],
+['Is room mein app ke saare log pehle se hain. Nikale hue logon ko yahan se wapas add kar sakte ho.','Everyone in the app is already in this room. Removed people can be added back from here.'],
+['Online hai','Online'],['abhi abhi','just now'],['minute pehle','minutes ago'],
+['ghanta pehle','hour ago'],['ghante pehle','hours ago'],['kal','yesterday'],
+['baqi','left'],['khatam honay wala hai','ending soon'],
+['Tum','You'],['Dost','Friend'],['dost','friend'],
+['Kamai (Monetize)','Earnings (Monetize)'],['Premium jald aa raha hai','Premium coming soon'],
+['Logout karo?','Log out?'],['Haan, Logout Karo','Yes, log out'],
+['Logout karne ke baad dobara login karna hoga.','You will need to log in again after logging out.'],
+['Chats aur dost kahin nahi jayenge.','Your chats and friends will stay.'],
+['Khush amdeed GupShup mein!','Welcome to GupShup!'],
+['Email aur password likho','Enter email and password'],
+['Login nahi hua: email ya password ghalat hai','Login failed: wrong email or password'],
+['Account ban gaya, ab Login Karo dabao','Account created, now tap Log in'],
+['Google se login hai','Logged in with Google'],['Email aur password se login hai','Logged in with email and password'],
+['Password Badlo','Change password'],['Password badal gaya','Password changed'],
+['Dono password ek jaise nahi hain','Passwords do not match'],
+['Password kam se kam 6 harf ka rakho','Password must be at least 6 characters'],
+['Kam se kam 6 harf','At least 6 characters'],
+['Ye username pehle se liya hua hai','This username is already taken'],
+['Ye username khaali hai','This username is available'],
+['Username theek karo','Fix the username'],['Username theek se likho, maslan ali786pk. Naam se bhi dhoondh sakte ho.','Type the username properly, for example ali786pk. You can also search by name.'],
+['Apne sheher ka naam likho, maslan Hangu','Type your city name, for example Hangu'],
+['Apne sheher ka naam likho','Type your city name'],['Mera Sheher Room','My City Room'],['Sheher Room','City Room'],
+['City, Pakistan aur World rooms','City, Pakistan and World rooms'],
+['Room info · log dekho','Room info · view people'],
+['Awaaz band/chalu','Mute/unmute'],['Awaaz ke saath chalao','Play with sound'],
+['Profile dekho','View profile'],['Mera profile kholo','Open my profile'],
+['Like karo','Like'],['Aur emoji','More emoji'],['Emoji Chuno','Choose emoji'],
+['Voice pause karo','Pause voice'],['Voice band karo','Stop voice'],
+['Call band karo','End call'],['Call reject karo','Decline call'],
+['Banda online nahi lag raha — notification bhej di hai','They seem offline — notification sent'],
+['Ringing…','Ringing…'],['jawab nahi mila','no answer'],
+['Photo ya video bhejo','Send photo or video'],['Photo ya video chuno','Choose photo or video'],
+['Pehle video chuno','Choose a video first'],
+['Video 50MB se bari hai. Choti video chuno','Video is over 50MB. Choose a smaller video'],
+['Video bohat bari hai (100MB se zyada). Choti video chuno','Video is too large (over 100MB). Choose a smaller video'],
+['Video bohat bari hai (50MB se zyada). Choti ya halki video chuno','Video is too large (over 50MB). Choose a smaller video'],
+['Photo bohat bari hai. Choti photo chuno','Photo is too large. Choose a smaller photo'],
+['Ye photo nahi hai. Gallery se koi photo chuno','This is not a photo. Choose a photo from the gallery'],
+['Ye video is phone par nahi khuli. MP4 wali try karo','This video did not open on this phone. Try an MP4'],
+['Ye video is phone par nahi khuli. MP4 wali video try karo','This video did not open on this phone. Try an MP4 video'],
+['Is video par comments band hain','Comments are off for this video'],
+['Is video par comments band hain.','Comments are off for this video.'],
+['Log comment kar saken','Allow comments'],
+['ne repost kiya','reposted'],['GupShup par ye video dekho','Watch this video on GupShup'],
+['GupShup par mujhe follow karo','Follow me on GupShup'],['GupShup par dekho','Watch on GupShup'],
+['Mazay ki videos','Fun videos'],['Abhi trending nahi hai','Nothing trending yet'],
+['Pehli video #hashtag ke saath lagao, woh yahan chamkegi','Post the first video with a #hashtag, it will shine here'],
+['Search saaf karo','Clear search'],['Dusra naam likh kar dekho.','Try a different name.'],
+['Naam ya @username theek likh kar dekho.','Check the name or @username and try again.'],
+['Dusra lafz likh kar dekho, ya trending hashtag dabao.','Try another word, or tap a trending hashtag.'],
+['For You mein video dekho aur pasand aaye to + daba kar follow kar lo.','Watch videos in For You and tap + to follow people you like.'],
+['Videos mein pasand aane wale bande ko follow karo, woh yahan dikhega.','Follow people from Videos and they will show here.'],
+['Jab log follow karenge, woh yahan dikhenge.','When people follow you, they will show here.'],
+['Jaise hi log GupShup par account banayenge, woh yahan nazar aayenge.','As soon as people create accounts on GupShup, they will appear here.'],
+['Pehli video tum lagao! Upar + dabao, gallery se video chuno.','Post the first video! Tap + above and choose a video from the gallery.'],
+['Upar username likh kar dost dhoondho','Search a username above to find friends'],
+['aur friend request bhejo.','and send a friend request.'],
+['Group ke liye pehle dost banao.','Add friends first to make a group.'],
+['Username se dost dhoondh kar request bhejo.','Find friends by username and send a request.'],
+['Pehla salaam tum karo','Say the first hello'],
+['Request accept hone par hi private chat khulegi.','Private chat opens only after the request is accepted.'],
+['Kisi ka number ya email nahi dikhta.','No one\u2019s number or email is shown.'],
+['Dost banao — request aayi hai','Add friend — request received'],
+['Dost banao, phir reply karo','Add friend to reply'],
+['Ye banda request nahi leta','This person does not accept requests'],
+['Ye banda friend request nahi leta','This person does not accept friend requests'],
+['Request pehle se bheji hui hai','Request already sent'],['Request wapas le li','Request cancelled'],
+['Request nahi gayi, dobara try karo','Request not sent, try again'],
+['Follow nahi hua, dobara try karo','Could not follow, try again'],
+['Follow khatam nahi hua','Could not unfollow'],
+['Like nahi hua, dobara try karo','Could not like, try again'],
+['Save nahi hua, dobara try karo','Could not save, try again'],['Save khatam nahi hua','Could not unsave'],
+['Repost nahi hua, dobara try karo','Could not repost, try again'],['Repost khatam nahi hua','Could not remove repost'],
+['Share nahi hua, dobara try karo','Could not share, try again'],
+['Comment ho gaya','Comment posted'],['Comment nahi gaya, dobara try karo','Comment not sent, try again'],
+['Video post ho gayi','Video posted'],['Video post nahi hui, dobara try karo','Video not posted, try again'],
+['Status nahi laga, dobara try karo','Status not posted, try again'],
+['Status privacy save ho gayi','Status privacy saved'],
+['Video nahi gayi','Video not sent'],['Photo nahi gayi','Photo not sent'],['Voice nahi gayi','Voice not sent'],
+['Message nahi gaya','Message not sent'],
+['Kaam nahi hua, dobara try karo','It did not work, try again'],
+['Upload nahi hua, dobara try karo','Upload failed, try again'],
+['Tayyar ho raha hai…','Preparing…'],['Bhej raha hai…','Sending…'],['Delete ho raha hai…','Deleting…'],
+['Badal raha hai…','Updating…'],['Connect ho rahi hai…','Connecting…'],['Check ho raha hai…','Checking…'],
+['Chats ikathi ho rahi hain…','Collecting chats…'],['Cover lag raha hai','Setting cover'],
+['Photo lag rahi hai…','Setting photo…'],['aa rahi hai…','coming…'],
+['Notification ki haalat','Notification status'],['Notification Test Karo','Test notification'],
+['Notification ON hai — app band ho to bhi message ki khabar milegi','Notifications are ON — you will get message alerts even when the app is closed'],
+['Message ki notification chahiye?','Want message notifications?'],
+['Notification band hai','Notifications are off'],['On Karo','Turn on'],
+['App band ho to bhi notification','Notifications when app is closed'],
+['Notification mein message bhi dikhe','Show message in notification'],
+['Koi awaaz nahi','No sound'],['Vibration nahi','No vibration'],
+['Tez (Default)','Loud (Default)'],['Dil ki dharkan','Heartbeat'],
+['Enter se message bhejo','Send with Enter'],['Keyboard ka enter dabane par send ho','Send when Enter is pressed'],
+['Message ke harf kitne bare hon','Message text size'],
+['App ka rang','App colour'],['Cache saaf ho gaya','Cache cleared'],
+['Chats download ho gayi','Chats downloaded'],['Meri Chats Download Karo','Download my chats'],
+['Download karo','Download'],['Download ho gaya','Downloaded'],
+['Haan, Account Delete Karo','Yes, delete account'],['Account delete ho gaya','Account deleted'],
+['Pehle DELETE likho','Type DELETE first'],
+['Seen kar liya','Seen'],['Ja raha hai','Sending'],['Nahi gaya, tap karke dobara bhejo','Not sent, tap to send again'],
+['Bhej diya, banda offline hai','Sent, they are offline'],['Pohanch gaya, banda online hai','Delivered, they are online'],
+['Block hai','Blocked'],['log block hain','people blocked'],
+['Online hona aur aakhri dafa kab aaye','Online status and last seen'],
+['Tumhari photo kaun dekh sakta hai','Who can see your photo'],
+['Tumhara about kaun dekh sakta hai','Who can see your about'],
+['Request kaun bhej sakta hai','Who can send requests'],
+['Group mein kaun add kar sakta hai','Who can add to groups'],
+['Group ke naye message','New group messages'],['Private chat ke naye message','New private messages'],
+['Koi dost banne ki request bheje to khabar mile','Get notified about friend requests'],
+['Read receipts (neelay tick)','Read receipts (blue ticks)'],
+['Private videos sirf khud ko dikhti hain','Private videos are only visible to you'],
+['Status par reply','Reply to status'],['Tumhein mention kiya','Mentioned you'],
+['Tumhein mute kiya gaya hai','You have been muted'],
+['Tumhein is room se nikala gaya hai','You were removed from this room'],
+['Tumhein yahan se nikala gaya hai','You were removed from here'],
+['Asal message nahi mila — purana ya delete ho gaya hai','Original message not found — it is old or deleted'],
+['Reply band karo','Cancel reply'],
+['Ungli se photo hilao · do ungliyon se bara/chota karo','Drag the photo · pinch to zoom'],
+['Jitna hissa frame mein hai wohi wallpaper lagega. Phir Done dabao','The part in the frame becomes the wallpaper. Then tap Done'],
+['Gallery se koi bhi photo chuno, crop karo, Done phir Save dabao','Choose any photo from the gallery, crop it, tap Done then Save'],
+['Photo badalne ke liye dabao, phir crop karke Done aur Save karo','Tap to change photo, then crop and tap Done and Save'],
+['Photo tayyar hai, Save Karo dabao','Photo ready, tap Save'],['Save Karo','Save'],
+['Meri photo lagi hui hai','My photo is set'],['Photo hata di, Rainbow design lag gaya','Photo removed, Rainbow design set'],
+['Sirf home screen ke peeche apni photo ya mazay wala design','Your photo or a fun design behind the home screen only'],
+['Sirf chatting screen ke peeche, home se bilkul alag','Behind the chat screen only, separate from home'],
+['Saari awaazein sun kar pasand ki chuno','Listen to all sounds and pick your favourite'],
+['Phone kaisa vibrate kare','How the phone vibrates'],
+['Tap karo, phone vibrate karke dikhayega aur wohi select ho jayega.','Tap one, the phone will vibrate and that pattern will be selected.'],
+['Message aane par phone vibrate kare','Vibrate when a message arrives'],
+['Notification ki awaaz baje','Play notification sound'],
+['Message aaye to phone par awaaz ke saath notification aaye, app band ho tab bhi. Pehli dafa ijazat mangega','Get a notification with sound when a message arrives, even when the app is closed. It will ask permission the first time'],
+['App ke sab logon ko status show hoga, dost ho ya na ho','Everyone in the app will see your status, friend or not'],
+['Sirf doston ko status show hoga','Only friends will see your status'],
+['Sirf chune hue doston ko status show hoga','Only selected friends will see your status'],
+['Status koi nahi dekhega','No one will see your status'],
+['Sab ko show hoga, jin logon ko chuno ge woh nahi dekhenge','Shown to everyone except the people you choose'],
+['Everyone · Sab log','Everyone'],['My friends · Sirf dost','My friends'],['Nobody · Koi nahi','Nobody'],
+['Kin logon ko chhupana hai?','Hide from whom?'],['kis kis ko dikhana hai','who should see it'],
+['Kam se kam ek banda chuno jis ko status dikhana hai','Choose at least one person to show your status to'],
+['Kam se kam ek banda chuno jis se status chhupana hai','Choose at least one person to hide your status from'],
+['dost chune','friends selected'],['log chune','people selected'],['logon ko chhupa hai','people hidden'],
+['Abhi','Now'],['aur chahiye','more needed'],['Poora ho gaya','Completed'],
+['Mubarak! Tumhara channel monetize ho gaya','Congratulations! Your channel is monetized'],
+['10,000 followers + 10 lakh likes par channel monetize hoga','Channel monetizes at 10,000 followers + 1,000,000 likes'],
+['GupShup install ho gayi  Home screen se kholo','GupShup installed. Open it from your home screen'],
+['GupShup pehle se install hai','GupShup is already installed'],
+['Install ruk gaya. Jab chaho Download button daba lena','Install paused. Tap Download whenever you like'],
+['Nayi screen mein khul gaya, wahan se save kar lo','Opened in a new screen, save it from there'],
+['Poori screen is phone par nahi khuli','Full screen did not open on this phone'],
+['Crop nahi khula, photo dobara chuno','Crop did not open, choose the photo again'],
+['Photo nahi khuli. Dusri photo try karo','Photo did not open. Try another photo'],
+['Ye photo nahi laga sakte','This photo cannot be set'],
+['Photo save nahi hui, dobara try karo','Photo not saved, try again'],
+['Photo save nahi hui, chhoti photo try karo','Photo not saved, try a smaller photo'],
+['Draft save ho gaya  Baad mein yahin se milega','Draft saved. You will find it here later'],
+['Draft save nahi hua','Draft not saved'],
+['Voice bohat choti hai, mic daba kar bolo','Voice is too short, hold the mic and speak'],
+['Is phone par voice note record nahi ho sakta','Voice notes cannot be recorded on this phone'],
+['Voice record nahi hui, dobara try karo','Voice not recorded, try again'],
+['Call sirf dost ko hoti hai. Pehle dost banao','Calls are only for friends. Add them as a friend first'],
+['Call sirf dost ki private chat se hoti hai','Calls start from a friend\u2019s private chat'],
+['Banda online nahi hai, call nahi lagi','They are offline, call did not connect'],
+['Banda pehle se call par hai','They are already on a call'],
+['Call nahi lagi, dobara try karo','Call did not connect, try again'],
+['Call kat gayi, network kamzor hai','Call dropped, weak network'],
+['Call khatam ho gayi','Call ended'],['Call reject ho gayi','Call declined'],
+['Jawab nahi mila','No answer'],['Pehle se call chal rahi hai','A call is already in progress'],
+['Ye banda blocked hai, call nahi ho sakti','This person is blocked, calls are not possible'],
+['Camera nahi ghuma, dobara try karo','Camera did not switch, try again'],
+['Awaaz phone ke speaker se aa rahi hai  Volume button se tez karo','Sound is coming from the phone speaker. Use the volume button to make it louder'],
+['Emoji reaction jald aa raha hai','Emoji reactions coming soon'],
+['Like wala option jald aa raha hai','Likes coming soon'],
+['Comment like wala option jald aa raha hai','Comment likes coming soon'],
+['Dost kaise banayen?','How do I add friends?'],
+['Google login kaise hoga?','How does Google login work?'],
+['App band ho to notification aayegi?','Will notifications come when the app is closed?'],
+['Koi tang kare to kya karoon?','What if someone bothers me?'],
+['Us ki profile khol kar Block aur Report karo. Block ke baad woh tumhein message nahi kar sakega.','Open their profile and Block and Report them. After blocking, they cannot message you.'],
+['Sab chats','All chats'],['Sab Log — GupShup par','Everyone — on GupShup'],
+['Log','People'],['Naam: message','Name: message'],
+['par photo poori screen par lag gayi','photo set full screen'],
+['lag gaya','set'],['GB jagah mili hai','GB space available'],
+['Backup nahi bana, dobara try karo','Backup failed, try again'],
+['Check nahi ho saka — Test dabao','Could not check — tap Test'],
+['Ijazat hai lekin subscription nahi bani — Test dabao, ban jayegi','Permission given but subscription not created — tap Test'],
+['Phone par on hai lekin server par save nahi — Test dabao','On in the phone but not saved on server — tap Test'],
+['Notification on ho gayi  App band ho to bhi message ki khabar milegi','Notifications on. You will get alerts even when the app is closed'],
+['Notification save nahi hui. Internet check karke dobara try karo','Notification not saved. Check internet and try again'],
+['Jawab bhej diya','Reply sent'],['Jawab nahi gaya, chat khol kar bhejo','Reply not sent, open the chat to send'],
+['Notification wala jawab bhej diya','Notification reply sent'],
+['Test notification — asal message par neeche Reply likh kar wahin se jawab jayega','Test notification — on a real message, reply right from here'],
+['Ye test notification thi — asal message par Reply wahin se chala jayega','This was a test notification — replies go from real messages'],
+['Add wala control abhi on ho raha hai, thodi dair mein try karo','Add control is turning on, try again shortly'],
+['Owner control abhi on ho raha hai, thodi dair mein try karo','Owner control is turning on, try again shortly'],
+['Pin wala control abhi on ho raha hai, thodi der baad try karo','Pin control is turning on, try again shortly'],
+['Message pin ho gaya — sab ko room ke upar dikhega','Message pinned — everyone will see it at the top of the room'],
+['Saaf karo','Clear'],['Haan, delete karo','Yes, delete'],['Haan, saaf karo','Yes, clear'],
+['Haan, saare delete karo','Yes, delete all'],['Haan, sab delete karo','Yes, delete all'],
+['Is qisam ka koi group nahi hai.','No groups of this type.'],
+['Abhi koi group nahi — upar se pehla group banao.','No groups yet — create the first one above.'],
+['Is username ka koi banda nahi mila','No one found with this username'],
+['Ab tum','You are now in'],['Room mein ho','Room'],
+['videos hat jayengi, sab ke liye. Wapas nahi aayengi.','videos will be removed for everyone. They will not come back.'],
+['wali chat tumhari list se delete ho jayegi. Tumhare bheje hue message bhi delete ho jayenge.','chat will be deleted from your list. Messages you sent will also be deleted.'],
+['ke saare message sab ke liye','all messages for everyone'],
+['delete ho jayenge. Ye wapas nahi aayenge.','will be deleted. They will not come back.'],
+['Is chat ke purane message sirf tumhari screen se saaf ho jayenge. Dusre bande ke paas woh rahenge, aur chat tumhari list mein rahegi.','Old messages in this chat will be cleared only from your screen. The other person will still have them, and the chat stays in your list.'],
+['Mute karo to is room ki notification nahi aayegi','Mute to stop notifications from this room'],
+['Mute karo (message nahi bhej sakega)','Mute (they cannot send messages)'],
+['Kick karo (nikalo)','Kick (remove)'],['Ban karo (hamesha ke liye)','Ban (forever)'],
+['Wapas aane do (unban)','Allow back (unban)'],
+['Ye message delete karo','Delete this message'],
+['Tum ne abhi kisi ko follow nahi kiya','You have not followed anyone yet'],
+['Tumhari following list chhupi hui hai — setting badlo','Your following list is hidden — change the setting'],
+['On karo to koi nahi dekh sakega tum kin logon ko follow karte ho. Followers ki list aur ginti sab ko dikhegi','Turn on so no one can see who you follow. Your followers list and count stay visible'],
+['Band karo to na dusre ko tumhare neelay (seen wale) tick dikhenge, na tumhein unke','Turn off and neither side sees blue seen ticks'],
+['Photo khud load ho jaye. Band karo to photo tap karne par khulegi','Photos load automatically. Turn off to open photos on tap'],
+['Sab log baat kar sakte hain','Everyone can chat'],
+['maloom nahi','unknown'],['Cancel karo','Cancel'],
+['Google login abhi on nahi hua, email se login kar lo','Google login is not on yet, log in with email'],
+['Google login nahi hua, email se login kar lo','Google login failed, log in with email'],
+['Email likho aur password kam se kam 6 harf ka rakho','Enter email and a password of at least 6 characters'],
+['URL aur key dono dalo','Enter both URL and key'],
+['Username kam se kam 8 harf ka ho','Username must be at least 8 characters'],
+['Sirf choti abc, 123 aur _ chalega','Only lowercase letters, numbers and _ allowed'],
+['Username mein abc (harf) lazmi hai','Username must contain a letter'],
+['Username mein 123 (number) lazmi hai','Username must contain a number'],
+['Account delete nahi hua','Account not deleted'],['Password nahi badla','Password not changed'],
+['Delete nahi hui','Not deleted'],
+['Mic band hai. Phone Settings mein GupShup/Chrome ko Mic Allow karo, phir voice direct chalegi','Mic is off. Allow Mic for GupShup/Chrome in phone Settings, then voice will work directly'],
+['Mic ki ijazat nahi mili. Browser setting mein Mic Allow karo','Mic permission not given. Allow Mic in browser settings'],
+['Mic nahi khula, dobara try karo','Mic did not open, try again'],
+['Mic dabate hi recording direct start ho, Allow baar baar na aaye','Recording starts directly when you tap the mic, no repeated Allow'],
+['Message aate hi screen ke upar dikhe, band screen par bhi — phone mein ye setting on karo','Show messages at the top of the screen, even on the lock screen — turn this on in your phone'],
+['App band ho to bhi awaaz ke saath message ki khabar milegi','Get message alerts with sound even when the app is closed'],
+['Phone Settings se GupShup ki notification on karo, warna band app mein message ki khabar nahi milegi','Turn on GupShup notifications in phone Settings, otherwise you will not get alerts when the app is closed'],
+['Notification ki ijazat nahi mili. Phone Settings → Apps → GupShup/Chrome → Notifications on karo','Notification permission not given. Turn on Notifications in phone Settings → Apps → GupShup/Chrome'],
+['Is browser mein band-app notification nahi chalta. App home screen par install karke Chrome mein kholo','Closed-app notifications do not work in this browser. Install the app on your home screen and open it in Chrome'],
+['Is browser mein band-app notification nahi chalta — app install karke kholo','Closed-app notifications do not work in this browser — install the app and open it'],
+['Ijazat band hai — Phone Settings → Apps → GupShup/Chrome → Notifications ON karo, phir yahan test karo','Permission is off — turn on Notifications in phone Settings → Apps → GupShup/Chrome, then test here'],
+['Ijazat nahi di — neeche Test dabao, ijazat do','Permission not given — tap Test below and allow'],
+['Logout karke login screen par "Google Se Login Karo" dabao. Ek dafa login ho jaye to app seedha khulti hai.','Log out and tap "Log in with Google" on the login screen. Once logged in, the app opens directly.'],
+['Tumhara account Google se hai, is liye password yahan se nahi badlega. Password badalna ho to apne Google account ki settings se badlo.','Your account uses Google, so the password cannot be changed here. Change it in your Google account settings.'],
+['Channel monetize karne ke liye dono shartein poori karo:','Complete both conditions to monetize your channel:'],
+['Roz achi videos lagao, doston ko follow karne ko kaho. Shartein poori hote hi ye khud khul jayega, phir Gift aur Live se kamai shuru hogi.','Post good videos daily and ask friends to follow. Once both conditions are met this unlocks automatically, then earnings start from Gifts and Live.'],
+['Tumne dono shartein poori kar li hain. Gift aur Live wali kamai jald on hogi, phir yahin tumhari kamai aur Easypaisa/JazzCash se paisay nikalna dikhega.','You have met both conditions. Gift and Live earnings will turn on soon, and your earnings and Easypaisa/JazzCash withdrawals will show here.'],
+['Upar add wale button se username (ID) likh kar dost dhoondho aur friend request bhejo. Woh Accept kare to hi private chat khulegi.','Use the add button above, type a username (ID) to find friends and send a request. Private chat opens only after they accept.'],
+['Jin logon ko tick karo ge, unhein tumhara status nahi dikhega. Baaki sab ko dikhega.','People you tick will not see your status. Everyone else will.'],
+['Sirf jin doston ko tick karo ge, unhi ko tumhara status show hoga. Baaki kisi ko nahi.','Only the friends you tick will see your status. No one else.'],
+['Abhi:','Current:'],['Jo chuno ge, status sirf unhi ko show hoga.','Your status will show only to those you choose.'],
+['Baaki sab ne like bhi kiya hai.','Everyone else liked it too.'],
+['Dekhne walon ki list abhi on nahi hui.','The viewers list is not on yet.'],
+['Like wala option jald aa raha hai.','Likes coming soon.'],
+['Koi banda nahi mila.','No one found.'],
+['Video status kaun dekh sakta hai','Who can see your video status'],
+['Chhupayi chats kholo','Open hidden chats'],
+['Voice message','Voice message'],['Blocked contacts','Blocked contacts'],
+['Koi awaaz nahi','No sound'],
+['Dost add karo','Add friend'],['Phone ki home screen par GupShup lagao','Add GupShup to your home screen'],
+['Samajh Gaya','Got it'],['GupShup mein khush amdeed','Welcome to GupShup'],
+['Doston se chat karo, status lagao, apne sheher se juro','Chat with friends, post status, connect with your city'],
+['Google Se Login Karo','Log in with Google'],['ya email se','or with email'],['Login Karo','Log in'],
+['Naya Account Banao','Create new account'],
+['Ek dafa login karo, phir app seedha khulegi.','Log in once, then the app opens directly.'],
+['Sirf naam aur username dikhega, number nahi','Only your name and username are shown, not your number'],
+['Apni profile banao','Create your profile'],['Tumhara naam','Your name'],
+['Username (8+ harf, abc + 123 lazmi)','Username (8+ characters, letters + numbers required)'],
+['Sheher (tum khud apne sheher ke room mein add ho jaoge)','City (you will be added to your city room)'],
+['Photo (chaaho to)','Photo (optional)'],['Photo Lagao','Add photo'],['Photo Badlo','Change photo'],
+['Account Tayyar Karo','Create account'],['Lagao','Apply'],
+['Ungli se photo ghumao · do ungliyon se bara/chota karo','Drag the photo · pinch to zoom'],
+['Profile mein aisi dikhegi','This is how it will look on your profile'],
+['Photo ghumao','Rotate photo'],
+['Upar right side par','At the top right, tap the'],['(teen nuqte) wala menu dabao','(three dots) menu'],
+['ya','or'],['chuno','choose'],['GupShup ka icon home screen par aa jayega','The GupShup icon will appear on your home screen'],
+['Neeche','Below, tap the'],['wala button dabao (chaukor dabba, upar teer)','button (square with an arrow)'],
+['App phone ki home screen par lag jayegi. Phir icon dabate hi seedha khulegi.','The app will be added to your home screen. Tap the icon to open it directly.'],
+['iPhone par:','On iPhone:'],['Android par:','On Android:'],['Android (Chrome) par:','On Android (Chrome):'],
+['Agar "Install app" nazar na aaye to pehle page ko Chrome mein kholo, phir yehi tareeqa karo.','If you do not see "Install app", open this page in Chrome first, then follow the same steps.'],
+['App tayyar hai. Asal chat ke liye Supabase ki free keys lagani hain.','The app is ready. Free Supabase keys are needed for real chat.'],
+['Keys Lagao Aur App Chalao','Save keys and start'],
+['GupShup App Download Karo','Download GupShup App'],['Caption likho…','Add a caption…'],['Caption likho','Add a caption'],
+];
+const TR_SORTED=[...TR].sort((a,b)=>b[0].length-a[0].length);
+function trText(t){
+ if(!t||!/[A-Za-z]/.test(t))return t;
+ let out=t;
+ for(const [a,b] of TR_SORTED){ if(out.includes(a)) out=out.split(a).join(b); }
+ return out;
+}
+const TR_SKIP='.bubble,.msgbody,.vcap,.vtext,.vpostcap,.cpbio,.prof-bio,.sender,.name,.cpname,.prof-name,.row .preview,.chatname,.gname,.rname';
+function applyLang(root){
+ if(LANG!=='en'||!root)return;
+ const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
+ const nodes=[];let n;while(n=walker.nextNode())nodes.push(n);
+ for(const node of nodes){
+  const el=node.parentElement;if(!el)continue;
+  if(el.closest('script,style,textarea'))continue;
+  if(el.closest(TR_SKIP))continue;
+  const t=node.nodeValue;if(!t||!t.trim())continue;
+  const nt=trText(t);if(nt!==t)node.nodeValue=nt;
+ }
+ root.querySelectorAll?.('[placeholder],[aria-label],[title]').forEach(el=>{
+  if(el.closest(TR_SKIP))return;
+  for(const at of ['placeholder','aria-label','title']){
+   const v=el.getAttribute(at);if(v){const nv=trText(v);if(nv!==v)el.setAttribute(at,nv)}
+  }});
+}
+if(LANG==='en'){
+ const mo=new MutationObserver(muts=>{
+  for(const m of muts)for(const nd of m.addedNodes){
+   if(nd.nodeType===1)applyLang(nd);
+   else if(nd.nodeType===3&&nd.parentElement&&!nd.parentElement.closest(TR_SKIP)){
+    const nt=trText(nd.nodeValue);if(nt!==nd.nodeValue)nd.nodeValue=nt;
+   }
+  }});
+ const startMo=()=>{applyLang(document.body);mo.observe(document.body,{childList:true,subtree:true})};
+ if(document.body)startMo();else document.addEventListener('DOMContentLoaded',startMo);
+}
+
 const CFG={...(window.GUPSHUP_CONFIG||{}),...savedCfg};
 let sb=null,user=null,me=null,tab='chats',view=null,profiles={},friends=[],requests=[],blocks=[],blockedBy=[],convs={},groups=[],myGroups=[],statuses=[],channel=null,presence={};
 let deliveredOk=true,heartbeatT=null,statusViews=[],viewsOk=true,statusCleanedAt=0;
@@ -149,7 +565,7 @@ function usernameError(u){u=(u||'').trim().toLowerCase();if(u.length<8)return 'U
 function suggestions(name,base){const b=(base||name||'user').toLowerCase().replace(/[^a-z]/g,'').slice(0,10)||'user';const out=[];for(const s of ['786pk','123pk','786khan','123','007pk','786','1234','pk786']){const u=(b+s).slice(0,30);if(!usernameError(u)&&!out.includes(u))out.push(u)}return out.slice(0,5)}
 const COLORS=['#f15c6d','#53bdeb','#25d366','#ffb02e','#b388ff','#ff8a65','#4dd0e1','#aed581'];
 function nameColor(id){let h=0;for(const c of String(id))h=(h*31+c.charCodeAt(0))%997;return COLORS[h%COLORS.length]}
-const APP_V='95';
+const APP_V='100';
 /* v58: "Naya version" banner BILKUL hata diya (Ali: "New version khatao").
    Koi banner nahi, koi toast nahi, app khud reload bhi nahi hogi.
    Update khamoshi se sirf agli dafa app khulne par lagega: naya service
@@ -2971,6 +3387,11 @@ function agoRoman(ts){const m=Math.floor((Date.now()-new Date(ts).getTime())/6e4
  if(m<1)return 'abhi abhi';if(m<60)return m+' minute pehle';
  const h=Math.floor(m/60);if(h<24)return h+(h===1?' ghanta pehle':' ghante pehle');
  return 'kal';}
+function statusTimeLabel(ts){const dt=new Date(ts),now=new Date();
+ const sameDay=dt.toDateString()===now.toDateString();
+ const yest=new Date(now-864e5).toDateString()===dt.toDateString();
+ if(LANG==='en')return (sameDay?'Today':yest?'Yesterday':dt.toLocaleDateString('en-GB',{day:'numeric',month:'short'}))+', '+time(ts);
+ return agoRoman(ts)+' · '+time(ts)}
 function remainRoman(s){const left=new Date(s.created_at).getTime()+STATUS_MS-Date.now();
  if(left<=0)return 'khatam honay wala hai';
  const h=Math.floor(left/36e5),m=Math.floor(left%36e5/6e4);
@@ -3006,7 +3427,7 @@ function showMyLikes(){ /* saare likes ki list, upar prominent — khulte hi bad
  <button class="btn ghost" id="lkClose" style="margin-top:12px">Band Karo</button>`,
  ()=>{$('#lkClose').onclick=closeSheet});}
 function eyeBtnHtml(id){const vv=viewsFor(id).length,ll=likesFor(id).length;
- return `<span class="veyeup">⌃</span><span class="veyeic">${ic('eye',21)}</span><b>${viewsOk?vv:0}</b><span>dekha</span><span class="veyedot">·</span><span class="veyeheart">${ic('heartfill',16)}</span><b>${likesOk?ll:0}</b><span>like</span>`}
+ return `<span class="veyeup">⌃</span><span class="veyeic">${ic('eye',21)}</span><b>${viewsOk?vv:0}</b><span>Views</span><span class="veyedot">·</span><span class="veyeheart">${ic('heartfill',16)}</span><b>${likesOk?ll:0}</b><span>Likes</span>`}
 function viewsFor(id){return statusViews.filter(x=>x.status_id===id)
  .sort((a,b)=>new Date(b.viewed_at)-new Date(a.viewed_at))}
 function storagePathOf(url){try{const u=new URL((url||'').split('#')[0]);
@@ -3066,10 +3487,10 @@ function myStatusMenu(){
  const totV=new Set(statusViews.filter(v=>mine.some(x=>x.id===v.status_id)).map(v=>v.viewer_id)).size;
  const totL=statusLikes.filter(x=>mine.some(s=>s.id===x.status_id)).length;
  sheet(`<h3>My Status</h3>
- <p class="small muted" style="margin:-6px 0 10px">${viewsOk?totV:0} logo ne dekha · ${likesOk?totL:0} likes</p>
+ <p class="small muted" style="margin:-6px 0 10px">${viewsOk?totV:0} Views · ${likesOk?totL:0} Likes</p>
  ${mine.map((st,i)=>`<div class="row" style="margin:0 0 8px;width:100%">${statusThumb(st)}
   <div class="grow"><div class="name">Video ${i+1} · ${agoRoman(st.created_at)}</div>
-  <div class="preview">${viewsFor(st.id).length} dekha · ${likesFor(st.id).length} like</div></div>
+  <div class="preview">${viewsFor(st.id).length} Views · ${likesFor(st.id).length} Likes</div></div>
   <button class="btn sm danger" data-delst="${st.id}" aria-label="Delete">Delete</button></div>`).join('')}
  <button class="setrow" id="msPriv"><span class="grow"><div class="t">Status privacy</div><div class="d">${esc(audienceLabel(statusAudienceOf(me)))}</div></span><span class="chev">›</span></button>
  <button class="setrow" id="msView"><span class="grow"><div class="t">▶ View</div></span><span class="chev">›</span></button>
@@ -3110,7 +3531,7 @@ function renderStatus(){
     :`<span class="stwrap"><span class="segring plain">${av(me)}</span><span class="plus">+</span></span>`}
    <span class="grow"><span class="waname">My Status</span>
    <span class="wasub">${mine.length
-     ?agoRoman(mine[mine.length-1].created_at)+' · '+myViewers+' dekha · '+myLikes+' like'
+     ?agoRoman(mine[mine.length-1].created_at)+' · '+myViewers+' Views · '+myLikes+' Likes'
      :'Tap to add status update'}</span></span>
    ${pendingStatuses.length?`<span class="pendring" id="pendRing" style="--p:${pendingStatuses[0].progress||0}"><i>${pendingStatuses[0].progress||0}%</i></span>`:''}</button>
    ${pendingStatuses.length?`<button class="pendcancel" id="pendCancel" aria-label="Status upload cancel karo">✕</button>`:''}
@@ -3278,9 +3699,9 @@ function statusViewer(uid,list,idx){
  <div class="vhead"><button class="iconbtn" id="vBack" style="color:#fff">${ic('back',23)}</button>
  <button class="vwho" id="vWho" aria-label="Profile dekho">${av(p,'sm')}
  <span class="grow" style="text-align:left"><span style="font-weight:700;display:block">${uid===me.id?'My Status':esc(p?.name||'')}</span>
- <span class="small" style="color:rgba(255,255,255,.78);display:block">${agoRoman(s.created_at)} · ${time(s.created_at)}${uid===me.id?' · '+remainRoman(s):''}</span></span></button>
+ <span class="small" style="color:rgba(255,255,255,.78);display:block">${statusTimeLabel(s.created_at)}</span></span></button>
  ${isVid?`<button class="iconbtn" id="vMute" style="color:#fff" aria-label="Awaaz band/chalu">${ic('volume',20)}</button>`:''}
- ${uid===me.id?`<button class="vdelbtn" id="vDel" aria-label="Status delete karo"> Delete</button>`:''}</div>
+ <button class="iconbtn" id="vMenu" style="color:#fff" aria-label="Menu">${ic('dots',22)}</button></div>
  <div class="vbody">${isVid?`<video id="vVid" playsinline disablepictureinpicture preload="auto" poster="" style="width:100%;height:100%;object-fit:contain;background:#000"></video><button class="vtapplay" id="vTapPlay" style="display:none">▶<span>Awaaz ke saath chalao</span></button>`:s.image_url?`<img src="${esc(s.image_url)}">`:`<div class="vtext">${esc(s.text||'')}</div>`}</div>
  ${s.image_url&&s.text?`<div class="vcap">${esc(s.text)}</div>`:''}
  ${uid===me.id
@@ -3392,10 +3813,15 @@ function statusViewer(uid,list,idx){
  });
  v.querySelector('#vBack').onclick=()=>{closeViewer();render()};
  const vw=v.querySelector('#vWho');if(vw)vw.onclick=()=>{closeViewer();openCreatorProfile(uid)};
- const del=v.querySelector('#vDel');
- if(del)del.onclick=async()=>{pauseAll();del.disabled=true;
-  closeViewer();render();
-  if(await deleteStatusRow(s)){render();toast('Status delete ho gaya ')}};
+ const vmenu=v.querySelector('#vMenu');
+ if(vmenu)vmenu.onclick=()=>{pauseAll();
+  sheet(`<button class="setrow" id="vmMute"><span class="grow"><div class="t">${vid&&vid.muted?'Unmute':'Mute'}</div></span></button>
+  ${uid===me.id?'<button class="setrow" id="vmDel"><span class="grow"><div class="t" style="color:#ff8fa0">Delete</div></span></button>':''}
+  <button class="btn ghost" id="vmClose" style="margin-top:10px">Band Karo</button>`,()=>{
+   $('#vmClose').onclick=()=>{closeSheet();resumeAll()};
+   const mm=$('#vmMute');if(mm)mm.onclick=()=>{closeSheet();if(vid)vid.muted=!vid.muted;resumeAll()};
+   const dd=$('#vmDel');if(dd)dd.onclick=async()=>{closeSheet();closeViewer();render();
+    if(await deleteStatusRow(s)){render();toast('Status delete ho gaya ')}}})};
  const heart=v.querySelector('#vHeart');
  if(heart)heart.onclick=async e=>{e.stopPropagation();
   if(!likesOk)return toast(' Like wala option jald aa raha hai');
@@ -3435,7 +3861,7 @@ function statusViewer(uid,list,idx){
    return `<button class="row" data-eyeuser="${uid2}" style="margin:0 0 8px;width:100%;text-align:left">${av(vp)}<div class="grow">
     <div class="name">${esc(vp?.name||'User')}</div>
     <div class="preview">@${esc(vp?.username||'')} · ${time(when)} · ${agoRoman(when)}</div></div><span class="eyeicon">${icon}</span></button>`};
-  sheet(`<h3 class="eyeh">${ic('eye',22)} ${viewers.length} logo ne dekha · <span class="veyeheart">${ic('heartfill',18)}</span> ${likers.length} likes</h3>
+  sheet(`<h3 class="eyeh">${ic('eye',22)} ${viewers.length} Views · <span class="veyeheart">${ic('heartfill',18)}</span> ${likers.length} likes</h3>
   <div class="secttl wa">Dekha + Like kiya (${likers.length})</div>
   ${!likesOk?'<p class="small muted">Like wala option jald aa raha hai.</p>'
    :likers.length?likers.map(x=>personRow(x.user_id,x.created_at,`<span class="veyeheart">${ic('heartfill',19)}</span>`)).join('')
@@ -3777,6 +4203,8 @@ function renderSettings(){
  <div class="setcards">
  ${items.map(([k,i,t,d,c])=>`<button class="setcard" data-set="${k}"><span class="tile ${c}">${ic(i,25)}</span>
   <span class="grow"><span class="t">${t}</span><span class="d">${d}</span></span><span class="chev">›</span></button>`).join('')}
+ <button class="setcard" id="langRow"><span class="tile ti-teal2">${ic('help',25)}</span>
+  <span class="grow"><span class="t">Language</span><span class="d" id="langCur">${LANG==='en'?'English':'Urdu'}</span></span><span class="chev">›</span></button>
  ${installRowHtml()}
  <button class="moncard" id="monetize">${monetizeHtml(monCachedStats())}</button>
  <button class="premiumcard" id="premium"><span class="prem-star"></span>
@@ -3805,6 +4233,15 @@ function renderSettings(){
    <button class="btn" id="monGo" style="margin-top:14px"> Videos Lagao</button>`,()=>{
    $('#monGo').onclick=()=>{closeSheet();tab='videos';view=null;renderVideos()}})};
  const ir=$('#installRow');if(ir)ir.onclick=promptInstall;
+ const lr=$('#langRow');if(lr)lr.onclick=()=>{
+  sheet(`<h3>Language</h3>
+  <button class="setrow" data-lang="en"><span class="grow"><div class="t">English</div></span>${LANG==='en'?'<span class="chev">✓</span>':''}</button>
+  <button class="setrow" data-lang="ur"><span class="grow"><div class="t">Urdu</div></span>${LANG==='ur'?'<span class="chev">✓</span>':''}</button>
+  <button class="btn ghost" id="langClose" style="margin-top:10px">Band Karo</button>`,()=>{
+   $('#langClose').onclick=closeSheet;
+   document.querySelectorAll('[data-lang]').forEach(b=>b.onclick=()=>{
+    try{localStorage.setItem('gupshup_lang',b.dataset.lang)}catch(e){}
+    location.reload()})})};
  document.querySelectorAll('[data-set]').forEach(b=>b.onclick=()=>settingsPage(b.dataset.set));
  $('#logout').onclick=()=>{sheet(`<h3>Logout karo?</h3>
   <p class="small muted" style="line-height:1.6">Logout karne ke baad dobara login karna hoga.<br>Chats aur dost kahin nahi jayenge.</p>
