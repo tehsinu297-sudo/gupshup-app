@@ -3034,9 +3034,6 @@ function uploadVideoSheet(picked,draft){pauseFeedForOverlay();
       `<button class="uprow btnrow upaud ${st.audience===k?'on':''}" data-aud="${k}">
        <div class="grow"><b>${l}</b></div><span class="upradio">${st.audience===k?'●':'○'}</span></button>`).join('')}</div>
      ${tog('upTogComments',' Comments','Log comment kar saken',st.comments)}
-     ${tog('upTogDuet',' Duet','Log is video ke saath duet bana saken',st.duet)}
-     ${tog('upTogStitch',' Stitch','Log is video ka hissa apni video mein le saken',st.stitch)}
-     ${tog('upTogHigh',' High quality','On karo to video sab se saaf quality mein upload hogi, file bari hogi aur storage zyada lagegi',st.highQuality)}
     </div>
     <p class="upnote">Post karne se video upload ho jayegi aur 7 din baad khud delete ho jayegi.</p>
    </div>
@@ -3060,7 +3057,7 @@ function uploadVideoSheet(picked,draft){pauseFeedForOverlay();
   const wireTog=(id,key)=>{q('#'+id).onclick=e=>{st[key]=!st[key];
    e.currentTarget.classList.toggle('on',st[key]);
    e.currentTarget.setAttribute('aria-checked',st[key])}};
-  wireTog('upTogComments','comments');wireTog('upTogDuet','duet');wireTog('upTogStitch','stitch');wireTog('upTogHigh','highQuality');
+  wireTog('upTogComments','comments');
   q('#upDraftBtn').onclick=()=>saveDraft(null);
   q('#upPost').onclick=doPost;
  }
@@ -5503,11 +5500,7 @@ function mediaPreviewSheet(files){
   if(vid&&singleVideo){
    vid.onloadedmetadata=()=>{
     dur=isFinite(vid.duration)?vid.duration:0;trimS=0;trimE=dur;
-    const s=ov.querySelector('#mpTrimS'),e2=ov.querySelector('#mpTrimE');
-    if(s&&e2&&dur>0){s.max=dur;s.value=0;e2.max=dur;e2.value=dur;paintTrim()}
-    const info=ov.querySelector('#mpInfo');
-    if(info)info.textContent='Video '+fmtDur(dur)+' ki hai · '
-     +(files[0].size/1048576).toFixed(1)+' MB';
+    paintTrim();makeFilmStrip(vid);
    };
    vid.ontimeupdate=()=>{
     if(dur&&trimE>trimS&&vid.currentTime>=trimE-0.05&&!vid.paused){
@@ -5517,31 +5510,41 @@ function mediaPreviewSheet(files){
     if(dur&&(vid.currentTime<trimS||vid.currentTime>=trimE-0.05))
      vid.currentTime=trimS;
    };
-   bindAudioOffset('mpOff',()=>ov.querySelector('#mpVid'),
-    vv=>{try{vv.currentTime=trimS}catch(e){}vv.play().catch(()=>{})});
   }
  };
  const paintTrim=()=>{
-  const lbl=ov.querySelector('#mpTrimLbl');if(!lbl)return;
-  lbl.textContent=' '+fmtDur(trimS)+' se '+fmtDur(trimE)
-   +' tak · kul '+fmtDur(Math.max(0,trimE-trimS));
+  const sel=ov.querySelector('#mpTrimSel');if(!sel||!dur)return;
+  sel.style.left=(trimS/dur*100)+'%';
+  sel.style.width=Math.max(4,(trimE-trimS)/dur*100)+'%';
+  const lbl=ov.querySelector('#mpTrimLbl');
+  if(lbl)lbl.textContent=fmtDur(trimE-trimS);
+ };
+ const makeFilmStrip=vid=>{
+  const strip=ov.querySelector('#mpFrames');if(!strip||!dur)return;
+  const cv=document.createElement('canvas');cv.width=72;cv.height=48;
+  const cx=cv.getContext('2d');let i=0;const N=8;
+  const grab=()=>{if(i>=N||!document.body.contains(ov))return;
+   const t=dur*(i+0.5)/N;
+   const onSeek=()=>{vid.removeEventListener('seeked',onSeek);
+    try{cx.drawImage(vid,0,0,72,48);
+     const img=document.createElement('img');img.src=cv.toDataURL('image/jpeg',0.6);
+     strip.append(img)}catch(e){}
+    i++;grab()};
+   vid.addEventListener('seeked',onSeek);try{vid.currentTime=t}catch(e){onSeek()}};
+  grab();
  };
  ov.innerHTML=`
  <div class="mptop">
   <button class="mvbtn" id="mpClose" aria-label="Band karo">${ic('x',24)}</button>
-  <span class="grow"><b>${singleVideo?'Video bhejo':files.length>1?files.length+' photo/video bhejo':kinds[0]==='video'?'Video bhejo':'Photo bhejo'}</b>
-  <small id="mpInfo">${files.length>1?'Neeche se chuno, caption pehli par lagega':'Check kar lo, phir bhejo'}</small></span>
+  ${singleVideo?`<div class="mptrim" id="mpTrim">
+    <div class="mpframes" id="mpFrames"></div>
+    <div class="mptrimsel" id="mpTrimSel">
+     <span class="mphandle left" id="mpHandleL"></span>
+     <span class="mphandle right" id="mpHandleR"></span>
+    </div>
+   </div><span class="mptrimlbl" id="mpTrimLbl"></span>`:''}
  </div>
  <div class="mpstage" id="mpStage"></div>
- ${singleVideo?`<div class="mppanel">
-   <div class="mptrimlbl" id="mpTrimLbl"> Poori video jayegi</div>
-   <label class="mptrimrow"><span>Shuru</span>
-    <input id="mpTrimS" type="range" min="0" max="0" step="0.1" value="0"></label>
-   <label class="mptrimrow"><span>Khatam</span>
-    <input id="mpTrimE" type="range" min="0" max="0" step="0.1" value="0"></label>
-   <details class="mpmore"><summary>Awaaz / lip-sync setting</summary>
-    ${audioOffsetHtml('mpOff')}${transcodeToggleHtml('mpTcOn')}</details>
-  </div>`:''}
  ${files.length>1?`<div class="mvthumbs mpstrip">${files.map((f,i)=>
    `<button class="mvthumb${i===0?' on':''}" data-mp-thumb="${i}" aria-label="Item ${i+1}">
     ${kinds[i]==='photo'?`<img src="${urls[i]}" alt="">`
@@ -5556,12 +5559,22 @@ function mediaPreviewSheet(files){
  ov.querySelectorAll('[data-mp-thumb]').forEach(b=>b.onclick=()=>{
   ov.querySelector('#mpVid')?.pause();sel=+b.dataset.mpThumb;renderMain()});
  if(singleVideo){
-  const s=ov.querySelector('#mpTrimS'),e2=ov.querySelector('#mpTrimE');
-  s.oninput=()=>{trimS=Math.min(parseFloat(s.value)||0,Math.max(0,trimE-1));
-   s.value=trimS;paintTrim();
-   const vid=ov.querySelector('#mpVid');if(vid)vid.currentTime=trimS};
-  e2.oninput=()=>{trimE=Math.max(parseFloat(e2.value)||0,trimS+1);
-   if(dur)trimE=Math.min(trimE,dur);e2.value=trimE;paintTrim()};
+  const bar=ov.querySelector('#mpTrim');
+  const drag=(el,side)=>{
+   el.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();
+    const move=ev=>{if(!dur)return;const r=bar.getBoundingClientRect();
+     const t=Math.max(0,Math.min(dur,(ev.clientX-r.left)/r.width*dur));
+     if(side==='l')trimS=Math.min(t,Math.max(0,trimE-1));
+     else trimE=Math.max(t,trimS+1);
+     paintTrim();
+     const vid=ov.querySelector('#mpVid');
+     if(vid&&side==='l')vid.currentTime=trimS};
+    const up=()=>{removeEventListener('pointermove',move);
+     removeEventListener('pointerup',up)};
+    addEventListener('pointermove',move);addEventListener('pointerup',up)});
+  };
+  drag(ov.querySelector('#mpHandleL'),'l');
+  drag(ov.querySelector('#mpHandleR'),'r');
  }
  ov.querySelector('#mpCap').onkeydown=e=>{
   if(e.key==='Enter'){e.preventDefault();ov.querySelector('#mpSend').click()}};
@@ -5576,7 +5589,7 @@ function mediaPreviewSheet(files){
    }else okFiles.push(i);
   }
   if(!okFiles.length){btn.disabled=false;btn.style.opacity=1;return}
-  const convert=singleVideo?!!ov.querySelector('#mpTcOn')?.checked:true;
+  const convert=true; /* peeche khamoshi se, screen par koi option nahi */
   const jobs=okFiles.map((fi,n)=>({f:files[fi],kind:kinds[fi],
    caption:n===0?caption:'',view:v0,
    dur:singleVideo?dur:0,trimS:singleVideo?trimS:0,
