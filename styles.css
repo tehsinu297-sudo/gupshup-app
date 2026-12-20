@@ -1971,3 +1971,7 @@ body[data-theme="light"] .secttl,body[data-theme="light"] .secttl.wa{color:#6677
 .cplikes{position:absolute;right:7px;bottom:7px;color:#fff;font-size:12px;font-weight:700;display:flex;align-items:center;gap:3px;text-shadow:0 1px 6px rgba(0,0,0,.85)}
 .cpempty{text-align:center;color:#6b7280;padding:48px 30px;line-height:1.6;font-size:15px}
 @media (max-width:360px){.cpDpWrap .av.cpdp{width:96px;height:96px}.cpname{font-size:27px}.cpstats{gap:24px}}
+/* v88 TikTok rail: laal +, follow par safed tick, repost label */
+.vfollow{background:#fe2c55!important}
+.vfollow.on{background:#fff!important;color:#fe2c55!important;font-size:13px}
+.vrepost{position:absolute;top:64px;left:12px;z-index:5;color:#fff;font-size:13px;font-weight:700;text-shadow:0 1px 6px rgba(0,0,0,.85)}
