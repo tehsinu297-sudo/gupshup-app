@@ -881,6 +881,7 @@ const I={
  mute:'<path d="M4 9.5v5h3.5L12 19V5L7.5 9.5H4z"/><path d="m16 9.5 5 5m0-5-5 5"/>',
  reply:'<path d="M9 17l-5-5 5-5"/><path d="M4 12h9a7 7 0 0 1 7 7v1"/>',
  pin:'<path d="M9 4h6l-1 7 3 3v2H7v-2l3-3z"/><path d="M12 16v5"/>',
+ star:'<path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z"/>',
  eye:'<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3.2"/>',
  heartfill:'<path fill="currentColor" stroke="none" d="M12 20.5S3.5 15.3 3.5 9.6A4.6 4.6 0 0 1 12 6.7a4.6 4.6 0 0 1 8.5 2.9c0 5.7-8.5 10.9-8.5 10.9z"/>',
  menu:'<path d="M4 6.5h16M4 12h16M4 17.5h16"/>',
@@ -949,7 +950,7 @@ function usernameError(u){u=(u||'').trim().toLowerCase();if(u.length<8)return 'U
 function suggestions(name,base){const b=(base||name||'user').toLowerCase().replace(/[^a-z]/g,'').slice(0,10)||'user';const out=[];for(const s of ['786pk','123pk','786khan','123','007pk','786','1234','pk786']){const u=(b+s).slice(0,30);if(!usernameError(u)&&!out.includes(u))out.push(u)}return out.slice(0,5)}
 const COLORS=['#f15c6d','#53bdeb','#25d366','#ffb02e','#b388ff','#ff8a65','#4dd0e1','#aed581'];
 function nameColor(id){let h=0;for(const c of String(id))h=(h*31+c.charCodeAt(0))%997;return COLORS[h%COLORS.length]}
-const APP_V='109';
+const APP_V='110';
 /* v58: "Naya version" banner BILKUL hata diya (Ali: "New version khatao").
    Koi banner nahi, koi toast nahi, app khud reload bhi nahi hogi.
    Update khamoshi se sirf agli dafa app khulne par lagega: naya service
@@ -2068,18 +2069,59 @@ function shell(inner,fab='',opts={}){
 function dropdown(items){
  closeMenu();
  const sc=document.createElement('div');sc.className='scrim';sc.id='scrim';sc.style.background='transparent';
- sc.innerHTML=`<div class="menu">${items.map(([k,l])=>`<button data-m="${k}"${k==='delchat'||k==='adminclear'?' style="color:#ff8fa0"':''}>${l}</button>`).join('')}</div>`;
+ sc.innerHTML=`<div class="menu wamenu">${items.map(it=>it[0]==='div'?'<div class="menudiv"></div>':
+  `<button data-m="${it[0]}"${it[0]==='delchat'||it[0]==='adminclear'?' style="color:#d32f2f"':''}><span>${it[1]}</span>${it[2]?'<span class="menuchev">▸</span>':''}</button>`).join('')}</div>`;
  document.body.append(sc);sc.onclick=closeMenu;
  sc.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{const k=b.dataset.m;closeMenu();menuAction(k)});
 }
 function closeMenu(){$('#scrim')?.remove()}
 function mainMenu(){
- dropdown([['addfriends','Dost add karo'],['newgroup','New group'],['requests',`Friend requests${requests.length?` (${requests.length})`:''}`],['newchat','New chat'],['settings','Settings']]);
+ dropdown([['newgroup','New group'],['community','New community'],
+  ['broadcast','Broadcast lists'],['linked','Linked devices'],
+  ['starred','Starred'],['readall','Read all'],['events','Events'],
+  ['settings','Settings']]);
+}
+function chatHeadMenu(v){
+ const more=()=>{
+  const items=[];
+  if(v.kind==='chat')items.push(['report','Report'],['block','Block']);
+  items.push(['clear','Clear chat'],['export','Export chat'],['addtolist','Add to list'],['div']);
+  const key=v.kind==='chat'?'chat:'+v.other:'group:'+v.id;
+  if(v.kind!=='room')items.push(isSecretKey(key)?['unhidechat','Unhide chat']:['hidechat','Hide chat']);
+  if(v.kind==='chat'&&friendIds().includes(v.other))items.push(['unfriend','Unfriend']);
+  if(v.kind==='group'&&(iAmAdmin()||groups.find(g=>g.id===v.id)?.owner===me.id))
+   items.push(['groupedit','Edit group'],['adminclear','Delete all messages']);
+  if(v.kind==='room'&&iAmAdmin())items.push(['roomedit','Edit room'],['adminclear','Delete all messages']);
+  if(v.kind!=='room')items.push(['delchat','Delete chat']);
+  dropdown(items);
+ };
+ const muted=chatPrefs().muted.includes(viewChatKey());
+ dropdown([['newgroup','New group'],['div'],
+  [v.kind==='chat'?'contact':v.kind==='group'?'groupinfo':'roominfo',
+   v.kind==='chat'?'View contact':v.kind==='group'?'Group info':'Room info'],
+  ['chatsearch','Search'],['medialinks','Media, links and docs'],
+  ['mutenotif',muted?'Unmute notifications':'Mute notifications'],
+  ['disappear','Disappearing messages'],['wallpaper','Chat theme'],['div'],
+  ['more','More',1]]);
+ window._chatMore=more;
 }
 function menuAction(k){
  if(k==='addfriends'){addQ='';return addFriendsView()}
  if(k==='fall'||k==='funread'||k==='fgroups'){chatFilter=k==='fall'?'all':k==='funread'?'unread':'groups';tab='chats';view=null;return render()}
  if(k==='newgroup')return newGroupView();
+ if(k==='community')return newCommunityView();
+ if(k==='broadcast')return broadcastView();
+ if(k==='linked')return linkedDevicesView();
+ if(k==='starred')return starredView();
+ if(k==='readall')return readAllChats();
+ if(k==='events')return eventsView();
+ if(k==='more')return window._chatMore&&window._chatMore();
+ if(k==='chatsearch')return chatSearchBar();
+ if(k==='medialinks')return mediaLinksDocsView();
+ if(k==='mutenotif')return toggleMuteChat();
+ if(k==='disappear')return disappearingSheet();
+ if(k==='export')return exportThisChat();
+ if(k==='addtolist')return addToListSheet();
  if(k==='requests')return requestsSheet();
  if(k==='newchat')return newChatView();
  if(k==='settings'){tab='settings';view=null;return render()}
@@ -2103,6 +2145,465 @@ function menuAction(k){
   const key=view.id==='pakistan'?'pakistan':view.id==='world'?'world':'city';s.roomsMuted[key]=!s.roomsMuted[key];
   saveSettings(s);return toast(s.roomsMuted[key]?'Room mute ho gaya':'Room unmute ho gaya')}
 }
+
+/* ===== v110 WhatsApp menus + TikTok settings (asal kaam wale) ===== */
+const lsU=k=>'gupshup_'+k+'_'+(me?.id||'');
+const lsGet=(k,d)=>{try{return JSON.parse(localStorage.getItem(lsU(k))||'null')??d}catch(e){return d}};
+const lsSet=(k,v)=>{try{localStorage.setItem(lsU(k),JSON.stringify(v))}catch(e){}};
+const viewChatKey=()=>!view?'':view.kind==='chat'?'chat:'+view.other:view.kind==='group'?'group:'+view.id:'room:'+view.id;
+function pageShell(title,inner,back){
+ view={kind:'page110',title};
+ app.innerHTML=`<div class="chathead"><button class="iconbtn" id="pgBack">${ic('back',23)}</button>
+ <div class="grow" style="padding-left:4px"><div class="nm">${esc(title)}</div></div></div>
+ <div class="main">${inner}</div>`;
+ $('#pgBack').onclick=back||(()=>{view=null;tab='chats';render()});
+}
+async function ensureConv(otherId){
+ let cid=Object.keys(convs).find(c=>convs[c].includes(me.id)&&convs[c].includes(otherId));
+ if(cid)return cid;
+ cid=crypto.randomUUID();
+ const{error}=await sb.from('conversations').insert({id:cid});
+ if(error)return null;
+ const{error:e2}=await sb.from('conversation_members')
+  .insert([{conversation_id:cid,user_id:me.id},{conversation_id:cid,user_id:otherId}]);
+ if(e2)return null;
+ convs[cid]=[me.id,otherId];return cid;
+}
+function pickFriendsSheet(title,initial,onSave,saveLabel){
+ const sel=new Set(initial||[]);
+ const ids=friendIds().filter(id=>!blocks.includes(id));
+ sheet(`<h3>${esc(title)}</h3>
+  <div style="max-height:52vh;overflow:auto">${ids.length?ids.map(id=>{const p=profiles[id];if(!p)return '';
+   return `<button class="setrow" data-pf="${id}">${av(p,'sm')}<span class="grow"><div class="t">${esc(p.name)}</div>
+   <div class="d">@${esc(p.username)}</div></span><span class="check ${sel.has(id)?'on':''}"></span></button>`}).join('')
+   :'<p class="small muted" style="text-align:center;padding:16px">No friends yet</p>'}</div>
+  <button class="btn" id="pfSave" style="margin-top:12px">${esc(saveLabel||'Save')}</button>`,()=>{
+  const draw=()=>{document.querySelectorAll('[data-pf]').forEach(b=>{
+    b.querySelector('.check').classList.toggle('on',sel.has(b.dataset.pf))});
+   $('#pfSave').textContent=(saveLabel||'Save')+' ('+sel.size+')'};
+  document.querySelectorAll('[data-pf]').forEach(b=>b.onclick=()=>{
+   sel.has(b.dataset.pf)?sel.delete(b.dataset.pf):sel.add(b.dataset.pf);draw()});
+  draw();
+  $('#pfSave').onclick=()=>{closeSheet();onSave([...sel])};
+ });
+}
+/* ---- New community: asal community group (announcement + members) ---- */
+function newCommunityView(){
+ const mine=groups.filter(g=>myGroups.includes(g.id)&&String(g.description||'').startsWith('Community'));
+ pageShell('New community',`
+  <div style="padding:16px 20px">
+   <div class="field"><label>Community name</label><input id="cmName" placeholder="Hangu Cricket Community"></div>
+   <div class="field"><label>Description</label><input id="cmDesc" placeholder="What is this community about?"></div>
+   <button class="btn" id="cmGo">Create community</button>
+   <p class="small muted" style="line-height:1.6">Members chat together in one place. Add friends after creating, or pick them now.</p>
+  </div>
+  ${mine.length?`<div class="secttl">Your communities</div>`+mine.map(g=>
+   `<button class="row" data-cmopen="${g.id}">${gav(g)}<div class="grow"><div class="name">${esc(g.name)}</div>
+    <div class="preview">${esc(String(g.description||'').replace(/^Community ·? ?/,''))}</div></div></button>`).join(''):''}`);
+ document.querySelectorAll('[data-cmopen]').forEach(b=>b.onclick=()=>{
+  const g=groups.find(x=>x.id===b.dataset.cmopen);
+  view={kind:'group',id:g.id,title:g.name};renderView()});
+ $('#cmGo').onclick=()=>{
+  const name=$('#cmName').value.trim();
+  if(!name)return toast('Community name likho');
+  const desc=$('#cmDesc').value.trim();
+  pickFriendsSheet('Add members',[],async sel=>{
+   const{data,error}=await sb.from('groups').insert({name,
+    description:'Community'+(desc?' · '+desc:''),icon:'👥',color:'#00a884',owner:me.id}).select().single();
+   if(error)return toast(error.message);
+   await sb.from('group_members').insert([me.id,...sel].map(user_id=>({group_id:data.id,user_id})));
+   await loadAll();view={kind:'group',id:data.id,title:name};renderView();
+   toast('Community created')},'Create');
+ };
+}
+/* ---- Broadcast lists ---- */
+function broadcastView(){
+ const lists=lsGet('broadcast',[]);
+ pageShell('Broadcast lists',`
+  <button class="row" id="bcNew"><div class="av grp" style="background:var(--grn);color:#fff">${ic('plus',24)}</div>
+   <div class="grow"><div class="name">New list</div><div class="preview">One message goes to everyone on the list, in separate chats</div></div></button>
+  ${lists.map((l,i)=>`<div class="row"><div class="av grp">${ic('rooms',24)}</div>
+   <div class="grow"><div class="name">${esc(l.name)}</div>
+   <div class="preview">${l.members.length} recipients</div></div>
+   <button class="btn sm" data-bcsend="${i}">Send</button>
+   <button class="iconbtn" data-bcedit="${i}" aria-label="Edit list">${ic('pencil',20)}</button>
+   <button class="iconbtn" data-bcdel="${i}" aria-label="Delete list">${ic('trash',20)}</button></div>`).join('')
+  ||'<div class="empty">No broadcast lists yet</div>'}`);
+ $('#bcNew').onclick=()=>sheet(`<h3>New list</h3>
+  <div class="field"><label>List name</label><input id="bcName" placeholder="Family"></div>
+  <button class="btn" id="bcNext">Next</button>`,()=>{
+  $('#bcNext').onclick=()=>{const name=$('#bcName').value.trim()||'Broadcast list';
+   closeSheet();pickFriendsSheet('Add recipients',[],sel=>{
+    if(!sel.length)return toast('Kam se kam ek dost chuno');
+    const all=lsGet('broadcast',[]);all.push({name,members:sel});
+    lsSet('broadcast',all);broadcastView()},'Create list')}});
+ document.querySelectorAll('[data-bcdel]').forEach(b=>b.onclick=()=>{
+  const all=lsGet('broadcast',[]);all.splice(+b.dataset.bcdel,1);
+  lsSet('broadcast',all);broadcastView()});
+ document.querySelectorAll('[data-bcedit]').forEach(b=>b.onclick=()=>{
+  const all=lsGet('broadcast',[]),l=all[+b.dataset.bcedit];
+  pickFriendsSheet('Edit recipients',l.members,sel=>{
+   l.members=sel;lsSet('broadcast',all);broadcastView()},'Save')});
+ document.querySelectorAll('[data-bcsend]').forEach(b=>b.onclick=()=>{
+  const l=lsGet('broadcast',[])[+b.dataset.bcsend];
+  sheet(`<h3>${esc(l.name)}</h3>
+   <p class="small muted">${l.members.length} recipients — har ek ko alag chat mein jayega</p>
+   <div class="field"><label>Message</label><textarea id="bcMsg" rows="4" placeholder="Message likho..."></textarea></div>
+   <button class="btn" id="bcGo">Send to all</button>`,()=>{
+   $('#bcGo').onclick=async()=>{
+    const text=$('#bcMsg').value.trim();if(!text)return toast('Message likho');
+    const go=$('#bcGo');go.disabled=true;go.textContent='Sending...';
+    let ok=0;
+    for(const id of l.members){
+     const cid=await ensureConv(id);if(!cid)continue;
+     const{error}=await sb.from('messages').insert({conversation_id:cid,sender:me.id,body:text});
+     if(!error)ok++;
+    }
+    closeSheet();toast('Broadcast sent to '+ok+' of '+l.members.length);
+    await loadAll();broadcastView();
+   }});
+ });
+}
+/* ---- Linked devices: asal session, doosri devices logout ---- */
+async function linkedDevicesView(){
+ pageShell('Linked devices','<div class="card" id="ldBox">Checking this device...</div>');
+ let sess=null;try{sess=(await sb.auth.getSession()).data.session}catch(e){}
+ const ua=navigator.userAgent;
+ const dev=/Android/i.test(ua)?'Android phone':/iPhone|iPad/i.test(ua)?'iPhone / iPad':'Computer';
+ const installed=window.matchMedia&&matchMedia('(display-mode: standalone)').matches;
+ const box=$('#ldBox');if(!box)return;
+ box.innerHTML=`<b>This device</b><br><br>
+  ${esc(dev)}${installed?' · installed app':' · browser'}<br>
+  <span class="small muted">Signed in as @${esc(me.username)}${sess&&sess.user&&sess.user.email?' · '+esc(sess.user.email):''}</span>
+  <br><br><button class="btn ghost" id="ldOut">Log out all other devices</button>
+  <p class="small muted" style="line-height:1.6">Server doosri devices ke naam nahi dikhata, lekin ye button un sab ko asal mein logout kar deta hai. Ye device login rahegi.</p>`;
+ $('#ldOut').onclick=async()=>{
+  const b=$('#ldOut');b.disabled=true;b.textContent='Logging out...';
+  const{error}=await sb.auth.signOut({scope:'others'});
+  b.disabled=false;b.textContent='Log out all other devices';
+  toast(error?'Nahi hua, dobara try karo':'All other devices logged out')};
+}
+/* ---- Starred messages ---- */
+const starredList=()=>lsGet('starred',[]);
+function isStarred(mid){return starredList().some(x=>x.mid===mid)}
+function toggleStarSelected(){
+ const list=selMsgs();if(!list.length)return;
+ let all=starredList();let added=0;
+ for(const m of list){
+  if(all.some(x=>x.mid===m.id))all=all.filter(x=>x.mid!==m.id);
+  else{all.unshift({mid:m.id,scope:msgSel.scope,kind:view.kind,vid:view.id,
+   other:view.other||'',title:view.title||'',sender:m.sender,
+   name:m.sender===me.id?'You':(profiles[m.sender]?.name||'User'),
+   text:msgPlainText(m.body).slice(0,300),at:m.created_at});added++}
+ }
+ lsSet('starred',all.slice(0,500));exitMsgSelect();
+ toast(added?'Starred':'Star removed');
+}
+function starredView(){
+ const all=starredList();
+ pageShell('Starred',all.length?all.map((x,i)=>`
+  <div class="row"><div class="grow"><div class="name">${esc(x.name)} <span class="small muted">· ${esc(x.title)}</span></div>
+  <div class="preview" style="white-space:normal">${esc(x.text)}</div>
+  <div class="small muted">${listTime(x.at)} ${time(x.at)}</div></div>
+  <button class="btn sm" data-staropen="${i}">Open</button>
+  <button class="iconbtn" data-stardel="${i}" aria-label="Remove star">${ic('trash',20)}</button></div>`).join('')
+  :'<div class="empty">No starred messages yet.<br>Message ko daba kar rakho, phir star dabao.</div>');
+ document.querySelectorAll('[data-stardel]').forEach(b=>b.onclick=()=>{
+  const a=starredList();a.splice(+b.dataset.stardel,1);lsSet('starred',a);starredView()});
+ document.querySelectorAll('[data-staropen]').forEach(b=>b.onclick=async()=>{
+  const x=starredList()[+b.dataset.staropen];if(!x)return;
+  if(x.kind==='chat')await openChat(x.other);
+  else{view={kind:x.kind,id:x.vid,title:x.title};renderView()}
+  setTimeout(()=>scrollToMsg(x.mid),700)});
+}
+/* ---- Read all ---- */
+async function readAllChats(){
+ try{
+  const cids=Object.keys(convs).filter(c=>convs[c].includes(me.id));
+  if(cids.length)await sb.from('messages')
+   .update({read_at:new Date().toISOString()})
+   .in('conversation_id',cids).neq('sender',me.id).is('read_at',null);
+ }catch(e){}
+ for(const g of groups.filter(g=>myGroups.includes(g.id)))
+  localStorage.setItem('gupshup_group_seen_'+g.id,Date.now());
+ unreadByConv={};unreadByGroup={};
+ toast('All chats marked as read');
+ if(!view&&tab==='chats')renderChats();else render();
+}
+/* ---- Events (asal bante hain, dost ko bheje ja sakte hain) ---- */
+function eventsView(){
+ const evs=lsGet('events',[]).sort((a,b)=>new Date(a.at)-new Date(b.at));
+ pageShell('Events',`
+  <div style="padding:16px 20px">
+   <div class="field"><label>Event name</label><input id="evName" placeholder="Cricket match"></div>
+   <div class="field"><label>Date and time</label><input id="evAt" type="datetime-local"></div>
+   <div class="field"><label>Details</label><input id="evDesc" placeholder="Jagah, waqt, sab kuch"></div>
+   <button class="btn" id="evGo">Create event</button>
+  </div>
+  ${evs.map((e,i)=>`<div class="row"><div class="av grp">${ic('bell',24)}</div>
+   <div class="grow"><div class="name">${esc(e.name)}</div>
+   <div class="preview">${esc(new Date(e.at).toLocaleString())}${e.desc?' · '+esc(e.desc):''}</div></div>
+   <button class="btn sm" data-evshare="${i}">Share</button>
+   <button class="iconbtn" data-evdel="${i}" aria-label="Delete event">${ic('trash',20)}</button></div>`).join('')
+  ||'<div class="empty">No events yet</div>'}`);
+ $('#evGo').onclick=()=>{
+  const name=$('#evName').value.trim(),at=$('#evAt').value;
+  if(!name||!at)return toast('Event ka naam aur waqt likho');
+  const all=lsGet('events',[]);
+  all.push({name,at:new Date(at).toISOString(),desc:$('#evDesc').value.trim()});
+  lsSet('events',all);toast('Event created');eventsView()};
+ document.querySelectorAll('[data-evdel]').forEach(b=>b.onclick=()=>{
+  const all=lsGet('events',[]).sort((a,b2)=>new Date(a.at)-new Date(b2.at));
+  all.splice(+b.dataset.evdel,1);lsSet('events',all);eventsView()});
+ document.querySelectorAll('[data-evshare]').forEach(b=>b.onclick=()=>{
+  const e=lsGet('events',[]).sort((a,b2)=>new Date(a.at)-new Date(b2.at))[+b.dataset.evshare];
+  pickFriendsSheet('Share event with',[],async sel=>{
+   const text='📅 Event: '+e.name+'\n🕐 '+new Date(e.at).toLocaleString()+(e.desc?'\n'+e.desc:'');
+   let ok=0;
+   for(const id of sel){const cid=await ensureConv(id);if(!cid)continue;
+    const{error}=await sb.from('messages').insert({conversation_id:cid,sender:me.id,body:text});
+    if(!error)ok++}
+   toast(ok?'Event sent to '+ok:'Event nahi gaya');await loadAll()},'Send')});
+}
+/* ---- Chat ke andar Search ---- */
+function chatSearchBar(){
+ document.getElementById('chatSearchBar')?.remove();
+ const bar=document.createElement('div');bar.id='chatSearchBar';bar.className='chatsearchbar';
+ bar.innerHTML=`<button class="iconbtn" id="csBack">${ic('back',22)}</button>
+  <input id="csIn" placeholder="Search in conversation">
+  <span id="csCount" class="small muted"></span>
+  <button class="iconbtn" id="csUp" aria-label="Previous">${ic('back',20)}</button>
+  <button class="iconbtn" id="csDown" aria-label="Next">${ic('back',20)}</button>`;
+ document.body.append(bar);
+ bar.querySelector('#csUp').style.transform='rotate(90deg)';
+ bar.querySelector('#csDown').style.transform='rotate(-90deg)';
+ let hits=[],pos=0;
+ const run=()=>{
+  const q=bar.querySelector('#csIn').value.trim().toLowerCase();
+  hits=q?[...lastMsgsData.values()]
+   .filter(m=>msgPlainText(m.body).toLowerCase().includes(q)).map(m=>m.id):[];
+  pos=hits.length-1;
+  bar.querySelector('#csCount').textContent=q?(hits.length?(pos+1)+' / '+hits.length:'0'):'';
+  if(hits.length)scrollToMsg(hits[pos]);
+ };
+ bar.querySelector('#csIn').oninput=run;
+ bar.querySelector('#csUp').onclick=()=>{if(!hits.length)return;
+  pos=(pos-1+hits.length)%hits.length;
+  bar.querySelector('#csCount').textContent=(pos+1)+' / '+hits.length;
+  scrollToMsg(hits[pos])};
+ bar.querySelector('#csDown').onclick=()=>{if(!hits.length)return;
+  pos=(pos+1)%hits.length;
+  bar.querySelector('#csCount').textContent=(pos+1)+' / '+hits.length;
+  scrollToMsg(hits[pos])};
+ bar.querySelector('#csBack').onclick=()=>bar.remove();
+ setTimeout(()=>bar.querySelector('#csIn').focus(),60);
+}
+/* ---- Media, links and docs ---- */
+async function mediaLinksDocsView(){
+ const v=view;if(!v)return;
+ const table=v.kind==='chat'?'messages':v.kind==='room'?'room_messages':'group_messages';
+ const col=v.kind==='chat'?'conversation_id':v.kind==='room'?'room_id':'group_id';
+ pageShell('Media, links and docs','<div class="card">Loading...</div>',
+  ()=>{view=v;renderView()});
+ const{data}=await sb.from(table).select('*').eq(col,v.id)
+  .order('created_at',{ascending:false}).limit(300);
+ const msgs=(data||[]).filter(m=>!blocks.includes(m.sender));
+ const media=msgs.map(m=>({m,md:msgMedia(parseReply(m.body)?.rest||m.body)}))
+  .filter(x=>x.md&&x.md.kind!=='sticker');
+ const links=[];
+ for(const m of msgs){const t=msgPlainText(m.body);
+  const found=t.match(URL_RE)||[];
+  found.forEach(u=>links.push({u,m}))}
+ const el=document.querySelector('.main');if(!el)return;
+ el.innerHTML=`<div class="antabs" style="padding:10px 16px 0">
+   <button class="on" data-mld="media">Media</button>
+   <button data-mld="links">Links</button>
+   <button data-mld="docs">Docs</button></div>
+  <div id="mldBody"></div>`;
+ const draw=tab2=>{
+  const body=$('#mldBody');
+  if(tab2==='media')body.innerHTML=media.length?`<div class="mldgrid">${media.map(({m,md})=>{
+    if(md.kind==='photo')return `<a href="${esc(md.url)}" target="_blank" rel="noopener"><img src="${esc(md.url)}" loading="lazy" alt=""></a>`;
+    if(md.kind==='video')return `<a href="${esc(md.url)}" target="_blank" rel="noopener" class="mldvid"><video src="${esc(md.url)}#t=0.1" muted preload="metadata"></video><span>▶</span></a>`;
+    return `<div class="mldvoice"><audio controls preload="none" src="${esc(md.url)}"></audio>
+     <small>${esc(profiles[m.sender]?.name||'')} · ${listTime(m.created_at)}</small></div>`;
+   }).join('')}</div>`:'<div class="empty">No media in this chat yet</div>';
+  else if(tab2==='links')body.innerHTML=links.length?links.map(({u,m})=>
+   `<a class="row" href="${esc(/^https?:/i.test(u)?u:'https://'+u)}" target="_blank" rel="noopener">
+    <div class="grow"><div class="name" style="color:#53bdeb">${esc(u)}</div>
+    <div class="preview">${esc(profiles[m.sender]?.name||'')} · ${listTime(m.created_at)} ${time(m.created_at)}</div></div></a>`).join('')
+   :'<div class="empty">No links in this chat yet</div>';
+  else body.innerHTML='<div class="empty">No docs in this chat yet</div>';
+ };
+ document.querySelectorAll('[data-mld]').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('[data-mld]').forEach(x=>x.classList.toggle('on',x===b));
+  draw(b.dataset.mld)});
+ draw('media');
+}
+/* ---- Mute notifications (asal: notification band) ---- */
+async function toggleMuteChat(){
+ const k=viewChatKey();if(!k)return;
+ const c=chatPrefs();const on=!c.muted.includes(k);
+ c.muted=on?[...c.muted,k]:c.muted.filter(x=>x!==k);
+ saveChatPrefs(c);
+ try{swKvSet('mutedKeys',c.muted)}catch(e){}
+ if(view.kind==='group')try{await sb.from('group_members')
+  .update({muted:on}).eq('group_id',view.id).eq('user_id',me.id)}catch(e){}
+ toast(on?'Notifications muted':'Notifications unmuted');
+}
+/* ---- Disappearing messages ---- */
+const disappearMap=()=>lsGet('disappear',{});
+function disappearingSheet(){
+ const k=viewChatKey();const cur=disappearMap()[k]||0;
+ const opts=[[0,'Off'],[86400,'24 hours'],[604800,'7 days'],[7776000,'90 days']];
+ sheet(`<h3>Disappearing messages</h3>
+  <p class="small muted" style="line-height:1.6">Timer on karo to is chat ke naye message waqt poora honay par khud delete ho jayenge. Tumhare bheje message server se delete honge, doosray ke message tumhari screen se hat jayenge.</p>
+  ${opts.map(([v,l])=>`<button class="setrow" data-dis="${v}"><span class="grow"><div class="t">${l}</div></span>
+   <span class="radio ${cur===v?'on':''}"></span></button>`).join('')}`,()=>{
+  document.querySelectorAll('[data-dis]').forEach(b=>b.onclick=()=>{
+   const map=disappearMap();const val=+b.dataset.dis;
+   if(val)map[k]={sec:val,since:Date.now()};else delete map[k];
+   lsSet('disappear',map);closeSheet();
+   toast(val?'Disappearing messages on':'Disappearing messages off');
+   loadMessages()});
+ });
+}
+async function applyDisappearing(v,msgs){
+ const cfg=disappearMap()[v.kind==='chat'?'chat:'+v.other:v.kind==='group'?'group:'+v.id:'room:'+v.id];
+ if(!cfg)return msgs;
+ const cut=Date.now()-cfg.sec*1000;
+ const old=msgs.filter(m=>!m.pending&&+new Date(m.created_at)>cfg.since&&+new Date(m.created_at)<cut);
+ if(old.length){
+  const mine=old.filter(m=>m.sender===me.id);
+  if(mine.length){
+   const table=v.kind==='chat'?'messages':v.kind==='room'?'room_messages':'group_messages';
+   try{await sb.from(table).delete().in('id',mine.map(m=>m.id)).eq('sender',me.id);
+    await removeMsgMedia(mine)}catch(e){}
+  }
+  addDelMe(old.map(m=>m.id));
+  const ids=new Set(old.map(m=>m.id));
+  return msgs.filter(m=>!ids.has(m.id));
+ }
+ return msgs;
+}
+/* ---- Export chat ---- */
+async function exportThisChat(){
+ const v=view;if(!v)return;
+ const table=v.kind==='chat'?'messages':v.kind==='room'?'room_messages':'group_messages';
+ const col=v.kind==='chat'?'conversation_id':v.kind==='room'?'room_id':'group_id';
+ toast('Chat export ho rahi hai...');
+ const{data,error}=await sb.from(table).select('*').eq(col,v.id)
+  .order('created_at',{ascending:true}).limit(2000);
+ if(error)return toast('Export nahi hua, dobara try karo');
+ const lines=['GupShup chat with '+(v.title||'Chat'),'Exported '+new Date().toLocaleString(),''];
+ for(const m of data||[]){
+  const name=m.sender===me.id?'You':(profiles[m.sender]?.name||'User');
+  lines.push('['+new Date(m.created_at).toLocaleString()+'] '+name+': '+msgPlainText(m.body));
+ }
+ const blob=new Blob([lines.join('\n')],{type:'text/plain'});
+ const a=document.createElement('a');
+ a.href=URL.createObjectURL(blob);
+ a.download='GupShup-'+String(v.title||'chat').replace(/[^\w-]+/g,'-')+'.txt';
+ document.body.append(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+ toast('Chat exported');
+}
+/* ---- Add to list + Chats filter ---- */
+const chatLists=()=>lsGet('chatlists',{});
+function addToListSheet(){
+ const k=viewChatKey();const lists=chatLists();
+ const names=Object.keys(lists);
+ sheet(`<h3>Add to list</h3>
+  ${names.map(n=>`<button class="setrow" data-list="${esc(n)}"><span class="grow"><div class="t">${esc(n)}</div>
+   <div class="d">${lists[n].length} chats</div></span>
+   <span class="check ${lists[n].includes(k)?'on':''}"></span></button>`).join('')}
+  <div class="field" style="margin-top:12px"><label>New list</label>
+  <input id="newListName" placeholder="Family, Work, Dost..."></div>
+  <button class="btn" id="newListGo">Create list</button>`,()=>{
+  document.querySelectorAll('[data-list]').forEach(b=>b.onclick=()=>{
+   const all=chatLists();const n=b.dataset.list;
+   all[n]=all[n].includes(k)?all[n].filter(x=>x!==k):[...all[n],k];
+   lsSet('chatlists',all);closeSheet();
+   toast(all[n].includes(k)?'Added to '+n:'Removed from '+n)});
+  $('#newListGo').onclick=()=>{
+   const n=$('#newListName').value.trim();if(!n)return toast('List ka naam likho');
+   const all=chatLists();all[n]=all[n]||[];
+   if(!all[n].includes(k))all[n].push(k);
+   lsSet('chatlists',all);closeSheet();toast('Added to '+n)};
+ });
+}
+/* ---- TikTok settings helpers ---- */
+const PRIVLBL2={sab:'Everyone',dost:'Friends',koi:'Only me'};
+function choiceSheet(title,opts,cur,onPick){
+ sheet(`<h3>${esc(title)}</h3>${opts.map(([v,l])=>
+  `<button class="setrow" data-ch="${esc(v)}"><span class="grow"><div class="t">${esc(l)}</div></span>
+  <span class="radio ${cur===v?'on':''}"></span></button>`).join('')}`,()=>{
+  document.querySelectorAll('[data-ch]').forEach(b=>b.onclick=()=>{
+   closeSheet();onPick(b.dataset.ch)})});
+}
+async function setPriv(key,val){
+ const cur=settings();cur.privacy[key]=val;
+ await saveSettings(cur);renderSettings();
+}
+async function setChatPref(key,val){
+ const cur=settings();cur.chats[key]=val;
+ await saveSettings(cur);applyLook();renderSettings();
+}
+function closeFriendsView(){
+ const cur=settings().privacy.closeFriends||[];
+ pickFriendsSheet('Close Friends',cur,async sel=>{
+  const s=settings();s.privacy.closeFriends=sel;
+  await saveSettings(s);toast('Close Friends saved ('+sel.length+')');
+  renderSettings()},'Save');
+}
+function offlineVideosView(){
+ const list=lsGet('offline',[]);
+ pageShell('Offline videos',list.length?list.map((x,i)=>`
+  <div class="row"><div class="grow"><div class="name">${esc(x.caption||'Video')}</div>
+  <div class="preview">@${esc(x.username||'')} · ${esc(x.size||'')}</div></div>
+  <button class="btn sm" data-offplay="${i}">Play</button>
+  <button class="iconbtn" data-offdel="${i}" aria-label="Delete offline video">${ic('trash',20)}</button></div>`).join('')
+  :'<div class="empty">No offline videos yet.<br>Video par Share dabao, phir Download video chuno.</div>',
+  ()=>{view=null;tab='settings';render()});
+ document.querySelectorAll('[data-offplay]').forEach(b=>b.onclick=async()=>{
+  const x=lsGet('offline',[])[+b.dataset.offplay];if(!x)return;
+  try{
+   const cache=await caches.open('gupshup-offline');
+   const res=await cache.match(x.url);
+   if(!res)return toast('Video phone mein nahi mili, dobara download karo');
+   const blob=await res.blob();const url=URL.createObjectURL(blob);
+   sheet(`<div class="vidplayer"><video src="${url}" controls playsinline autoplay
+    style="width:100%;max-height:70vh;border-radius:14px;background:#000"></video></div>`);
+  }catch(e){toast('Video nahi chali')}});
+ document.querySelectorAll('[data-offdel]').forEach(b=>b.onclick=async()=>{
+  const all=lsGet('offline',[]);const x=all[+b.dataset.offdel];
+  try{const cache=await caches.open('gupshup-offline');await cache.delete(x.url)}catch(e){}
+  all.splice(+b.dataset.offdel,1);lsSet('offline',all);offlineVideosView()});
+}
+async function downloadVideoOffline(v){
+ const url=(v.video_url||'').split('#')[0];if(!url)return;
+ toast('Downloading video...');
+ try{
+  const res=await fetch(url);if(!res.ok)throw new Error('bad');
+  const blob=await res.clone().blob();
+  const cache=await caches.open('gupshup-offline');
+  await cache.put(url,new Response(blob,{headers:{'Content-Type':blob.type||'video/mp4'}}));
+  const all=lsGet('offline',[]).filter(x=>x.url!==url);
+  all.unshift({url,caption:v.caption||'Video',
+   username:profiles[v.user_id]?.username||'',
+   size:(blob.size/1048576).toFixed(1)+' MB',at:Date.now()});
+  lsSet('offline',all.slice(0,50));
+  toast('Saved to Offline videos');
+ }catch(e){toast('Download nahi hua, dobara try karo')}
+}
+function canCommentOn(v){
+ if(!v||v.user_id===me.id)return true;
+ const mode=privOf(profiles[v.user_id]).comments||'sab';
+ if(mode==='koi')return false;
+ if(mode==='dost')return relState(v.user_id)==='friend';
+ return true;
+}
+
 /* v59: Chat delete / saaf — header menu aur long-press dono jagah saaf nazar aaye.
    Delete = chat meri list se gayab + mere bheje message delete (media file bhi).
    Saaf (clear) = sirf meri screen se purane message chhup jayen, chat list mein rahe. */
@@ -2259,6 +2760,9 @@ function renderChats(){
  const isRevealed=i=>!!(cp.secret&&cp.secret[itemKey(i)]);
  if(chatFilter==='unread')items=items.filter(i=>i.unread>0||isRevealed(i));
  if(chatFilter==='groups')items=items.filter(i=>i.type==='group'||isRevealed(i));
+ if(chatFilter.startsWith('list:')){const ln=chatFilter.slice(5);
+  const members=(chatLists()[ln]||[]);
+  items=items.filter(i=>members.includes(itemKey(i))||isRevealed(i))}
  if(searchQ){const q=searchQ.toLowerCase();
   items=items.filter(i=>isRevealed(i)||(i.type==='chat'?(i.p.name+' '+i.p.username):i.g.name).toLowerCase().includes(q))}
  ensureActChannels();
@@ -2289,6 +2793,10 @@ function renderChats(){
  </div>`;
  shell(pushBannerHtml()+strip+`<div class="searchrow"><div class="searchbar">${ic('search',20)}<input id="chatSearch" placeholder="Search chats..." value="${esc(searchQ)}"></div>
  <button class="filterbtn ${chatFilter!=='all'?'on':''}" id="filterBtn" aria-label="Filter">${ic('sliders',22)}</button></div>
+ ${Object.keys(chatLists()).length?`<div class="listchips">
+  <button class="fchip ${chatFilter==='all'?'on':''}" data-listchip="all">All</button>
+  ${Object.keys(chatLists()).map(n=>`<button class="fchip ${chatFilter==='list:'+n?'on':''}" data-listchip="${esc(n)}">${esc(n)}</button>`).join('')}
+ </div>`:''}
  ${requests.length?`<button class="row" id="reqRow"><div class="av grp" style="color:#7ee8c7">${ic('adduser',24)}</div>
   <div class="grow"><div class="name">Friend requests</div><div class="preview">${requests.length} ${LANG==='ur'?'nayi request aayi hai':(requests.length===1?'new request':'new requests')}</div></div>
   <span class="badge">${requests.length}</span></button><div class="divider"></div>`:''}
@@ -2311,6 +2819,8 @@ function renderChats(){
   b.addEventListener('contextmenu',e=>{e.preventDefault();chatMenu(item)});
   b.addEventListener('click',e=>{if(long){e.stopImmediatePropagation();e.preventDefault();long=false}},true);
  });
+ document.querySelectorAll('[data-listchip]').forEach(b=>b.onclick=()=>{
+  chatFilter=b.dataset.listchip==='all'?'all':'list:'+b.dataset.listchip;renderChats()});
  const fb=$('#filterBtn');if(fb)fb.onclick=e=>{e.stopPropagation();
   dropdown([['fall','Sab chats'],['funread','Unread'],['fgroups','Groups']])};
  const cf=$('#clearFilter');if(cf)cf.onclick=()=>{chatFilter='all';renderChats()};
@@ -2714,8 +3224,13 @@ async function toggleVideoRepostInner(id){
  document.querySelectorAll(`[data-repostcount="${id}"]`).forEach(e=>e.textContent=fmtN(feedReposts.filter(x=>x.video_id===id).length));
  document.querySelectorAll(`[data-vrepost="${id}"]`).forEach(e=>e.classList.toggle('saved',iRepostedVideo(id)));
 }
-const canSeeVideo=v=>v.user_id===me.id||!v.audience||v.audience==='everyone'
- ||(v.audience==='friends'&&relState(v.user_id)==='friend');
+const canSeeVideo=v=>{
+ if(v.user_id===me.id)return true;
+ const pr=privOf(profiles[v.user_id]);
+ if(pr.privateAccount&&!myFollows.includes(v.user_id)&&relState(v.user_id)!=='friend')return false;
+ return !v.audience||v.audience==='everyone'
+  ||(v.audience==='friends'&&relState(v.user_id)==='friend')
+  ||(v.audience==='close'&&(pr.closeFriends||[]).includes(me.id));};
 const repostOf=v=>feedReposts.find(r=>r.video_id===v.id&&(r.user_id===me.id||myFollows.includes(r.user_id)));
 const feedTime=v=>Math.max(new Date(v.created_at).getTime(),
  ...(feedReposts.filter(r=>r.video_id===v.id&&(r.user_id===me.id||myFollows.includes(r.user_id)))
@@ -3134,23 +3649,29 @@ function renderVideos(){
  if(feedObs)feedObs.disconnect();
  feedObs=new IntersectionObserver(es=>{
   es.forEach(en=>{const vid=en.target.querySelector('video');if(!vid)return;
-   if(en.intersectionRatio>0.65){const vidId=en.target.dataset.vid;
-    if(feedOverlayOpen||feedBgHold){if(feedUserPausedId!==vidId)feedResumeVid=vid;vid.pause()}
+   if(en.intersectionRatio>0.65){const vidId=en.target.dataset.vid;vid._anT=Date.now();vid._anId=vidId;
+    const _pb=settings().chats;
+    if(_pb.playbackMute)vid.muted=true;
+    if(feedOverlayOpen||feedBgHold||_pb.playbackAuto===false||_pb.dataSaver){if(feedUserPausedId!==vidId)feedResumeVid=vid;vid.pause()}
     else if(feedUserPausedId!==vidId)vid.play().catch(()=>{vid.muted=true;vid.play().catch(()=>{})});
     if(vidId&&!feedViewed.has(vidId)){
      const vv=feedVideos.find(x=>x.id===vidId);
      if(vv&&vv.user_id!==me.id){
       const countView=()=>{if(feedViewed.has(vidId))return;feedViewed.add(vidId);
        vv.views=(+vv.views||0)+1;
-       sb.rpc('increment_video_views',{vid:vidId}).then(({error})=>{
+       anTrack('video_view_events',{video_id:vidId,viewer_id:me.id});sb.rpc('increment_video_views',{vid:vidId}).then(({error})=>{
         if(error)vv.views=Math.max(0,(+vv.views||1)-1)},()=>{
         vv.views=Math.max(0,(+vv.views||1)-1)})};
       if(!vid.paused&&vid.readyState>=2)countView();
       else vid.addEventListener('playing',countView,{once:true});
      }}
     const nx=slides[slides.indexOf(en.target)+1]?.querySelector('video');
-    if(nx&&nx.preload!=='auto'){nx.preload='auto';nx.load()}}
-   else{vid.pause()}});
+    if(nx&&!settings().chats.dataSaver&&nx.preload!=='auto'){nx.preload='auto';nx.load()}}
+   else{vid.pause();
+    if(vid._anT&&vid._anId){const sec=(Date.now()-vid._anT)/1000;vid._anT=0;
+     const vv2=feedVideos.find(x=>x.id===vid._anId);
+     if(sec>=1&&vv2&&vv2.user_id!==me.id)
+      anTrack('video_watch_events',{video_id:vid._anId,viewer_id:me.id,seconds:Math.round(sec*10)/10})}}});
  },{root:$('#feedScroll'),threshold:[0.65]});
  if(feedFocusId){const t=document.querySelector(`.vslide[data-vid="${feedFocusId}"]`);
   if(t)requestAnimationFrame(()=>t.scrollIntoView({behavior:'instant',block:'start'}));feedFocusId=null}
@@ -3229,10 +3750,12 @@ function cpCacheGet(uid){try{return JSON.parse(localStorage.getItem('gupshup_cp_
 /* v83: profile picture walay layout mein — left naam/@username/counts/bio,
    right bari gol DP (+ gola sirf apne profile par), neeche icon tabs
    (videos / private / saved / liked) aur 3-column video grid. */
-function cpTabsHtml(active,attr,mine=true){
+function cpTabsHtml(active,attr,mine=true,uid){
+ const likedOk=mine||privOf(profiles[uid]).likedVideos==='sab';
  const t=mine?[['videos','grid','Videos'],['private','lock','Private videos'],
           ['saved','bookmark','Saved videos'],['liked','heart','Liked videos']]
-  :[['videos','grid','Videos'],['liked','heart','Liked videos']];
+  :likedOk?[['videos','grid','Videos'],['liked','heart','Liked videos']]
+  :[['videos','grid','Videos']];
  return `<div class="cptabs">${t.map(([k,i,l])=>
   `<button class="${active===k?'on':''}" ${attr}="${k}" aria-label="${l}">${ic(i,27)}</button>`).join('')}</div>`}
 function cpTopHtml(uid,p,o){
@@ -3264,9 +3787,10 @@ function cpInstantHtml(uid,p){
     :relState(uid)==='incoming'?cpReqActions(uid)
     :`<button class="cpfollow${isF?' on':''}" data-followbtn="${uid}">${isF?'Following':(myFollowers.includes(uid)?'Follow back':'Follow')}</button>
       <button class="cpmsg" id="cpMsg">Chat Karo</button>`})
- +cpTabsHtml(cpTab,'data-cptab0',mine)
+ +cpTabsHtml(cpTab,'data-cptab0',mine,uid)
  +`<div id="cpGrid">${cpTab==='videos'&&c&&c.grid?c.grid:'<div class="cpgrid">'+'<div class="vsskel"></div>'.repeat(6)+'</div>'}</div>`}
 async function openCreatorProfile(uid,ctx){pauseFeedForOverlay();closeSheet();
+ if(uid&&me&&uid!==me.id&&privOf(profiles[uid]).viewers!==false)anTrack('profile_views',{profile_id:uid,viewer_id:me.id});
  const p=profiles[uid];if(!p){maybeResumeFeed();return}
  if(uid!==me.id&&(cpTab==='saved'||cpTab==='private'))cpTab='videos';
  document.querySelector('.cprofile')?.remove();
@@ -3382,7 +3906,7 @@ async function openCreatorProfile(uid,ctx){pauseFeedForOverlay();closeSheet();
     :relState(uid)==='incoming'?cpReqActions(uid)
     :`<button class="cpfollow${isF?' on':''}" data-followbtn="${uid}">${isF?'Following':(myFollowers.includes(uid)?'Follow back':'Follow')}</button>
       <button class="cpmsg" id="cpMsg">${relState(uid)==='friend'?'Chat Karo':relState(uid)==='sent'?'Request Bheji Hai':'Chat Karo'}</button>`})
-  +cpTabsHtml(cpTab,'data-cptab',mine)
+  +cpTabsHtml(cpTab,'data-cptab',mine,uid)
   +`<div id="cpGrid">${grid(tabList())}</div>`;
  try{const gj=grid(publicVids);
   localStorage.setItem('gupshup_cp_'+uid,JSON.stringify(
@@ -3516,7 +4040,10 @@ function shareVideo(id){
   <button class="setrow" id="shRepost"><span class="grow"><div class="t">${iRepostedVideo(id)?'Repost khatam karo':'Repost karo'}</div>
    <div class="d">Tumhare followers ko ye video dikhegi</div></span></button>
   <button class="setrow" id="shSend"><span class="grow"><div class="t">Share karo</div></span></button>
-  <button class="setrow" id="shCopy"><span class="grow"><div class="t">Link copy karo</div></span></button>`,()=>{
+  <button class="setrow" id="shCopy"><span class="grow"><div class="t">Link copy karo</div></span></button>
+  ${(v&&(v.user_id===me.id||privOf(profiles[v.user_id]).downloads!==false))
+   ?'<button class="setrow" id="shDl"><span class="grow"><div class="t">Download video</div><div class="d">Offline videos mein save hogi</div></span></button>':''}`,()=>{
+  const dl=$('#shDl');if(dl)dl.onclick=()=>{closeSheet();downloadVideoOffline(v);maybeResumeFeed()};
   $('#shRepost').onclick=async()=>{closeSheet();await toggleVideoRepost(id);maybeResumeFeed()};
   let shareCounted=false;
   const countOnce=()=>{if(!shareCounted){shareCounted=true;countShare()}};
@@ -3612,6 +4139,9 @@ function videoCommentsSheet(id,replyTo){/* v96: TikTok jaisa — video peeche ch
    document.querySelectorAll(`[data-commentcount="${id}"]`).forEach(e=>e.textContent=fmtN(vComments(id).length));
    videoCommentsSheet(id)});
   const send=$('#vcSend');if(!send)return;
+  if(!canCommentOn(v)){const inp2=$('#vcIn');
+   if(inp2){inp2.disabled=true;inp2.placeholder='Comments are off for you'}
+   send.disabled=true;return}
   const doSend=async()=>{const body=$('#vcIn').value.trim();if(!body)return;
    send.disabled=true;
    let ins={video_id:id,user_id:me.id,body};
@@ -4168,9 +4698,10 @@ function renderStatus(){
  $('#fabStatus').onclick=()=>addStatusSheet();
  document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>openStatus(b.dataset.view));
 }
-/* v101: WhatsApp jaisa status/chat editor — text, sticker, draw, music
-   asal save hotay hain. Overlay data URL ke hash mein ov= ke saath jata
-   hai, video file asal direct rehti hai (conversion nahi). */
+/* v110: media editor Ali ki WhatsApp screenshots jaisa — oopar X,
+   download, HD, sticker, Aa, pencil; draw/text/sticker modes asal
+   kaam karte hain. Overlay URL hash ov= mein save hota hai, video
+   file asal direct rehti hai (conversion nahi, lips/awaaz asal). */
 function ovEncode(ov){
  if(!ov||(!(ov.i&&ov.i.length)&&!ov.m&&!ov.mute))return '';
  try{return btoa(unescape(encodeURIComponent(JSON.stringify(ov))))
@@ -4179,15 +4710,63 @@ function ovDecode(hash){
  try{const q=new URLSearchParams(hash||'');const v=q.get('ov');if(!v)return null;
   const j=JSON.parse(decodeURIComponent(escape(atob(v.replace(/-/g,'+').replace(/_/g,'/')))));
   return j&&typeof j==='object'?j:null}catch(e){return null}}
+const ED_FONTS=[
+ 'system-ui,-apple-system,"Segoe UI",Roboto,sans-serif',
+ 'Georgia,"Times New Roman",serif',
+ '"Comic Sans MS","Chalkboard SE",cursive',
+ 'Impact,"Arial Black",sans-serif',
+ '"Courier New",monospace',
+ '"Trebuchet MS",Verdana,sans-serif',
+ '"Palatino Linotype",Palatino,serif',
+ 'Verdana,Geneva,sans-serif'];
+function edShapeSvg(name,color){
+ const c=esc(color||'#00e676'),f='fill="none" stroke="'+c+'" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"';
+ const paths={
+  arrow:'<path d="M14 86 L78 22 M48 18 L80 18 L80 50" '+f+'/>',
+  circle:'<circle cx="50" cy="50" r="38" '+f+'/>',
+  square:'<rect x="14" y="14" width="72" height="72" '+f+'/>',
+  thought:'<path d="M30 62 a16 14 0 1 1 6-27 a20 16 0 1 1 22-8 a17 15 0 1 1 12 24 a15 13 0 1 1-8 20 a16 13 0 1 1-32-9z" fill="#fff8dc" stroke="'+c+'" stroke-width="5"/><circle cx="34" cy="86" r="5" fill="#fff8dc" stroke="'+c+'" stroke-width="4"/><circle cx="24" cy="95" r="3" fill="#fff8dc" stroke="'+c+'" stroke-width="3"/>',
+  speech:'<path d="M14 22 h72 a8 8 0 0 1 8 8 v34 a8 8 0 0 1-8 8 H48 L28 90 V72 H14 a8 8 0 0 1-8-8 V30 a8 8 0 0 1 8-8z" fill="#fff8dc" stroke="'+c+'" stroke-width="5" transform="translate(-2,-4) scale(.98)"/>',
+  rectspeech:'<path d="M10 16 h80 v52 H42 L22 90 V68 H10z" fill="#fff8dc" stroke="'+c+'" stroke-width="5" stroke-linejoin="round"/>'};
+ return '<svg viewBox="0 0 100 100" style="width:100%;height:100%;display:block">'+(paths[name]||paths.circle)+'</svg>'}
+function edClockSvg(tm){
+ const m=/(\d+):(\d+)/.exec(tm||'');let h=m?+m[1]%12:9,mi=m?+m[2]:8;
+ const ha=(h+mi/60)*30-90,ma=mi*6-90,sa=ma+120;
+ const hand=(a,len,w,col)=>'<line x1="50" y1="50" x2="'+(50+len*Math.cos(a*Math.PI/180)).toFixed(1)+'" y2="'+(50+len*Math.sin(a*Math.PI/180)).toFixed(1)+'" stroke="'+col+'" stroke-width="'+w+'" stroke-linecap="round"/>';
+ let nums='';[12,3,6,9].forEach(n=>{const a=n*30-90;
+  nums+='<text x="'+(50+36*Math.cos(a*Math.PI/180)).toFixed(1)+'" y="'+(54+36*Math.sin(a*Math.PI/180)).toFixed(1)+'" font-size="13" font-weight="700" text-anchor="middle" fill="#111">'+n+'</text>'});
+ return '<svg viewBox="0 0 100 100" style="width:100%;height:100%;display:block"><circle cx="50" cy="50" r="47" fill="#fff"/>'+nums
+  +hand(ha,24,5,'#111')+hand(ma,34,4,'#111')+hand(sa,38,2,'#e33')
+  +'<circle cx="50" cy="50" r="4" fill="#e33"/></svg>'}
+function ovItemInner(it){
+ if(it.t==='h')return edShapeSvg(it.v,it.c);
+ if(it.t==='c'&&it.kind==='clock')return edClockSvg(it.tm);
+ if(it.t==='c')return '<span class="ovpill">'+esc(it.v||'')+'</span>';
+ return esc(it.v||'')}
+function ovItemStyle(it){
+ const s=it.s||(it.t==='s'?46:it.t==='x'?28:90);
+ let st='left:'+it.x+'%;top:'+it.y+'%;';
+ if(it.t==='h'||(it.t==='c'&&it.kind==='clock'))
+  st+='width:'+(s/4)+'cqw;height:'+(s/4)+'cqw;';
+ else st+='font-size:'+(s/4)+'cqw;';
+ if(it.t==='x'){st+='color:'+esc(it.c||'#fff')+';font-family:'+(ED_FONTS[it.f||0]||ED_FONTS[0])
+  +';text-align:'+(it.a||'center')+';';
+  if(it.bg)st+='background:rgba(0,0,0,.72);padding:.12em .45em;border-radius:.28em;'}
+ if(it.t==='c'&&it.kind!=='clock')st+='font-size:'+((it.s||22)/4)+'cqw;';
+ return st}
 function ovHtml(ov){
  if(!ov||!Array.isArray(ov.i)||!ov.i.length)return '';
  const items=ov.i.map(it=>{
-  if(it.t==='d'&&Array.isArray(it.p)&&it.p.length>1)
-   return `<svg class="ovdraw" viewBox="0 0 100 100" preserveAspectRatio="none"><polyline points="${it.p.map(p=>p[0]+','+p[1]).join(' ')}" fill="none" stroke="${esc(it.c||'#fff')}" stroke-width="${(it.w||1.2)}" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>`;
-  if(it.t==='s')return `<span class="ovitem ovsticker" style="left:${it.x}%;top:${it.y}%;font-size:${it.s||44}px">${esc(it.v||'')}</span>`;
-  if(it.t==='x')return `<span class="ovitem ovtext" style="left:${it.x}%;top:${it.y}%;color:${esc(it.c||'#fff')};font-size:${it.s||26}px">${esc(it.v||'')}</span>`;
+  if(it.t==='d'&&Array.isArray(it.p)&&it.p.length>1){
+   const op=it.b==='marker'?' opacity="0.55"':'';
+   const glow=it.b==='neon'?' style="filter:drop-shadow(0 0 3px '+esc(it.c||'#fff')+')"':'';
+   return '<svg class="ovdraw" viewBox="0 0 100 100" preserveAspectRatio="none"'+glow+'><polyline points="'
+    +it.p.map(p=>p[0]+','+p[1]).join(' ')+'" fill="none" stroke="'+esc(it.c||'#fff')
+    +'" stroke-width="'+(((it.w||5)/4))+'" stroke-linecap="round" stroke-linejoin="round"'+op+'/></svg>'}
+  if(it.t==='s'||it.t==='x'||it.t==='h'||it.t==='c')
+   return '<span class="ovitem" style="'+ovItemStyle(it)+'">'+ovItemInner(it)+'</span>';
   return ''}).join('');
- return `<span class="ovlayer">${items}</span>`}
+ return '<span class="ovlayer">'+items+'</span>'}
 function ovMusicPlay(ov,vid,container){
  if(!ov||!ov.m||!vid)return null;
  const a=new Audio(ov.m);a.loop=true;a.preload='auto';
@@ -4199,13 +4778,21 @@ function ovMusicPlay(ov,vid,container){
    if(!document.body.contains(container)){a.pause();mo.disconnect()}});
   mo.observe(document.body,{childList:true,subtree:true})}
  return a}
-const ED_COLORS=['#ffffff','#25d366','#ffd60a','#ff3b30','#0a84ff','#ff2d92','#000000'];
-const ED_STICKERS=['❤️','😂','😍','🔥','👍','😢','😮','🎉','⭐','💯','🙏','😎','🥰','👏','💔','🌹'];
+const ED_COLORS=['#ffffff','#00e676','#ffd60a','#ff3b30','#0a84ff','#ff2d92','#000000'];
+const ED_PACKS=[
+ ['Faces','😀 😂 😍 😎 😢 😮 😡 🥰 😴 🤔 🙄 😇 🤩 😜 🥳 😭 🤯 🫣'],
+ ['Hearts','❤️ 🧡 💛 💚 💙 💜 🖤 🤍 💔 💖 💕 💯 ✨ ⭐ 🔥 🎉 👏 🙏'],
+ ['Food','☕ 🍵 🍰 🎂 🍕 🍔 🍟 🌮 🍦 🍩 🍎 🍌 🍇 🍓 🥭 🍿 🧁 🍫'],
+ ['Animals','🐶 🐱 🐰 🦁 🐯 🐼 🐸 🐵 🦋 🌹 🌸 🌻 🐢 🐠 🦄 🐥 🐺 🦉'],
+ ['Hands','👍 👎 👌 ✌️ 🤞 👏 🙌 💪 👀 👂 👃 💋 🫶 🤝 ✋ 👊 🖐️ ☝️']];
+const ED_KEYWORDS={coffee:'☕',tea:'🍵',cake:'🎂',heart:'❤️',fire:'🔥',star:'⭐',
+ smile:'😀',laugh:'😂',love:'😍',cool:'😎',sad:'😢',party:'🎉',cat:'🐱',dog:'🐶',
+ flower:'🌹',thumb:'👍',pray:'🙏',pizza:'🍕',burger:'🍔'};
 function mediaEditor(o){
  const file=o.file,isVid=o.kind==='video';
  const url=URL.createObjectURL(file);
  const ov={i:[],m:'',mute:0};
- let dur=0,trimS=0,trimE=0,musicFile=null,musicUrl='',tool='';
+ let dur=0,trimS=0,trimE=0,musicFile=null,musicUrl='',tool='',quality='hd',sel=-1;
  document.getElementById('meditor')?.remove();
  const el=document.createElement('div');el.id='meditor';el.className='meditor';
  const sizeMb=(file.size/1048576).toFixed(1);
@@ -4213,10 +4800,12 @@ function mediaEditor(o){
  <div class="edtop">
   <button class="edbtn" id="edClose" aria-label="Close">${ic('x',22)}</button>
   <span class="grow"></span>
-  ${o.mode==='status'?`<button class="edbtn" id="edMusic" aria-label="Music">${ic('music',22)}</button>`:''}
+  <button class="edbtn" id="edDownload" aria-label="Download">${ic('download',21)}</button>
+  <button class="edbtn edhd" id="edHd" aria-label="Quality">HD<span class="edhdcheck" id="edHdCheck">✓</span></button>
+  ${o.mode==='status'?`<button class="edbtn" id="edMusic" aria-label="Music">${ic('music',21)}</button>`:''}
   <button class="edbtn" id="edSticker" aria-label="Sticker">${ic('sticker',22)}</button>
   <button class="edbtn edaa" id="edText" aria-label="Text">Aa</button>
-  <button class="edbtn" id="edDraw" aria-label="Draw">${ic('pencil',21)}</button>
+  <button class="edbtn" id="edDraw" aria-label="Draw">${ic('pencil',20)}</button>
  </div>
  ${isVid?`<div class="edtrim" id="edTrim">
    <div class="edframes" id="edFrames"></div>
@@ -4235,10 +4824,12 @@ function mediaEditor(o){
    :`<img id="edImg" src="${url}" alt="Photo" draggable="false">`}
   <div class="edovlayer" id="edOvLayer"></div>
   <canvas class="edcanvas" id="edCanvas"></canvas>
+  <div class="edmode" id="edMode" style="display:none"></div>
  </div>
+ <div class="edselbar" id="edSelBar" style="display:none"></div>
  <div class="edpanel" id="edPanel" style="display:none"></div>
  <div class="edcaprow">
-  <span class="edcapbox">${ic('emoji',22)}
+  <span class="edcapbox"><button class="edcapemoji" id="edCapEmoji" aria-label="Emoji">${ic('emoji',22)}</button>
    <input id="edCap" maxlength="300" placeholder="Add a caption..." autocomplete="off">
    ${o.mode==='status'?'<button class="edat" id="edAt" aria-label="Mention">@</button>':''}
   </span>
@@ -4246,54 +4837,89 @@ function mediaEditor(o){
  <div class="edbottom">
   ${o.mode==='status'
    ?`<button class="edaud" id="edAud">${ic('status',17)}<span id="edAudLbl">Status</span></button>`
-   :`<span class="edto">${o.toAv||''}<span class="edtoname">${esc(o.toLabel||'')}</span></span>`}
+   :`<span class="edto"><span class="edtoname">${esc(o.toLabel||'')}</span></span>`}
   <button class="edsend" id="edSend" aria-label="Send">${ic('sendfill',24)}</button>
- </div>`;
+ </div>
+ <div class="edsheet" id="edSheet" style="display:none"></div>`;
  document.body.append(el);
  const q=s=>el.querySelector(s);
  const vid=q('#edVid'),stage=q('#edStage'),layer=q('#edOvLayer'),
-  canvas=q('#edCanvas'),panel=q('#edPanel');
+  canvas=q('#edCanvas'),panel=q('#edPanel'),mode=q('#edMode'),sheetEl=q('#edSheet');
  const musicAudio=new Audio();musicAudio.loop=true;
  const close=()=>{vid?.pause();musicAudio.pause();
   removeEventListener('resize',fitCanvas);el.remove();
   URL.revokeObjectURL(url);if(musicUrl)URL.revokeObjectURL(musicUrl)};
  q('#edClose').onclick=close;
- /* --- overlay paint + drag --- */
+ q('#edDownload').onclick=()=>{
+  const a=document.createElement('a');a.href=url;
+  a.download=file.name||(isVid?'video.mp4':'photo.jpg');
+  document.body.append(a);a.click();a.remove();toast('Saved to downloads')};
+ /* --- overlay paint + drag + pinch --- */
+ const paintSelBar=()=>{
+  const bar=q('#edSelBar');const it=ov.i[sel];
+  if(!it||tool){bar.style.display='none';return}
+  bar.style.display='flex';
+  const canColor=it.t==='x'||it.t==='h';
+  bar.innerHTML=(canColor?ED_COLORS.map(c=>
+    `<button class="edcolor sm${it.c===c?' on':''}" data-selcolor="${c}" style="background:${c}" aria-label="Color"></button>`).join(''):'')
+   +(it.t==='x'?'<button class="edselbtn" id="edSelEdit">Edit</button>':'')
+   +'<button class="edselbtn" id="edSelMinus" aria-label="Smaller">−</button>'
+   +'<button class="edselbtn" id="edSelPlus" aria-label="Bigger">+</button>'
+   +'<button class="edselbtn danger" id="edSelDel" aria-label="Delete">'+ic('trash',17)+'</button>';
+  bar.querySelectorAll('[data-selcolor]').forEach(b=>b.onclick=()=>{
+   it.c=b.dataset.selcolor;paintOv()});
+  const sz=d=>{it.s=Math.max(14,Math.min(260,(it.s||46)+d));paintOv()};
+  q('#edSelMinus').onclick=()=>sz(-8);q('#edSelPlus').onclick=()=>sz(8);
+  q('#edSelDel').onclick=()=>{ov.i.splice(sel,1);sel=-1;paintOv()};
+  const eb=q('#edSelEdit');if(eb)eb.onclick=()=>openTextMode(sel);
+ };
  const paintOv=()=>{
   layer.innerHTML=ov.i.map((it,n)=>{
-   if(it.t==='d')return ''; /* draw sirf canvas par, double nahi */
-   const cls=it.t==='s'?'ovitem ovsticker':'ovitem ovtext';
-   const fs=it.s||(it.t==='s'?44:26);
-   return `<span class="${cls} editem" data-editem="${n}" style="left:${it.x}%;top:${it.y}%;font-size:${fs}px;${it.t==='x'?'color:'+esc(it.c||'#fff'):''}">${esc(it.v||'')}<button class="editemx" data-editemx="${n}" aria-label="Remove">✕</button></span>`}).join('');
-  layer.querySelectorAll('[data-editemx]').forEach(b=>b.onclick=e=>{
-   e.stopPropagation();ov.i.splice(+b.dataset.editemx,1);paintOv()});
+   if(it.t==='d')return '';
+   return `<span class="ovitem editem${n===sel?' sel':''}" data-editem="${n}" style="${ovItemStyle(it)}">${ovItemInner(it)}</span>`}).join('');
   layer.querySelectorAll('[data-editem]').forEach(node=>{
+   const it=ov.i[+node.dataset.editem];if(!it)return;
+   const ptrs=new Map();let pinch0=0,size0=0;
    node.addEventListener('pointerdown',e=>{
-    if(e.target.closest('[data-editemx]'))return;
-    e.preventDefault();e.stopPropagation();
-    const it=ov.i[+node.dataset.editem];if(!it)return;
+    if(tool)return;e.preventDefault();e.stopPropagation();
+    sel=+node.dataset.editem;paintOv();
+    const node2=layer.querySelector('[data-editem="'+sel+'"]')||node;
+    ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    try{node2.setPointerCapture(e.pointerId)}catch(err){}
     const r=stage.getBoundingClientRect();
-    const move=ev=>{it.x=Math.max(2,Math.min(98,(ev.clientX-r.left)/r.width*100));
+    const move=ev=>{
+     if(!ptrs.has(ev.pointerId))return;
+     ptrs.set(ev.pointerId,{x:ev.clientX,y:ev.clientY});
+     if(ptrs.size===2){
+      const [a,b]=[...ptrs.values()];
+      const d=Math.hypot(a.x-b.x,a.y-b.y);
+      if(!pinch0){pinch0=d;size0=it.s||46}
+      else{it.s=Math.max(14,Math.min(260,size0*d/Math.max(1,pinch0)));
+       node2.style.cssText=ovItemStyle(it)}
+      return}
+     it.x=Math.max(2,Math.min(98,(ev.clientX-r.left)/r.width*100));
      it.y=Math.max(2,Math.min(98,(ev.clientY-r.top)/r.height*100));
-     node.style.left=it.x+'%';node.style.top=it.y+'%'};
-    const up=()=>{removeEventListener('pointermove',move);
-     removeEventListener('pointerup',up)};
-    addEventListener('pointermove',move);addEventListener('pointerup',up)});
+     node2.style.left=it.x+'%';node2.style.top=it.y+'%'};
+    const up=ev=>{ptrs.delete(ev.pointerId);
+     if(!ptrs.size){pinch0=0;removeEventListener('pointermove',move);
+      removeEventListener('pointerup',up);removeEventListener('pointercancel',up)}};
+    addEventListener('pointermove',move);
+    addEventListener('pointerup',up);addEventListener('pointercancel',up)});
   });
+  paintSelBar();
  };
  /* --- video / trim --- */
  const paintTrim=()=>{
-  const sel=q('#edTrimSel');if(!sel||!dur)return;
-  sel.style.left=(trimS/dur*100)+'%';
-  sel.style.width=Math.max(3,(trimE-trimS)/dur*100)+'%';
+  const s=q('#edTrimSel');if(!s||!dur)return;
+  s.style.left=(trimS/dur*100)+'%';
+  s.style.width=Math.max(3,(trimE-trimS)/dur*100)+'%';
   const m=q('#edMeta');
   if(m)m.textContent=fmtDur(trimE-trimS)+' · '+sizeMb+' MB';};
  if(vid){
   vid.onloadedmetadata=()=>{
    dur=isFinite(vid.duration)?vid.duration:0;trimS=0;
    trimE=o.mode==='status'?Math.min(dur,60):dur;
-   paintTrim();makeFrames();
-   vid.play().catch(()=>{});};
+   paintTrim();makeFrames();vid.play().catch(()=>{})};
   vid.ontimeupdate=()=>{
    if(dur&&trimE>trimS&&vid.currentTime>=trimE-0.05&&!vid.paused){
     vid.pause();vid.currentTime=trimS;syncPlay()}};
@@ -4305,11 +4931,6 @@ function mediaEditor(o){
   q('#edBigPlay').onclick=e=>{e.stopPropagation();
    if(vid.currentTime<trimS||vid.currentTime>=trimE-0.05)vid.currentTime=trimS;
    vid.play().catch(()=>{})};
-  stage.addEventListener('click',e=>{
-   if(tool==='draw')return;
-   if(e.target.closest('.editem,.edbigplay'))return;
-   if(vid.paused){if(vid.currentTime<trimS||vid.currentTime>=trimE-0.05)vid.currentTime=trimS;
-    vid.play().catch(()=>{})}else vid.pause();});
   const bar=q('#edTrim');
   const drag=(node,side)=>{
    node.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();
@@ -4330,116 +4951,299 @@ function mediaEditor(o){
    const fv=document.createElement('video');
    fv.muted=true;fv.playsInline=true;fv.preload='auto';fv.src=url;
    const cv=document.createElement('canvas');cv.width=72;cv.height=48;
-   const cx=cv.getContext('2d');let i=0;const N=8;
+   const cx=cv.getContext('2d');let i=0;const N=10;
    const grab=()=>{if(i>=N||!document.body.contains(el)){fv.removeAttribute('src');return}
-    const t=dur*(i+0.5)/N;
     const onSeek=()=>{fv.removeEventListener('seeked',onSeek);
      try{cx.drawImage(fv,0,0,72,48);
       const img=document.createElement('img');
       img.src=cv.toDataURL('image/jpeg',0.6);strip.append(img)}catch(e){}
      i++;grab()};
     fv.addEventListener('seeked',onSeek);
-    try{fv.currentTime=t}catch(e){onSeek()}};
-   fv.onloadedmetadata=grab;
-   fv.onerror=()=>{};};
+    try{fv.currentTime=dur*(i+0.5)/N}catch(e){onSeek()}};
+   fv.onloadedmetadata=grab;fv.onerror=()=>{};};
   q('#edSound').onclick=()=>{
    ov.mute=ov.mute?0:1;vid.muted=!!ov.mute;
    q('#edSound').innerHTML=ic(ov.mute?'mute':'volume',18);
    if(ov.mute)musicAudio.pause();
    else if(musicFile&&!vid.paused)musicAudio.play().catch(()=>{})};
  }
- /* --- tools --- */
- const setTool=t=>{
-  tool=tool===t?'':t;
+ stage.addEventListener('click',e=>{
+  if(tool)return;
+  if(e.target.closest('.editem,.edbigplay'))return;
+  if(sel>=0){sel=-1;paintOv();return}
+  if(vid){if(vid.paused){
+    if(vid.currentTime<trimS||vid.currentTime>=trimE-0.05)vid.currentTime=trimS;
+    vid.play().catch(()=>{})}else vid.pause()}});
+ /* --- color slider (draw/text) --- */
+ const sliderHtml='<div class="edslider" id="edSlider"><span class="edsliderthumb" id="edSliderThumb"></span></div>';
+ const wireSlider=(get,set)=>{
+  const sl=q('#edSlider'),th=q('#edSliderThumb');if(!sl)return;
+  const paint=()=>{const c=get();th.style.background=c};
+  const pick=e=>{const r=sl.getBoundingClientRect();
+   const t=Math.max(0,Math.min(1,(e.clientY-r.top)/r.height));
+   th.style.top=(t*100)+'%';
+   let c;
+   if(t<0.04)c='#ffffff';else if(t>0.97)c='#000000';
+   else c='hsl('+Math.round((t-0.04)/0.93*360)+',100%,55%)';
+   set(c);paint()};
+  sl.addEventListener('pointerdown',e=>{e.preventDefault();
+   sl.setPointerCapture(e.pointerId);pick(e);
+   const mv=ev=>pick(ev);
+   const up=()=>{sl.removeEventListener('pointermove',mv);
+    sl.removeEventListener('pointerup',up)};
+   sl.addEventListener('pointermove',mv);sl.addEventListener('pointerup',up)});
+  paint()};
+ const setMode=t=>{
+  tool=t;sel=-1;
+  el.classList.toggle('moding',t==='draw'||t==='text');
   canvas.style.pointerEvents=tool==='draw'?'auto':'none';
+  canvas.style.zIndex=tool==='draw'?'4':'2';
+  mode.style.display=(tool==='draw'||tool==='text')?'block':'none';
+  sheetEl.style.display=tool==='sticker'?'flex':'none';
+  if(tool!=='music'&&tool!=='hd'&&tool!=='emoji'&&tool!=='mention'){
+   panel.style.display='none';panel.innerHTML=''}
   ['edMusic','edSticker','edText','edDraw'].forEach(id=>
    q('#'+id)?.classList.toggle('on',
     (id==='edMusic'&&tool==='music')||(id==='edSticker'&&tool==='sticker')
     ||(id==='edText'&&tool==='text')||(id==='edDraw'&&tool==='draw')));
-  if(!tool){panel.style.display='none';panel.innerHTML='';return}
-  panel.style.display='block';
-  if(tool==='text'){
-   panel.innerHTML=`<div class="edtoolrow">
-     <input id="edTextIn" maxlength="80" placeholder="Type text">
-     <button class="edadd" id="edTextAdd">Add</button></div>
-    <div class="edcolors">${ED_COLORS.map((c,i)=>
-     `<button class="edcolor${i===0?' on':''}" data-edcolor="${c}" style="background:${c}" aria-label="Color"></button>`).join('')}</div>`;
-   let col=ED_COLORS[0];
-   panel.querySelectorAll('[data-edcolor]').forEach(b=>b.onclick=()=>{
-    col=b.dataset.edcolor;
-    panel.querySelectorAll('.edcolor').forEach(x=>x.classList.toggle('on',x===b))});
-   const add=()=>{const v=q('#edTextIn').value.trim();if(!v)return;
-    ov.i.push({t:'x',v,x:50,y:45,c:col,s:28});paintOv();setTool('text')};
-   q('#edTextAdd').onclick=add;
-   q('#edTextIn').onkeydown=e=>{if(e.key==='Enter')add()};
-   q('#edTextIn').focus();
-  }else if(tool==='sticker'){
-   panel.innerHTML=`<div class="edstickers">${ED_STICKERS.map(s=>
-    `<button data-edsticker="${s}">${s}</button>`).join('')}</div>`;
-   panel.querySelectorAll('[data-edsticker]').forEach(b=>b.onclick=()=>{
-    ov.i.push({t:'s',v:b.dataset.edsticker,x:50,y:45,s:46});
-    paintOv();setTool('sticker')});
-  }else if(tool==='draw'){
-   panel.innerHTML=`<div class="edtoolrow">
-     <div class="edcolors grow">${ED_COLORS.map((c,i)=>
-      `<button class="edcolor${i===2?' on':''}" data-edcolor="${c}" style="background:${c}" aria-label="Color"></button>`).join('')}</div>
-     <button class="edadd ghost" id="edUndo">Undo</button>
-     <button class="edadd" id="edDrawDone">Done</button></div>`;
-   drawColor=ED_COLORS[2];
-   panel.querySelectorAll('[data-edcolor]').forEach(b=>b.onclick=()=>{
-    drawColor=b.dataset.edcolor;
-    panel.querySelectorAll('.edcolor').forEach(x=>x.classList.toggle('on',x===b))});
-   q('#edUndo').onclick=()=>{
-    for(let i=ov.i.length-1;i>=0;i--)if(ov.i[i].t==='d'){ov.i.splice(i,1);break}
-    paintOv();paintCanvas()};
-   q('#edDrawDone').onclick=()=>setTool('draw');
-  }else if(tool==='music'){
-   panel.innerHTML=`<div class="edtoolrow">
-     <span class="grow edmusiclbl">${musicFile?esc(musicFile.name):'No music added'}</span>
-     ${musicFile?'<button class="edadd ghost" id="edMusicDel">Remove</button>':''}
-     <button class="edadd" id="edMusicPick">${musicFile?'Change':'Add music'}</button></div>`;
-   q('#edMusicPick').onclick=()=>{
-    const inp=document.createElement('input');
-    inp.type='file';inp.accept='audio/*';
-    inp.onchange=()=>{const f=inp.files[0];inp.remove();if(!f)return;
-     if(f.size>15*1024*1024)return toast('Music file is too big (15MB max)');
-     musicFile=f;
-     if(musicUrl)URL.revokeObjectURL(musicUrl);
-     musicUrl=URL.createObjectURL(f);musicAudio.src=musicUrl;
-     const nm=q('#edMusicName');if(nm)nm.textContent='♪ '+f.name;
-     if(vid&&!vid.paused&&!vid.muted)musicAudio.play().catch(()=>{});
-     setTool('music');tool='';setTool('music')};
-    document.body.append(inp);inp.click()};
-   const del=q('#edMusicDel');
-   if(del)del.onclick=()=>{musicFile=null;musicAudio.pause();
-    musicAudio.removeAttribute('src');
-    const nm=q('#edMusicName');if(nm)nm.textContent='';
-    tool='';setTool('music')};
-  }
+  paintOv();
  };
- let drawColor=ED_COLORS[2];
- const edMus=q('#edMusic');if(edMus)edMus.onclick=()=>setTool('music');
- q('#edSticker').onclick=()=>setTool('sticker');
- q('#edText').onclick=()=>setTool('text');
- q('#edDraw').onclick=()=>setTool('draw');
+ /* --- draw mode (screenshot 2) --- */
+ let drawColor='#ffd60a',brush='pen';
+ const BRUSHES=[['pen','Thin',4],['marker','Marker',11],['neon','Neon',6]];
+ function openDrawMode(){
+  setMode('draw');
+  mode.innerHTML=`<div class="edmodebar">
+    <button class="eddone" id="edDrawDone">Done</button>
+    <button class="edbtn" id="edUndo" aria-label="Undo">${ic('back',20)}</button>
+    <span class="grow"></span>
+    <span class="edbtn on edmodepencil">${ic('pencil',20)}</span></div>
+   ${sliderHtml}
+   <div class="edbrushrow">${BRUSHES.map(([b,lbl])=>
+    `<button class="edbrush${brush===b?' on':''}" data-brush="${b}" aria-label="${lbl}">
+     <svg viewBox="0 0 40 24"><path d="M4 16 C12 4,20 22,28 10 L36 6" fill="none" stroke="#fff"
+      stroke-width="${b==='marker'?6:b==='neon'?4:2.5}" stroke-linecap="round"
+      ${b==='marker'?'opacity=".55"':''}/></svg></button>`).join('')}</div>`;
+  wireSlider(()=>drawColor,c=>drawColor=c);
+  mode.querySelectorAll('[data-brush]').forEach(b=>b.onclick=()=>{
+   brush=b.dataset.brush;
+   mode.querySelectorAll('.edbrush').forEach(x=>x.classList.toggle('on',x===b))});
+  q('#edUndo').onclick=()=>{
+   for(let i=ov.i.length-1;i>=0;i--)if(ov.i[i].t==='d'){ov.i.splice(i,1);break}
+   paintCanvas()};
+  q('#edDrawDone').onclick=()=>setMode('');
+ }
+ /* --- text mode (screenshot 3) --- */
+ function openTextMode(editIdx){
+  const old=editIdx!=null&&ov.i[editIdx]?.t==='x'?ov.i[editIdx]:null;
+  const st={v:old?old.v:'',c:old?old.c||'#ffffff':'#ffffff',
+   f:old?old.f||0:0,a:old?old.a||'center':'center',bg:old?!!old.bg:false};
+  setMode('text');
+  mode.innerHTML=`<div class="edmodebar">
+    <button class="eddone" id="edTextDone">Done</button>
+    <span class="grow"></span>
+    <button class="edbtn" id="edAlign" aria-label="Alignment">
+     <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="M4 6h16M7 12h10M5 18h14"/></svg></button>
+    <button class="edbtn${st.bg?' on':''}" id="edTextBg" aria-label="Text background"><b class="edabg">A</b></button></div>
+   ${sliderHtml}
+   <div class="edtextwrap"><textarea id="edTextIn" maxlength="120" rows="3"
+     placeholder="Add text">${esc(st.v)}</textarea></div>
+   <div class="edfontrow">${ED_FONTS.map((f,i)=>
+    `<button class="edfont${st.f===i?' on':''}" data-font="${i}" style="font-family:${f}">Aa</button>`).join('')}</div>`;
+  const inp=q('#edTextIn');
+  const paintIn=()=>{inp.style.color=st.c;inp.style.fontFamily=ED_FONTS[st.f];
+   inp.style.textAlign=st.a;
+   inp.style.background=st.bg?'rgba(0,0,0,.72)':'transparent';
+   inp.style.borderRadius=st.bg?'10px':'0'};
+  paintIn();
+  wireSlider(()=>st.c,c=>{st.c=c;paintIn()});
+  mode.querySelectorAll('[data-font]').forEach(b=>b.onclick=()=>{
+   st.f=+b.dataset.font;
+   mode.querySelectorAll('.edfont').forEach(x=>x.classList.toggle('on',x===b));
+   paintIn();inp.focus()});
+  q('#edAlign').onclick=()=>{
+   st.a=st.a==='center'?'left':st.a==='left'?'right':'center';paintIn();inp.focus()};
+  q('#edTextBg').onclick=e=>{st.bg=!st.bg;
+   e.currentTarget.classList.toggle('on',st.bg);paintIn();inp.focus()};
+  q('#edTextDone').onclick=()=>{
+   const v=inp.value.trim();
+   if(old){if(v)Object.assign(old,{v,c:st.c,f:st.f,a:st.a,bg:st.bg?1:0});
+    else ov.i.splice(editIdx,1)}
+   else if(v)ov.i.push({t:'x',v,x:50,y:42,c:st.c,s:30,f:st.f,a:st.a,bg:st.bg?1:0});
+   setMode('')};
+  setTimeout(()=>inp.focus(),60);
+ }
+ /* --- sticker sheet (screenshot 4) --- */
+ function openStickerSheet(){
+  setMode('sticker');
+  const now=new Date();
+  const tm=now.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
+  sheetEl.innerHTML=`
+   <div class="edsheetgrab"></div>
+   <div class="edsheethead">
+    <button class="edbtn" id="edSheetBack" aria-label="Back">${ic('back',20)}</button>
+    <label class="edsheetsearch">${ic('search',18)}
+     <input id="edSheetQ" placeholder="Search" autocomplete="off"></label>
+    <span class="edbtn on">${ic('sticker',21)}</span></div>
+   <div class="edsheettabs">
+    <button id="edTabEmoji" aria-label="Emoji">${ic('emoji',22)}</button>
+    <button id="edTabSticker" class="on" aria-label="Stickers">${ic('sticker',22)}</button></div>
+   <div class="edsheetbody" id="edSheetBody"></div>
+   <div class="edsheetpacks" id="edSheetPacks">
+    <button data-pack="content" aria-label="Content stickers">${'🕐'}</button>
+    <button data-pack="shapes" aria-label="Shapes">⬢</button>
+    ${ED_PACKS.map(([n,e])=>`<button data-pack="${n}" aria-label="${n}">${e.split(' ')[0]}</button>`).join('')}
+   </div>`;
+  const body=q('#edSheetBody');
+  const place=it=>{ov.i.push(it);setMode('');sel=ov.i.length-1;paintOv()};
+  const stickerGrid=(list)=>`<div class="edstickgrid">${list.map(s=>
+    `<button data-stk="${s}">${s}</button>`).join('')}</div>`;
+  const renderSheet=(tab,query)=>{
+   q('#edTabEmoji').classList.toggle('on',tab==='emoji');
+   q('#edTabSticker').classList.toggle('on',tab==='sticker');
+   if(query){
+    const hits=new Set();
+    Object.entries(ED_KEYWORDS).forEach(([k,v])=>{if(k.includes(query))hits.add(v)});
+    ED_PACKS.forEach(([,e])=>e.split(' ').forEach(s=>{if(s.includes(query))hits.add(s)}));
+    body.innerHTML=hits.size?stickerGrid([...hits])
+     :'<p class="edsheetempty">No stickers found</p>';
+   }else if(tab==='emoji'){
+    body.innerHTML=ED_PACKS.map(([n,e])=>
+     `<div class="edsheetttl">${n}</div>${stickerGrid(e.split(' '))}`).join('');
+   }else{
+    body.innerHTML=`
+     <div class="edsheetttl" data-sec="content">Content Stickers</div>
+     <div class="edcontentrow">
+      <button class="edtimepill" id="edStkTime">${esc(tm)}</button>
+      <button class="edclockbtn" id="edStkClock" aria-label="Clock">${edClockSvg(tm)}</button>
+      <button class="edlocpill" id="edStkLoc"><span class="edlocpin">📍</span><span class="edlocbar"></span></button>
+     </div>
+     <div class="edsheetttl" data-sec="shapes">Shapes</div>
+     <div class="edshaperow">${['arrow','circle','square','thought','speech','rectspeech'].map(s=>
+      `<button data-shape="${s}" aria-label="${s}">${edShapeSvg(s,'#00e676')}</button>`).join('')}</div>
+     ${ED_PACKS.map(([n,e])=>`<div class="edsheetttl" data-sec="${n}">${n}</div>${stickerGrid(e.split(' '))}`).join('')}`;
+    q('#edStkTime').onclick=()=>place({t:'c',kind:'time',v:tm,x:50,y:40,s:24});
+    q('#edStkClock').onclick=()=>place({t:'c',kind:'clock',tm,x:50,y:40,s:110});
+    q('#edStkLoc').onclick=()=>{
+     if(!navigator.geolocation)return toast('Location is not available on this phone');
+     toast('Finding your location…');
+     navigator.geolocation.getCurrentPosition(async pos=>{
+      let label='';
+      try{
+       const r=await fetch('https://api.bigdatacloud.net/data/reverse-geocode-client?latitude='
+        +pos.coords.latitude+'&longitude='+pos.coords.longitude+'&localityLanguage=en');
+       const j=await r.json();label=j.city||j.locality||j.principalSubdivision||'';
+      }catch(e){}
+      if(!label)label=pos.coords.latitude.toFixed(2)+', '+pos.coords.longitude.toFixed(2);
+      place({t:'c',kind:'loc',v:'📍 '+label,x:50,y:40,s:22});
+     },()=>toast('Location permission is off'),{timeout:10000})};
+    body.querySelectorAll('[data-shape]').forEach(b=>b.onclick=()=>
+     place({t:'h',v:b.dataset.shape,c:'#00e676',x:50,y:42,s:110}));
+   }
+   body.querySelectorAll('[data-stk]').forEach(b=>b.onclick=()=>
+    place({t:'s',v:b.dataset.stk,x:50,y:42,s:52}));
+  };
+  renderSheet('sticker','');
+  q('#edTabEmoji').onclick=()=>renderSheet('emoji',q('#edSheetQ').value.trim().toLowerCase());
+  q('#edTabSticker').onclick=()=>renderSheet('sticker',q('#edSheetQ').value.trim().toLowerCase());
+  q('#edSheetQ').oninput=e=>renderSheet(
+   q('#edTabEmoji').classList.contains('on')?'emoji':'sticker',
+   e.target.value.trim().toLowerCase());
+  q('#edSheetBack').onclick=()=>setMode('');
+  q('#edSheetPacks').querySelectorAll('[data-pack]').forEach(b=>b.onclick=()=>{
+   renderSheet('sticker','');
+   body.querySelector('[data-sec="'+b.dataset.pack+'"]')
+    ?.scrollIntoView({behavior:'smooth',block:'start'})});
+ }
+ /* --- HD quality sheet --- */
+ function openHdSheet(){
+  setMode('hd');panel.style.display='block';
+  const stdMb=isVid?Math.max(0.2,file.size/1048576*0.35).toFixed(1)
+   :Math.max(0.1,file.size/1048576*0.4).toFixed(1);
+  panel.innerHTML=`<div class="edhdttl">Quality</div>
+   <button class="edhdrow" data-q="hd"><span class="grow">
+     <b>HD</b><small>Original quality</small></span>
+     <span class="edhdsize">${sizeMb} MB</span>
+     <span class="radio ${quality==='hd'?'on':''}"></span></button>
+   <button class="edhdrow" data-q="standard"><span class="grow">
+     <b>Standard</b><small>Smaller size, faster to send</small></span>
+     <span class="edhdsize">≈ ${stdMb} MB</span>
+     <span class="radio ${quality==='standard'?'on':''}"></span></button>`;
+  panel.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{
+   quality=b.dataset.q;
+   q('#edHdCheck').style.display=quality==='hd'?'grid':'none';
+   setMode('')});
+ }
+ /* --- music (status) --- */
+ function openMusicPanel(){
+  setMode('music');panel.style.display='block';
+  panel.innerHTML=`<div class="edtoolrow">
+    <span class="grow edmusiclbl">${musicFile?esc(musicFile.name):'No music added'}</span>
+    ${musicFile?'<button class="edadd ghost" id="edMusicDel">Remove</button>':''}
+    <button class="edadd" id="edMusicPick">${musicFile?'Change':'Add music'}</button></div>`;
+  q('#edMusicPick').onclick=()=>{
+   const inp=document.createElement('input');
+   inp.type='file';inp.accept='audio/*';
+   inp.onchange=()=>{const f=inp.files[0];inp.remove();if(!f)return;
+    if(f.size>15*1024*1024)return toast('Music file is too big (15MB max)');
+    musicFile=f;
+    if(musicUrl)URL.revokeObjectURL(musicUrl);
+    musicUrl=URL.createObjectURL(f);musicAudio.src=musicUrl;
+    const nm=q('#edMusicName');if(nm)nm.textContent='♪ '+f.name;
+    if(vid&&!vid.paused&&!vid.muted)musicAudio.play().catch(()=>{});
+    openMusicPanel()};
+   document.body.append(inp);inp.click()};
+  const del=q('#edMusicDel');
+  if(del)del.onclick=()=>{musicFile=null;musicAudio.pause();
+   musicAudio.removeAttribute('src');
+   const nm=q('#edMusicName');if(nm)nm.textContent='';openMusicPanel()};
+ }
+ q('#edHd').onclick=()=>tool==='hd'?setMode(''):openHdSheet();
+ const edMus=q('#edMusic');if(edMus)edMus.onclick=()=>tool==='music'?setMode(''):openMusicPanel();
+ q('#edSticker').onclick=()=>tool==='sticker'?setMode(''):openStickerSheet();
+ q('#edText').onclick=()=>tool==='text'?setMode(''):openTextMode();
+ q('#edDraw').onclick=()=>tool==='draw'?setMode(''):openDrawMode();
+ /* caption emoji + mention */
+ q('#edCapEmoji').onclick=()=>{
+  if(tool==='emoji'){setMode('');return}
+  setMode('emoji');panel.style.display='block';
+  panel.innerHTML='<div class="edstickgrid sm">'+ED_PACKS.flatMap(([,e])=>e.split(' '))
+   .map(s=>`<button data-capemoji="${s}">${s}</button>`).join('')+'</div>';
+  panel.querySelectorAll('[data-capemoji]').forEach(b=>b.onclick=()=>{
+   const cap=q('#edCap');cap.value+=b.dataset.capemoji;cap.focus()})};
+ const edAtBtn=q('#edAt');if(edAtBtn)edAtBtn.onclick=()=>{
+  const ids=friendIds().map(id=>profiles[id]).filter(p=>p&&p.username);
+  if(!ids.length)return toast('No friends to mention yet');
+  setMode('mention');panel.style.display='block';
+  panel.innerHTML=`<div class="edmentions">${ids.map(p=>
+   `<button data-edmention="${esc(p.username)}">${av(p,'sm')}<span><b>${esc(p.name||'')}</b><small>@${esc(p.username)}</small></span></button>`).join('')}</div>`;
+  panel.querySelectorAll('[data-edmention]').forEach(b=>b.onclick=()=>{
+   const cap=q('#edCap');
+   cap.value=(cap.value.trim()+' @'+b.dataset.edmention+' ').trimStart();
+   setMode('');cap.focus()})};
  /* --- draw canvas --- */
  const fitCanvas=()=>{const r=stage.getBoundingClientRect();
   canvas.width=Math.max(2,r.width);canvas.height=Math.max(2,r.height);
   paintCanvas()};
  const paintCanvas=()=>{
   const cx=canvas.getContext('2d');cx.clearRect(0,0,canvas.width,canvas.height);
+  const k=canvas.width/400;
   for(const it of ov.i){if(it.t!=='d'||!it.p||it.p.length<2)continue;
-   cx.beginPath();cx.strokeStyle=it.c||'#fff';cx.lineWidth=5;
-   cx.lineCap='round';cx.lineJoin='round';
+   cx.beginPath();cx.strokeStyle=it.c||'#fff';
+   cx.lineWidth=(it.w||5)*k;cx.lineCap='round';cx.lineJoin='round';
+   cx.globalAlpha=it.b==='marker'?0.55:1;
+   cx.shadowBlur=it.b==='neon'?12*k:0;cx.shadowColor=it.c||'#fff';
    it.p.forEach((p,i)=>{const x=p[0]/100*canvas.width,y=p[1]/100*canvas.height;
-    i?cx.lineTo(x,y):cx.moveTo(x,y)});cx.stroke()}};
+    i?cx.lineTo(x,y):cx.moveTo(x,y)});cx.stroke()}
+  cx.globalAlpha=1;cx.shadowBlur=0};
  requestAnimationFrame(fitCanvas);
  addEventListener('resize',fitCanvas);
  let drawing=null;
  canvas.addEventListener('pointerdown',e=>{
   if(tool!=='draw')return;e.preventDefault();
   const r=stage.getBoundingClientRect();
-  drawing={t:'d',c:drawColor,w:1.4,p:[[
+  const w=(BRUSHES.find(b=>b[0]===brush)||BRUSHES[0])[2];
+  drawing={t:'d',c:drawColor,w,b:brush,p:[[
    Math.round((e.clientX-r.left)/r.width*1000)/10,
    Math.round((e.clientY-r.top)/r.height*1000)/10]]};
   ov.i.push(drawing);canvas.setPointerCapture(e.pointerId)});
@@ -4456,31 +5260,81 @@ function mediaEditor(o){
   drawing=null;paintCanvas()};
  canvas.addEventListener('pointerup',endDraw);
  canvas.addEventListener('pointercancel',endDraw);
- /* --- mention --- */
- const edAtBtn=q('#edAt');if(edAtBtn)edAtBtn.onclick=()=>{
-  const ids=friendIds().map(id=>profiles[id]).filter(p=>p&&p.username);
-  if(!ids.length)return toast('No friends to mention yet');
-  tool='';panel.style.display='block';
-  panel.innerHTML=`<div class="edmentions">${ids.map(p=>
-   `<button data-edmention="${esc(p.username)}">${av(p,'sm')}<span><b>${esc(p.name||'')}</b><small>@${esc(p.username)}</small></span></button>`).join('')}</div>`;
-  panel.querySelectorAll('[data-edmention]').forEach(b=>b.onclick=()=>{
-   const cap=q('#edCap');
-   cap.value=(cap.value.trim()+' @'+b.dataset.edmention+' ').trimStart();
-   panel.style.display='none';cap.focus()})};
  /* --- audience (status) --- */
  const paintAud=()=>{const l=q('#edAudLbl');if(!l)return;
   const a=statusAudienceOf(me);
   l.textContent='Status'+(a.mode==='sab'?'':' ('+audienceLabel(a)+')')};
  if(o.mode==='status'){paintAud();
   q('#edAud').onclick=()=>statusAudienceSheet(()=>paintAud())}
+ /* --- standard quality asal conversion --- */
+ async function standardPhoto(){
+  try{
+   const bmp=await createImageBitmap(file);
+   const sc=Math.min(1,1280/Math.max(bmp.width,bmp.height));
+   const c=document.createElement('canvas');
+   c.width=Math.round(bmp.width*sc);c.height=Math.round(bmp.height*sc);
+   c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);bmp.close?.();
+   const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.8));
+   return blob&&blob.size<file.size?new File([blob],'photo.jpg',{type:'image/jpeg'}):file;
+  }catch(e){return file}}
+ async function standardVideo(onPct){
+  if(!vid||typeof MediaRecorder==='undefined'||!vid.captureStream)return null;
+  try{
+   const vw=vid.videoWidth||720,vh=vid.videoHeight||1280;
+   const sc=Math.min(1,854/Math.max(vw,vh));
+   const c=document.createElement('canvas');
+   c.width=Math.round(vw*sc/2)*2;c.height=Math.round(vh*sc/2)*2;
+   const cx=c.getContext('2d');
+   const stream=c.captureStream(30);
+   if(!ov.mute){try{vid.captureStream().getAudioTracks()
+     .forEach(t=>stream.addTrack(t))}catch(e){}}
+   const mime=['video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9,opus','video/webm']
+    .find(m=>{try{return MediaRecorder.isTypeSupported(m)}catch(e){return false}});
+   if(!mime)return null;
+   const rec=new MediaRecorder(stream,{mimeType:mime,
+    videoBitsPerSecond:1200000,audioBitsPerSecond:96000});
+   const chunks=[];rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+   const done=new Promise(r=>rec.onstop=r);
+   const end=trimE>trimS?trimE:dur;
+   vid.pause();vid.currentTime=trimS;
+   await new Promise(r=>{const h=()=>{vid.removeEventListener('seeked',h);r()};
+    vid.addEventListener('seeked',h);setTimeout(r,1500)});
+   rec.start(250);
+   await vid.play();
+   await new Promise(res=>{
+    const tick=()=>{
+     cx.drawImage(vid,0,0,c.width,c.height);
+     if(onPct&&end>trimS)onPct(Math.min(100,Math.round(
+      (vid.currentTime-trimS)/(end-trimS)*100)));
+     if(vid.currentTime>=end-0.05||vid.ended||!document.body.contains(el)){
+      vid.pause();res();return}
+     requestAnimationFrame(tick)};
+    tick()});
+   rec.stop();await done;
+   const blob=new Blob(chunks,{type:mime.split(';')[0]});
+   if(!blob.size||blob.size>=file.size)return null;
+   const ext=mime.includes('mp4')?'mp4':'webm';
+   return new File([blob],'video.'+ext,{type:blob.type});
+  }catch(e){return null}}
  /* --- send --- */
  q('#edSend').onclick=async()=>{
   const btn=q('#edSend');btn.disabled=true;btn.style.opacity=.55;
   if(await mediaBlocked(file,isVid)){
    btn.disabled=false;btn.style.opacity=1;
    return toast('This '+(isVid?'video':'photo')+' cannot be sent')}
-  const res={caption:q('#edCap').value.trim(),dur,
-   trimS:isVid?trimS:0,trimE:isVid?trimE:0,
+  let outFile=file,outTrimS=isVid?trimS:0,outTrimE=isVid?trimE:0,outDur=dur;
+  if(quality==='standard'){
+   const meta=q('#edMeta');
+   if(isVid){
+    const conv=await standardVideo(p=>{
+     if(meta)meta.textContent='Standard quality · '+p+'%'});
+    if(conv){outFile=conv;outDur=Math.max(0,(trimE>trimS?trimE:dur)-trimS);
+     outTrimS=0;outTrimE=outDur}
+    else toast('Standard quality is not supported on this phone, sending in HD');
+   }else outFile=await standardPhoto();
+  }
+  const res={caption:q('#edCap').value.trim(),dur:outDur,
+   trimS:outTrimS,trimE:outTrimE,file:outFile,quality,
    ov:{i:ov.i,m:'',mute:ov.mute},musicFile};
   close();o.onSend(res)};
  paintOv();
@@ -4494,7 +5348,7 @@ function addStatusSheet(picked){
   document.body.append(inp);inp.click();return}
  if(picked.size>50*1024*1024)return toast('Video is too big (over 50MB). Choose a smaller video');
  mediaEditor({file:picked,kind:'video',mode:'status',onSend:res=>{
-  const file=picked,dur=res.dur,s0=res.trimS,e0=res.trimE;
+  const file=res.file||picked,dur=res.dur,s0=res.trimS,e0=res.trimE;
   const ovEnc=ovEncode(res.ov);
   const hash='#d='+dur.toFixed(1)+'&s='+s0.toFixed(1)+'&e='+e0.toFixed(1)
    +(ovEnc?'&ov='+ovEnc:'');
@@ -4940,9 +5794,9 @@ function renderRooms(){
 }
 /* ---------- settings tab (v10 GupShup style) ---------- */
 const DEFSET={
- privacy:{photo:'sab',about:'sab',online:'sab',status:'sab',statusSet:false,statusExclude:[],statusOnly:[],requests:'sab',groups:'dost',readReceipts:true,hideFollowing:false},
+ privacy:{photo:'sab',about:'sab',online:'sab',status:'sab',statusSet:false,statusExclude:[],statusOnly:[],requests:'sab',groups:'dost',readReceipts:true,hideFollowing:false,privateAccount:false,closeFriends:[],comments:'sab',mentions:'sab',downloads:true,likedVideos:'koi',viewers:true},
  notifications:{messages:true,groups:true,rooms:false,requests:true,likes:true,sound:true,tone:'tez',vibration:true,vibPattern:'tez',preview:true,phone:false},
- chats:{theme:'dark',wallpaper:'doodle',wpDim:15,homeWallpaper:null,homeWpDim:null,chatWallpaper:null,chatWpDim:null,fontSize:'normal',enterToSend:true,mediaAuto:true},
+ chats:{theme:'dark',wallpaper:'doodle',wpDim:15,homeWallpaper:null,homeWpDim:null,chatWallpaper:null,chatWpDim:null,fontSize:'normal',enterToSend:true,mediaAuto:true,playbackAuto:true,playbackMute:false,dataSaver:false},
  roomsMuted:{city:false,pakistan:false,world:false}};
 function settings(){
  const s=(me&&me.settings)||{};
@@ -4986,6 +5840,7 @@ function audienceLabel(a){
  if(a.mode==='dost')return 'Friends';
  if(a.mode==='exclude')return LANG==='ur'?('All, '+a.exclude.length+' logon ko chhupa hai'):('All, hidden from '+a.exclude.length+(a.exclude.length===1?' person':' people'));
  if(a.mode==='only')return 'Selected friends ('+a.only.length+')';
+ if(a.mode==='close')return 'Close Friends';
  if(a.mode==='koi')return LANG==='ur'?'Kisi ko nahi dikhega':'No one will see it';
  return 'All';
 }
@@ -5005,6 +5860,7 @@ function statusAudienceSheet(onDone){
  const opts=[['sab','All','App ke sab logon ko status show hoga, dost ho ya na ho'],
   ['dost','Friends','Sirf doston ko status show hoga'],
   ['only','Selected friends','Sirf chune hue doston ko status show hoga'],
+  ['close','Close Friends','Sirf tumhari Close Friends list walon ko status show hoga'],
   ['exclude','Kuch logon ko chhupao','Sab ko show hoga, jin logon ko chuno ge woh nahi dekhenge'],
   ['koi','Kisi ko nahi','Status koi nahi dekhega']];
  const finish=()=>{closeSheet();if(onDone)onDone();else render()};
@@ -5068,6 +5924,7 @@ function canSee(p,field){
   if(a.mode==='dost')return friendIds().includes(p.id);
   if(a.mode==='exclude')return !a.exclude.includes(me.id);
   if(a.mode==='only')return a.only.includes(me.id);
+  if(a.mode==='close')return (pr.closeFriends||[]).includes(me.id);
   return true;
  }
  if(v==='koi')return false;
@@ -5165,6 +6022,147 @@ async function showReports(){
    toast('Report delete ho gayi');showReports()});
  });
 }
+/* v110: Analytics TikTok Creator tools jaisa — Overview / Videos /
+   Followers, 7/28/60 din, asal data ke graph. Likes/comments/shares/
+   followers ke timestamps asal hain. Video views ka total counter
+   asal hai; roz ke views, profile views aur watch time v110 se
+   ginna shuru hotay hain (analytics-v110.sql lagne ke baad server
+   par save hongay, us se pehle 0 dikhega — fake number nahi). */
+function anSpark(days){
+ const max=Math.max(1,...days);
+ const pts=days.map((v,i)=>{
+  const x=days.length>1?i/(days.length-1)*100:50;
+  const y=34-(v/max)*30;return x.toFixed(1)+','+y.toFixed(1)}).join(' ');
+ const last=pts.split(' ').pop().split(',');
+ return `<svg class="anspark" viewBox="0 0 100 38" preserveAspectRatio="none">
+  <polyline points="${pts}" fill="none" stroke="#fe2c55" stroke-width="2"
+   vector-effect="non-scaling-stroke" stroke-linejoin="round"/>
+  <circle cx="${last[0]}" cy="${last[1]}" r="2.6" fill="#fe2c55"/></svg>`}
+function anDaily(rows,days,offsetDays){
+ const out=new Array(days).fill(0);
+ const today=new Date();today.setHours(0,0,0,0);
+ const start=today.getTime()-(days-1+ (offsetDays||0))*864e5;
+ (rows||[]).forEach(r=>{
+  const t=new Date(r.created_at).getTime();
+  const idx=Math.floor((t-start)/864e5);
+  if(idx>=0&&idx<days)out[idx]++});
+ return out}
+async function renderAnalytics(box){
+ let period=7,tabA='overview',data=null;
+ box.innerHTML='<div class="card">Loading analytics…</div>';
+ try{
+  const since=new Date(Date.now()-130*864e5).toISOString();
+  const q=(t,cols,fn)=>{let b=sb.from(t).select(cols);if(fn)b=fn(b);
+   return b.then(r=>r.error?[]:(r.data||[]),()=>[])};
+  const[vids,st]=await Promise.all([
+   sb.from('videos').select('*').eq('user_id',me.id)
+    .order('created_at',{ascending:false}).limit(100)
+    .then(r=>r.data||[],()=>[]),
+   monetizeStats()]);
+  const ids=vids.map(v=>v.id);
+  const inIds=b=>ids.length?b.in('video_id',ids):b.eq('video_id','00000000-0000-0000-0000-000000000000');
+  const[likes,coms,shares,follows,viewEv,profEv,watchEv]=await Promise.all([
+   q('video_likes','video_id,created_at',b=>inIds(b).gte('created_at',since).limit(5000)),
+   q('video_comments','video_id,created_at',b=>inIds(b).gte('created_at',since).limit(5000)),
+   q('video_shares','video_id,created_at',b=>inIds(b).gte('created_at',since).limit(5000)),
+   q('follows','follower_id,created_at',b=>b.eq('following_id',me.id)
+     .order('created_at',{ascending:false}).limit(5000)),
+   q('video_view_events','video_id,created_at',b=>inIds(b).gte('created_at',since).limit(10000)),
+   q('profile_views','created_at',b=>b.eq('profile_id',me.id).gte('created_at',since).limit(10000)),
+   q('video_watch_events','video_id,seconds,created_at',b=>inIds(b).gte('created_at',since).limit(10000))]);
+  data={vids,st,likes,coms,shares,follows,viewEv,profEv,watchEv,
+   tracking:viewEv.length>0||profEv.length>0};
+ }catch(e){
+  box.innerHTML='<div class="card">Analytics could not load. Check your internet and open again.</div>';
+  return}
+ const countBy=(rows)=>{const m={};rows.forEach(r=>m[r.video_id]=(m[r.video_id]||0)+1);return m};
+ const likeN=countBy(data.likes),comN=countBy(data.coms),shareN=countBy(data.shares);
+ const watchBy={};data.watchEv.forEach(r=>{
+  const w=watchBy[r.video_id]||(watchBy[r.video_id]={s:0,n:0});
+  w.s+=+r.seconds||0;w.n++});
+ const totalViews=data.vids.reduce((s,v)=>s+(+v.views||0),0);
+ const metric=(label,rows,totalOverride,note)=>{
+  const cur=anDaily(rows,period,0),prev=anDaily(rows,period,period);
+  const curN=totalOverride!=null?totalOverride:cur.reduce((a,b)=>a+b,0);
+  const prevN=prev.reduce((a,b)=>a+b,0);
+  const curPeriod=cur.reduce((a,b)=>a+b,0);
+  const d=curPeriod-prevN;
+  const diff=totalOverride!=null
+   ?(note||'')
+   :(d>0?'▲ +'+fmtN(d):d<0?'▼ '+fmtN(d):'— 0')+' vs previous '+period+' days';
+  return `<div class="ancard"><div class="anlabel">${label}</div>
+   <div class="annum">${fmtN(curN)}</div>
+   <div class="andiff ${d>0?'up':d<0?'down':''}">${diff}</div>
+   ${anSpark(cur)}</div>`};
+ const paint=()=>{
+  const tabs=[['overview','Overview'],['videos','Videos'],['followers','Followers']];
+  let body='';
+  if(tabA==='overview'){
+   body=`<div class="angrid">
+    ${metric('Video views',data.viewEv,totalViews,
+      data.tracking?'Total views · daily graph below':'Total views · daily counting starts now')}
+    ${metric('Profile views',data.profEv)}
+    ${metric('Likes',data.likes)}
+    ${metric('Comments',data.coms)}
+    ${metric('Shares',data.shares)}
+    ${metric('New followers',data.follows)}
+   </div>
+   <p class="annote">Video views shows your total. Daily video views, profile views and watch time started counting with this update, so their graphs fill in from today. Likes, comments, shares and followers use their real dates.</p>`;
+  }else if(tabA==='videos'){
+   const sorted=[...data.vids].sort((a,b)=>(+b.views||0)-(+a.views||0));
+   body=sorted.length?sorted.map(v=>{
+    const w=watchBy[v.id];
+    const avg=w&&w.n?(w.s/w.n).toFixed(1)+'s avg watch':'';
+    return `<div class="anvid">
+     <video muted playsinline preload="metadata" src="${esc(v.video_url)}#t=0.1"></video>
+     <div class="grow"><div class="anvidcap">${esc((v.caption||'Video').slice(0,70))}</div>
+      <div class="anvidmeta">${listTime(v.created_at)}${avg?' · '+avg:''}</div>
+      <div class="anvidnums">
+       <span>▶ ${fmtN(+v.views||0)}</span><span>❤️ ${fmtN(likeN[v.id]||0)}</span>
+       <span>💬 ${fmtN(comN[v.id]||0)}</span><span>↗ ${fmtN(shareN[v.id]||0)}</span>
+      </div></div></div>`}).join('')
+    :'<div class="empty">No videos posted yet</div>';
+  }else{
+   const cur=anDaily(data.follows,period,0),prev=anDaily(data.follows,period,period);
+   const curN=cur.reduce((a,b)=>a+b,0),d=curN-prev.reduce((a,b)=>a+b,0);
+   const recent=data.follows.slice(0,30);
+   body=`<div class="angrid">
+     <div class="ancard"><div class="anlabel">Total followers</div>
+      <div class="annum">${fmtN(data.st.followers)}</div>
+      <div class="andiff">All time</div>${anSpark(cur)}</div>
+     <div class="ancard"><div class="anlabel">New followers</div>
+      <div class="annum">${fmtN(curN)}</div>
+      <div class="andiff ${d>0?'up':d<0?'down':''}">${d>0?'▲ +'+fmtN(d):d<0?'▼ '+fmtN(d):'— 0'} vs previous ${period} days</div>
+      ${anSpark(cur)}</div>
+    </div>
+    <div class="secttl" style="padding:14px 2px 4px">Recent followers</div>
+    ${recent.length?recent.map(f=>{const p=profiles[f.follower_id];
+      return `<div class="row" style="margin:0 0 8px;width:100%">${av(p)}
+       <div class="grow"><div class="name">${esc(p?.name||'User')}</div>
+       <div class="preview">@${esc(p?.username||'')} · ${listTime(f.created_at)}</div></div></div>`}).join('')
+     :'<div class="empty">No followers yet</div>'}`;
+  }
+  box.innerHTML=`
+   <div class="antabs">${tabs.map(([k,l])=>
+    `<button data-antab="${k}" class="${tabA===k?'on':''}">${l}</button>`).join('')}</div>
+   <div class="anperiods">${[7,28,60].map(d=>
+    `<button data-anperiod="${d}" class="${period===d?'on':''}">Last ${d} days</button>`).join('')}</div>
+   ${body}`;
+  box.querySelectorAll('[data-antab]').forEach(b=>b.onclick=()=>{tabA=b.dataset.antab;paint()});
+  box.querySelectorAll('[data-anperiod]').forEach(b=>b.onclick=()=>{period=+b.dataset.anperiod;paint()});
+  if(typeof applyLang==='function')applyLang(box);
+ };
+ paint();
+}
+/* v110 tracking: profile view + video view event + watch seconds.
+   Table na ho (SQL na laga ho) to khamoshi se ruk jata hai. */
+let anTrackOk=true;
+function anTrack(table,row){
+ if(!anTrackOk||!me)return;
+ try{sb.from(table).insert(row).then(({error})=>{
+  if(error&&/relation|does not exist|schema cache/i.test(error.message||''))anTrackOk=false;
+ },()=>{})}catch(e){}}
+
 function renderSettings(){
  const items=[['account','key','Account','Email, password, delete account','ti-blue2'],
   ['privacy','lock','Privacy','Last seen, photo, blocked contacts','ti-green2'],
@@ -5191,10 +6189,42 @@ function renderSettings(){
   <span class="grow"><span class="t">Reports</span><span class="d">Logon ki bheji hui reports</span></span><span class="chev">›</span></button>`:''}
  <div class="secttl" style="padding:14px 16px 4px">Creator tools</div>
  <button class="setcard" id="creatorRow"><span class="tile ti-orange">${ic('video',25)}</span>
-  <span class="grow"><span class="t">Video ki report</span><span class="d">Meri videos kitni chali</span></span><span class="chev">›</span></button>
+  <span class="grow"><span class="t">Analytics</span><span class="d">Video views, likes, followers</span></span><span class="chev">›</span></button>
  <button class="setcard" id="draftsRow"><span class="tile ti-purple2">${ic('video',25)}</span>
-  <span class="grow"><span class="t">Video drafts</span><span class="d">Save ki hui videos yahan se kholo</span></span><span class="chev">›</span></button>
+  <span class="grow"><span class="t">Video drafts</span><span class="d">Your saved draft videos</span></span><span class="chev">›</span></button>
  <button class="moncard" id="monetize">${monetizeHtml(monCachedStats())}</button>
+ ${(()=>{const pr=settings().privacy,ch=settings().chats;
+  const row=(id,icon,t,val)=>`<button class="ttrow" data-tt="${id}"><span class="ttic">${ic(icon,22)}</span>
+   <span class="grow">${t}</span>${val?`<span class="ttval">${val}</span>`:''}<span class="chev">›</span></button>`;
+  const grp=(t,rows)=>`<div class="ttsect">${t}</div><div class="ttcard">${rows.join('')}</div>`;
+  return grp('Visibility',[
+    row('private','lock','Private account',pr.privateAccount?'On':'Off'),
+    row('closefriends','star','Close Friends',String((pr.closeFriends||[]).length)),
+    row('blocked','block','Blocked accounts',String(blocks.length))])
+  +grp('Interactions',[
+    row('comments','chat','Comments',PRIVLBL2[pr.comments||'sab']),
+    row('mentions','search','Mentions',PRIVLBL2[pr.mentions||'sab']),
+    row('dm','send','Direct messages',PRIVLBL2[pr.requests||'sab']),
+    row('downloads','download','Downloads',pr.downloads===false?'Off':'On'),
+    row('following','rooms','Following list',pr.hideFollowing?'Only you':'Everyone'),
+    row('liked','heart','Liked videos',pr.likedVideos==='sab'?'Everyone':'Only you'),
+    row('viewers','eye','Viewers',pr.viewers===false?'Off':'On')])
+  +grp('Content & Display',[
+    row('playback','playfill','Playback',ch.dataSaver?'Data Saver':ch.playbackAuto===false?'Manual':'Autoplay'),
+    row('display','eye','Display',({dark:'Dark',green:'Green',blue:'Blue',light:'Light'})[ch.theme]||'Dark'),
+    row('language','sliders','Language',langName()),
+    row('accessibility','user','Accessibility',({small:'Small text',normal:'Normal text',large:'Large text'})[ch.fontSize]||'Normal text'),
+    row('wallpaper','gallery','Wallpaper','')])
+  +grp('Cache & Cellular',[
+    row('offline','download','Offline videos',String(lsGet('offline',[]).length)),
+    row('freeup','trash','Free up space',''),
+    row('datasaver','volume','Data Saver',ch.dataSaver?'On':'Off')])
+  +grp('Support & About',[
+    row('helpcenter','help','Help Center',''),
+    row('privacycenter','lock','Privacy Center',''),
+    row('terms','copy','Terms and Policies','')])
+  +grp('Login',[row('linked','key','Linked devices','')]);
+ })()}
  <button class="setcard" id="logout"><span class="tile ti-red2">${ic('back',25)}</span>
   <span class="grow"><span class="t" style="color:#ff8fa0">Logout</span><span class="d">Dobara login karna hoga</span></span><span class="chev">›</span></button>
  </div>
@@ -5232,6 +6262,51 @@ function renderSettings(){
     if(me)render();else if(typeof welcome==='function')welcome();
     applyLang(document.body);
    })})};
+ document.querySelectorAll('[data-tt]').forEach(b=>b.onclick=()=>{
+  const k=b.dataset.tt,pr=settings().privacy,ch=settings().chats;
+  const onoff=(title,cur,fn)=>choiceSheet(title,[['on','On'],['off','Off']],cur?'on':'off',v=>fn(v==='on'));
+  const priv=(title,cur,fn)=>choiceSheet(title,[['sab','Everyone'],['dost','Friends'],['koi','Only me']],cur,fn);
+  if(k==='private')return onoff('Private account',!!pr.privateAccount,v=>setPriv('privateAccount',v));
+  if(k==='closefriends')return closeFriendsView();
+  if(k==='blocked')return settingsPage('block');
+  if(k==='comments')return priv('Who can comment',pr.comments||'sab',v=>setPriv('comments',v));
+  if(k==='mentions')return priv('Who can mention you',pr.mentions||'sab',v=>setPriv('mentions',v));
+  if(k==='dm')return priv('Direct messages',pr.requests||'sab',v=>setPriv('requests',v));
+  if(k==='downloads')return onoff('Downloads',pr.downloads!==false,v=>setPriv('downloads',v));
+  if(k==='following')return choiceSheet('Following list',[['sab','Everyone'],['koi','Only you']],
+    pr.hideFollowing?'koi':'sab',v=>setPriv('hideFollowing',v==='koi'));
+  if(k==='liked')return choiceSheet('Liked videos',[['sab','Everyone'],['koi','Only you']],
+    pr.likedVideos==='sab'?'sab':'koi',v=>setPriv('likedVideos',v));
+  if(k==='viewers')return onoff('Viewers',pr.viewers!==false,v=>setPriv('viewers',v));
+  if(k==='playback')return sheet(`<h3>Playback</h3>
+    <button class="setrow" id="pbAuto"><span class="grow"><div class="t">Autoplay videos</div>
+    <div class="d">Feed scroll karte hi video khud chale</div></span>
+    <span class="switch ${ch.playbackAuto!==false?'on':''}"></span></button>
+    <button class="setrow" id="pbMute"><span class="grow"><div class="t">Start muted</div>
+    <div class="d">Video bina awaaz shuru ho</div></span>
+    <span class="switch ${ch.playbackMute?'on':''}"></span></button>`,()=>{
+    $('#pbAuto').onclick=()=>{closeSheet();setChatPref('playbackAuto',ch.playbackAuto===false)};
+    $('#pbMute').onclick=()=>{closeSheet();setChatPref('playbackMute',!ch.playbackMute)}});
+  if(k==='display')return choiceSheet('Display',
+    [['dark','Dark'],['light','Light'],['green','Green'],['blue','Blue']],
+    ch.theme||'dark',v=>setChatPref('theme',v));
+  if(k==='language')return $('#langRow')?.click();
+  if(k==='accessibility')return choiceSheet('Text size',
+    [['small','Small'],['normal','Normal'],['large','Large']],
+    ch.fontSize||'normal',v=>setChatPref('fontSize',v));
+  if(k==='wallpaper')return sheet(`<h3>Wallpaper</h3>
+    <button class="setrow" id="wpH"><span class="grow"><div class="t">Home wallpaper</div></span><span class="chev">›</span></button>
+    <button class="setrow" id="wpC"><span class="grow"><div class="t">Chat wallpaper</div></span><span class="chev">›</span></button>`,()=>{
+    $('#wpH').onclick=()=>wallpaperSheet('home');
+    $('#wpC').onclick=()=>wallpaperSheet('chat')});
+  if(k==='offline')return offlineVideosView();
+  if(k==='freeup')return settingsPage('storage');
+  if(k==='datasaver')return onoff('Data Saver',!!ch.dataSaver,v=>setChatPref('dataSaver',v));
+  if(k==='helpcenter')return settingsPage('help');
+  if(k==='privacycenter')return window.open('privacy.html','_blank');
+  if(k==='terms')return window.open('terms.html','_blank');
+  if(k==='linked')return linkedDevicesView();
+ });
  document.querySelectorAll('[data-set]').forEach(b=>b.onclick=()=>settingsPage(b.dataset.set));
  $('#logout').onclick=()=>{sheet(`<h3>Logout karo?</h3>
   <p class="small muted" style="line-height:1.6">Logout karne ke baad dobara login karna hoga.<br>Chats aur dost kahin nahi jayenge.</p>
@@ -5615,8 +6690,8 @@ function settingsPage(k){
     <a class="setrow" href="privacy.html" target="_blank" rel="noopener"><span class="grow"><div class="t">Privacy Policy</div><div class="d">Tumhara data kaise istemal hota hai</div></span><span class="chev">›</span></a>
     <a class="setrow" href="terms.html" target="_blank" rel="noopener"><span class="grow"><div class="t">Terms of Service</div><div class="d">App ke usool</div></span><span class="chev">›</span></a>`
   +line('App version','GupShup Version '+APP_V,'');
- if(k==='creator')body=sect('Video ki report')+'<div id="creatorBox"><div class="card">Report ban rahi hai…</div></div>';
- const titles={profile:'Profile',creator:'Video ki report',account:'Account',privacy:'Privacy',notif:'Notifications',chats:'Chats',storage:'Storage and data',block:'Blocked contacts',help:'Help',hidechats:'Chhupayi chats'};
+ if(k==='creator')body='<div id="creatorBox"></div>';
+ const titles={profile:'Profile',creator:'Analytics',account:'Account',privacy:'Privacy',notif:'Notifications',chats:'Chats',storage:'Storage and data',block:'Blocked contacts',help:'Help',hidechats:'Chhupayi chats'};
  app.innerHTML=`<div class="chathead"><button class="iconbtn" id="backBtn">${ic('back',23)}</button>
  <div class="grow" style="padding-left:4px"><div class="nm">${titles[k]||'Settings'}</div></div></div>
  <div class="main">${body}</div>`;
@@ -5664,51 +6739,7 @@ function settingsPage(k){
   <button class="btn" id="lockTest">Abhi Test Karo</button>`,()=>{
    const lt=$('#lockTest');if(lt)lt.onclick=()=>{closeSheet();testPush()};});
  const vr=$('#vibRow');if(vr)vr.onclick=vibPickerSheet;
- if(k==='creator'){(async()=>{
-  const box=$('#creatorBox');if(!box)return;
-  try{
-   const[{data:vids},{data:likes},{data:coms},st]=await Promise.all([
-    sb.from('videos').select('*').eq('user_id',me.id).order('created_at',{ascending:false}).limit(100),
-    sb.from('video_likes').select('video_id'),
-    sb.from('video_comments').select('video_id'),
-    monetizeStats()]);
-   const mine=vids||[],ids=new Set(mine.map(v=>v.id));
-   const likeN={},comN={};
-   (likes||[]).forEach(x=>{if(ids.has(x.video_id))likeN[x.video_id]=(likeN[x.video_id]||0)+1});
-   (coms||[]).forEach(x=>{if(ids.has(x.video_id))comN[x.video_id]=(comN[x.video_id]||0)+1});
-   const tv=mine.reduce((s,v)=>s+(+v.views||0),0);
-   const tl=Object.values(likeN).reduce((s,n)=>s+n,0);
-   const tc=Object.values(comN).reduce((s,n)=>s+n,0);
-   const sorted=[...mine].sort((x,y)=>(+y.views||0)-(+x.views||0));
-   let trendHtml='';
-   try{
-    const snapKey='gupshup_creator_snap_'+me.id;
-    const oldSnap=JSON.parse(localStorage.getItem(snapKey)||'null');
-    const nowSnap={at:Date.now(),views:tv,likes:tl,followers:st.followers};
-    if(oldSnap&&Date.now()-oldSnap.at>3600000){
-     const diff=(label,now,old)=>{
-      const d=now-old;
-      return `<div class="setrow"><span class="grow"><div class="t">${label}</div>
-       <div class="d">${d>0?'▲ Upar gaya':d<0?'▼ Neeche gaya':'— Waisa hi hai'}</div></span>
-       <b>${d>0?'+':''}${fmtN(d)}</b></div>`};
-     trendHtml=sect('Pichli report se')
-      +diff('Views',tv,oldSnap.views||0)
-      +diff('Likes',tl,oldSnap.likes||0)
-      +diff('Followers',st.followers,oldSnap.followers||0);
-    }
-    if(!oldSnap||Date.now()-oldSnap.at>86400000)
-     localStorage.setItem(snapKey,JSON.stringify(nowSnap));
-   }catch(e){}
-   const stat=(t,n)=>`<div class="setrow"><span class="grow"><div class="t">${t}</div></span><b>${fmtN(n)}</b></div>`;
-   box.innerHTML=stat('Kul views',tv)+stat('Kul likes',tl)+stat('Kul comments',tc)
-    +stat('Followers',st.followers)+stat('Videos',mine.length)+trendHtml
-    +(sorted.length?sect('Sab se zyada chali video')+sorted.map(v=>
-      `<div class="setrow"><span class="grow"><div class="t">${esc((v.caption||'Video').slice(0,60))}</div>
-       <div class="d">${listTime(v.created_at)} · ${fmtN(+v.views||0)} views · ${fmtN(likeN[v.id]||0)} likes · ${fmtN(comN[v.id]||0)} comments</div></span></div>`).join('')
-     :'<div class="empty">Abhi koi video nahi lagayi</div>')
-    +'<p class="small muted" style="padding:12px 16px;line-height:1.7">Video 7 din baad khud hat jati hai, is liye report mein wohi videos hain jo abhi app mein hain.</p>';
-  }catch(e){box.innerHTML='<div class="card">Report nahi bani, internet check karke dobara kholo</div>'}
- })()}
+ if(k==='creator'){const box=$('#creatorBox');if(box)renderAnalytics(box)}
  const pt=$('#pushTest');if(pt){pushStatusText().then(t=>{const el=$('#pushStatus');if(el)el.textContent=t});pt.onclick=testPush}
  const spr=$('#statusPrivRow');if(spr)spr.onclick=()=>statusAudienceSheet(()=>settingsPage('privacy'));
  const wph=$('#wpHomeRow');if(wph)wph.onclick=()=>wallpaperSheet('home');
@@ -6317,10 +7348,7 @@ function renderView(){
  if(vb)vb.onclick=()=>startCall('video');
  if(cb)cb.onclick=()=>startCall('voice');
  if(v.kind==='room'){clearMentionBadge(v.id);paintPinBar()}
- $('#menuBtn').onclick=e=>{e.stopPropagation();
-  if(v.kind==='chat')dropdown([...(isSecretKey('chat:'+v.other)?[['unhidechat',' Chat wapas lao'],['contact',' Contact dekho']]:[['contact',' Contact dekho'],['hidechat',' Chat chhupao']]),['wallpaper',' Wallpaper badlo'],['clear',' Chat saaf karo'],['delchat',' Chat delete karo'],...(friendIds().includes(v.other)?[['unfriend','Dost khatam karo']]:[]),['block',' Block karo'],['report',' Report karo']]);
-  else if(v.kind==='group')dropdown([...(isSecretKey('group:'+v.id)?[['unhidechat',' Chat wapas lao'],['groupinfo',' Group info']]:[['groupinfo',' Group info'],['hidechat',' Chat chhupao']]),['wallpaper',' Wallpaper badlo'],...(iAmAdmin()||groups.find(g=>g.id===v.id)?.owner===me.id?[['groupedit',' Group badlo (naam/photo)'],['adminclear',' Saari chat delete karo (sab ke liye)']]:[]),['clear',' Chat saaf karo'],['delchat',' Chat delete karo']]);
-  else dropdown([['roominfo','Room info · log dekho'],['wallpaper',' Wallpaper badlo'],...(iAmAdmin()?[['roomedit',' Room badlo (naam/photo)'],['adminclear',' Saari chat delete karo (sab ke liye)']]:[]),['mute','Room mute / unmute'],['clear',' Chat saaf karo']])};
+ $('#menuBtn').onclick=e=>{e.stopPropagation();chatHeadMenu(v)};
  const inp=$('#msgIn'),sendBtn=$('#sendBtn');
  let btnMode='mic';const syncBtn=()=>{const camB=$('#camBtn');
   if(camB)camB.style.display=inp.value.trim()?'none':'';
@@ -6848,7 +7876,7 @@ function sendChatMedia(f,opts={}){
     let out=f;
     if(kind==='photo'){
      shadeProg(pend.id,'Photo bhej rahe hain',null,{cancel:()=>token.cancel()});
-     out=await maybeCompressPhoto(f);shadeDone(pend.id);
+     out=opts.quality==='hd'?f:await maybeCompressPhoto(f);shadeDone(pend.id);
      if(token.cancelled)throw Object.assign(new Error('cancel'),{cancelled:true});
     }
     /* v99: video asal file direct — conversion nahi, offset nahi.
@@ -6911,7 +7939,7 @@ function mediaPreviewSheet(files){
    :v0.kind==='group'?gav(groups.find(x=>x.id===v0.id),'sm')
    :`<span class="av sm grp">${esc((v0.title||'R').charAt(0))}</span>`;
   mediaEditor({file:f,kind,mode:'chat',toLabel,toAv,onSend:res=>{
-   sendChatMedia(f,{kind,caption:res.caption,view:v0,dur:res.dur,
+   sendChatMedia(res.file||f,{kind,caption:res.caption,view:v0,dur:res.dur,quality:res.quality,
     trimS:res.trimS,trimE:res.trimE,ov:res.ov,musicFile:res.musicFile})}});
   return}
  const urls=files.map(f=>URL.createObjectURL(f));
@@ -7742,6 +8770,7 @@ async function loadMessagesInner(){
   .map(x=>({id:x.id,sender:me.id,body:x.body,
   created_at:x.created_at,pending:x.state,progress:x.progress,
   read_at:null,delivered_at:null}));
+ msgs=await applyDisappearing(v,msgs);
  msgs=[...msgs,...pend].sort((a,b)=>new Date(a.created_at)-new Date(b.created_at));
  lastMsgsData=new Map(msgs.map(m=>[m.id,m]));
  if(msgSel&&msgSel.key!==v.kind+':'+v.id)exitMsgSelect();
@@ -7961,6 +8990,8 @@ function paintMentionBox(inp){
   ?(groupMembers[view.id]||[]).map(m=>profiles[m.user_id]).filter(Boolean)
   :roomMembersList(view.id);
  const mem=pool.filter(p=>p.id!==me.id&&p.username
+  &&(privOf(p).mentions!=='koi')
+  &&(privOf(p).mentions!=='dost'||relState(p.id)==='friend')
   &&(p.username.toLowerCase().includes(q)||p.name.toLowerCase().includes(q))).slice(0,6);
  if(!mem.length){box.innerHTML='';return}
  box.innerHTML=`<div class="mentionbox">${mem.map(p=>
@@ -8044,6 +9075,7 @@ function showSelBar(){
   <button class="selbtn" id="selDel" aria-label="Delete">${ic('trash',24)}</button>
   <button class="selbtn" id="selCopy" aria-label="Copy">${ic('copy',23)}</button>
   <button class="selbtn" id="selReact" aria-label="React">${ic('emoji',24)}</button>
+  <button class="selbtn" id="selStar" aria-label="Star">${ic('star',23)}</button>
   ${view&&view.kind==='room'&&iAmAdmin()?`<button class="selbtn" id="selPin" aria-label="Pin karo">${ic('pin',23)}</button>`:''}`;
  document.body.append(bar);
  $('#selBack').onclick=exitMsgSelect;
@@ -8051,6 +9083,7 @@ function showSelBar(){
  $('#selCopy').onclick=copySelected;
  $('#selReply').onclick=replySelected;
  const sp=$('#selPin');if(sp)sp.onclick=pinSelected;
+ const sst=$('#selStar');if(sst)sst.onclick=toggleStarSelected;
  $('#selReact').onclick=()=>{
   const one=selMsgs();if(one.length!==1)return;
   const bub=document.querySelector(`.bub[data-mid="${one[0].id}"]`);
@@ -8065,7 +9098,7 @@ function paintMsgSel(){
  });
  const n=msgSel.ids.size,one=n===1;
  const c=$('#selCount');if(c)c.textContent=n;
- ['selReply','selCopy','selReact','selPin'].forEach(id=>{
+ ['selReply','selCopy','selReact','selPin','selStar'].forEach(id=>{
   const b=document.getElementById(id);
   if(b){b.disabled=!one;b.style.opacity=one?'1':'.35'}});
 }

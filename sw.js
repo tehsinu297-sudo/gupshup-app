@@ -1,7 +1,7 @@
 // GupShup service worker — v28
 // Har deploy par CACHE version aur index.html ke ?v= number barhao.
-const CACHE = 'gupshup-v109';
-const ASSETS = ['./', 'index.html', 'styles.css?v=109', 'app.js?v=109', 'config.js?v=109', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-192.png', 'icons/icon-maskable-512.png', 'assets/room-city.jpg', 'assets/room-pakistan.jpg', 'assets/room-world.jpg'];
+const CACHE = 'gupshup-v110';
+const ASSETS = ['./', 'index.html', 'styles.css?v=110', 'app.js?v=110', 'config.js?v=110', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-192.png', 'icons/icon-maskable-512.png', 'assets/room-city.jpg', 'assets/room-pakistan.jpg', 'assets/room-world.jpg'];
 
 self.addEventListener('install', e => {
   e.waitUntil(
@@ -300,6 +300,15 @@ self.addEventListener('push', e => {
           tag: 'gupshup', renotify: true, silent: false,
           timestamp: Date.now(), data: { url: './' },
         });
+        await markDeliveredFromPush(opts.data);
+        return;
+      }
+    } catch (err) {}
+    /* v110: mute ki hui chat ki notification bilkul nahi */
+    try {
+      const mutedKeys = await swKvGet('mutedKeys');
+      const mk = d.chat ? 'chat:' + d.chat : d.group ? 'group:' + d.group : '';
+      if (mk && Array.isArray(mutedKeys) && mutedKeys.includes(mk) && !isCall) {
         await markDeliveredFromPush(opts.data);
         return;
       }
