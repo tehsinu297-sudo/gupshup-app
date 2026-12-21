@@ -1773,10 +1773,14 @@ async function loadAll(){
  lastByConv={};unreadByConv={};lastByGroup={};unreadByGroup={};
  const jobs=[];
  if(myConvIds.length)jobs.push(sb.from('messages').select('*').in('conversation_id',myConvIds).order('created_at',{ascending:false}).limit(600)
-  .then(({data})=>{const dm=delMeSet();(data||[]).forEach(m=>{if(dm.has(m.id))return;if(!lastByConv[m.conversation_id])lastByConv[m.conversation_id]=m;
+  .then(({data})=>{const dm=delMeSet();(data||[]).forEach(m=>{if(dm.has(m.id))return;
+   if(new Date(m.created_at).getTime()<=(+localStorage.getItem('gupshup_clear_chat_'+m.conversation_id)||0))return;
+   if(!lastByConv[m.conversation_id])lastByConv[m.conversation_id]=m;
    if(m.sender!==me.id&&!m.read_at)unreadByConv[m.conversation_id]=(unreadByConv[m.conversation_id]||0)+1})}));
  if(myGroups.length)jobs.push(sb.from('group_messages').select('*').in('group_id',myGroups).order('created_at',{ascending:false}).limit(400)
-  .then(({data})=>{const dm=delMeSet();(data||[]).forEach(m=>{if(dm.has(m.id))return;if(!lastByGroup[m.group_id])lastByGroup[m.group_id]=m;
+  .then(({data})=>{const dm=delMeSet();(data||[]).forEach(m=>{if(dm.has(m.id))return;
+   if(new Date(m.created_at).getTime()<=(+localStorage.getItem('gupshup_clear_group_'+m.group_id)||0))return;
+   if(!lastByGroup[m.group_id])lastByGroup[m.group_id]=m;
    const seenAt=+localStorage.getItem('gupshup_group_seen_'+m.group_id)||0;
    if(m.sender!==me.id&&new Date(m.created_at).getTime()>seenAt)unreadByGroup[m.group_id]=(unreadByGroup[m.group_id]||0)+1})}));
  await Promise.all(jobs);
@@ -2084,7 +2088,7 @@ function mainMenu(){
 function chatHeadMenu(v){
  const more=()=>{
   const items=[];
-  if(v.kind==='chat')items.push(['report','Report'],['block','Block']);
+  if(v.kind==='chat')items.push(['report','Report'],['block',blocks.includes(v.other)?'Unblock':'Block']);
   items.push(['clear','Clear chat'],['export','Export chat'],['addtolist','Add to list'],['div']);
   const key=v.kind==='chat'?'chat:'+v.other:'group:'+v.id;
   if(v.kind!=='room')items.push(isSecretKey(key)?['unhidechat','Unhide chat']:['hidechat','Hide chat']);
@@ -2211,9 +2215,11 @@ function newCommunityView(){
    const{data,error}=await sb.from('groups').insert({name,
     description:'Community'+(desc?' · '+desc:''),icon:'👥',color:'#00a884',owner:me.id}).select().single();
    if(error)return toast(error.message);
-   await sb.from('group_members').insert([me.id,...sel].map(user_id=>({group_id:data.id,user_id})));
+   const selOk=sel.filter(id=>privOf(profiles[id]).groups!=='koi');
+   const{error:memErr}=await sb.from('group_members')
+    .insert([me.id,...selOk].map(user_id=>({group_id:data.id,user_id})));
    await loadAll();view={kind:'group',id:data.id,title:name};renderView();
-   toast('Community created')},'Create');
+   toast(memErr?'Community ban gayi lekin members add nahi hue':'Community created')},'Create');
  };
 }
 /* ---- Broadcast lists ---- */
@@ -2320,10 +2326,12 @@ function starredView(){
 async function readAllChats(){
  try{
   const cids=Object.keys(convs).filter(c=>convs[c].includes(me.id));
-  if(cids.length)await sb.from('messages')
-   .update({read_at:new Date().toISOString()})
-   .in('conversation_id',cids).neq('sender',me.id).is('read_at',null);
- }catch(e){}
+  if(cids.length&&settings().privacy.readReceipts!==false){
+   const{error}=await sb.from('messages')
+    .update({read_at:new Date().toISOString()})
+    .in('conversation_id',cids).neq('sender',me.id).is('read_at',null);
+   if(error)throw error}
+ }catch(e){toast('Read all nahi hua, internet check karo');return}
  for(const g of groups.filter(g=>myGroups.includes(g.id)))
   localStorage.setItem('gupshup_group_seen_'+g.id,Date.now());
  unreadByConv={};unreadByGroup={};
@@ -2403,11 +2411,12 @@ async function mediaLinksDocsView(){
  const v=view;if(!v)return;
  const table=v.kind==='chat'?'messages':v.kind==='room'?'room_messages':'group_messages';
  const col=v.kind==='chat'?'conversation_id':v.kind==='room'?'room_id':'group_id';
- pageShell('Media, links and docs','<div class="card">Loading...</div>',
+ pageShell('Media and links','<div class="card">Loading...</div>',
   ()=>{view=v;renderView()});
  const{data}=await sb.from(table).select('*').eq(col,v.id)
   .order('created_at',{ascending:false}).limit(300);
- const msgs=(data||[]).filter(m=>!blocks.includes(m.sender));
+ const dmS=delMeSet();const clrAt=+localStorage.getItem('gupshup_clear_'+v.kind+'_'+v.id)||0;
+ const msgs=(data||[]).filter(m=>!blocks.includes(m.sender)&&!dmS.has(m.id)&&new Date(m.created_at).getTime()>clrAt);
  const media=msgs.map(m=>({m,md:msgMedia(parseReply(m.body)?.rest||m.body)}))
   .filter(x=>x.md&&x.md.kind!=='sticker');
  const links=[];
@@ -2417,8 +2426,7 @@ async function mediaLinksDocsView(){
  const el=document.querySelector('.main');if(!el)return;
  el.innerHTML=`<div class="antabs" style="padding:10px 16px 0">
    <button class="on" data-mld="media">Media</button>
-   <button data-mld="links">Links</button>
-   <button data-mld="docs">Docs</button></div>
+   <button data-mld="links">Links</button></div>
   <div id="mldBody"></div>`;
  const draw=tab2=>{
   const body=$('#mldBody');
@@ -2433,7 +2441,6 @@ async function mediaLinksDocsView(){
     <div class="grow"><div class="name" style="color:#53bdeb">${esc(u)}</div>
     <div class="preview">${esc(profiles[m.sender]?.name||'')} · ${listTime(m.created_at)} ${time(m.created_at)}</div></div></a>`).join('')
    :'<div class="empty">No links in this chat yet</div>';
-  else body.innerHTML='<div class="empty">No docs in this chat yet</div>';
  };
  document.querySelectorAll('[data-mld]').forEach(b=>b.onclick=()=>{
   document.querySelectorAll('[data-mld]').forEach(x=>x.classList.toggle('on',x===b));
@@ -2454,7 +2461,7 @@ async function toggleMuteChat(){
 /* ---- Disappearing messages ---- */
 const disappearMap=()=>lsGet('disappear',{});
 function disappearingSheet(){
- const k=viewChatKey();const cur=disappearMap()[k]||0;
+ const k=viewChatKey();const cur=disappearMap()[k]?.sec||0;
  const opts=[[0,'Off'],[86400,'24 hours'],[604800,'7 days'],[7776000,'90 days']];
  sheet(`<h3>Disappearing messages</h3>
   <p class="small muted" style="line-height:1.6">Timer on karo to is chat ke naye message waqt poora honay par khud delete ho jayenge. Tumhare bheje message server se delete honge, doosray ke message tumhari screen se hat jayenge.</p>
@@ -2493,10 +2500,12 @@ async function exportThisChat(){
  const col=v.kind==='chat'?'conversation_id':v.kind==='room'?'room_id':'group_id';
  toast('Chat export ho rahi hai...');
  const{data,error}=await sb.from(table).select('*').eq(col,v.id)
-  .order('created_at',{ascending:true}).limit(2000);
+  .order('created_at',{ascending:false}).limit(2000);
  if(error)return toast('Export nahi hua, dobara try karo');
+ const dmE=delMeSet();const clrE=+localStorage.getItem('gupshup_clear_'+v.kind+'_'+v.id)||0;
+ const rows=(data||[]).filter(m=>!dmE.has(m.id)&&new Date(m.created_at).getTime()>clrE).reverse();
  const lines=['GupShup chat with '+(v.title||'Chat'),'Exported '+new Date().toLocaleString(),''];
- for(const m of data||[]){
+ for(const m of rows){
   const name=m.sender===me.id?'You':(profiles[m.sender]?.name||'User');
   lines.push('['+new Date(m.created_at).toLocaleString()+'] '+name+': '+msgPlainText(m.body));
  }
@@ -2611,6 +2620,8 @@ function clearChatConfirm(){
  if(!view)return;
  confirmSheet(' Chat saaf karo?','Is chat ke purane message sirf tumhari screen se saaf ho jayenge. Dusre bande ke paas woh rahenge, aur chat tumhari list mein rahegi.','Haan, saaf karo',async()=>{
   localStorage.setItem('gupshup_clear_'+view.kind+'_'+view.id,Date.now());
+  if(view.kind==='chat'){delete lastByConv[view.id];unreadByConv[view.id]=0}
+  if(view.kind==='group'){delete lastByGroup[view.id];unreadByGroup[view.id]=0}
   loadMessages();toast('Chat saaf ho gayi ')});
 }
 async function deleteChatItem(i,after){
@@ -2649,7 +2660,8 @@ function render(){syncWpScreen();closeMenu();if(tab!=='videos'||view)document.qu
 let legacyAskShown=false;
 const cpKey=()=>'gupshup_chatprefs_'+(me?.id||'');
 function chatPrefs(){try{return{pinned:[],muted:[],hidden:[],locked:[],secret:{},secretEmoji:'',deleted:{},...JSON.parse(localStorage.getItem(cpKey())||'{}')}}catch(e){return{pinned:[],muted:[],hidden:[],locked:[],secret:{},secretEmoji:'',deleted:{}}}}
-function saveChatPrefs(c){localStorage.setItem(cpKey(),JSON.stringify(c));syncSecretKeys(c)}
+function saveChatPrefs(c){localStorage.setItem(cpKey(),JSON.stringify(c));syncSecretKeys(c);
+ try{swKvSet('mutedKeys',c.muted||[])}catch(e){}}
 const itemKey=i=>i.type==='chat'?'chat:'+i.id:'group:'+i.id;
 const normEmoji=e=>String(e||'').trim().replace(/\uFE0F/g,'');
 function secretEmojiOf(k){const c=chatPrefs();return (c.secret&&c.secret[k])||''}
@@ -2935,6 +2947,7 @@ function newChatView(){
    return `<div class="row">${av(p)}<div class="grow"><div class="name">${esc(p.name)}</div>
    <div class="preview">@${esc(p.username)} · ${esc(p.city)}</div></div>
    ${isF?'<span class="green small">Dost hai </span>':blocks.includes(p.id)?'<span class="small muted">Block hai</span>'
+    :(privOf(p).requests||'sab')!=='sab'?'<span class="small muted">Requests band hain</span>'
     :`<button class="btn sm" data-req="${p.id}">Request Bhejo</button>`}</div>`}).join('')
    ||'<div class="empty" style="padding:22px">Is username ka koi banda nahi mila</div>';
   document.querySelectorAll('[data-req]').forEach(b=>b.onclick=async()=>{
@@ -3792,7 +3805,7 @@ function cpInstantHtml(uid,p){
 async function openCreatorProfile(uid,ctx){pauseFeedForOverlay();closeSheet();
  if(uid&&me&&uid!==me.id&&privOf(profiles[uid]).viewers!==false)anTrack('profile_views',{profile_id:uid,viewer_id:me.id});
  const p=profiles[uid];if(!p){maybeResumeFeed();return}
- if(uid!==me.id&&(cpTab==='saved'||cpTab==='private'))cpTab='videos';
+ if(uid!==me.id&&(cpTab==='saved'||cpTab==='private'||(cpTab==='liked'&&(privOf(profiles[uid]).likedVideos||'koi')!=='sab')))cpTab='videos';
  document.querySelector('.cprofile')?.remove();
  const ov=document.createElement('div');ov.className='cprofile';ov.id='cprofile';
  const mine0=uid===me.id;
@@ -4851,9 +4864,11 @@ function mediaEditor(o){
   URL.revokeObjectURL(url);if(musicUrl)URL.revokeObjectURL(musicUrl)};
  q('#edClose').onclick=close;
  q('#edDownload').onclick=()=>{
-  const a=document.createElement('a');a.href=url;
+  const a=document.createElement('a');a.href=URL.createObjectURL(file);
   a.download=file.name||(isVid?'video.mp4':'photo.jpg');
-  document.body.append(a);a.click();a.remove();toast('Saved to downloads')};
+  document.body.append(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+  toast('Saved to downloads')};
  /* --- overlay paint + drag + pinch --- */
  const paintSelBar=()=>{
   const bar=q('#edSelBar');const it=ov.i[sel];
@@ -4879,27 +4894,35 @@ function mediaEditor(o){
    return `<span class="ovitem editem${n===sel?' sel':''}" data-editem="${n}" style="${ovItemStyle(it)}">${ovItemInner(it)}</span>`}).join('');
   layer.querySelectorAll('[data-editem]').forEach(node=>{
    const it=ov.i[+node.dataset.editem];if(!it)return;
-   const ptrs=new Map();let pinch0=0,size0=0;
    node.addEventListener('pointerdown',e=>{
     if(tool)return;e.preventDefault();e.stopPropagation();
-    sel=+node.dataset.editem;paintOv();
-    const node2=layer.querySelector('[data-editem="'+sel+'"]')||node;
-    ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
-    try{node2.setPointerCapture(e.pointerId)}catch(err){}
+    sel=+node.dataset.editem;
+    layer.querySelectorAll('[data-editem]').forEach(n2=>
+     n2.classList.toggle('sel',+n2.dataset.editem===sel));
+    paintSelBar();
     const r=stage.getBoundingClientRect();
+    /* v111: dono ungliyan ek hi shared map mein — pehle har node ka
+       apna map tha aur paintOv rebuild kar deta tha, is liye pinch
+       size kabhi badalta hi nahi tha. Grab offset bhi rakha hai taake
+       item ungli par jump na kare. */
+    const ptrs=layer._ptrs||(layer._ptrs=new Map());
+    ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    const grabX=it.x-(e.clientX-r.left)/r.width*100;
+    const grabY=it.y-(e.clientY-r.top)/r.height*100;
+    let pinch0=0,size0=it.s||46;
     const move=ev=>{
      if(!ptrs.has(ev.pointerId))return;
      ptrs.set(ev.pointerId,{x:ev.clientX,y:ev.clientY});
-     if(ptrs.size===2){
+     if(ptrs.size>=2){
       const [a,b]=[...ptrs.values()];
       const d=Math.hypot(a.x-b.x,a.y-b.y);
       if(!pinch0){pinch0=d;size0=it.s||46}
       else{it.s=Math.max(14,Math.min(260,size0*d/Math.max(1,pinch0)));
-       node2.style.cssText=ovItemStyle(it)}
+       node.style.cssText=ovItemStyle(it)}
       return}
-     it.x=Math.max(2,Math.min(98,(ev.clientX-r.left)/r.width*100));
-     it.y=Math.max(2,Math.min(98,(ev.clientY-r.top)/r.height*100));
-     node2.style.left=it.x+'%';node2.style.top=it.y+'%'};
+     it.x=Math.max(2,Math.min(98,(ev.clientX-r.left)/r.width*100+grabX));
+     it.y=Math.max(2,Math.min(98,(ev.clientY-r.top)/r.height*100+grabY));
+     node.style.left=it.x+'%';node.style.top=it.y+'%'};
     const up=ev=>{ptrs.delete(ev.pointerId);
      if(!ptrs.size){pinch0=0;removeEventListener('pointermove',move);
       removeEventListener('pointerup',up);removeEventListener('pointercancel',up)}};
@@ -5509,8 +5532,10 @@ function statusViewer(uid,list,idx){
   vid.addEventListener('ratechange',()=>{if(vid.playbackRate!==1)vid.playbackRate=1});
   let begun=false,seekDone=startAt<=0.05,srcReady=false;
   const showSpin=()=>{}; /* v25: koi loading screen nahi */
+  let muteApplied=false;
   const tryPlay=()=>{if(paused||!srcReady)return;
-   vid.muted=!!(meta.ov&&meta.ov.mute);if(mb)mb.innerHTML=ic(vid.muted?'mute':'volume',20);
+   if(!muteApplied){muteApplied=true;vid.muted=!!(meta.ov&&meta.ov.mute)}
+   if(mb)mb.innerHTML=ic(vid.muted?'mute':'volume',20);
    const pr=vid.play();
    if(pr&&pr.catch)pr.catch(()=>{if(tapBtn)tapBtn.style.display='grid'});};
   if(tapBtn)tapBtn.onclick=e=>{e.stopPropagation();tapBtn.style.display='none';
@@ -6052,8 +6077,10 @@ async function renderAnalytics(box){
  box.innerHTML='<div class="card">Loading analytics…</div>';
  try{
   const since=new Date(Date.now()-130*864e5).toISOString();
+  const qErr={};
   const q=(t,cols,fn)=>{let b=sb.from(t).select(cols);if(fn)b=fn(b);
-   return b.then(r=>r.error?[]:(r.data||[]),()=>[])};
+   return b.then(r=>{if(r.error)qErr[t]=r.error.message||'error';
+    return r.error?[]:(r.data||[])},()=>{qErr[t]='network';return[]})};
   const[vids,st]=await Promise.all([
    sb.from('videos').select('*').eq('user_id',me.id)
     .order('created_at',{ascending:false}).limit(100)
@@ -6070,8 +6097,8 @@ async function renderAnalytics(box){
    q('video_view_events','video_id,created_at',b=>inIds(b).gte('created_at',since).limit(10000)),
    q('profile_views','created_at',b=>b.eq('profile_id',me.id).gte('created_at',since).limit(10000)),
    q('video_watch_events','video_id,seconds,created_at',b=>inIds(b).gte('created_at',since).limit(10000))]);
-  data={vids,st,likes,coms,shares,follows,viewEv,profEv,watchEv,
-   tracking:viewEv.length>0||profEv.length>0};
+  data={vids,st,likes,coms,shares,follows,viewEv,profEv,watchEv,qErr,
+   tracking:!qErr.video_view_events&&!qErr.profile_views};
  }catch(e){
   box.innerHTML='<div class="card">Analytics could not load. Check your internet and open again.</div>';
   return}
@@ -6092,7 +6119,7 @@ async function renderAnalytics(box){
    :(d>0?'▲ +'+fmtN(d):d<0?'▼ '+fmtN(d):'— 0')+' vs previous '+period+' days';
   return `<div class="ancard"><div class="anlabel">${label}</div>
    <div class="annum">${fmtN(curN)}</div>
-   <div class="andiff ${d>0?'up':d<0?'down':''}">${diff}</div>
+   <div class="andiff ${totalOverride!=null?'':d>0?'up':d<0?'down':''}">${diff}</div>
    ${anSpark(cur)}</div>`};
  const paint=()=>{
   const tabs=[['overview','Overview'],['videos','Videos'],['followers','Followers']];
@@ -6100,17 +6127,22 @@ async function renderAnalytics(box){
   if(tabA==='overview'){
    body=`<div class="angrid">
     ${metric('Video views',data.viewEv,totalViews,
-      data.tracking?'Total views · daily graph below':'Total views · daily counting starts now')}
+      data.tracking?'Total views · daily graph below':'Total views · daily counting not started yet')}
     ${metric('Profile views',data.profEv)}
     ${metric('Likes',data.likes)}
     ${metric('Comments',data.coms)}
     ${metric('Shares',data.shares)}
     ${metric('New followers',data.follows)}
    </div>
-   <p class="annote">Video views shows your total. Daily video views, profile views and watch time started counting with this update, so their graphs fill in from today. Likes, comments, shares and followers use their real dates.</p>`;
+   <p class="annote">${data.tracking
+     ?'Video views shows your total. Daily video views, profile views and watch time are counting now, so their graphs fill in day by day. Likes, comments, shares and followers use their real dates.'
+     :'Video views shows your total. Daily video views, profile views and watch time are not counting yet — one server step is still pending, so those graphs stay at 0 until it is done. Likes, comments, shares and followers use their real dates.'}</p>`;
   }else if(tabA==='videos'){
    const sorted=[...data.vids].sort((a,b)=>(+b.views||0)-(+a.views||0));
-   body=sorted.length?sorted.map(v=>{
+   const cut=Date.now()-period*864e5;
+   const inP=rows=>countBy(rows.filter(r=>new Date(r.created_at).getTime()>=cut));
+   const likeP=inP(data.likes),comP=inP(data.coms),shareP=inP(data.shares);
+   body=(sorted.length?sorted.map(v=>{
     const w=watchBy[v.id];
     const avg=w&&w.n?(w.s/w.n).toFixed(1)+'s avg watch':'';
     return `<div class="anvid">
@@ -6118,10 +6150,11 @@ async function renderAnalytics(box){
      <div class="grow"><div class="anvidcap">${esc((v.caption||'Video').slice(0,70))}</div>
       <div class="anvidmeta">${listTime(v.created_at)}${avg?' · '+avg:''}</div>
       <div class="anvidnums">
-       <span>▶ ${fmtN(+v.views||0)}</span><span>❤️ ${fmtN(likeN[v.id]||0)}</span>
-       <span>💬 ${fmtN(comN[v.id]||0)}</span><span>↗ ${fmtN(shareN[v.id]||0)}</span>
+       <span>▶ ${fmtN(+v.views||0)}</span><span>❤️ ${fmtN(likeP[v.id]||0)}</span>
+       <span>💬 ${fmtN(comP[v.id]||0)}</span><span>↗ ${fmtN(shareP[v.id]||0)}</span>
       </div></div></div>`}).join('')
-    :'<div class="empty">No videos posted yet</div>';
+    :'<div class="empty">No videos posted yet</div>')
+    +'<p class="annote">Views are all-time. Likes, comments and shares follow the days choice above.</p>';
   }else{
    const cur=anDaily(data.follows,period,0),prev=anDaily(data.follows,period,period);
    const curN=cur.reduce((a,b)=>a+b,0),d=curN-prev.reduce((a,b)=>a+b,0);
@@ -6129,7 +6162,7 @@ async function renderAnalytics(box){
    body=`<div class="angrid">
      <div class="ancard"><div class="anlabel">Total followers</div>
       <div class="annum">${fmtN(data.st.followers)}</div>
-      <div class="andiff">All time</div>${anSpark(cur)}</div>
+      <div class="andiff">All time</div>${anSpark(cur.map((_,i)=>cur.slice(0,i+1).reduce((a,b)=>a+b,0)))}</div>
      <div class="ancard"><div class="anlabel">New followers</div>
       <div class="annum">${fmtN(curN)}</div>
       <div class="andiff ${d>0?'up':d<0?'down':''}">${d>0?'▲ +'+fmtN(d):d<0?'▼ '+fmtN(d):'— 0'} vs previous ${period} days</div>
@@ -6466,6 +6499,7 @@ function notifyNew(table,row){
  else if(table==='room_messages'){kind='rooms';
   const key=row.room_id==='pakistan'?'pakistan':row.room_id==='world'?'world':'city';
   if(settings().roomsMuted[key])return;
+  if(chatPrefs().muted.includes('room:'+row.room_id))return;
   title=row.room_id==='pakistan'?'Pakistan Room':row.room_id==='world'?'World Room':(LANG==='ur'?'Sheher Room':'City Room');
   if(view&&view.kind==='room'&&view.id===row.room_id)return;
   /* v78: @mention par room notification band ho tab bhi khabar aayegi
@@ -6473,6 +6507,9 @@ function notifyNew(table,row){
   mentioned=!!me?.username&&new RegExp('@'+me.username.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b','i').test(String(row.body||''));
   if(mentioned)bumpMentionBadge(row.room_id);}
  else return;
+ /* v111: apni Mentions setting — band ho to mention par bhi khabar nahi */
+ if(mentioned){const mm=settings().privacy?.mentions||'sab';
+  if(mm==='koi'||(mm==='dost'&&relState(row.sender)!=='friend'))mentioned=false}
  if(!n[kind]&&!mentioned)return;
  if(kind==='rooms'&&mentioned&&!(groupMembers&&roomMembersList(row.room_id).some(p=>p.id===me.id)))return;
  const senderName=n.preview?(profiles[row.sender]?.name||(LANG==='ur'?'Dost':'Friend')):'GupShup';
@@ -6783,6 +6820,7 @@ function settingsPage(k){
    .forEach(k=>localStorage.removeItem(k));
    Object.keys(localStorage).filter(k=>k.startsWith('gupshup_cp_'))
     .forEach(k=>localStorage.removeItem(k));}catch(e){}
+  try{lsSet('offline',[])}catch(e){}
   toast('Cache saaf ho gaya');settingsPage('storage')};
  const si=$('#storageInfo');
  if(si)(async()=>{
