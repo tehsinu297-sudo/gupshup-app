@@ -2112,3 +2112,32 @@ body[data-theme="light"] .vcdrag span{background:rgba(0,0,0,.25)}
 .vshare{width:52px;height:52px;border-radius:50%;background:rgba(20,28,33,.92);color:#fff;
  border:0;display:grid;place-items:center;flex:0 0 auto}
 .vshare:active,.veye:active{background:rgba(55,66,72,.95)}
+
+/* v108: upload flow TikTok jaisa — editor tools, Post screen saaf rows,
+   Drafts grey + Post/Next laal, hashtag chips ki bheed khatam */
+.upflow{background:#000!important;color:#fff}
+.uphead .uptitle{font-size:17px;font-weight:700}
+.upicon.plain{background:transparent;backdrop-filter:none;font-size:30px}
+.uptools{position:absolute;right:10px;top:calc(70px + env(safe-area-inset-top));z-index:5;display:flex;flex-direction:column;gap:18px}
+.uptool{background:none;border:0;color:#fff;font-size:11px;font-weight:600;display:flex;flex-direction:column;align-items:center;gap:3px;text-shadow:0 1px 6px #000;max-width:64px}
+.uptoolic{font-size:24px;line-height:1}
+.upposttop{gap:12px}
+.upcover{width:76px;aspect-ratio:3/4;border-radius:8px;background:#161616}
+.upcoverlbl{font-size:11px;padding:12px 2px 5px}
+#upCap{background:transparent!important;border:0!important;border-radius:0;padding:2px 0;font-size:15px;min-height:84px}
+#upCap::placeholder{color:#8a8a8a}
+.upcaprow{margin-top:6px}
+.upmini{background:rgba(255,255,255,.12)!important;color:#fff!important;border-radius:6px;padding:7px 12px;font-size:13px;font-weight:600}
+.uprows{margin-top:18px;border-top:1px solid rgba(255,255,255,.12)}
+.uprows .uprow{background:transparent!important;border-bottom:1px solid rgba(255,255,255,.12)!important;border-radius:0!important;padding:17px 2px}
+.uprows .uprow b{font-size:15px;font-weight:500}
+.upaudval{color:#a8a8a8;font-size:14px}
+.upchev{color:#a8a8a8;font-size:20px}
+.upswitch.on{background:#fe2c55!important}
+.upradio{color:#fe2c55!important}
+.upaud.on{background:rgba(254,44,85,.1)!important}
+.upfoot{background:#000!important;border-top:0;padding-top:8px}
+.upbtn{border-radius:6px!important;padding:14px;font-size:16px}
+.upbtn.primary{background:#fe2c55!important;color:#fff!important;font-weight:700!important;box-shadow:none}
+.upbtn.ghost{background:rgba(255,255,255,.14)!important;color:#fff!important;border:0;font-weight:600!important}
+.upchips{margin:10px 0 0}

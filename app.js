@@ -11,6 +11,17 @@ const langName=()=> (LANGS.find(x=>x[0]===LANG)||LANGS[0])[1];
 function setDocLang(){document.documentElement.lang=LANG;document.documentElement.dir=(LANG==='ar'||LANG==='ps')?'rtl':'ltr'}
 setDocLang();
 const TR=[
+['Like khatam nahi hua','Could not remove like'],['Comment delete nahi hua','Comment could not be deleted'],
+['Tumhein is room se ban kiya gaya hai','You are banned from this room'],
+['thodi dair baad wapas aa sakte ho','you can come back after a while'],
+['Reports nahi khuli','Reports could not be opened'],['Report delete nahi hui','Report could not be deleted'],
+['Report nahi gayi','Report could not be sent'],['Report nahi bani, internet check karke dobara kholo','Report could not be built. Check your internet and open again'],
+['Video 7 din baad khud hat jati hai, is liye report mein wohi videos hain jo abhi app mein hain.','Videos delete themselves after 7 days, so this report only shows videos still in the app.'],
+['Apni saari private aur group chats ek file mein download kar lo, apne paas mehfooz rakhne ke liye.','Download all your private and group chats in one file to keep them safe.'],
+['Dost ki private chat kholo, upar voice call aur video call ke button hain. App band ho to call ki notification aa sakti hai, lekin ring nahi bajegi — notification tap karke app kholo, phir call uthao. Mobile data par call na lage to WiFi par try karo.','Open a friend\u2019s private chat — the voice call and video call buttons are at the top. If the app is closed you may get a call notification, but it will not ring — tap the notification, open the app, then answer. If it does not connect on mobile data, try WiFi.'],
+['Nikala hua','Removed'],['Cover badlo','Edit cover'],['Comments allow karo','Allow comments'],
+['Video ki tafseel likho… #hashtag @dost','Describe your video… #hashtags @mentions'],
+['Kon is video ko dekh sakta hai','Who can watch this video'],['Agay','Next'],['Drafts','Drafts'],
 ['Pichli report se','Since last report'],['Upar gaya','Went up'],['Neeche gaya','Went down'],
 ['Waisa hi hai','No change'],['Save ki hui videos yahan se kholo','Open your saved videos from here'],
 ['Logon ki bheji hui reports','Reports sent by people'],['ne report kiya','reported'],
@@ -937,7 +948,7 @@ function usernameError(u){u=(u||'').trim().toLowerCase();if(u.length<8)return 'U
 function suggestions(name,base){const b=(base||name||'user').toLowerCase().replace(/[^a-z]/g,'').slice(0,10)||'user';const out=[];for(const s of ['786pk','123pk','786khan','123','007pk','786','1234','pk786']){const u=(b+s).slice(0,30);if(!usernameError(u)&&!out.includes(u))out.push(u)}return out.slice(0,5)}
 const COLORS=['#f15c6d','#53bdeb','#25d366','#ffb02e','#b388ff','#ff8a65','#4dd0e1','#aed581'];
 function nameColor(id){let h=0;for(const c of String(id))h=(h*31+c.charCodeAt(0))%997;return COLORS[h%COLORS.length]}
-const APP_V='107';
+const APP_V='108';
 /* v58: "Naya version" banner BILKUL hata diya (Ali: "New version khatao").
    Koi banner nahi, koi toast nahi, app khud reload bhi nahi hogi.
    Update khamoshi se sirf agli dafa app khulne par lagega: naya service
@@ -3681,7 +3692,7 @@ async function showDrafts(){
    Gallery band/cancel karo to app wahi rehta hai jahan thay. */
 function pickVideoDirect(){pauseFeedForOverlay();
  const inp=document.createElement('input');
- inp.type='file';inp.accept='video/mp4,video/webm,video/quicktime,video/*';
+ inp.type='file';inp.accept='video/*';
  inp.style.display='none';document.body.append(inp);
  inp.onchange=()=>{const f=inp.files&&inp.files[0];inp.remove();
   if(f)uploadVideoSheet(f);else maybeResumeFeed()};
@@ -3699,7 +3710,7 @@ function uploadVideoSheet(picked,draft){pauseFeedForOverlay();
  const ov=document.createElement('div');ov.className='upflow';document.body.append(ov);
  const close=()=>{if(st.busy)return;ov.remove();if(st.url)URL.revokeObjectURL(st.url)};
  const q=(s,r=ov)=>r.querySelector(s), qa=(s,r=ov)=>[...r.querySelectorAll(s)];
- const audLbl={everyone:' Sab log',friends:' Sirf dost',onlyme:' Sirf main'};
+ const audLbl={everyone:'Sab log',friends:'Sirf dost',onlyme:'Sirf main'};
  const qualOpt=()=>st.highQuality
   ?{maxLong:1920,maxShort:1080,v:5500000,a:160000}
   :{maxLong:1280,maxShort:720,v:2800000,a:128000};
@@ -3716,8 +3727,11 @@ function uploadVideoSheet(picked,draft){pauseFeedForOverlay();
   ov.innerHTML=`<div class="upprev">
    <video id="upVid" src="${st.url}" loop playsinline autoplay></video>
    <div class="upprevgrad"></div>
-   <div class="uphead over"><button class="upicon" id="upBack">‹</button>
-    <div class="uptitle">Preview</div><span style="width:40px"></span></div>
+   <div class="uphead over"><button class="upicon" id="upBack" aria-label="Band karo">✕</button>
+    <span style="width:40px"></span></div>
+   <div class="uptools">
+    <button class="uptool" id="upToolCover"><span class="uptoolic">▦</span>Cover badlo</button>
+   </div>
    <div class="upplayic" id="upPlayIc" style="display:none">▶</div>
    <div class="upprevbot">
     <div class="uptrimrow"><span id="upTS">0:00</span>
@@ -3726,7 +3740,8 @@ function uploadVideoSheet(picked,draft){pauseFeedForOverlay();
       <input id="upTrimEnd" class="trimrange" type="range" min="0" max="0" step="0.1" value="0"></div>
      <span id="upTE">0:00</span></div>
     <div class="upbtnrow">
-     <button class="upbtn primary" id="upNext">Agay ›</button></div>
+     <button class="upbtn ghost" id="upEdDraft">Drafts</button>
+     <button class="upbtn primary" id="upNext">Agay</button></div>
    </div></div>`;
   const v=q('#upVid');
   v.play().catch(()=>{v.muted=true;v.play().catch(()=>{})});
@@ -3754,6 +3769,10 @@ function uploadVideoSheet(picked,draft){pauseFeedForOverlay();
   q('#upNext').onclick=async()=>{v.pause();
    if(!st.coverBlob)await captureCover(v,st.coverAt??Math.min(st.trimS+0.5,st.trimE));
    screenPost()};
+  q('#upToolCover').onclick=async()=>{v.pause();
+   if(!st.coverBlob)await captureCover(v,st.coverAt??Math.min(st.trimS+0.5,st.trimE));
+   screenCover('preview')};
+  q('#upEdDraft').onclick=()=>saveDraft(v);
  }
  function captureCover(vidEl,at){
   return new Promise(res=>{
@@ -3783,49 +3802,43 @@ function uploadVideoSheet(picked,draft){pauseFeedForOverlay();
  }
  /* ---- Screen 3: Post settings (Videos jaisa) ---- */
  function screenPost(){
-  const city=(me?.city||'').toLowerCase().replace(/\s+/g,'');
-  const tagSug=['#gupshup','#viral','#foryou','#pakistan',city?'#'+city:'','#funny','#trending'].filter(Boolean);
-  const tog=(id,label,sub,on)=>`<div class="uprow"><div class="grow"><b>${label}</b><small>${sub}</small></div>
+  const tog=(id,label,on)=>`<div class="uprow"><div class="grow"><b>${label}</b></div>
    <button class="upswitch ${on?'on':''}" id="${id}" role="switch" aria-checked="${on}"><span></span></button></div>`;
-  ov.innerHTML=`<div class="uphead"><button class="upicon" id="upBack">‹</button>
+  ov.innerHTML=`<div class="uphead"><button class="upicon plain" id="upBack" aria-label="Wapas">‹</button>
    <div class="uptitle">Post karo</div><span style="width:40px"></span></div>
    <div class="upbody">
     <div class="upposttop">
+     <div class="grow">
+      <textarea id="upCap" maxlength="300" rows="4" placeholder="Video ki tafseel likho… #hashtag @dost">${esc(st.caption)}</textarea>
+      <div class="upcaprow"><span class="upcapbtns">
+        <button class="upmini" id="upHashBtn"># Hashtags</button>
+        <button class="upmini" id="upTagBtn">@ Mention</button></span>
+       <small id="upCapCount">${st.caption.length}/300</small></div>
+     </div>
      <button class="upcover" id="upCover">
       ${st.coverUrl?`<img src="${st.coverUrl}" alt="">`:'<span class="upcoveric"></span>'}
-      <span class="upcoverlbl">Cover chuno</span></button>
-     <div class="grow">
-      <textarea id="upCap" maxlength="300" rows="4" placeholder="Caption likho… #hashtag @dost">${esc(st.caption)}</textarea>
-      <div class="upcaprow"><span class="upcapbtns">
-        <button class="upmini" id="upHashBtn"># Hashtag</button>
-        <button class="upmini" id="upTagBtn">@ Dost tag karo</button></span>
-       <small id="upCapCount">${st.caption.length}/300</small></div>
-     </div></div>
-    <div class="upchips" id="upChips">${tagSug.map(t=>`<button class="upchip" data-chip="${t}">${t}</button>`).join('')}</div>
+      <span class="upcoverlbl">Cover badlo</span></button>
+    </div>
     <div id="upTagged">${st.tagged.length?`<div class="upchips">${st.tagged.map(u=>
       `<span class="upchip on">@${esc(u)} <button data-untag="${esc(u)}" aria-label="Tag hatao">×</button></span>`).join('')}</div>`:''}</div>
-    <div class="upcard">
-     <button class="uprow btnrow" id="upAudRow"><div class="grow"><b>Kon dekh sakta hai</b>
-      <small id="upAudLbl">${audLbl[st.audience]}</small></div><span class="upchev">›</span></button>
+    <div class="uprows">
+     <button class="uprow btnrow" id="upAudRow"><div class="grow"><b>Kon is video ko dekh sakta hai</b></div>
+      <span class="upaudval" id="upAudLbl">${audLbl[st.audience]}</span><span class="upchev">›</span></button>
      <div id="upAudOpts" style="display:none">${Object.entries(audLbl).map(([k,l])=>
       `<button class="uprow btnrow upaud ${st.audience===k?'on':''}" data-aud="${k}">
        <div class="grow"><b>${l}</b></div><span class="upradio">${st.audience===k?'●':'○'}</span></button>`).join('')}</div>
-     ${tog('upTogComments',' Comments','Log comment kar saken',st.comments)}
+     ${tog('upTogComments','Comments allow karo',st.comments)}
     </div>
-    <p class="upnote">Post karne se video upload ho jayegi aur 7 din baad khud delete ho jayegi.</p>
    </div>
    <div class="upfoot">
-    <button class="upbtn ghost" id="upDraftBtn"> Draft</button>
+    <button class="upbtn ghost" id="upDraftBtn">Drafts</button>
     <button class="upbtn primary" id="upPost">Post karo</button></div>`;
   const cap=q('#upCap');
   cap.oninput=()=>{st.caption=cap.value;q('#upCapCount').textContent=cap.value.length+'/300'};
   q('#upBack').onclick=screenPreview;
-  q('#upCover').onclick=screenCover;
+  q('#upCover').onclick=()=>screenCover();
   q('#upHashBtn').onclick=()=>{cap.focus();
    if(!cap.value.endsWith('#')){cap.value+=(cap.value&&!cap.value.endsWith(' ')?' ':'')+'#';cap.oninput()}};
-  qa('[data-chip]').forEach(b=>b.onclick=()=>{
-   if(!cap.value.includes(b.dataset.chip)){cap.value=(cap.value.trim()+' '+b.dataset.chip+' ').trimStart();cap.oninput()}
-   b.classList.add('on')});
   qa('[data-untag]').forEach(b=>b.onclick=()=>{st.tagged=st.tagged.filter(u=>u!==b.dataset.untag);screenPost()});
   q('#upTagBtn').onclick=screenTag;
   q('#upAudRow').onclick=()=>{const o=q('#upAudOpts');
@@ -3839,7 +3852,7 @@ function uploadVideoSheet(picked,draft){pauseFeedForOverlay();
   q('#upPost').onclick=doPost;
  }
  /* ---- Cover choose ---- */
- function screenCover(){
+ function screenCover(from){
   ov.innerHTML=`<div class="upprev">
    <video id="upCovVid" src="${st.url}" playsinline muted preload="auto"></video>
    <div class="upprevgrad"></div>
@@ -3853,8 +3866,8 @@ function uploadVideoSheet(picked,draft){pauseFeedForOverlay();
   const v=q('#upCovVid');
   v.onloadedmetadata=()=>{try{v.currentTime=st.coverAt??st.trimS}catch(e){}};
   q('#upCovRange').oninput=e=>{try{v.currentTime=parseFloat(e.target.value)}catch(err){}};
-  q('#upBack').onclick=screenPost;
-  q('#upCovDone').onclick=async()=>{await captureCover(v,parseFloat(q('#upCovRange').value));screenPost()};
+  q('#upBack').onclick=()=>from==='preview'?screenPreview():screenPost();
+  q('#upCovDone').onclick=async()=>{await captureCover(v,parseFloat(q('#upCovRange').value));from==='preview'?screenPreview():screenPost()};
  }
  /* ---- Tag people ---- */
  function screenTag(){
@@ -8266,7 +8279,8 @@ function adminMsgSheet(bub){
 async function adminClearChat(){
  const v=view;if(!v||(v.kind!=='room'&&v.kind!=='group'))return;
  confirmSheet(' Saari chat delete karo?',
-  'Is '+(v.kind==='room'?'room':'group')+' ke <b>saare message sab ke liye</b> delete ho jayenge. Ye wapas nahi aayenge.',
+  LANG==='ur'?('Is '+(v.kind==='room'?'room':'group')+' ke <b>saare message sab ke liye</b> delete ho jayenge. Ye wapas nahi aayenge.')
+   :('All messages in this '+(v.kind==='room'?'room':'group')+' will be <b>deleted for everyone</b>. This cannot be undone.'),
   'Haan, sab delete karo',async()=>{
    const table=v.kind==='room'?'room_messages':'group_messages';
    const col=v.kind==='room'?'room_id':'group_id';
