@@ -1,7 +1,7 @@
 // GupShup service worker — v28
 // Har deploy par CACHE version aur index.html ke ?v= number barhao.
-const CACHE = 'gupshup-v105';
-const ASSETS = ['./', 'index.html', 'styles.css?v=105', 'app.js?v=105', 'config.js?v=105', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-192.png', 'icons/icon-maskable-512.png', 'assets/room-city.jpg', 'assets/room-pakistan.jpg', 'assets/room-world.jpg'];
+const CACHE = 'gupshup-v106';
+const ASSETS = ['./', 'index.html', 'styles.css?v=106', 'app.js?v=106', 'config.js?v=106', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-192.png', 'icons/icon-maskable-512.png', 'assets/room-city.jpg', 'assets/room-pakistan.jpg', 'assets/room-world.jpg'];
 
 self.addEventListener('install', e => {
   e.waitUntil(
@@ -219,13 +219,20 @@ async function markDeliveredFromPush(d) {
 self.addEventListener('push', e => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (err) { d = { body: e.data ? e.data.text() : '' }; }
-  const title = d.title || 'GupShup';
-  if (typeof d.body === 'string') d.body = d.body
-    .replace('Voice message bheja hai','Voice message sent')
-    .replace('Sticker bheja hai','Sticker sent')
-    .replace('Photo bheji hai','Photo sent')
-    .replace('Video bheji hai','Video sent')
-    .replace('Naya message aaya hai','New message');
+  let title = d.title || 'GupShup';
+  const knownEn = [
+    ['Voice message bheja hai','Voice message sent'],
+    ['Sticker bheja hai','Sticker sent'],
+    ['Photo bheji hai','Photo sent'],
+    ['Video bheji hai','Video sent'],
+    ['Naya message aaya hai','New message'],
+    ['Tumhein friend request bheji hai','Sent you a friend request'],
+    ['Tumhari friend request accept kar li hai','Accepted your friend request'],
+    ['Tumhara status like kiya hai','Liked your status'],
+    ['Video call aa rahi hai','Incoming video call'],
+    ['Voice call aa rahi hai','Incoming voice call'],
+  ];
+  const knownUr = knownEn.map(([ur,en]) => [en,ur]);
   const isCall = String(d.tag || '').startsWith('call-');
   const canReply = !isCall && !d.open && (d.chat || d.group);
   const opts = {
@@ -252,6 +259,24 @@ self.addEventListener('push', e => {
       conv: d.conv || '', open: d.open || '' },
   };
   e.waitUntil((async () => {
+    /* v106: user ki notification settings + language yahin lagti hain */
+    let prefs = null, lang = 'en';
+    try { prefs = await swKvGet('notifPrefs'); } catch (err) {}
+    try { lang = (await swKvGet('lang')) || (prefs && prefs.lang) || 'en'; } catch (err) {}
+    if (typeof d.body === 'string') {
+      const pairs = lang === 'ur' ? knownUr : knownEn;
+      for (const [a,b] of pairs) d.body = d.body.split(a).join(b);
+      opts.body = d.body || opts.body;
+    }
+    if (prefs) {
+      if (prefs.preview === false && !isCall) {
+        title = 'GupShup';
+        opts.body = lang === 'ur' ? 'Naya message aaya hai' : 'New message';
+        opts.icon = 'icons/icon-192.png';
+      }
+      if (prefs.sound === false) opts.silent = true;
+      if (prefs.vibration === false) opts.vibrate = [];
+    }
     /* v92: chhupayi chat ka push — naam, message, DP kuch nahi dikhega.
        Sirf aam si khabar aayegi, tap karne par app khulegi, chat nahi. */
     try {
@@ -277,7 +302,9 @@ self.addEventListener('push', e => {
     /* v90: vibration kabhi khaali nahi — bina awaaz/vibration ke phone
        notification screen par pop nahi karta, sirf shade mein rakhta hai.
        Actions phone ki had (maxActions) se zyada nahi bhejte. */
-    if (!opts.vibrate || !opts.vibrate.length) opts.vibrate = NOTIF_VIBRATE;
+    if ((!opts.vibrate || !opts.vibrate.length) && !(prefs && prefs.vibration === false))
+      opts.vibrate = NOTIF_VIBRATE;
+    if (opts.silent) opts.vibrate = [];
     const maxA = (typeof Notification !== 'undefined' && Notification.maxActions) || 3;
     if (opts.actions && opts.actions.length > maxA) opts.actions = opts.actions.slice(0, maxA);
     await self.registration.showNotification(title, opts);
@@ -319,8 +346,10 @@ self.addEventListener('notificationclick', e => {
         // khuli app ko bata do taake chat mein jawab foran dikhe
         const wins = await clients.matchAll({ type: 'window', includeUncontrolled: true });
         wins.forEach(w => { try { w.postMessage({ type: 'open-chat', open: 'replied' }); } catch (err) {} });
+        let lang2 = 'en';
+        try { lang2 = (await swKvGet('lang')) || 'en'; } catch (err) {}
         await self.registration.showNotification('GupShup', {
-          body: 'Jawab bhej diya: ' + replyText.slice(0, 80),
+          body: (lang2 === 'ur' ? 'Jawab bhej diya: ' : 'Reply sent: ') + replyText.slice(0, 80),
           icon: 'icons/icon-192.png', badge: 'icons/icon-192.png',
           tag: 'gupshup-replied', silent: true,
         });
