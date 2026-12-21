@@ -3142,17 +3142,22 @@ function vMeta(v){
     v.disclosure!==undefined||v.allow_reuse!==undefined)
   return{location:v.location||'',link:v.link_url||'',language:v.language||'',
    disclosure:v.disclosure||'',reuse:v.allow_reuse!==false,
-   highQuality:v.high_quality!==false,adult:!!v.adult_only};
+   highQuality:v.high_quality!==false,adult:!!v.adult_only,
+   ovText:'',ovSticker:'',filter:''};
  const parts=String(v.caption||'').split(VMETA_SEP);
  if(parts.length>1){try{const m=JSON.parse(decodeURIComponent(parts[1]));
   return{location:m.loc||'',link:m.link||'',language:m.lang||'',
    disclosure:m.dis||'',reuse:m.reuse!==false,highQuality:m.hq!==false,
-   adult:!!m.adult}}catch(e){}}
+   adult:!!m.adult,ovText:m.txt||'',ovSticker:m.stk||'',filter:m.filt||''}}catch(e){}}
  return{location:'',link:'',language:'',disclosure:'',reuse:true,highQuality:true,adult:false}}
 function vMetaToken(m){
  return VMETA_SEP+encodeURIComponent(JSON.stringify({loc:m.location||'',
   link:m.link||'',lang:m.language||'',dis:m.disclosure||'',
-  reuse:m.reuse!==false,hq:m.highQuality!==false,adult:!!m.adult}))}
+  reuse:m.reuse!==false,hq:m.highQuality!==false,adult:!!m.adult,
+  txt:m.ovText||'',stk:m.ovSticker||'',filt:m.filter||''}))}
+const VID_FILTERS={vivid:'saturate(1.5) contrast(1.08)',warm:'sepia(.35) saturate(1.25)',
+ cool:'hue-rotate(12deg) saturate(1.15)',bw:'grayscale(1) contrast(1.05)'};
+const vidFilterCss=f=>VID_FILTERS[f]||'';
 async function loadFeed(){
  try{
   const cut=new Date(Date.now()-FEED_MS).toISOString();
@@ -3628,7 +3633,8 @@ function renderVideos(){
   const _h=(v.video_url||'').split('#')[1]||'',_q=new URLSearchParams(_h);
   const _ts=parseFloat(_q.get('s'))||0,_te=parseFloat(_q.get('e'))||0;
   return `<section class="vslide" data-vid="${v.id}">
-   <video src="${esc((v.video_url||'').split('#')[0])}" data-ts="${_ts}" data-te="${_te}"${v.cover_url?' poster="'+esc(v.cover_url)+'"':''} loop playsinline preload="metadata" disablepictureinpicture></video>
+   <video src="${esc((v.video_url||'').split('#')[0])}" data-ts="${_ts}" data-te="${_te}"${v.cover_url?' poster="'+esc(v.cover_url)+'"':''}${vm.filter?' style="filter:'+vidFilterCss(vm.filter)+'"':''} loop playsinline preload="metadata" disablepictureinpicture></video>
+   ${vm.ovText?`<div class="vovtext">${esc(vm.ovText)}</div>`:''}${vm.ovSticker?`<div class="vovstk">${esc(vm.ovSticker)}</div>`:''}
    <div class="vgrad"></div><div id="heartFly" class="vheartfly"></div>
    ${(()=>{const r=repostOf(v);return r&&r.user_id!==v.user_id?`<div class="vrepost">${esc(profiles[r.user_id]?.name||'Dost')} ne repost kiya</div>`:''})()}
    <div class="vplayic" style="display:none">▶</div>
@@ -3880,6 +3886,7 @@ async function openCreatorProfile(uid,ctx){pauseFeedForOverlay();closeSheet();
   b0.querySelectorAll('[data-cplist0]').forEach(b=>b.onclick=()=>openFollowPage(uid,b.dataset.cplist0));
   const ms0=b0.querySelector('#cpMsg');
   if(ms0)ms0.onclick=()=>{if(relState(uid)==='friend'){ov.remove();openChat(uid)}};
+  const dc0=b0.querySelector('[data-cpdrafts]');if(dc0)dc0.onclick=()=>showDrafts();
   b0.querySelectorAll('[data-cpvid]').forEach(b=>b.onclick=()=>{
    ov.remove();closeSheet();tab='videos';view=null;feedMode='foryou';feedQ='';
    feedFocusId=b.dataset.cpvid;feedLoaded=true;renderVideos()});}
@@ -3928,11 +3935,17 @@ async function openCreatorProfile(uid,ctx){pauseFeedForOverlay();closeSheet();
     savedVids=sids.map(id=>(svv||[]).find(v=>v.id===id)).filter(Boolean);
     savedVids.forEach(v=>{if(!feedVideos.some(x=>x.id===v.id))feedVideos.push(v)})}
   }catch(e){}}
+ const myDrafts=mine?await draftAll():[];
+ const draftCell=(mine&&myDrafts.length)?`<button class="cpcell draftcell" data-cpdrafts="1">
+    ${myDrafts[0].coverUrl?`<img src="${esc(myDrafts[0].coverUrl)}" alt="">`:'<span class="draftcellimg"></span>'}
+    <span class="draftcellshade"></span>
+    <span class="draftcelllbl">Drafts</span>
+    <span class="draftcelln">${myDrafts.length}</span></button>`:'';
  const tabList=()=>cpTab==='liked'?likedVids:cpTab==='private'?privateVids:cpTab==='saved'?savedVids:publicVids;
  const emptyMsg=()=>cpTab==='liked'?'Abhi koi video like nahi ki'
   :cpTab==='private'?(mine?'Abhi koi private video nahi hai':'Private videos sirf khud ko dikhti hain')
   :cpTab==='saved'?'Abhi koi video save nahi ki':'Abhi koi video nahi lagayi';
- const grid=list=>list.length?`<div class="cpgrid">${list.map(v=>`
+ const grid=list=>(list.length||(cpTab==='videos'&&draftCell))?`<div class="cpgrid">${cpTab==='videos'?draftCell:''}${list.map(v=>`
    <button class="cpcell" data-cpvid="${v.id}">
     ${v.cover_url?`<img src="${esc(v.cover_url)}" alt="" loading="lazy">`
      :`<video src="${esc((v.video_url||'').split('#')[0])}#t=${((parseFloat(new URLSearchParams((v.video_url||'').split('#')[1]||'').get('s'))||0)+0.1).toFixed(1)}" muted playsinline preload="metadata"></video>`}
@@ -3957,9 +3970,11 @@ async function openCreatorProfile(uid,ctx){pauseFeedForOverlay();closeSheet();
   localStorage.setItem('gupshup_cp_'+uid,JSON.stringify(
    {fo:foCount,fr:frCount,likes:totalLikes,
     grid:gj.length<120000?gj:''}))}catch(e){}
- const wireGrid=()=>body.querySelectorAll('[data-cpvid]').forEach(b=>b.onclick=()=>{
+ const wireGrid=()=>{const dc=body.querySelector('[data-cpdrafts]');
+  if(dc)dc.onclick=()=>showDrafts();
+  body.querySelectorAll('[data-cpvid]').forEach(b=>b.onclick=()=>{
    ov.remove();closeSheet();tab='videos';view=null;feedMode='foryou';feedQ='';
-   feedFocusId=b.dataset.cpvid;feedLoaded=true;renderVideos()});
+   feedFocusId=b.dataset.cpvid;feedLoaded=true;renderVideos()})};
  wireGrid();
  body.querySelectorAll('[data-cptab]').forEach(b=>b.onclick=()=>{cpTab=b.dataset.cptab;
   body.querySelectorAll('[data-cptab]').forEach(x=>x.classList.toggle('on',x===b));
@@ -4283,25 +4298,27 @@ async function draftDel(id){try{const db=await draftDB();
   tx.oncomplete=res;tx.onerror=res;tx.onabort=res})}catch(e){}}
 async function showDrafts(){
  const drafts=await draftAll();
- sheet(`<h3>Drafts</h3>
- ${drafts.length?drafts.map(d=>`<div class="draftrow">
-   ${d.coverUrl?`<img src="${esc(d.coverUrl)}" alt="">`:'<span class="draftnoimg"></span>'}
-   <div class="grow"><div class="name">${esc((d.caption||'Video draft').slice(0,50))}</div>
-   <div class="preview">${agoRoman(d.at||Date.now())}${d.file?.size?' · '+(d.file.size/1048576).toFixed(1)+' MB':''}</div></div>
-   <button class="btn sm" data-draftopen="${esc(d.id)}">Open</button>
-   <button class="btn sm danger" data-draftdel="${esc(d.id)}" aria-label="Delete draft">${ic('trash',17)}</button>
-  </div>`).join('')
-  :'<p class="small muted">No drafts yet. While posting a video, tap Drafts and it will be saved here.</p>'}
- <button class="btn ghost" id="draftClose" style="margin-top:12px">Close</button>`,()=>{
-  $('#draftClose').onclick=()=>{closeSheet();maybeResumeFeed()};
-  document.querySelectorAll('[data-draftopen]').forEach(b=>b.onclick=()=>{
-   const d=drafts.find(x=>x.id===b.dataset.draftopen);if(!d)return;
-   closeSheet();uploadVideoSheet(d.file,d)});
-  document.querySelectorAll('[data-draftdel]').forEach(b=>b.onclick=async()=>{
-   await draftDel(b.dataset.draftdel);toast('Draft deleted');showDrafts()});
- });
+ document.querySelector('.draftpage')?.remove();
+ const ov=document.createElement('div');ov.className='draftpage';
+ ov.innerHTML=`<div class="drafthead"><button class="draftback" id="draftBack" aria-label="Back">${ic('back',26)}</button>
+  <b>Drafts</b><span style="width:40px"></span></div>
+  ${drafts.length?`<div class="draftgrid">${drafts.map(d=>`
+   <div class="drafttile" data-draftopen="${esc(d.id)}" role="button" tabindex="0">
+    ${d.coverUrl?`<img src="${esc(d.coverUrl)}" alt="">`:'<span class="drafttileimg"></span>'}
+    <button class="draftdel" data-draftdel="${esc(d.id)}" aria-label="Delete draft">${ic('trash',16)}</button>
+    <span class="drafttilecap">${esc((d.caption||'Video draft').slice(0,40))}</span>
+    <span class="drafttilemeta">${agoRoman(d.at||Date.now())}${d.file?.size?' · '+(d.file.size/1048576).toFixed(1)+' MB':''}</span>
+   </div>`).join('')}</div>`
+  :'<div class="draftempty"><b>No drafts yet</b><span>While posting a video, tap Drafts and it will be saved here.</span></div>'}`;
+ document.body.append(ov);
+ ov.querySelector('#draftBack').onclick=()=>{ov.remove();maybeResumeFeed()};
+ ov.querySelectorAll('[data-draftopen]').forEach(t=>t.onclick=e=>{
+  if(e.target.closest('[data-draftdel]'))return;
+  const d=drafts.find(x=>x.id===t.dataset.draftopen);if(!d)return;
+  ov.remove();closeSheet();uploadVideoSheet(d.file,d)});
+ ov.querySelectorAll('[data-draftdel]').forEach(b=>b.onclick=async e=>{
+  e.stopPropagation();await draftDel(b.dataset.draftdel);toast('Draft deleted');showDrafts()});
 }
-
 /* v86: + dabao to seedhi gallery khulay — beech mein koi page nahi.
    Gallery band/cancel karo to app wahi rehta hai jahan thay. */
 async function pickVideoDirect(){pauseFeedForOverlay();
@@ -4376,15 +4393,18 @@ async function convertStandard(st,token,onPct){
  }catch(e){return null}
  finally{vid.removeAttribute('src');try{vid.load()}catch(e){}}
 }
+const svgI=(paths,fill)=>`<svg viewBox="0 0 24 24" width="23" height="23" fill="${fill||'none'}" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${paths}</svg>`;
 function uploadVideoSheet(picked,draft){pauseFeedForOverlay();
  const st={file:null,url:null,dur:0,trimS:0,trimE:0,highQuality:true,
   caption:'',audience:'everyone',comments:true,reuse:true,
   location:'',link:'',language:'ur',disclosure:'',adult:false,
+  ovText:'',ovSticker:'',filter:'',
   tagged:[],coverBlob:null,coverUrl:'',coverAt:null,draftId:draft?.id||null,busy:false};
  if(draft){Object.assign(st,{caption:draft.caption||'',audience:draft.audience||'everyone',
   comments:draft.comments!==false,reuse:draft.reuse!==false,
   location:draft.location||'',link:draft.link||'',language:draft.language||'ur',
   disclosure:draft.disclosure||'',adult:!!draft.adult,
+  ovText:draft.ovText||'',ovSticker:draft.ovSticker||'',filter:draft.filter||'',
   tagged:draft.tagged||[],highQuality:draft.highQuality!==false,
   trimS:draft.trimS||0,trimE:draft.trimE||0,coverAt:draft.coverAt,coverUrl:draft.coverUrl||''})}
  const ov=document.createElement('div');ov.className='upflow';document.body.append(ov);
@@ -4402,13 +4422,19 @@ function uploadVideoSheet(picked,draft){pauseFeedForOverlay();
  /* ---- Screen 2: Full-screen preview + trim ---- */
  function screenPreview(){
   ov.innerHTML=`<div class="upprev">
-   <video id="upVid" src="${st.url}" loop playsinline autoplay></video>
+   <video id="upVid" src="${st.url}" loop playsinline autoplay${st.filter?' style="filter:'+vidFilterCss(st.filter)+'"':''}></video>
    <div class="upprevgrad"></div>
-   <div class="uphead over"><button class="upicon" id="upBack" aria-label="Band karo">✕</button>
+   ${st.ovText?`<div class="upovtext" id="upOvText">${esc(st.ovText)}</div>`:''}
+   ${st.ovSticker?`<div class="upovstk" id="upOvStk">${esc(st.ovSticker)}</div>`:''}
+   <div class="uphead over"><button class="upclose" id="upBack" aria-label="Close">${svgI('<path d="M6 6l12 12M18 6L6 18"/>')}</button>
     <span style="width:40px"></span></div>
    <div class="uptools">
-    <button class="uptool" id="upToolCover"><span class="uptoolic">▦</span>Edit cover</button>
+    <button class="uptool" id="upToolText"><span class="uptoolic">${svgI('<path d="M5 6V4h14v2M12 4v16M9 20h6"/>')}</span>Text</button>
+    <button class="uptool" id="upToolStk"><span class="uptoolic">${svgI('<circle cx="12" cy="12" r="9"/><path d="M8.5 14.5c1 1.2 2.2 1.8 3.5 1.8s2.5-.6 3.5-1.8"/><circle cx="9" cy="10" r=".6" fill="currentColor"/><circle cx="15" cy="10" r=".6" fill="currentColor"/>')}</span>Stickers</button>
+    <button class="uptool" id="upToolFilt"><span class="uptoolic">${svgI('<circle cx="9" cy="9" r="5.5"/><circle cx="15" cy="15" r="5.5"/>')}</span>Filters</button>
+    <button class="uptool" id="upToolCover"><span class="uptoolic">${svgI('<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 9.3h16M4 14.7h16M9.3 4v16M14.7 4v16"/>')}</span>Edit cover</button>
    </div>
+   <div id="upToolPanel"></div>
    <div class="upplayic" id="upPlayIc" style="display:none">▶</div>
    <div class="upprevbot">
     <div class="uptrimrow"><span id="upTS">0:00</span>
@@ -4450,6 +4476,35 @@ function uploadVideoSheet(picked,draft){pauseFeedForOverlay();
    if(!st.coverBlob)await captureCover(v,st.coverAt??Math.min(st.trimS+0.5,st.trimE));
    screenCover('preview')};
   q('#upEdDraft').onclick=()=>saveDraft(v);
+  const panel=q('#upToolPanel');
+  const paintOv=()=>{let t=q('#upOvText');
+   if(st.ovText&&!t){t=document.createElement('div');t.className='upovtext';t.id='upOvText';
+    q('.upprev').insertBefore(t,q('.upprevgrad').nextSibling)}
+   if(t){t.textContent=st.ovText;t.style.display=st.ovText?'':'none'}
+   let k=q('#upOvStk');
+   if(st.ovSticker&&!k){k=document.createElement('div');k.className='upovstk';k.id='upOvStk';
+    q('.upprev').insertBefore(k,q('.upprevgrad').nextSibling)}
+   if(k){k.textContent=st.ovSticker;k.style.display=st.ovSticker?'':'none'}};
+  q('#upToolText').onclick=()=>{v.pause();
+   panel.innerHTML=`<div class="uppanel"><input id="upOvIn" maxlength="60"
+     placeholder="Add text" value="${esc(st.ovText)}">
+    <button class="uppaneldone" id="upOvDone">Done</button></div>`;
+   const inp=q('#upOvIn');inp.focus();
+   inp.oninput=()=>{st.ovText=inp.value.trim();paintOv()};
+   q('#upOvDone').onclick=()=>{panel.innerHTML='';v.play().catch(()=>{})}};
+  q('#upToolStk').onclick=()=>{const ems=['😀','😂','😍','🔥','❤️','👍','😮','🎉','⭐','💯','🙏','😎'];
+   panel.innerHTML=`<div class="uppanel stk">${ems.map(e=>
+    `<button class="upstkbtn ${st.ovSticker===e?'on':''}" data-stk="${e}">${e}</button>`).join('')}
+    ${st.ovSticker?'<button class="uppaneldone" id="upStkOff">Remove</button>':''}</div>`;
+   qa('[data-stk]').forEach(b=>b.onclick=()=>{st.ovSticker=b.dataset.stk;paintOv();panel.innerHTML=''});
+   const off=q('#upStkOff');if(off)off.onclick=()=>{st.ovSticker='';paintOv();panel.innerHTML=''}};
+  q('#upToolFilt').onclick=()=>{const fs=[['','Normal'],['vivid','Vivid'],['warm','Warm'],['cool','Cool'],['bw','B&W']];
+   panel.innerHTML=`<div class="uppanel filt">${fs.map(([k,n])=>
+    `<button class="upfiltbtn ${st.filter===k?'on':''}" data-filt="${k}">
+     <span style="filter:${vidFilterCss(k)||'none'}"></span>${n}</button>`).join('')}</div>`;
+   qa('[data-filt]').forEach(b=>b.onclick=()=>{st.filter=b.dataset.filt;
+    v.style.filter=vidFilterCss(st.filter);
+    qa('[data-filt]').forEach(x=>x.classList.toggle('on',x===b))})};
  }
  function captureCover(vidEl,at){
   return new Promise(res=>{
@@ -4474,6 +4529,7 @@ function uploadVideoSheet(picked,draft){pauseFeedForOverlay();
   const ok=await draftSave({id,file:st.file,caption:st.caption,audience:st.audience,
    comments:st.comments,reuse:st.reuse,location:st.location,link:st.link,
    language:st.language,disclosure:st.disclosure,adult:st.adult,tagged:st.tagged,
+   ovText:st.ovText,ovSticker:st.ovSticker,filter:st.filter,
    highQuality:st.highQuality,trimS:st.trimS,trimE:st.trimE,coverAt:st.coverAt,
    coverUrl:st.coverUrl,at:Date.now()});
   st.busy=false;
@@ -4481,11 +4537,10 @@ function uploadVideoSheet(picked,draft){pauseFeedForOverlay();
   st.draftId=id;toast('Saved to Drafts');close();showDrafts();
  }
  /* ---- Screen 3: Post — Ali ki screenshot jaisa (safed, saaf rows) ---- */
- const svgI=(paths,fill)=>`<svg viewBox="0 0 24 24" width="23" height="23" fill="${fill||'none'}" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${paths}</svg>`;
- const icPin=svgI('<path d="M12 21s-7-5.6-7-11a7 7 0 1 1 14 0c0 5.4-7 11-7 11z"/><circle cx="12" cy="10" r="2.6"/>');
- const icGlobe=svgI('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.7 3.8 9S14.5 18.4 12 21c-2.5-2.6-3.8-5.7-3.8-9S9.5 5.6 12 3z"/>');
- const icGear=svgI('<circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/>');
- const icCmt=svgI('<path d="M21 12a8 8 0 0 1-8 8H4l2.3-2.9A8 8 0 1 1 21 12z"/>');
+ const icPin=svgI('<path d="M12 21.5s-7.2-5.9-7.2-11.3a7.2 7.2 0 1 1 14.4 0C19.2 15.6 12 21.5 12 21.5z" fill="currentColor" stroke="none"/><circle cx="12" cy="10" r="2.7" fill="#fff" stroke="none"/>');
+ const icGlobe=svgI('<circle cx="12" cy="12" r="9.2" fill="currentColor" stroke="none"/><path d="M3.2 12h17.6M12 3.2c2.4 2.5 3.6 5.5 3.6 8.8s-1.2 6.3-3.6 8.8c-2.4-2.5-3.6-5.5-3.6-8.8S9.6 5.7 12 3.2z" stroke="#fff" stroke-width="1.5"/>');
+ const icGear=svgI('<path d="M10.6 3.2a1.8 1.8 0 0 1 2.8 0l.5 1.7 1.7-.4a1.8 1.8 0 0 1 1.9 1.1l.2 1.7 1.6.6a1.8 1.8 0 0 1 1.1 2.4l-.9 1.5.9 1.5a1.8 1.8 0 0 1-1.1 2.4l-1.6.6-.2 1.7a1.8 1.8 0 0 1-1.9 1.1l-1.7-.4-.5 1.7a1.8 1.8 0 0 1-2.8 0l-.5-1.7-1.7.4a1.8 1.8 0 0 1-1.9-1.1l-.2-1.7-1.6-.6a1.8 1.8 0 0 1-1.1-2.4l.9-1.5-.9-1.5a1.8 1.8 0 0 1 1.1-2.4l1.6-.6.2-1.7a1.8 1.8 0 0 1 1.9-1.1l1.7.4z" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="3" fill="#fff" stroke="none"/>');
+ const icCmt=svgI('<path d="M12 3.5C6.8 3.5 2.7 7.2 2.7 11.8c0 2.5 1.3 4.7 3.3 6.1-.2 1.1-.7 2.4-1.4 3.4 1.9-.2 3.6-.9 4.9-1.8.8.2 1.6.3 2.5.3 5.2 0 9.3-3.7 9.3-8.3S17.2 3.5 12 3.5z" fill="currentColor" stroke="none"/>');
  const icReuse=svgI('<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9.5l5 2.5-5 2.5z" fill="currentColor" stroke="none"/>');
  const icLink=svgI('<path d="M10 14a5 5 0 0 0 7.1 0l2.8-2.8a5 5 0 1 0-7.1-7.1L11.5 5.4"/><path d="M14 10a5 5 0 0 0-7.1 0L4.1 12.8a5 5 0 1 0 7.1 7.1l1.3-1.3"/>');
  const icLang=svgI('<path d="M4 5h9M8.5 3v2c0 4-2.3 7.4-5 9.5M5.5 8.5c1.2 3 3.6 5.6 6.5 7"/><path d="M13 21l4.5-10L22 21M14.8 17h5.4"/>');
@@ -4499,27 +4554,27 @@ function uploadVideoSheet(picked,draft){pauseFeedForOverlay();
   const myCity=(me&&me.city)||'';
   const ci=CITIES.findIndex(c=>c.toLowerCase()===String(myCity).toLowerCase());
   const chips=[...new Set([myCity,...(ci>=0?CITIES.slice(ci+1,ci+4):CITIES.slice(0,3))].filter(Boolean))];
-  ov.innerHTML=`<div class="uphead posthead"><button class="upback" id="upBack" aria-label="Back">‹</button>
+  ov.innerHTML=`<div class="uphead posthead"><button class="upback" id="upBack" aria-label="Back">${svgI('<path d="M14.5 5 8 12l6.5 7" stroke-width="2.6"/>')}</button>
    <span style="width:40px"></span></div>
    <div class="upbody postbody">
     <div class="upposttop">
      <div class="grow">
       <textarea id="upCap" maxlength="300" rows="4" placeholder="Add description...">${esc(st.caption)}</textarea>
-      <div class="upcapbtns">
-        <button class="upmini" id="upHashBtn"># Hashtags</button>
-        <button class="upmini" id="upTagBtn">@ Mention</button>
-      </div>
      </div>
      <button class="upcover" id="upCover">
       ${st.coverUrl?`<img src="${st.coverUrl}" alt="">`:'<span class="upcoveric"></span>'}
       <span class="uppreviewlbl">Preview</span>
       <span class="upcoverlbl">Edit cover</span></button>
     </div>
+    <div class="upcapbtns">
+      <button class="upmini" id="upHashBtn"># Hashtags</button>
+      <button class="upmini" id="upTagBtn">@ Mention</button>
+    </div>
     <div id="upTagged">${st.tagged.length?`<div class="upchips">${st.tagged.map(u=>
       `<span class="upchip on">@${esc(u)} <button data-untag="${esc(u)}" aria-label="Remove tag">×</button></span>`).join('')}</div>`:''}</div>
     <div class="postrows">
      <button class="postrow" id="upLocRow"><span class="postic">${icPin}</span>
-      <span class="grow"><b>Location</b>${st.location?`<small>${esc(st.location)}</small>`:''}</span>
+      <span class="grow"><b>Location <span class="locinfo">i</span></b>${st.location?`<small>${esc(st.location)}</small>`:''}</span>
       <span class="upchev">›</span></button>
      <div class="locchips">${chips.map(c=>
       `<button class="locchip ${st.location===c?'on':''}" data-loc="${esc(c)}">${esc(c)}</button>`).join('')}</div>
@@ -4533,8 +4588,8 @@ function uploadVideoSheet(picked,draft){pauseFeedForOverlay();
     </div>
    </div>
    <div class="upfoot postfoot">
-    <button class="upbtn draftbtn" id="upDraftBtn">▣ Drafts</button>
-    <button class="upbtn primary" id="upPost">⬆ Post</button></div>
+    <button class="upbtn draftbtn" id="upDraftBtn">${svgI('<path d="M4 8.5h16M5.5 8.5v9A1.5 1.5 0 0 0 7 19h10a1.5 1.5 0 0 0 1.5-1.5v-9M4 5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v3H4zM10 13h4" stroke-width="2"/>')} Drafts</button>
+    <button class="upbtn primary" id="upPost"><span class="postupic">${svgI('<path d="M12 16.5v-9M7.5 11 12 6.5 16.5 11" stroke="#fe2c55" stroke-width="2.6"/>')}</span> Post</button></div>
    <div id="upSheetHost"></div>`;
   const cap=q('#upCap');
   cap.oninput=()=>{st.caption=cap.value};
@@ -4755,10 +4810,12 @@ function uploadVideoSheet(picked,draft){pauseFeedForOverlay();
     if(paths.length)try{await sb.storage.from('gupshup').remove(paths)}catch(e){}
     screenPost();return}
    const meta={location:st.location,link:st.link,language:st.language,
-    disclosure:st.disclosure,reuse:st.reuse,highQuality:st.highQuality,adult:st.adult};
+    disclosure:st.disclosure,reuse:st.reuse,highQuality:st.highQuality,adult:st.adult,
+   ovText:st.ovText,ovSticker:st.ovSticker,filter:st.filter};
    const base={user_id:me.id,video_url:url,caption,hashtags,audience:st.audience,
     comments_on:st.comments,duration:Math.round(st.trimE-st.trimS)};
-   let ins=await sb.from('videos').insert({...base,cover_url,
+   let ins=(st.ovText||st.ovSticker||st.filter)?{error:true}
+    :await sb.from('videos').insert({...base,cover_url,
     allow_duet:st.reuse,allow_stitch:st.reuse,tagged:st.tagged.join(' '),
     location:meta.location||null,link_url:meta.link||null,language:meta.language||null,
     disclosure:meta.disclosure||null,allow_reuse:meta.reuse,
