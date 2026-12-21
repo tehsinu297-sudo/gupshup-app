@@ -758,7 +758,7 @@ function trText(t){
  }
  return t.replace(_trCache.re,m=>_trCache.map.get(m)??m);
 }
-const TR_SKIP='.bubble,.msgbody,.vcap,.vtext,.vpostcap,.cpbio,.prof-bio,.sender,.name,.cpname,.prof-name,.row .preview,.chatname,.gname,.rname,.hu-msg,.hu-top b,.vcbody,.vcname,.waname,.glast,.ovitem,.vscap,.pinbar,.vuser,.cpuser,.prof-user,.vsbio,.vscelluser,.fptitle,.mention,.edmentions b,.edmentions small,.uptagrow b,.uptagrow small';
+const TR_SKIP='.msglink,.bubble,.msgbody,.vcap,.vtext,.vpostcap,.cpbio,.prof-bio,.sender,.name,.cpname,.prof-name,.row .preview,.chatname,.gname,.rname,.hu-msg,.hu-top b,.vcbody,.vcname,.waname,.glast,.ovitem,.vscap,.pinbar,.vuser,.cpuser,.prof-user,.vsbio,.vscelluser,.fptitle,.mention,.edmentions b,.edmentions small,.uptagrow b,.uptagrow small';
 function applyLang(root){
  if(LANG==='ur'||!root)return;
  const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
@@ -891,6 +891,7 @@ const I={
  sticker:'<path d="M14 3H6a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3h12a3 3 0 0 0 3-3v-8z"/><path d="M14 21v-5a2 2 0 0 1 2-2h5"/><circle cx="9.5" cy="10" r="1" fill="currentColor" stroke="none"/><circle cx="14.5" cy="10" r="1" fill="currentColor" stroke="none"/><path d="M9 14.5a4 4 0 0 0 6 0"/>',
  pencil:'<path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/><path d="m13.5 6.5 4 4"/>',
  repost:'<path d="m17 2.5 3.5 3.5L17 9.5"/><path d="M3.5 11V9.5A3.5 3.5 0 0 1 7 6h13.5"/><path d="m7 21.5-3.5-3.5L7 14.5"/><path d="M20.5 13v1.5A3.5 3.5 0 0 1 17 18H3.5"/>',
+ gallery:'<rect x="3" y="4.5" width="18" height="15" rx="2.5"/><circle cx="8.6" cy="9.6" r="1.7"/><path d="m4.5 17.5 4.8-4.8 3.2 3.2 3-3 4 4"/>',
  composechat:'<path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5c-1.5 0-3-.4-4.2-1.1L3 20l1.1-5.3A8.5 8.5 0 1 1 21 11.5z"/><path d="m15.8 8.2-5.6 5.6-2.2.7.7-2.2 5.6-5.6a1.6 1.6 0 0 1 2.3 0l.2.2a1.6 1.6 0 0 1 0 2.3z"/>',
 };
 const ic=(n,s=24)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${I[n]||''}</svg>`;
@@ -948,7 +949,7 @@ function usernameError(u){u=(u||'').trim().toLowerCase();if(u.length<8)return 'U
 function suggestions(name,base){const b=(base||name||'user').toLowerCase().replace(/[^a-z]/g,'').slice(0,10)||'user';const out=[];for(const s of ['786pk','123pk','786khan','123','007pk','786','1234','pk786']){const u=(b+s).slice(0,30);if(!usernameError(u)&&!out.includes(u))out.push(u)}return out.slice(0,5)}
 const COLORS=['#f15c6d','#53bdeb','#25d366','#ffb02e','#b388ff','#ff8a65','#4dd0e1','#aed581'];
 function nameColor(id){let h=0;for(const c of String(id))h=(h*31+c.charCodeAt(0))%997;return COLORS[h%COLORS.length]}
-const APP_V='108';
+const APP_V='109';
 /* v58: "Naya version" banner BILKUL hata diya (Ali: "New version khatao").
    Koi banner nahi, koi toast nahi, app khud reload bhi nahi hogi.
    Update khamoshi se sirf agli dafa app khulne par lagega: naya service
@@ -959,6 +960,26 @@ const APP_V='108';
 if('serviceWorker' in navigator){
   navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{});
 }
+/* v109: app shell bilkul fixed — poora page neeche nahi khiskay ga.
+   Keyboard khulay to visualViewport jitna chota ho, shell utna hi
+   chota ho jata hai (composer keyboard ke upar rehta hai, WhatsApp
+   ki tarah), header/nav apni jagah chipkay rehte hain. */
+(function(){
+ const setV=()=>{try{
+  const h=window.visualViewport?window.visualViewport.height:window.innerHeight;
+  document.documentElement.style.setProperty('--vvh',Math.round(h)+'px');
+  if(window.scrollY||window.scrollX)window.scrollTo(0,0);
+ }catch(e){}};
+ setV();
+ if(window.visualViewport){
+  window.visualViewport.addEventListener('resize',setV);
+  window.visualViewport.addEventListener('scroll',setV);}
+ window.addEventListener('resize',setV);
+ window.addEventListener('orientationchange',()=>setTimeout(setV,120));
+ window.addEventListener('scroll',()=>{
+  if(window.scrollY||window.scrollX)window.scrollTo(0,0)},{passive:true});
+})();
+
 
 
 /* ===== v13: App Download / Install (PWA) =====
@@ -2877,7 +2898,7 @@ function vsUserRows(users,foll){
    <button class="vsusermain" data-vsuser="${p.id}">${av(p)}
     <span class="grow"><b>${esc(p.name||'')}${isAdminP(p)?' ':''}</b>
      <small>@${esc(p.username||'')} · ${fmtN((foll||{})[p.id]||0)} followers</small>
-     ${aboutOf(p)?`<small class="vsbio">${esc(aboutOf(p))}</small>`:''}</span></button>
+     ${aboutOf(p)?`<small class="vsbio">${richText(aboutOf(p))}</small>`:''}</span></button>
    ${p.id===me.id?'<span class="vsmine">Tum</span>'
     :`<button class="cpfollow sm${on?' on':''}" data-followbtn="${p.id}">${on?'Following':'Follow'}</button>`}
   </div>`}).join('');}
@@ -3067,7 +3088,7 @@ function renderVideos(){
    </div>
    <div class="vmeta">
     <button class="vuser" data-vuser="${v.user_id}">@${esc(p.username||'user')}${isAdminP(p)?' ':''}</button>
-    ${v.caption?`<div class="vcap">${esc(v.caption)}</div>`:''}
+    ${v.caption?`<div class="vcap">${richText(v.caption)}</div>`:''}
     ${tags?`<div class="vtags">${tags}</div>`:''}
     <div class="vmusic"> ${esc(p.name||'')} · asal awaaz · ${agoRoman(v.created_at)}</div>
    </div></section>`};
@@ -3227,7 +3248,7 @@ function cpTopHtml(uid,p,o){
   </div>
   <div class="cpDpWrap">${av(p,'cpdp')}${mine?`<button class="cpPlus" id="cpPlus" aria-label="Profile edit karo">${ic('plus',22)}</button>`:''}</div>
  </div>
- ${aboutOf(p)||o.sub?`<div class="cpBioWrap">${aboutOf(p)?`<div class="cpbio">${esc(aboutOf(p))}</div>`:''}${o.sub?`<div class="cpsub">${o.sub}</div>`:''}</div>`:''}
+ ${aboutOf(p)||o.sub?`<div class="cpBioWrap">${aboutOf(p)?`<div class="cpbio">${richText(aboutOf(p))}</div>`:''}${o.sub?`<div class="cpsub">${o.sub}</div>`:''}</div>`:''}
  <div class="cpactions">${o.actions}</div>${o.extra||''}`}
 function cpReqActions(uid){
  return `<button class="cpfollow reqacc" data-cpacc="${uid}">Accept</button>
@@ -3529,7 +3550,7 @@ function videoCommentsSheet(id,replyTo){/* v96: TikTok jaisa — video peeche ch
    <button class="vcav" data-vcuser="${c.user_id}">${av(p)}</button>
    <div class="grow">
     <button class="vcname" data-vcuser="${c.user_id}">${esc(p.name||'User')}${isAdminP(p)?' ':''}</button>
-    <div class="vcbody">${esc(c.body)}</div>
+    <div class="vcbody">${richText(c.body)}</div>
     <div class="vcmeta"><span>${agoRoman(c.created_at)}</span>
      ${v.comments_on===false?'':`<button data-vcreply="${c.id}" data-vcname="${esc(p.username||'')}">Reply</button>`}
      ${c.user_id===me.id||iAmAdmin()?`<button data-cdel="${c.id}">Delete</button>`:''}
@@ -4192,7 +4213,7 @@ function mediaEditor(o){
  <div class="edtop">
   <button class="edbtn" id="edClose" aria-label="Close">${ic('x',22)}</button>
   <span class="grow"></span>
-  <button class="edbtn" id="edMusic" aria-label="Music">${ic('music',22)}</button>
+  ${o.mode==='status'?`<button class="edbtn" id="edMusic" aria-label="Music">${ic('music',22)}</button>`:''}
   <button class="edbtn" id="edSticker" aria-label="Sticker">${ic('sticker',22)}</button>
   <button class="edbtn edaa" id="edText" aria-label="Text">Aa</button>
   <button class="edbtn" id="edDraw" aria-label="Draw">${ic('pencil',21)}</button>
@@ -4217,15 +4238,15 @@ function mediaEditor(o){
  </div>
  <div class="edpanel" id="edPanel" style="display:none"></div>
  <div class="edcaprow">
-  <span class="edcapbox">${ic('camera',20)}
+  <span class="edcapbox">${ic('emoji',22)}
    <input id="edCap" maxlength="300" placeholder="Add a caption..." autocomplete="off">
-   <button class="edat" id="edAt" aria-label="Mention">@</button>
+   ${o.mode==='status'?'<button class="edat" id="edAt" aria-label="Mention">@</button>':''}
   </span>
  </div>
  <div class="edbottom">
   ${o.mode==='status'
    ?`<button class="edaud" id="edAud">${ic('status',17)}<span id="edAudLbl">Status</span></button>`
-   :'<span class="grow"></span>'}
+   :`<span class="edto">${o.toAv||''}<span class="edtoname">${esc(o.toLabel||'')}</span></span>`}
   <button class="edsend" id="edSend" aria-label="Send">${ic('sendfill',24)}</button>
  </div>`;
  document.body.append(el);
@@ -4397,7 +4418,7 @@ function mediaEditor(o){
   }
  };
  let drawColor=ED_COLORS[2];
- q('#edMusic').onclick=()=>setTool('music');
+ const edMus=q('#edMusic');if(edMus)edMus.onclick=()=>setTool('music');
  q('#edSticker').onclick=()=>setTool('sticker');
  q('#edText').onclick=()=>setTool('text');
  q('#edDraw').onclick=()=>setTool('draw');
@@ -4436,7 +4457,7 @@ function mediaEditor(o){
  canvas.addEventListener('pointerup',endDraw);
  canvas.addEventListener('pointercancel',endDraw);
  /* --- mention --- */
- q('#edAt').onclick=()=>{
+ const edAtBtn=q('#edAt');if(edAtBtn)edAtBtn.onclick=()=>{
   const ids=friendIds().map(id=>profiles[id]).filter(p=>p&&p.username);
   if(!ids.length)return toast('No friends to mention yet');
   tool='';panel.style.display='block';
@@ -4581,8 +4602,8 @@ function statusViewer(uid,list,idx){
  <span class="small" style="color:rgba(255,255,255,.78);display:block">${statusTimeLabel(s.created_at)}</span></span></button>
  ${isVid?`<button class="iconbtn" id="vMute" style="color:#fff" aria-label="Awaaz band/chalu">${ic('volume',20)}</button>`:''}
  <button class="iconbtn" id="vMenu" style="color:#fff" aria-label="Menu">${ic('dots',22)}</button></div>
- <div class="vbody">${isVid?`<video id="vVid" playsinline disablepictureinpicture preload="auto" poster="" style="width:100%;height:100%;object-fit:contain;background:#000"></video>${ovHtml(meta.ov)}<button class="vtapplay" id="vTapPlay" style="display:none">▶<span>Awaaz ke saath chalao</span></button>`:s.image_url?`<img src="${esc(s.image_url)}">`:`<div class="vtext">${esc(s.text||'')}</div>`}</div>
- ${s.image_url&&s.text?`<div class="vcap">${esc(s.text)}</div>`:''}
+ <div class="vbody">${isVid?`<video id="vVid" playsinline disablepictureinpicture preload="auto" poster="" style="width:100%;height:100%;object-fit:contain;background:#000"></video>${ovHtml(meta.ov)}<button class="vtapplay" id="vTapPlay" style="display:none">▶<span>Awaaz ke saath chalao</span></button>`:s.image_url?`<img src="${esc(s.image_url)}">`:`<div class="vtext">${richText(s.text||'')}</div>`}</div>
+ ${s.image_url&&s.text?`<div class="vcap">${richText(s.text)}</div>`:''}
  ${uid===me.id
   ?`<div class="vfoot own"><button class="veye" id="vEye" aria-label="Dekhne walon ki list">${eyeBtnHtml(s.id)}</button>
     <button class="vshare" id="vShare" aria-label="Share">${ic('share',22)}</button></div>`
@@ -5157,7 +5178,7 @@ function renderSettings(){
   <div class="prof-info"><div class="prof-name">${esc(me.name)}${iAmAdmin()?'  Owner':''}</div>
    <div class="prof-user">@${esc(me.username)}</div>
    <div class="prof-city"> ${esc(me.city)}</div>
-   ${me.about?`<div class="prof-bio">${esc(me.about)} </div>`:''}</div>
+   ${me.about?`<div class="prof-bio">${richText(me.about)}</div>`:''}</div>
   <button class="editprof" id="profHead">${ic('compose',16)} Edit Profile</button></div>
  <div class="setcards">
  <div class="secttl" style="padding:14px 16px 4px">Chat settings</div>
@@ -6282,8 +6303,10 @@ function renderView(){
  <div class="composer"><div class="inputpill">
   <button class="iconbtn emojibtn" id="emojiBtn">${ic('emoji',27)}</button>
   <textarea id="msgIn" maxlength="1900" placeholder="Message likho..." rows="1" autocomplete="off"></textarea>
-  <button class="cambtn" id="camBtn" aria-label="Photo ya video bhejo">${ic('camera',24)}</button>
-  <input type="file" id="photoIn" accept="image/*,video/mp4,video/webm,video/quicktime,video/*" multiple hidden></div>
+  <button class="cambtn" id="attachBtn" aria-label="Attach">${ic('clip',23)}</button>
+  <button class="cambtn" id="camBtn" aria-label="Camera">${ic('camera',24)}</button>
+  <input type="file" id="photoIn" accept="image/*,video/mp4,video/webm,video/quicktime,video/*" multiple hidden>
+  <input type="file" id="camIn" accept="image/*,video/*" capture="environment" hidden></div>
  <button class="sendbtn" id="sendBtn" aria-label="Voice message">${ic('micfill',25)}</button></div>`;
  updateChatSub();
  $('#backBtn').onclick=()=>{stopActivity();view=null;render()};
@@ -6299,7 +6322,9 @@ function renderView(){
   else if(v.kind==='group')dropdown([...(isSecretKey('group:'+v.id)?[['unhidechat',' Chat wapas lao'],['groupinfo',' Group info']]:[['groupinfo',' Group info'],['hidechat',' Chat chhupao']]),['wallpaper',' Wallpaper badlo'],...(iAmAdmin()||groups.find(g=>g.id===v.id)?.owner===me.id?[['groupedit',' Group badlo (naam/photo)'],['adminclear',' Saari chat delete karo (sab ke liye)']]:[]),['clear',' Chat saaf karo'],['delchat',' Chat delete karo']]);
   else dropdown([['roominfo','Room info · log dekho'],['wallpaper',' Wallpaper badlo'],...(iAmAdmin()?[['roomedit',' Room badlo (naam/photo)'],['adminclear',' Saari chat delete karo (sab ke liye)']]:[]),['mute','Room mute / unmute'],['clear',' Chat saaf karo']])};
  const inp=$('#msgIn'),sendBtn=$('#sendBtn');
- let btnMode='mic';const syncBtn=()=>{const m=inp.value.trim()?'send':'mic';
+ let btnMode='mic';const syncBtn=()=>{const camB=$('#camBtn');
+  if(camB)camB.style.display=inp.value.trim()?'none':'';
+  const m=inp.value.trim()?'send':'mic';
   if(m===btnMode)return;btnMode=m;
   sendBtn.innerHTML=ic(m==='send'?'sendfill':'micfill',m==='send'?23:25);
   sendBtn.setAttribute('aria-label',m==='send'?'Message bhejo':'Voice message');
@@ -6330,7 +6355,27 @@ function renderView(){
   box.querySelectorAll('[data-emo]').forEach(b=>b.onclick=()=>{inp.value+=b.textContent;syncBtn();grow();sendActivity('typing');inp.focus()});
   box.querySelectorAll('[data-sticker]').forEach(b=>b.onclick=()=>{box.innerHTML='';sendOptimistic('[sticker]'+encodeURIComponent(b.dataset.sticker))})};
  const pickPhoto=()=>$('#photoIn').click();
- $('#camBtn').onclick=pickPhoto;
+ /* v109: WhatsApp jaisa attach — clip dabao to neeche se sheet,
+    Gallery (photo/video) ya Camera. Sirf wohi option jo asal
+    kaam karte hain, fake option koi nahi. */
+ $('#attachBtn').onclick=()=>{
+  document.getElementById('attachSheet')?.remove();
+  const sc=document.createElement('div');
+  sc.className='scrim';sc.id='attachSheet';
+  sc.innerHTML=`<div class="attachsheet">
+   <button class="attachopt" id="atGallery">
+    <span class="attachic gal">${ic('gallery',26)}</span>Gallery</button>
+   <button class="attachopt" id="atCamera">
+    <span class="attachic cam">${ic('camera',26)}</span>Camera</button>
+  </div>`;
+  document.body.append(sc);
+  sc.onclick=e=>{if(e.target===sc)sc.remove()};
+  sc.querySelector('#atGallery').onclick=()=>{sc.remove();pickPhoto()};
+  sc.querySelector('#atCamera').onclick=()=>{sc.remove();$('#camIn').click()};
+ };
+ $('#camBtn').onclick=()=>$('#camIn').click();
+ $('#camIn').onchange=e=>{const files=[...e.target.files];e.target.value='';
+  if(files.length)mediaPreviewSheet(files)};
  $('#photoIn').onchange=e=>{const files=[...e.target.files];e.target.value='';
   if(!files.length)return;
   /* v69: photo ho ya video, pehle full-screen preview + caption,
@@ -6342,15 +6387,16 @@ function renderView(){
  if((v.kind==='room'||v.kind==='group')&&(iAmMuted(v.kind,v.id)||iAmBanned(v.kind,v.id))){
   inp.disabled=true;inp.placeholder=iAmBanned(v.kind,v.id)?'Tumhein yahan se nikala gaya hai ':'Tumhein mute kiya gaya hai ';
   sendBtn.disabled=true;sendBtn.style.opacity=.4;
-  const eb=$('#emojiBtn'),cb2=$('#camBtn');
+  const eb=$('#emojiBtn'),cb2=$('#camBtn'),ab2=$('#attachBtn');
   if(eb){eb.disabled=true;eb.style.opacity=.4}
-  if(cb2){cb2.disabled=true;cb2.style.opacity=.4}}
+  if(cb2){cb2.disabled=true;cb2.style.opacity=.4}
+  if(ab2){ab2.disabled=true;ab2.style.opacity=.4}}
  loadMessages();
 }
 function mediaBubbleHtml(md,mine,senderP,pend){
  if(md.kind==='sticker')return `<div class="stickerbub">${esc(decodeURIComponent(md.url))}</div>`;
  const auto=settings().chats.mediaAuto;
- const cap=md.caption?`<div class="mediacap">${esc(md.caption)}</div>`:'';
+ const cap=md.caption?`<div class="mediacap">${richText(md.caption)}</div>`:'';
  const up=pend&&pend.state==='sending'
   ?`<span class="upoverlay"><span class="upringwrap"><span class="upring" style="--p:${Math.round(pend.progress||0)}"></span><span class="upcancel" data-upcancel="${esc(pend.id||'')}" role="button" aria-label="Cancel karo">✕</span></span><b class="uppct">${Math.round(pend.progress||0)}%</b></span>`
   :pend&&(pend.state==='failed'||pend.state==='cancelled')
@@ -6612,7 +6658,7 @@ function openMediaViewer(mid){
     <button class="mvbtn" id="mvMute" aria-label="Awaaz band ya on">${ic('volume',23)}</button>
     <button class="mvbtn" id="mvFull" aria-label="Poori screen">${ic('expand',22)}</button>
    </div>`:''}
-  ${item.caption?`<div class="mvcap">${esc(item.caption)}</div>`:''}
+  ${item.caption?`<div class="mvcap">${richText(item.caption)}</div>`:''}
   ${items.length>1?`<div class="mvthumbs">${items.map((x,i)=>
     `<button class="mvthumb${i===idx?' on':''}" data-mvthumb="${i}" aria-label="${x.kind==='video'?'Video':'Photo'} ${i+1}">
      ${x.kind==='photo'?`<img src="${esc(x.url)}" alt="" loading="lazy">`
@@ -6859,7 +6905,12 @@ function mediaPreviewSheet(files){
  if(files.length===1){
   const f=files[0];
   const kind=(f.type.startsWith('video/')||VID_EXT.test(f.name))?'video':'photo';
-  mediaEditor({file:f,kind,mode:'chat',onSend:res=>{
+  const toLabel=v0.kind==='chat'?(profiles[v0.other]?.name||'')
+   :(v0.title||'');
+  const toAv=v0.kind==='chat'?av(profiles[v0.other],'sm')
+   :v0.kind==='group'?gav(groups.find(x=>x.id===v0.id),'sm')
+   :`<span class="av sm grp">${esc((v0.title||'R').charAt(0))}</span>`;
+  mediaEditor({file:f,kind,mode:'chat',toLabel,toAv,onSend:res=>{
    sendChatMedia(f,{kind,caption:res.caption,view:v0,dur:res.dur,
     trimS:res.trimS,trimE:res.trimE,ov:res.ov,musicFile:res.musicFile})}});
   return}
@@ -7712,7 +7763,7 @@ async function loadMessagesInner(){
   const rx=msgReactions.filter(r=>r.message_id===m.id);
   html+=`<div class="bubrow ${mine?'me':''}${rx.length?' hasreact':''}${grew&&mi===msgs.length?' newmsg':''}"><div class="bub ${mine?'me':'them'}${md&&md.kind!=='voice'?' photo-bub':''}${md&&md.kind==='voice'?' voice-bub '+(mine?'voice-me':'voice-them'):''}${m.pending?' pending-bub':''}" data-mid="${m.id}" data-scope="${scope}" data-sender="${m.sender}"${m.pending?` data-pending="${m.pending}"`:''}>
    ${v.kind!=='chat'&&(!mine||isAdminP(p))?`<div class="sender" data-user="${m.sender}" style="color:${nameColor(m.sender)}">${esc(mine?(LANG==='ur'?'Tum':'You'):(p?.name||'User'))}${ownerBadge(p)}</div>`:''}
-   ${rp?`<div class="quoteblock${rp.mid?' quotetap':''}"${rp.mid?` data-quote-mid="${esc(rp.mid)}"`:''}><b>${esc(rp.name)}</b><span>${esc(rp.snip)}</span></div>`:''}${md?mediaBubbleHtml(md,mine,p,m.pending?{id:m.id,state:m.pending,progress:m.progress}:null):mentionHtml((v.kind==='room'||v.kind==='group')?cleanBadWords(rp?rp.rest:m.body):(rp?rp.rest:m.body))}
+   ${rp?`<div class="quoteblock${rp.mid?' quotetap':''}"${rp.mid?` data-quote-mid="${esc(rp.mid)}"`:''}><b>${esc(rp.name)}</b><span>${richText(rp.snip)}</span></div>`:''}${md?mediaBubbleHtml(md,mine,p,m.pending?{id:m.id,state:m.pending,progress:m.progress}:null):mentionHtml((v.kind==='room'||v.kind==='group')?cleanBadWords(rp?rp.rest:m.body):(rp?rp.rest:m.body))}
    <span class="meta">${time(m.created_at)}${m.pending?(m.pending==='failed'?'<span class="ticks failed" title="Nahi gaya, tap karke dobara bhejo"></span>':'<span class="ticks clock" title="Ja raha hai"></span>'):mine?`${tickHtml(m)}`:''}</span>
    ${rx.length?reactPillHtml(rx,m.id,scope):''}
    </div></div>`}
@@ -7810,10 +7861,65 @@ function parseReply(body){
     Purane reply (bina id) bhi chalte hain. */
  const m=/^\[reply\]([^|\n]{1,60})\|([^|\n]{0,120})(?:\|([^\n]{0,60}))?\n([\s\S]*)$/.exec(String(body||''));
  return m?{name:m[1],snip:m[2],mid:m[3]||'',rest:m[4]}:null}
-function mentionHtml(text){
- return esc(text).replace(/@([A-Za-z0-9_]{3,30})/g,(m,u)=>{
+/* v109: message mein link auto-detect — tap karo to direct khule.
+   Bahar ka link (TikTok/YouTube waghera) nayi jagah khulta hai, phone
+   par woh app ho to seedha app khul jati hai, warna browser.
+   GupShup ka apna link (?video= ?status= ?user=) andar hi sahi
+   screen par khulta hai, app se bahar nahi phenkta. */
+const URL_RE=/([a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}|https?:\/\/[^\s<>"']+|www\.[^\s<>"']+|(?:[a-z0-9-]+\.)+(?:com|net|org|pk|io|me|co|app|tv|gg|info|xyz|site|online|link)(?:\/[^\s<>"']*)?)/gi;
+function linkHtml(raw){
+ let url=raw,trail='';
+ while(/[.,;:!?]$/.test(url)){trail=url.slice(-1)+trail;url=url.slice(0,-1)}
+ while(url.endsWith(')')&&!url.includes('(')){trail=')'+trail;url=url.slice(0,-1)}
+ while(url.endsWith(']')&&!url.includes('[')){trail=']'+trail;url=url.slice(0,-1)}
+ if(!url)return esc(raw);
+ const href=/^https?:\/\//i.test(url)?url:/^[^\s@]+@[^\s@]+$/.test(url)?'mailto:'+url:'https://'+url;
+ let deep='';
+ try{const u=new URL(href);
+  if(u.host===location.host&&u.pathname.startsWith(location.pathname.replace(/index\.html$/,''))){
+   const q=u.searchParams;
+   if(q.get('video'))deep='video:'+q.get('video');
+   else if(q.get('status'))deep='status:'+q.get('status');
+   else if(q.get('user'))deep='user:'+q.get('user').toLowerCase();
+  }}catch(e){}
+ if(deep)return `<a class="msglink" href="${esc(href)}" data-deep="${esc(deep)}">${esc(url)}</a>${esc(trail)}`;
+ return `<a class="msglink" href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(url)}</a>${esc(trail)}`;
+}
+function richText(text){
+ const s=String(text??'');let out='',last=0,m;
+ URL_RE.lastIndex=0;
+ const mentionPart=t=>esc(t).replace(/@([A-Za-z0-9_]{3,30})/g,(mm,u)=>{
   const p=Object.values(profiles).find(x=>x.username&&x.username.toLowerCase()===u.toLowerCase());
-  return p?`<span class="mention${p.id===me?.id?' me':''}" data-mention="${p.id}">@${esc(p.username)}</span>`:m})}
+  return p?`<span class="mention${p.id===me?.id?' me':''}" data-mention="${p.id}">@${esc(p.username)}</span>`:mm});
+ while((m=URL_RE.exec(s))){
+  out+=mentionPart(s.slice(last,m.index))+linkHtml(m[0]);
+  last=m.index+m[0].length;
+ }
+ out+=mentionPart(s.slice(last));
+ return out;
+}
+function mentionHtml(text){return richText(text)}
+async function openDeepLink(deep){
+ const[kind,id]=[deep.slice(0,deep.indexOf(':')),deep.slice(deep.indexOf(':')+1)];
+ if(kind==='video'){tab='videos';view=null;feedMode='foryou';feedQ='';feedFocusId=id;
+  await loadFeed();
+  if(!feedVideos.some(v=>v.id===id)){
+   try{const{data}=await sb.from('videos').select('*').eq('id',id).maybeSingle();
+    if(data&&canSeeVideo(data)&&!blocks.includes(data.user_id))feedVideos.unshift(data)}catch(e){}}
+  feedLoaded=true;renderVideos()}
+ else if(kind==='status'){tab='status';view=null;render();
+  if(profiles[id]&&!blocks.includes(id))openStatus(id)}
+ else if(kind==='user'){
+  const pu=Object.values(profiles).find(x=>(x.username||'').toLowerCase()===id);
+  if(pu)openCreatorProfile(pu.id);else toast('Koi banda nahi mila')}
+}
+document.addEventListener('click',e=>{
+ const a=e.target.closest&&e.target.closest('a.msglink');
+ if(!a)return;
+ if(typeof msgSel!=='undefined'&&msgSel){e.preventDefault();return}
+ e.stopPropagation();
+ if(a.dataset.deep){e.preventDefault();openDeepLink(a.dataset.deep)}
+},true);
 async function scrollToMsg(mid){
  const bub=document.querySelector(`.bub[data-mid="${CSS.escape(String(mid))}"]`);
  if(!bub){
@@ -7878,7 +7984,7 @@ function paintPinBar(){
  const pin=roomPin();
  if(!pin){bar.innerHTML='';return}
  bar.innerHTML=`<div class="pinbar" id="pinBarIn"><span class="pinic"></span>
-  <span class="grow"><b>${esc(pin.name||'Pinned message')}</b><small>${esc(pin.snip||'')}</small></span>
+  <span class="grow"><b>${esc(pin.name||'Pinned message')}</b><small>${richText(pin.snip||'')}</small></span>
   ${iAmAdmin()?'<button class="iconbtn pinx" id="pinX" aria-label="Pin hatao">'+ic('x',18)+'</button>':''}</div>`;
  $('#pinBarIn').onclick=()=>scrollToMsg(pin.mid);
  const x=$('#pinX');if(x)x.onclick=async e=>{e.stopPropagation();await setRoomPin(null)}}

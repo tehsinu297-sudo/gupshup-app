@@ -2141,3 +2141,54 @@ body[data-theme="light"] .vcdrag span{background:rgba(0,0,0,.25)}
 .upbtn.primary{background:#fe2c55!important;color:#fff!important;font-weight:700!important;box-shadow:none}
 .upbtn.ghost{background:rgba(255,255,255,.14)!important;color:#fff!important;border:0;font-weight:600!important}
 .upchips{margin:10px 0 0}
+
+/* ===== v109: app shell bilkul fixed — page neeche nahi khiskay ga =====
+   Pehle .main/.msgs par min-height:0 nahi tha, lambi list shell ko
+   screen se bara kar deti thi: header oopar gayab, bottom nav neeche
+   kat jati, poora page scroll hota tha (Ali ki video). Ab shell
+   viewport par chipka hai, sirf beech wali list scroll hoti hai,
+   wallpaper peeche fixed rehta hai, keyboard par shell --vvh se
+   chota ho jata hai taake composer keyboard ke oopar rahe. */
+html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+body{position:fixed;inset:0;width:100%}
+#app{position:fixed;top:0;left:0;right:0;margin:0 auto;
+ height:var(--vvh,100dvh);max-height:var(--vvh,100dvh);overflow:hidden}
+.main{flex:1 1 auto;min-height:0;overflow-y:auto;
+ overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.msgs{flex:1 1 auto;min-height:0;overflow-y:auto;
+ overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.whead,.chathead,.nav,.composer{flex:0 0 auto}
+.nav{height:calc(64px + env(safe-area-inset-bottom));
+ padding-bottom:env(safe-area-inset-bottom)}
+.fab{bottom:calc(80px + env(safe-area-inset-bottom))}
+body::before,body::after{height:var(--vvh,100dvh)}
+/* full-screen screens bhi keyboard ke saath choti hon, caption na chupe */
+.meditor,.mediaprev,.mediaviewer,.viewer,.upflow,.cprofile,.vsearch,
+.callui,.cropwrap{height:var(--vvh,100dvh);max-height:var(--vvh,100dvh)}
+.edstage{min-height:0}
+.modal{height:var(--vvh,100dvh)}
+
+/* v109: WhatsApp jaisa attach sheet + editor recipient row */
+.attachsheet{position:absolute;left:10px;right:10px;
+ bottom:calc(84px + env(safe-area-inset-bottom));background:#233138;
+ border-radius:18px;padding:20px 18px;display:flex;gap:34px;
+ animation:pop .18s ease both}
+.attachopt{display:flex;flex-direction:column;align-items:center;gap:8px;
+ color:#e9edef;font-size:13.5px;background:none;border:0;cursor:pointer}
+.attachic{width:58px;height:58px;border-radius:50%;display:grid;
+ place-items:center;color:#fff}
+.attachic.gal{background:linear-gradient(135deg,#b388ff,#7c4dff)}
+.attachic.cam{background:linear-gradient(135deg,#f15c6d,#e01e4f)}
+.edto{display:flex;align-items:center;gap:10px;min-width:0;flex:1}
+.edto .av{flex:0 0 auto}
+.edtoname{color:#e9edef;font-size:16px;font-weight:600;white-space:nowrap;
+ overflow:hidden;text-overflow:ellipsis}
+.vidbub{width:min(290px,100%)}
+.vidbub video{width:100%;max-height:300px;object-fit:cover}
+.edtrim{margin:4px 22px 0}
+/* v109: message link — neela underline, lamba link bubble se bahar nahi */
+.msglink{color:#53bdeb;text-decoration:underline;word-break:break-all;
+ overflow-wrap:anywhere;cursor:pointer}
+.bub.me .msglink{color:#aee9ff}
+.mediacap,.vcap,.vcbody,.cpbio,.prof-bio,.vsbio,.mvcap,.vtext{
+ overflow-wrap:anywhere}
