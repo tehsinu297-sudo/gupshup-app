@@ -1,7 +1,7 @@
 // GupShup service worker — v28
 // Har deploy par CACHE version aur index.html ke ?v= number barhao.
-const CACHE = 'gupshup-v106';
-const ASSETS = ['./', 'index.html', 'styles.css?v=106', 'app.js?v=106', 'config.js?v=106', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-192.png', 'icons/icon-maskable-512.png', 'assets/room-city.jpg', 'assets/room-pakistan.jpg', 'assets/room-world.jpg'];
+const CACHE = 'gupshup-v107';
+const ASSETS = ['./', 'index.html', 'styles.css?v=107', 'app.js?v=107', 'config.js?v=107', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-192.png', 'icons/icon-maskable-512.png', 'assets/room-city.jpg', 'assets/room-pakistan.jpg', 'assets/room-world.jpg'];
 
 self.addEventListener('install', e => {
   e.waitUntil(
@@ -199,20 +199,31 @@ async function focusOrOpen(d, openWhat) {
 }
 /* v90: push phone tak pohanchte hi delivered (2 tick) mark karo —
    app band ho tab bhi. Login chabi app ne IDB mein rakhi hoti hai;
-   chabi purani ho to ye nahi hoga, app khulte hi mark ho jayega. */
+   chabi purani ho to ye nahi hoga, app khulte hi mark ho jayega.
+   v107: saath mein apna last_seen bhi taaza karo. Push pohanchna asal
+   saboot hai ke phone data par hai — pehle sirf tick banta tha, dost
+   ko phir bhi offline/last seen purana dikhta tha. Ab bhejne walay ko
+   Online bhi dikhega. Group push par bhi yehi hoga. */
 async function markDeliveredFromPush(d) {
-  if (!d.chat) return;
   const auth = await swKvGet('auth');
   const fresh = auth && auth.token && (!auth.expires_at
     || auth.expires_at * 1000 > Date.now() + 30000);
   if (!fresh) return;
+  const now = new Date().toISOString();
+  try {
+    await swApi(auth, '/rest/v1/profiles?id=eq.' + auth.user_id, {
+      method: 'PATCH',
+      body: JSON.stringify({ last_seen: now }),
+    });
+  } catch (err) {}
+  if (!d.chat) return;
   try {
     const cid = d.conv || await findConversation(auth, d.chat);
     if (!cid) return;
     await swApi(auth, '/rest/v1/messages?conversation_id=eq.' + cid
       + '&sender=eq.' + d.chat + '&delivered_at=is.null', {
       method: 'PATCH',
-      body: JSON.stringify({ delivered_at: new Date().toISOString() }),
+      body: JSON.stringify({ delivered_at: now }),
     });
   } catch (err) {}
 }
