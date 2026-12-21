@@ -11,6 +11,34 @@ const langName=()=> (LANGS.find(x=>x[0]===LANG)||LANGS[0])[1];
 function setDocLang(){document.documentElement.lang=LANG;document.documentElement.dir=(LANG==='ar'||LANG==='ps')?'rtl':'ltr'}
 setDocLang();
 const TR=[
+['Pichli report se','Since last report'],['Upar gaya','Went up'],['Neeche gaya','Went down'],
+['Waisa hi hai','No change'],['Save ki hui videos yahan se kholo','Open your saved videos from here'],
+['Logon ki bheji hui reports','Reports sent by people'],['ne report kiya','reported'],
+['Music nahi laga, status bina music ke lag raha hai','Music could not be added, posting status without music'],
+['Reply nahi gaya, dobara try karo','Reply could not be sent, try again'],
+['Like nahi hua, dobara try karo','Could not like, try again'],
+['Apni video repost nahi hoti','You cannot repost your own video'],
+['Mic allow ho gaya','Microphone allowed'],
+['Mic allow nahi hua — phone settings mein GupShup ko mic ki ijazat do','Microphone not allowed — allow mic for GupShup in phone settings'],
+['Abhi Mic Allow Karo','Allow microphone now'],
+['Pinned message','Pinned message'],
+['se dosti dono taraf se khatam ho jayegi. Private chat band ho jayegi, dobara baat ke liye friend request bhejni paregi.','will no longer be your friend. The private chat will close, and a new friend request will be needed to talk again.'],
+['Dosti khatam nahi hui, dobara try karo','Could not unfriend, try again'],
+['Group bana lekin dost add nahi hue, dobara try karo','Group created, but friends could not be added. Try again'],
+['Chat nahi khuli, dobara try karo','Chat could not be opened, try again'],
+['Saaf bell, do sur','Clear bell, two notes'],['Paani ke bulbule jaisi','Like water bubbles'],
+['Jise add karoge us ka sheher','Their city will become'],['ho jayega aur woh','and they will join the'],['Room mein aa jayega','Room'],
+['ne apni following list chhupa rakhi hai. Followers upar wale tab mein dekh sakte ho.','has hidden their following list. You can see followers in the tab above.'],
+['Setting save nahi hui, dobara try karo','Setting could not be saved, try again'],
+['Pehle purana khufiya emoji likho','Type your current secret emoji first'],
+['Purana emoji theek nahi hai','Current emoji is not correct'],
+['Video drafts','Video drafts'],['Draft delete karo','Delete draft'],['Draft kholo','Open draft'],
+['Abhi koi draft nahi hai','No drafts yet'],['Draft delete ho gaya','Draft deleted'],
+['Reports','Reports'],['Abhi koi report nahi hai','No reports yet'],
+['Report delete karo','Delete report'],['Report delete ho gayi','Report deleted'],
+['Payout abhi on nahi hai','Payout is not on yet'],
+['Shartein poori ho gayi hain. Payout on honay par yahin khabar milegi.','You have met the conditions. You will be told here when payout turns on.'],
+['Gift aur Live wali kamai abhi on nahi hai.','Gift and Live earnings are not on yet.'],
 ['logo ne dekha','Views'],['ne dekha','Views'],['dekha','Views'],
 ['Video lagao','Post video'],['Videos Lagao','Post videos'],['video lagao','post a video'],
 ['Video dekho','Watch video'],['Nayi video','New video'],['nayi video lagao','post a new video'],
@@ -418,11 +446,11 @@ const TR=[
 ['Note: app khuli ya background mein ho to yehi awaaz bajegi. App poori band ho to awaaz phone khud deta hai, woh phone ki notification setting se badalti hai — vibration ka andaaz phir bhi tumhara chuna hua hoga.','Note: this sound plays while the app is open or in the background. When the app is fully closed, the phone plays its own sound from its notification settings — your chosen vibration pattern still applies.'],
 ['Saari awaazein sun kar pasand ki chuno','Listen to all sounds and pick your favourite'],
 ['Note: ye settings app ke andar sab par lagti hain. Photo ka purana link kisi ke paas ho to woh link se khul sakta hai.','Note: these settings apply inside the app. If someone already has an old photo link, it may still open.'],
-['Apni saari private aur group chats ek file mein download kar lo, apne paas mehfooz rakhne ke liye.','Download all your private and group chats in one file to keep them safe.'],
+['Apni saari private aur group chats ek file mein download kar lo, apne paas mehfooz rakhne ke liye. Room chats is backup mein shamil nahi hain.','Download all your private and group chats in one file to keep them safe.'],
 ['Meri Chats Download Karo','Download my chats'],['Hisab ho raha hai…','Calculating…'],['Cache saaf karo','Clear cache'],
 ['Phone mein save app ki purani files saaf ho jayengi. Chats aur account ko kuch nahi hoga.','Old app files saved on this phone will be cleared. Your chats and account are safe.'],
 ['Is Phone Ka Cache Saaf Karo','Clear cache on this phone'],
-['Chats aur photos server (Supabase free plan) par save hote hain: 500 MB database, 1 GB files.','Chats and photos are saved on the server (free plan): 500 MB database, 1 GB files.'],
+['Chats aur photos server par save hote hain. Videos 7 din aur status 24 ghante baad khud hat jate hain, taake jagah bachi rahe.','Chats and photos are saved on the server (free plan): 500 MB database, 1 GB files.'],
 ['Photo khud load ho jaye. Band karo to photo tap karne par khulegi','Photos load automatically. Turn off to open photos only when tapped'],
 ['Ye HEIC photo is phone par nahi khulti. Gallery mein screenshot le kar woh photo lagao, ya JPG/PNG wali chuno','This HEIC photo does not open on this phone. Take a screenshot in the gallery and use that, or choose a JPG/PNG photo'],
 ['par aisi lagegi.','will look like this.'],['Theek hai to Save dabao, warna wapas crop karo','Tap Save if it looks right, or crop again'],
@@ -693,23 +721,33 @@ const TR=[
 ];
 /* v104: tarjuma sirf poore lafz/phrase par — 'ya' jaisa chhota lafz
    'kiya' ke andar ghus kar 'kior' nahi banayega, 'Log' Logout ko nahi torega. */
-const TR_SORTED=[...TR].sort((a,b)=>b[0].length-a[0].length)
- .map(([a,b])=>[new RegExp('(?<![A-Za-z])'+a.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?![A-Za-z])','g'),b]);
+const TR_MAP=new Map();
+for(const [a,b] of TR)if(!TR_MAP.has(a))TR_MAP.set(a,b);
+const TR_SORTED=[...TR_MAP.entries()].sort((a,b)=>b[0].length-a[0].length);
 /* v103: baaki languages — English label se tarjuma. Jo label yahan nahi,
    woh English mein rahega, Roman Urdu kisi language mein nahi aayega. */
 const I18N={"hi":{"Chats":"चैट","Status":"स्टेटस","Videos":"वीडियो","Rooms":"रूम","Settings":"सेटिंग्स","Language":"भाषा","Search":"खोजें","Message":"संदेश","Send":"भेजें","Close":"बंद करें","Back":"पीछे","Cancel":"रद्द करें","Delete":"हटाएँ","Edit":"बदलें","Save":"सहेजें","Saved":"सहेजा गया","Yes":"हाँ","No":"नहीं","Profile":"प्रोफ़ाइल","Edit profile":"प्रोफ़ाइल बदलें","Share profile":"प्रोफ़ाइल साझा करें","Follow":"फ़ॉलो करें","Following":"फ़ॉलो कर रहे हैं","Followers":"फ़ॉलोअर","Likes":"पसंद","Views":"देखा गया","Like":"पसंद करें","Comment":"टिप्पणी","Comments":"टिप्पणियाँ","Share":"साझा करें","Repost":"रीपोस्ट","Online":"ऑनलाइन","online":"ऑनलाइन","last seen":"आख़िरी बार देखा","Last seen":"आख़िरी बार देखा","today":"आज","Yesterday":"कल","Today":"आज","Add friend":"दोस्त जोड़ें","Friends":"दोस्त","Friend requests":"दोस्ती के अनुरोध","Accept":"स्वीकार करें","Reject":"अस्वीकार करें","Block":"ब्लॉक करें","Unblock":"अनब्लॉक करें","Report":"रिपोर्ट करें","Mute":"म्यूट करें","Unmute":"अनम्यूट करें","Pin":"पिन करें","Unpin":"अनपिन करें","Reply":"जवाब दें","Copy":"कॉपी करें","Forward":"आगे भेजें","Group":"ग्रुप","Groups":"ग्रुप","New group":"नया ग्रुप","Create group":"ग्रुप बनाएँ","Add people":"लोग जोड़ें","Members":"सदस्य","Owner":"मालिक","Privacy":"गोपनीयता","Notifications":"सूचनाएँ","Account":"खाता","Help":"मदद","Logout":"लॉग आउट","Login":"लॉग इन","Sign up":"साइन अप","Email":"ईमेल","Password":"पासवर्ड","Name":"नाम","Username":"यूज़रनेम","City":"शहर","About":"बारे में","Photo":"फ़ोटो","Video":"वीडियो","Voice message":"वॉइस संदेश","Call":"कॉल","Video call":"वीडियो कॉल","Voice call":"वॉइस कॉल","Ringing":"घंटी बज रही है","Calling":"कॉल हो रही है","End call":"कॉल समाप्त करें","My status":"मेरा स्टेटस","Post video":"वीडियो डालें","Watch video":"वीडियो देखें","New video":"नया वीडियो","Everyone":"सभी","Friends only":"केवल दोस्त","Only me":"केवल मैं","Nobody":"कोई नहीं","Hidden chats":"छिपी चैट","Hide chat":"चैट छिपाएँ","Unhide chat":"चैट वापस लाएँ","Wallpaper":"वॉलपेपर","Theme":"थीम","Storage and data":"स्टोरेज और डेटा","Appearance":"दिखावट","Sound and vibration":"आवाज़ और कंपन","Download app":"ऐप डाउनलोड करें","Upgrade":"अपग्रेड","Add a caption":"कैप्शन लिखें","Who can see my status?":"मेरा स्टेटस कौन देख सकता है?","Last seen & online":"आख़िरी बार देखा और ऑनलाइन","Read receipts":"पढ़ने की रसीद","Seen":"देखा गया","Delivered":"पहुँच गया","Upload":"अपलोड","Download":"डाउनलोड","Retry":"फिर कोशिश करें","Add":"जोड़ें","Remove":"हटाएँ","Change":"बदलें","Done":"हो गया","Next":"आगे","Skip":"छोड़ें","Allow":"अनुमति दें","Not now":"अभी नहीं","Open":"खोलें","View profile":"प्रोफ़ाइल देखें","Send request":"अनुरोध भेजें","Request sent":"अनुरोध भेजा गया","Archive":"संग्रह","Archived":"संग्रहित","Search people":"लोग खोजें","Type a message":"संदेश लिखें","No chats yet":"अभी कोई चैट नहीं","No videos yet":"अभी कोई वीडियो नहीं","Account info":"खाते की जानकारी","Help and info":"मदद और जानकारी","Contact support":"सहायता से संपर्क करें","Vibration pattern":"कंपन का तरीका","Mute rooms":"रूम म्यूट करें","Hide following list":"फ़ॉलोइंग सूची छिपाएँ","Secret emoji":"गुप्त इमोजी","Set secret emoji":"गुप्त इमोजी सेट करें","Change secret emoji":"गुप्त इमोजी बदलें","Emoji saved":"इमोजी सहेजा गया","Chat hidden":"चैट छिप गई","Chat unhidden":"चैट वापस आ गई","No hidden chats":"कोई छिपी चैट नहीं","Delete chat?":"चैट हटाएँ?","Delete all chat (for everyone)":"सारी चैट हटाएँ (सभी के लिए)","New message":"नया संदेश","Voice message sent":"वॉइस संदेश भेजा गया","Photo sent":"फ़ोटो भेजी गई","Video sent":"वीडियो भेजा गया","Sticker sent":"स्टिकर भेजा गया","Sending voice":"वॉइस भेज रहे हैं","Sending video":"वीडियो भेज रहे हैं","Sending photo":"फ़ोटो भेज रहे हैं","Add a caption…":"कैप्शन लिखें…","Message…":"संदेश…","Search…":"खोजें…","Loading":"लोड हो रहा है","Please wait":"कृपया प्रतीक्षा करें","Something went wrong":"कुछ गलत हो गया","Try again":"फिर कोशिश करें","Joined":"शामिल हुए","Left":"छोड़ दिया","Admin":"एडमिन","Make admin":"एडमिन बनाएँ","Remove from group":"ग्रुप से हटाएँ","Leave group":"ग्रुप छोड़ें","Group info":"ग्रुप जानकारी","Room info":"रूम जानकारी","Edit group":"ग्रुप बदलें","Edit room":"रूम बदलें","Description":"विवरण","Create":"बनाएँ","Select":"चुनें","Selected":"चुना गया","All":"सभी","None":"कोई नहीं","On":"चालू","Off":"बंद","Default":"डिफ़ॉल्ट","Version":"संस्करण","Premium":"प्रीमियम","Monetize":"कमाई","Earn":"कमाएँ","Invite friends":"दोस्तों को बुलाएँ","Share app":"ऐप साझा करें","Rate app":"ऐप रेट करें","Terms":"शर्तें","Privacy policy":"गोपनीयता नीति","Blocked contacts":"ब्लॉक किए संपर्क","Security":"सुरक्षा","Two-step verification":"दो-चरण सत्यापन","Change password":"पासवर्ड बदलें","Delete account":"खाता हटाएँ","My profile":"मेरी प्रोफ़ाइल","Edit Profile":"प्रोफ़ाइल बदलें","Post videos":"वीडियो डालें","For You":"आपके लिए","Following feed":"फ़ॉलोइंग फ़ीड","Trending":"ट्रेंडिंग","Live":"लाइव","Go live":"लाइव जाएँ","Gift":"उपहार","Coins":"सिक्के","Wallet":"वॉलेट","History":"इतिहास","Favourites":"पसंदीदा","Favorites":"पसंदीदा","Recent":"हाल के","Viewed":"देखे गए","Updates":"अपडेट","Channels":"चैनल","Communities":"समुदाय","Calls":"कॉल","Missed":"छूटी हुई","Incoming":"आने वाली","Outgoing":"जाने वाली","Duration":"अवधि","Speaker":"स्पीकर","Microphone":"माइक्रोफ़ोन","Camera":"कैमरा","Gallery":"गैलरी","Document":"दस्तावेज़","Location":"स्थान","Contact":"संपर्क","Poll":"मतदान","Event":"कार्यक्रम","Sticker":"स्टिकर","Emoji":"इमोजी","Text":"लिखावट","Draw":"ड्रॉ करें","Music":"संगीत","Trim":"काटें","Caption":"कैप्शन","Audience":"दर्शक","Public":"सार्वजनिक","Private":"निजी","Friends of friends":"दोस्तों के दोस्त","view":"देखा","views":"देखा गया","Following list is private":"फ़ॉलोइंग सूची निजी है","Listen":"सुनें"},"ar":{"Chats":"المحادثات","Status":"الحالة","Videos":"الفيديوهات","Rooms":"الغرف","Settings":"الإعدادات","Language":"اللغة","Search":"بحث","Message":"رسالة","Send":"إرسال","Close":"إغلاق","Back":"رجوع","Cancel":"إلغاء","Delete":"حذف","Edit":"تعديل","Save":"حفظ","Saved":"تم الحفظ","Yes":"نعم","No":"لا","Profile":"الملف الشخصي","Edit profile":"تعديل الملف الشخصي","Share profile":"مشاركة الملف الشخصي","Follow":"متابعة","Following":"أتابع","Followers":"المتابِعون","Likes":"الإعجابات","Views":"المشاهدات","Like":"إعجاب","Comment":"تعليق","Comments":"التعليقات","Share":"مشاركة","Repost":"إعادة نشر","Online":"متصل","online":"متصل","last seen":"آخر ظهور","Last seen":"آخر ظهور","today":"اليوم","Yesterday":"أمس","Today":"اليوم","Add friend":"إضافة صديق","Friends":"الأصدقاء","Friend requests":"طلبات الصداقة","Accept":"قبول","Reject":"رفض","Block":"حظر","Unblock":"إلغاء الحظر","Report":"إبلاغ","Mute":"كتم","Unmute":"إلغاء الكتم","Pin":"تثبيت","Unpin":"إلغاء التثبيت","Reply":"رد","Copy":"نسخ","Forward":"إعادة توجيه","Group":"مجموعة","Groups":"المجموعات","New group":"مجموعة جديدة","Create group":"إنشاء مجموعة","Add people":"إضافة أشخاص","Members":"الأعضاء","Owner":"المالك","Privacy":"الخصوصية","Notifications":"الإشعارات","Account":"الحساب","Help":"المساعدة","Logout":"تسجيل الخروج","Login":"تسجيل الدخول","Sign up":"إنشاء حساب","Email":"البريد الإلكتروني","Password":"كلمة المرور","Name":"الاسم","Username":"اسم المستخدم","City":"المدينة","About":"حول","Photo":"صورة","Video":"فيديو","Voice message":"رسالة صوتية","Call":"اتصال","Video call":"مكالمة فيديو","Voice call":"مكالمة صوتية","Ringing":"يرن","Calling":"جارٍ الاتصال","End call":"إنهاء المكالمة","My status":"حالتي","Post video":"نشر فيديو","Watch video":"مشاهدة الفيديو","New video":"فيديو جديد","Everyone":"الجميع","Friends only":"الأصدقاء فقط","Only me":"أنا فقط","Nobody":"لا أحد","Hidden chats":"المحادثات المخفية","Hide chat":"إخفاء المحادثة","Unhide chat":"إظهار المحادثة","Wallpaper":"الخلفية","Theme":"المظهر","Storage and data":"التخزين والبيانات","Appearance":"المظهر","Sound and vibration":"الصوت والاهتزاز","Download app":"تنزيل التطبيق","Upgrade":"الترقية","Add a caption":"أضف تعليقًا","Who can see my status?":"من يمكنه رؤية حالتي؟","Last seen & online":"آخر ظهور والاتصال","Read receipts":"إيصالات القراءة","Seen":"تمت المشاهدة","Delivered":"تم التسليم","Upload":"رفع","Download":"تنزيل","Retry":"إعادة المحاولة","Add":"إضافة","Remove":"إزالة","Change":"تغيير","Done":"تم","Next":"التالي","Skip":"تخطي","Allow":"السماح","Not now":"ليس الآن","Open":"فتح","View profile":"عرض الملف الشخصي","Send request":"إرسال طلب","Request sent":"تم إرسال الطلب","Archive":"أرشفة","Archived":"المؤرشفة","Search people":"بحث عن أشخاص","Type a message":"اكتب رسالة","No chats yet":"لا محادثات بعد","No videos yet":"لا فيديوهات بعد","Account info":"معلومات الحساب","Help and info":"المساعدة والمعلومات","Contact support":"اتصل بالدعم","Vibration pattern":"نمط الاهتزاز","Mute rooms":"كتم الغرف","Hide following list":"إخفاء قائمة المتابَعة","Secret emoji":"الإيموجي السري","Set secret emoji":"تعيين الإيموجي السري","Change secret emoji":"تغيير الإيموجي السري","Emoji saved":"تم حفظ الإيموجي","Chat hidden":"تم إخفاء المحادثة","Chat unhidden":"تم إظهار المحادثة","No hidden chats":"لا محادثات مخفية","Delete chat?":"حذف المحادثة؟","Delete all chat (for everyone)":"حذف كل المحادثة (للجميع)","New message":"رسالة جديدة","Voice message sent":"تم إرسال الرسالة الصوتية","Photo sent":"تم إرسال الصورة","Video sent":"تم إرسال الفيديو","Sticker sent":"تم إرسال الملصق","Sending voice":"جارٍ إرسال الصوت","Sending video":"جارٍ إرسال الفيديو","Sending photo":"جارٍ إرسال الصورة","Add a caption…":"أضف تعليقًا…","Message…":"رسالة…","Search…":"بحث…","Loading":"جارٍ التحميل","Please wait":"يرجى الانتظار","Something went wrong":"حدث خطأ ما","Try again":"حاول مرة أخرى","Joined":"انضم","Left":"غادر","Admin":"المشرف","Make admin":"تعيين مشرف","Remove from group":"إزالة من المجموعة","Leave group":"مغادرة المجموعة","Group info":"معلومات المجموعة","Room info":"معلومات الغرفة","Edit group":"تعديل المجموعة","Edit room":"تعديل الغرفة","Description":"الوصف","Create":"إنشاء","Select":"اختيار","Selected":"تم الاختيار","All":"الكل","None":"لا شيء","On":"تشغيل","Off":"إيقاف","Default":"افتراضي","Version":"الإصدار","Premium":"بريميوم","Monetize":"الربح","Earn":"اكسب","Invite friends":"دعوة الأصدقاء","Share app":"مشاركة التطبيق","Rate app":"تقييم التطبيق","Terms":"الشروط","Privacy policy":"سياسة الخصوصية","Blocked contacts":"جهات الاتصال المحظورة","Security":"الأمان","Two-step verification":"التحقق بخطوتين","Change password":"تغيير كلمة المرور","Delete account":"حذف الحساب","My profile":"ملفي الشخصي","Edit Profile":"تعديل الملف الشخصي","Post videos":"نشر فيديوهات","For You":"لك","Following feed":"موجز المتابَعة","Trending":"الرائج","Live":"مباشر","Go live":"بدء البث","Gift":"هدية","Coins":"عملات","Wallet":"المحفظة","History":"السجل","Favourites":"المفضلة","Favorites":"المفضلة","Recent":"الأخيرة","Viewed":"تمت مشاهدتها","Updates":"التحديثات","Channels":"القنوات","Communities":"المجتمعات","Calls":"المكالمات","Missed":"فائتة","Incoming":"واردة","Outgoing":"صادرة","Duration":"المدة","Speaker":"مكبر الصوت","Microphone":"الميكروفون","Camera":"الكاميرا","Gallery":"المعرض","Document":"مستند","Location":"الموقع","Contact":"جهة اتصال","Poll":"استطلاع","Event":"حدث","Sticker":"ملصق","Emoji":"إيموجي","Text":"نص","Draw":"رسم","Music":"موسيقى","Trim":"قص","Caption":"تعليق","Audience":"الجمهور","Public":"عام","Private":"خاص","Friends of friends":"أصدقاء الأصدقاء","view":"مشاهدة","views":"مشاهدات","Following list is private":"قائمة المتابَعة خاصة","Listen":"استمع"},"ps":{"Chats":"خبرې","Status":"حالت","Videos":"ویډیوګانې","Rooms":"خونې","Settings":"ترتیبات","Language":"ژبه","Search":"لټون","Message":"پیغام","Send":"لېږل","Close":"بندول","Back":"شاته","Cancel":"لغوه کول","Delete":"ړنګول","Edit":"سمول","Save":"خوندي کول","Saved":"خوندي شو","Yes":"هو","No":"نه","Profile":"پروفایل","Edit profile":"پروفایل سمول","Share profile":"پروفایل شریکول","Follow":"تعقیبول","Following":"تعقیبوم","Followers":"تعقیبوونکي","Likes":"خوښونې","Views":"لیدنې","Like":"خوښول","Comment":"تبصره","Comments":"تبصرې","Share":"شریکول","Repost":"بیا خپرول","Online":"آنلاین","online":"آنلاین","last seen":"وروستی لیدل","Last seen":"وروستی لیدل","today":"نن","Yesterday":"پرون","Today":"نن","Add friend":"ملګری زیاتول","Friends":"ملګري","Friend requests":"د ملګرتیا غوښتنې","Accept":"منل","Reject":"ردول","Block":"بندول","Unblock":"خلاصول","Report":"راپور","Mute":"غلي کول","Unmute":"غږ خلاصول","Pin":"ټاکل","Unpin":"ټاکل لرې کول","Reply":"ځواب","Copy":"کاپي","Forward":"مخکې لېږل","Group":"ډله","Groups":"ډلې","New group":"نوې ډله","Create group":"ډله جوړول","Add people":"خلک زیاتول","Members":"غړي","Owner":"مالک","Privacy":"محرمیت","Notifications":"خبرتیاوې","Account":"حساب","Help":"مرسته","Logout":"وتل","Login":"ننوتل","Sign up":"حساب جوړول","Email":"برېښنالیک","Password":"پټنوم","Name":"نوم","Username":"کارن نوم","City":"ښار","About":"په اړه","Photo":"انځور","Video":"ویډیو","Voice message":"غږیز پیغام","Call":"زنګ","Video call":"ویډیو زنګ","Voice call":"غږیز زنګ","Ringing":"زنګ وهي","Calling":"زنګ وهل کېږي","End call":"زنګ ختمول","My status":"زما حالت","Post video":"ویډیو خپرول","Watch video":"ویډیو لیدل","New video":"نوې ویډیو","Everyone":"ټول","Friends only":"یوازې ملګري","Only me":"یوازې زه","Nobody":"هېڅوک نه","Hidden chats":"پټې خبرې","Hide chat":"خبرې پټول","Unhide chat":"خبرې ښکاره کول","Wallpaper":"وال پیپر","Theme":"بڼه","Storage and data":"زېرمه او معلومات","Appearance":"بڼه","Sound and vibration":"غږ او لړزه","Download app":"اپ ډاونلوډ","Upgrade":"لوړول","Add a caption":"سرلیک زیاتول","Who can see my status?":"څوک زما حالت لیدلی شي؟","Last seen & online":"وروستی لیدل او آنلاین","Read receipts":"د لوستلو رسیدونه","Seen":"ولیدل شو","Delivered":"ورسېد","Upload":"پورته کول","Download":"ډاونلوډ","Retry":"بیا هڅه","Add":"زیاتول","Remove":"لرې کول","Change":"بدلول","Done":"وشو","Next":"بل","Skip":"پرېښودل","Allow":"اجازه","Not now":"اوس نه","Open":"خلاصول","View profile":"پروفایل لیدل","Send request":"غوښتنه لېږل","Request sent":"غوښتنه ولېږل شوه","Archive":"ارشیف","Archived":"ارشیف شوي","Search people":"خلک لټول","Type a message":"پیغام ولیکئ","No chats yet":"تر اوسه خبرې نشته","No videos yet":"تر اوسه ویډیو نشته","Account info":"د حساب معلومات","Help and info":"مرسته او معلومات","Contact support":"ملاتړ سره اړیکه","Vibration pattern":"د لړزې بڼه","Mute rooms":"خونې غلي کول","Hide following list":"د تعقیب لړلیک پټول","Secret emoji":"پټ ایموجي","Set secret emoji":"پټ ایموجي ټاکل","Change secret emoji":"پټ ایموجي بدلول","Emoji saved":"ایموجي خوندي شو","Chat hidden":"خبرې پټې شوې","Chat unhidden":"خبرې ښکاره شوې","No hidden chats":"پټې خبرې نشته","Delete chat?":"خبرې ړنګول؟","Delete all chat (for everyone)":"ټولې خبرې ړنګول (د ټولو لپاره)","New message":"نوی پیغام","Voice message sent":"غږیز پیغام ولېږل شو","Photo sent":"انځور ولېږل شو","Video sent":"ویډیو ولېږل شوه","Sticker sent":"سټیکر ولېږل شو","Sending voice":"غږ لېږل کېږي","Sending video":"ویډیو لېږل کېږي","Sending photo":"انځور لېږل کېږي","Add a caption…":"سرلیک زیاتول…","Message…":"پیغام…","Search…":"لټون…","Loading":"بارېږي","Please wait":"مهرباني وکړئ انتظار وکړئ","Something went wrong":"څه غلط شول","Try again":"بیا هڅه وکړئ","Joined":"یوځای شو","Left":"لاړ","Admin":"اډمین","Make admin":"اډمین کول","Remove from group":"له ډلې لرې کول","Leave group":"ډله پرېښودل","Group info":"د ډلې معلومات","Room info":"د خونې معلومات","Edit group":"ډله سمول","Edit room":"خونه سمول","Description":"تشریح","Create":"جوړول","Select":"ټاکل","Selected":"ټاکل شوی","All":"ټول","None":"هېڅ نه","On":"چالان","Off":"بند","Default":"اصلي","Version":"نسخه","Premium":"پریمیم","Monetize":"ګټه","Earn":"وګټئ","Invite friends":"ملګري بلل","Share app":"اپ شریکول","Rate app":"اپ درجه ورکول","Terms":"شرایط","Privacy policy":"د محرمیت تګلاره","Blocked contacts":"بند شوي اړیکې","Security":"امنیت","Two-step verification":"دوه پړاوه تایید","Change password":"پټنوم بدلول","Delete account":"حساب ړنګول","My profile":"زما پروفایل","Edit Profile":"پروفایل سمول","Post videos":"ویډیوګانې خپرول","For You":"ستاسو لپاره","Following feed":"د تعقیب پاڼه","Trending":"مشهور","Live":"ژوندی","Go live":"ژوندی پیلول","Gift":"ډالۍ","Coins":"سکې","Wallet":"بټوه","History":"تاریخ","Favourites":"خوښې","Favorites":"خوښې","Recent":"وروستي","Viewed":"لیدل شوي","Updates":"تازه معلومات","Channels":"چینلونه","Communities":"ټولنې","Calls":"زنګونه","Missed":"له لاسه وتلي","Incoming":"راتلونکي","Outgoing":"تلونکي","Duration":"موده","Speaker":"سپیکر","Microphone":"مایکروفون","Camera":"کیمره","Gallery":"ګالري","Document":"سند","Location":"ځای","Contact":"اړیکه","Poll":"رایې","Event":"پېښه","Sticker":"سټیکر","Emoji":"ایموجي","Text":"متن","Draw":"رسمول","Music":"موسیقي","Trim":"پرې کول","Caption":"سرلیک","Audience":"لیدونکي","Public":"عامه","Private":"شخصي","Friends of friends":"د ملګرو ملګري","view":"لیدنه","views":"لیدنې","Following list is private":"د تعقیب لړلیک شخصي دی","Listen":"واورئ"},"bn":{"Chats":"চ্যাট","Status":"স্ট্যাটাস","Videos":"ভিডিও","Rooms":"রুম","Settings":"সেটিংস","Language":"ভাষা","Search":"খুঁজুন","Message":"বার্তা","Send":"পাঠান","Close":"বন্ধ করুন","Back":"পিছনে","Cancel":"বাতিল","Delete":"মুছুন","Edit":"সম্পাদনা","Save":"সংরক্ষণ","Saved":"সংরক্ষিত","Yes":"হ্যাঁ","No":"না","Profile":"প্রোফাইল","Edit profile":"প্রোফাইল সম্পাদনা","Share profile":"প্রোফাইল শেয়ার","Follow":"ফলো করুন","Following":"ফলো করছেন","Followers":"ফলোয়ার","Likes":"পছন্দ","Views":"দেখা হয়েছে","Like":"পছন্দ করুন","Comment":"মন্তব্য","Comments":"মন্তব্য","Share":"শেয়ার","Repost":"রিপোস্ট","Online":"অনলাইন","online":"অনলাইন","last seen":"শেষ দেখা","Last seen":"শেষ দেখা","today":"আজ","Yesterday":"গতকাল","Today":"আজ","Add friend":"বন্ধু যোগ করুন","Friends":"বন্ধু","Friend requests":"বন্ধুত্বের অনুরোধ","Accept":"গ্রহণ করুন","Reject":"প্রত্যাখ্যান","Block":"ব্লক করুন","Unblock":"আনব্লক","Report":"রিপোর্ট","Mute":"নীরব করুন","Unmute":"শব্দ চালু","Pin":"পিন করুন","Unpin":"আনপিন","Reply":"উত্তর দিন","Copy":"কপি","Forward":"ফরোয়ার্ড","Group":"গ্রুপ","Groups":"গ্রুপ","New group":"নতুন গ্রুপ","Create group":"গ্রুপ তৈরি","Add people":"মানুষ যোগ করুন","Members":"সদস্য","Owner":"মালিক","Privacy":"গোপনীয়তা","Notifications":"বিজ্ঞপ্তি","Account":"অ্যাকাউন্ট","Help":"সাহায্য","Logout":"লগ আউট","Login":"লগ ইন","Sign up":"সাইন আপ","Email":"ইমেল","Password":"পাসওয়ার্ড","Name":"নাম","Username":"ব্যবহারকারীর নাম","City":"শহর","About":"সম্পর্কে","Photo":"ছবি","Video":"ভিডিও","Voice message":"ভয়েস বার্তা","Call":"কল","Video call":"ভিডিও কল","Voice call":"ভয়েস কল","Ringing":"বাজছে","Calling":"কল হচ্ছে","End call":"কল শেষ করুন","My status":"আমার স্ট্যাটাস","Post video":"ভিডিও পোস্ট করুন","Watch video":"ভিডিও দেখুন","New video":"নতুন ভিডিও","Everyone":"সবাই","Friends only":"শুধু বন্ধু","Only me":"শুধু আমি","Nobody":"কেউ না","Hidden chats":"লুকানো চ্যাট","Hide chat":"চ্যাট লুকান","Unhide chat":"চ্যাট দেখান","Wallpaper":"ওয়ালপেপার","Theme":"থিম","Storage and data":"স্টোরেজ ও ডেটা","Appearance":"চেহারা","Sound and vibration":"শব্দ ও কম্পন","Download app":"অ্যাপ ডাউনলোড","Upgrade":"আপগ্রেড","Add a caption":"ক্যাপশন যোগ করুন","Who can see my status?":"কে আমার স্ট্যাটাস দেখতে পারে?","Last seen & online":"শেষ দেখা ও অনলাইন","Read receipts":"পড়ার রসিদ","Seen":"দেখা হয়েছে","Delivered":"পৌঁছেছে","Upload":"আপলোড","Download":"ডাউনলোড","Retry":"আবার চেষ্টা","Add":"যোগ করুন","Remove":"সরান","Change":"পরিবর্তন","Done":"সম্পন্ন","Next":"পরবর্তী","Skip":"এড়িয়ে যান","Allow":"অনুমতি দিন","Not now":"এখন নয়","Open":"খুলুন","View profile":"প্রোফাইল দেখুন","Send request":"অনুরোধ পাঠান","Request sent":"অনুরোধ পাঠানো হয়েছে","Archive":"আর্কাইভ","Archived":"আর্কাইভ করা","Search people":"মানুষ খুঁজুন","Type a message":"বার্তা লিখুন","No chats yet":"এখনো কোনো চ্যাট নেই","No videos yet":"এখনো কোনো ভিডিও নেই","Account info":"অ্যাকাউন্টের তথ্য","Help and info":"সাহায্য ও তথ্য","Contact support":"সহায়তায় যোগাযোগ","Vibration pattern":"কম্পনের ধরন","Mute rooms":"রুম নীরব করুন","Hide following list":"ফলোয়িং তালিকা লুকান","Secret emoji":"গোপন ইমোজি","Set secret emoji":"গোপন ইমোজি সেট করুন","Change secret emoji":"গোপন ইমোজি বদলান","Emoji saved":"ইমোজি সংরক্ষিত","Chat hidden":"চ্যাট লুকানো হয়েছে","Chat unhidden":"চ্যাট দেখানো হয়েছে","No hidden chats":"লুকানো চ্যাট নেই","Delete chat?":"চ্যাট মুছবেন?","Delete all chat (for everyone)":"সব চ্যাট মুছুন (সবার জন্য)","New message":"নতুন বার্তা","Voice message sent":"ভয়েস বার্তা পাঠানো হয়েছে","Photo sent":"ছবি পাঠানো হয়েছে","Video sent":"ভিডিও পাঠানো হয়েছে","Sticker sent":"স্টিকার পাঠানো হয়েছে","Sending voice":"ভয়েস পাঠানো হচ্ছে","Sending video":"ভিডিও পাঠানো হচ্ছে","Sending photo":"ছবি পাঠানো হচ্ছে","Add a caption…":"ক্যাপশন যোগ করুন…","Message…":"বার্তা…","Search…":"খুঁজুন…","Loading":"লোড হচ্ছে","Please wait":"অনুগ্রহ করে অপেক্ষা করুন","Something went wrong":"কিছু ভুল হয়েছে","Try again":"আবার চেষ্টা করুন","Joined":"যোগ দিয়েছেন","Left":"ছেড়েছেন","Admin":"অ্যাডমিন","Make admin":"অ্যাডমিন করুন","Remove from group":"গ্রুপ থেকে সরান","Leave group":"গ্রুপ ছাড়ুন","Group info":"গ্রুপের তথ্য","Room info":"রুমের তথ্য","Edit group":"গ্রুপ সম্পাদনা","Edit room":"রুম সম্পাদনা","Description":"বিবরণ","Create":"তৈরি করুন","Select":"নির্বাচন করুন","Selected":"নির্বাচিত","All":"সব","None":"কিছুই না","On":"চালু","Off":"বন্ধ","Default":"ডিফল্ট","Version":"সংস্করণ","Premium":"প্রিমিয়াম","Monetize":"আয়","Earn":"আয় করুন","Invite friends":"বন্ধুদের আমন্ত্রণ","Share app":"অ্যাপ শেয়ার","Rate app":"অ্যাপ রেট করুন","Terms":"শর্তাবলী","Privacy policy":"গোপনীয়তা নীতি","Blocked contacts":"ব্লক করা যোগাযোগ","Security":"নিরাপত্তা","Two-step verification":"দুই ধাপ যাচাই","Change password":"পাসওয়ার্ড বদলান","Delete account":"অ্যাকাউন্ট মুছুন","My profile":"আমার প্রোফাইল","Edit Profile":"প্রোফাইল সম্পাদনা","Post videos":"ভিডিও পোস্ট করুন","For You":"আপনার জন্য","Following feed":"ফলোয়িং ফিড","Trending":"ট্রেন্ডিং","Live":"লাইভ","Go live":"লাইভ যান","Gift":"উপহার","Coins":"কয়েন","Wallet":"ওয়ালেট","History":"ইতিহাস","Favourites":"প্রিয়","Favorites":"প্রিয়","Recent":"সাম্প্রতিক","Viewed":"দেখা হয়েছে","Updates":"আপডেট","Channels":"চ্যানেল","Communities":"সম্প্রদায়","Calls":"কল","Missed":"মিসড","Incoming":"আগত","Outgoing":"বহির্গামী","Duration":"সময়কাল","Speaker":"স্পিকার","Microphone":"মাইক্রোফোন","Camera":"ক্যামেরা","Gallery":"গ্যালারি","Document":"নথি","Location":"অবস্থান","Contact":"যোগাযোগ","Poll":"জরিপ","Event":"ইভেন্ট","Sticker":"স্টিকার","Emoji":"ইমোজি","Text":"লেখা","Draw":"আঁকুন","Music":"সঙ্গীত","Trim":"কাটুন","Caption":"ক্যাপশন","Audience":"দর্শক","Public":"সর্বজনীন","Private":"ব্যক্তিগত","Friends of friends":"বন্ধুর বন্ধু","view":"দেখা","views":"দেখা হয়েছে","Following list is private":"ফলোয়িং তালিকা ব্যক্তিগত","Listen":"শুনুন"},"es":{"Status":"Estado","Rooms":"Salas","Settings":"Ajustes","Language":"Idioma","Search":"Buscar","Message":"Mensaje","Send":"Enviar","Close":"Cerrar","Back":"Atrás","Cancel":"Cancelar","Delete":"Eliminar","Edit":"Editar","Save":"Guardar","Saved":"Guardado","Yes":"Sí","Profile":"Perfil","Edit profile":"Editar perfil","Share profile":"Compartir perfil","Follow":"Seguir","Following":"Siguiendo","Followers":"Seguidores","Likes":"Me gusta","Views":"Vistas","Like":"Me gusta","Comment":"Comentar","Comments":"Comentarios","Share":"Compartir","Repost":"Republicar","Online":"En línea","online":"en línea","last seen":"última vez","Last seen":"Última vez","today":"hoy","Yesterday":"Ayer","Today":"Hoy","Add friend":"Añadir amigo","Friends":"Amigos","Friend requests":"Solicitudes de amistad","Accept":"Aceptar","Reject":"Rechazar","Block":"Bloquear","Unblock":"Desbloquear","Report":"Denunciar","Mute":"Silenciar","Unmute":"Activar sonido","Pin":"Fijar","Unpin":"Desfijar","Reply":"Responder","Copy":"Copiar","Forward":"Reenviar","Group":"Grupo","Groups":"Grupos","New group":"Nuevo grupo","Create group":"Crear grupo","Add people":"Añadir personas","Members":"Miembros","Owner":"Propietario","Privacy":"Privacidad","Notifications":"Notificaciones","Account":"Cuenta","Help":"Ayuda","Logout":"Cerrar sesión","Login":"Iniciar sesión","Sign up":"Registrarse","Email":"Correo","Password":"Contraseña","Name":"Nombre","Username":"Usuario","City":"Ciudad","About":"Información","Photo":"Foto","Voice message":"Mensaje de voz","Call":"Llamada","Video call":"Videollamada","Voice call":"Llamada de voz","Ringing":"Sonando","Calling":"Llamando","End call":"Terminar llamada","My status":"Mi estado","Post video":"Publicar video","Watch video":"Ver video","New video":"Nuevo video","Everyone":"Todos","Friends only":"Solo amigos","Only me":"Solo yo","Nobody":"Nadie","Hidden chats":"Chats ocultos","Hide chat":"Ocultar chat","Unhide chat":"Mostrar chat","Wallpaper":"Fondo","Theme":"Tema","Storage and data":"Almacenamiento y datos","Appearance":"Apariencia","Sound and vibration":"Sonido y vibración","Download app":"Descargar app","Upgrade":"Mejorar","Add a caption":"Añade un pie de foto","Who can see my status?":"¿Quién puede ver mi estado?","Last seen & online":"Última vez y en línea","Read receipts":"Confirmaciones de lectura","Seen":"Visto","Delivered":"Entregado","Upload":"Subir","Download":"Descargar","Retry":"Reintentar","Add":"Añadir","Remove":"Quitar","Change":"Cambiar","Done":"Listo","Next":"Siguiente","Skip":"Omitir","Allow":"Permitir","Not now":"Ahora no","Open":"Abrir","View profile":"Ver perfil","Send request":"Enviar solicitud","Request sent":"Solicitud enviada","Archive":"Archivar","Archived":"Archivados","Search people":"Buscar personas","Type a message":"Escribe un mensaje","No chats yet":"Aún no hay chats","No videos yet":"Aún no hay videos","Account info":"Información de la cuenta","Help and info":"Ayuda e información","Contact support":"Contactar soporte","Vibration pattern":"Patrón de vibración","Mute rooms":"Silenciar salas","Hide following list":"Ocultar lista de seguidos","Secret emoji":"Emoji secreto","Set secret emoji":"Establecer emoji secreto","Change secret emoji":"Cambiar emoji secreto","Emoji saved":"Emoji guardado","Chat hidden":"Chat oculto","Chat unhidden":"Chat visible","No hidden chats":"Sin chats ocultos","Delete chat?":"¿Eliminar chat?","Delete all chat (for everyone)":"Eliminar todo el chat (para todos)","New message":"Nuevo mensaje","Voice message sent":"Mensaje de voz enviado","Photo sent":"Foto enviada","Video sent":"Video enviado","Sticker sent":"Sticker enviado","Sending voice":"Enviando voz","Sending video":"Enviando video","Sending photo":"Enviando foto","Add a caption…":"Añade un pie de foto…","Message…":"Mensaje…","Search…":"Buscar…","Loading":"Cargando","Please wait":"Espera un momento","Something went wrong":"Algo salió mal","Try again":"Intentar de nuevo","Joined":"Se unió","Left":"Salió","Admin":"Administrador","Make admin":"Hacer administrador","Remove from group":"Quitar del grupo","Leave group":"Salir del grupo","Group info":"Info del grupo","Room info":"Info de la sala","Edit group":"Editar grupo","Edit room":"Editar sala","Description":"Descripción","Create":"Crear","Select":"Seleccionar","Selected":"Seleccionado","All":"Todo","None":"Ninguno","On":"Activado","Off":"Desactivado","Default":"Predeterminado","Version":"Versión","Monetize":"Monetizar","Earn":"Ganar","Invite friends":"Invitar amigos","Share app":"Compartir app","Rate app":"Valorar app","Terms":"Términos","Privacy policy":"Política de privacidad","Blocked contacts":"Contactos bloqueados","Security":"Seguridad","Two-step verification":"Verificación en dos pasos","Change password":"Cambiar contraseña","Delete account":"Eliminar cuenta","My profile":"Mi perfil","Edit Profile":"Editar perfil","Post videos":"Publicar videos","For You":"Para ti","Following feed":"Seguidos","Trending":"Tendencias","Live":"En vivo","Go live":"Transmitir en vivo","Gift":"Regalo","Coins":"Monedas","Wallet":"Billetera","History":"Historial","Favourites":"Favoritos","Favorites":"Favoritos","Recent":"Recientes","Viewed":"Vistos","Updates":"Novedades","Channels":"Canales","Communities":"Comunidades","Calls":"Llamadas","Missed":"Perdidas","Incoming":"Entrantes","Outgoing":"Salientes","Duration":"Duración","Speaker":"Altavoz","Microphone":"Micrófono","Camera":"Cámara","Gallery":"Galería","Document":"Documento","Location":"Ubicación","Contact":"Contacto","Poll":"Encuesta","Event":"Evento","Text":"Texto","Draw":"Dibujar","Music":"Música","Trim":"Recortar","Caption":"Pie de foto","Audience":"Audiencia","Public":"Público","Private":"Privado","Friends of friends":"Amigos de amigos","view":"vista","views":"vistas","Following list is private":"La lista de seguidos es privada","Listen":"Escuchar"},"fr":{"Chats":"Discussions","Status":"Statut","Videos":"Vidéos","Rooms":"Salons","Settings":"Paramètres","Language":"Langue","Search":"Rechercher","Send":"Envoyer","Close":"Fermer","Back":"Retour","Cancel":"Annuler","Delete":"Supprimer","Edit":"Modifier","Save":"Enregistrer","Saved":"Enregistré","Yes":"Oui","No":"Non","Profile":"Profil","Edit profile":"Modifier le profil","Share profile":"Partager le profil","Follow":"Suivre","Following":"Abonnements","Followers":"Abonnés","Likes":"J'aime","Views":"Vues","Like":"J'aime","Comment":"Commenter","Comments":"Commentaires","Share":"Partager","Repost":"Republier","Online":"En ligne","online":"en ligne","last seen":"vu pour la dernière fois","Last seen":"Dernière connexion","today":"aujourd'hui","Yesterday":"Hier","Today":"Aujourd'hui","Add friend":"Ajouter un ami","Friends":"Amis","Friend requests":"Demandes d'ami","Accept":"Accepter","Reject":"Refuser","Block":"Bloquer","Unblock":"Débloquer","Report":"Signaler","Mute":"Mettre en sourdine","Unmute":"Réactiver le son","Pin":"Épingler","Unpin":"Désépingler","Reply":"Répondre","Copy":"Copier","Forward":"Transférer","Group":"Groupe","Groups":"Groupes","New group":"Nouveau groupe","Create group":"Créer un groupe","Add people":"Ajouter des personnes","Members":"Membres","Owner":"Propriétaire","Privacy":"Confidentialité","Account":"Compte","Help":"Aide","Logout":"Se déconnecter","Login":"Se connecter","Sign up":"S'inscrire","Email":"E-mail","Password":"Mot de passe","Name":"Nom","Username":"Nom d'utilisateur","City":"Ville","About":"À propos","Video":"Vidéo","Voice message":"Message vocal","Call":"Appel","Video call":"Appel vidéo","Voice call":"Appel vocal","Ringing":"Sonnerie","Calling":"Appel en cours","End call":"Terminer l'appel","My status":"Mon statut","Post video":"Publier une vidéo","Watch video":"Regarder la vidéo","New video":"Nouvelle vidéo","Everyone":"Tout le monde","Friends only":"Amis uniquement","Only me":"Moi uniquement","Nobody":"Personne","Hidden chats":"Discussions masquées","Hide chat":"Masquer la discussion","Unhide chat":"Afficher la discussion","Wallpaper":"Fond d'écran","Theme":"Thème","Storage and data":"Stockage et données","Appearance":"Apparence","Sound and vibration":"Son et vibration","Download app":"Télécharger l'app","Upgrade":"Mettre à niveau","Add a caption":"Ajouter une légende","Who can see my status?":"Qui peut voir mon statut ?","Last seen & online":"Dernière connexion et en ligne","Read receipts":"Confirmations de lecture","Seen":"Vu","Delivered":"Distribué","Upload":"Téléverser","Download":"Télécharger","Retry":"Réessayer","Add":"Ajouter","Remove":"Retirer","Change":"Changer","Done":"Terminé","Next":"Suivant","Skip":"Passer","Allow":"Autoriser","Not now":"Pas maintenant","Open":"Ouvrir","View profile":"Voir le profil","Send request":"Envoyer une demande","Request sent":"Demande envoyée","Archive":"Archiver","Archived":"Archivées","Search people":"Rechercher des personnes","Type a message":"Écrire un message","No chats yet":"Aucune discussion","No videos yet":"Aucune vidéo","Account info":"Infos du compte","Help and info":"Aide et infos","Contact support":"Contacter l'assistance","Vibration pattern":"Motif de vibration","Mute rooms":"Mettre les salons en sourdine","Hide following list":"Masquer la liste des abonnements","Secret emoji":"Emoji secret","Set secret emoji":"Définir l'emoji secret","Change secret emoji":"Changer l'emoji secret","Emoji saved":"Emoji enregistré","Chat hidden":"Discussion masquée","Chat unhidden":"Discussion affichée","No hidden chats":"Aucune discussion masquée","Delete chat?":"Supprimer la discussion ?","Delete all chat (for everyone)":"Tout supprimer (pour tout le monde)","New message":"Nouveau message","Voice message sent":"Message vocal envoyé","Photo sent":"Photo envoyée","Video sent":"Vidéo envoyée","Sticker sent":"Sticker envoyé","Sending voice":"Envoi du vocal","Sending video":"Envoi de la vidéo","Sending photo":"Envoi de la photo","Add a caption…":"Ajouter une légende…","Search…":"Rechercher…","Loading":"Chargement","Please wait":"Veuillez patienter","Something went wrong":"Une erreur s'est produite","Try again":"Réessayer","Joined":"A rejoint","Left":"A quitté","Admin":"Administrateur","Make admin":"Nommer administrateur","Remove from group":"Retirer du groupe","Leave group":"Quitter le groupe","Group info":"Infos du groupe","Room info":"Infos du salon","Edit group":"Modifier le groupe","Edit room":"Modifier le salon","Create":"Créer","Select":"Sélectionner","Selected":"Sélectionné","All":"Tout","None":"Aucun","On":"Activé","Off":"Désactivé","Default":"Par défaut","Monetize":"Monétiser","Earn":"Gagner","Invite friends":"Inviter des amis","Share app":"Partager l'app","Rate app":"Noter l'app","Terms":"Conditions","Privacy policy":"Politique de confidentialité","Blocked contacts":"Contacts bloqués","Security":"Sécurité","Two-step verification":"Vérification en deux étapes","Change password":"Changer le mot de passe","Delete account":"Supprimer le compte","My profile":"Mon profil","Edit Profile":"Modifier le profil","Post videos":"Publier des vidéos","For You":"Pour vous","Following feed":"Abonnements","Trending":"Tendances","Live":"En direct","Go live":"Passer en direct","Gift":"Cadeau","Coins":"Pièces","Wallet":"Portefeuille","History":"Historique","Favourites":"Favoris","Favorites":"Favoris","Recent":"Récents","Viewed":"Vus","Updates":"Mises à jour","Channels":"Chaînes","Communities":"Communautés","Calls":"Appels","Missed":"Manqués","Incoming":"Entrants","Outgoing":"Sortants","Duration":"Durée","Speaker":"Haut-parleur","Camera":"Appareil photo","Gallery":"Galerie","Location":"Position","Poll":"Sondage","Event":"Événement","Text":"Texte","Draw":"Dessiner","Music":"Musique","Trim":"Couper","Caption":"Légende","Private":"Privé","Friends of friends":"Amis d'amis","view":"vue","views":"vues","Following list is private":"La liste des abonnements est privée","Listen":"Écouter"},"de":{"Rooms":"Räume","Settings":"Einstellungen","Language":"Sprache","Search":"Suchen","Message":"Nachricht","Send":"Senden","Close":"Schließen","Back":"Zurück","Cancel":"Abbrechen","Delete":"Löschen","Edit":"Bearbeiten","Save":"Speichern","Saved":"Gespeichert","Yes":"Ja","No":"Nein","Profile":"Profil","Edit profile":"Profil bearbeiten","Share profile":"Profil teilen","Follow":"Folgen","Following":"Folge ich","Followers":"Follower","Likes":"Gefällt mir","Views":"Aufrufe","Like":"Gefällt mir","Comment":"Kommentieren","Comments":"Kommentare","Share":"Teilen","Repost":"Erneut posten","last seen":"zuletzt gesehen","Last seen":"Zuletzt gesehen","today":"heute","Yesterday":"Gestern","Today":"Heute","Add friend":"Freund hinzufügen","Friends":"Freunde","Friend requests":"Freundschaftsanfragen","Accept":"Annehmen","Reject":"Ablehnen","Block":"Blockieren","Unblock":"Entsperren","Report":"Melden","Mute":"Stumm","Unmute":"Ton an","Pin":"Anheften","Unpin":"Lösen","Reply":"Antworten","Copy":"Kopieren","Forward":"Weiterleiten","Group":"Gruppe","Groups":"Gruppen","New group":"Neue Gruppe","Create group":"Gruppe erstellen","Add people":"Personen hinzufügen","Members":"Mitglieder","Owner":"Eigentümer","Privacy":"Privatsphäre","Notifications":"Benachrichtigungen","Account":"Konto","Help":"Hilfe","Logout":"Abmelden","Login":"Anmelden","Sign up":"Registrieren","Email":"E-Mail","Password":"Passwort","Username":"Benutzername","City":"Stadt","About":"Info","Photo":"Foto","Voice message":"Sprachnachricht","Call":"Anruf","Video call":"Videoanruf","Voice call":"Sprachanruf","Ringing":"Klingelt","Calling":"Ruft an","End call":"Anruf beenden","My status":"Mein Status","Post video":"Video posten","Watch video":"Video ansehen","New video":"Neues Video","Everyone":"Alle","Friends only":"Nur Freunde","Only me":"Nur ich","Nobody":"Niemand","Hidden chats":"Versteckte Chats","Hide chat":"Chat verstecken","Unhide chat":"Chat anzeigen","Wallpaper":"Hintergrund","Theme":"Design","Storage and data":"Speicher und Daten","Appearance":"Aussehen","Sound and vibration":"Ton und Vibration","Download app":"App herunterladen","Add a caption":"Bildunterschrift hinzufügen","Who can see my status?":"Wer kann meinen Status sehen?","Last seen & online":"Zuletzt gesehen & online","Read receipts":"Lesebestätigungen","Seen":"Gesehen","Delivered":"Zugestellt","Upload":"Hochladen","Download":"Herunterladen","Retry":"Erneut versuchen","Add":"Hinzufügen","Remove":"Entfernen","Change":"Ändern","Done":"Fertig","Next":"Weiter","Skip":"Überspringen","Allow":"Erlauben","Not now":"Nicht jetzt","Open":"Öffnen","View profile":"Profil ansehen","Send request":"Anfrage senden","Request sent":"Anfrage gesendet","Archive":"Archivieren","Archived":"Archiviert","Search people":"Personen suchen","Type a message":"Nachricht schreiben","No chats yet":"Noch keine Chats","No videos yet":"Noch keine Videos","Account info":"Kontoinfo","Help and info":"Hilfe und Info","Contact support":"Support kontaktieren","Vibration pattern":"Vibrationsmuster","Mute rooms":"Räume stummschalten","Hide following list":"Folge-Liste verstecken","Secret emoji":"Geheimes Emoji","Set secret emoji":"Geheimes Emoji festlegen","Change secret emoji":"Geheimes Emoji ändern","Emoji saved":"Emoji gespeichert","Chat hidden":"Chat versteckt","Chat unhidden":"Chat angezeigt","No hidden chats":"Keine versteckten Chats","Delete chat?":"Chat löschen?","Delete all chat (for everyone)":"Gesamten Chat löschen (für alle)","New message":"Neue Nachricht","Voice message sent":"Sprachnachricht gesendet","Photo sent":"Foto gesendet","Video sent":"Video gesendet","Sticker sent":"Sticker gesendet","Sending voice":"Sprache wird gesendet","Sending video":"Video wird gesendet","Sending photo":"Foto wird gesendet","Add a caption…":"Bildunterschrift hinzufügen…","Message…":"Nachricht…","Search…":"Suchen…","Loading":"Lädt","Please wait":"Bitte warten","Something went wrong":"Etwas ist schiefgelaufen","Try again":"Erneut versuchen","Joined":"Beigetreten","Left":"Verlassen","Make admin":"Zum Admin machen","Remove from group":"Aus Gruppe entfernen","Leave group":"Gruppe verlassen","Group info":"Gruppeninfo","Room info":"Rauminfo","Edit group":"Gruppe bearbeiten","Edit room":"Raum bearbeiten","Description":"Beschreibung","Create":"Erstellen","Select":"Auswählen","Selected":"Ausgewählt","All":"Alle","None":"Keine","On":"Ein","Off":"Aus","Default":"Standard","Monetize":"Monetarisieren","Earn":"Verdienen","Invite friends":"Freunde einladen","Share app":"App teilen","Rate app":"App bewerten","Terms":"Bedingungen","Privacy policy":"Datenschutzrichtlinie","Blocked contacts":"Blockierte Kontakte","Security":"Sicherheit","Two-step verification":"Zwei-Schritt-Verifizierung","Change password":"Passwort ändern","Delete account":"Konto löschen","My profile":"Mein Profil","Edit Profile":"Profil bearbeiten","Post videos":"Videos posten","For You":"Für dich","Following feed":"Folge ich","Trending":"Trends","Go live":"Live gehen","Gift":"Geschenk","Coins":"Münzen","Wallet":"Geldbörse","History":"Verlauf","Favourites":"Favoriten","Favorites":"Favoriten","Recent":"Zuletzt","Viewed":"Gesehen","Updates":"Aktualisierungen","Channels":"Kanäle","Communities":"Communitys","Calls":"Anrufe","Missed":"Verpasst","Incoming":"Eingehend","Outgoing":"Ausgehend","Duration":"Dauer","Speaker":"Lautsprecher","Microphone":"Mikrofon","Camera":"Kamera","Gallery":"Galerie","Document":"Dokument","Location":"Standort","Contact":"Kontakt","Poll":"Umfrage","Event":"Veranstaltung","Draw":"Zeichnen","Music":"Musik","Trim":"Zuschneiden","Caption":"Bildunterschrift","Audience":"Zielgruppe","Public":"Öffentlich","Private":"Privat","Friends of friends":"Freunde von Freunden","view":"Aufruf","views":"Aufrufe","Following list is private":"Die Folge-Liste ist privat","Listen":"Anhören"},"pt":{"Chats":"Conversas","Videos":"Vídeos","Rooms":"Salas","Settings":"Configurações","Language":"Idioma","Search":"Pesquisar","Message":"Mensagem","Send":"Enviar","Close":"Fechar","Back":"Voltar","Cancel":"Cancelar","Delete":"Excluir","Edit":"Editar","Save":"Salvar","Saved":"Salvo","Yes":"Sim","No":"Não","Profile":"Perfil","Edit profile":"Editar perfil","Share profile":"Compartilhar perfil","Follow":"Seguir","Following":"Seguindo","Followers":"Seguidores","Likes":"Curtidas","Views":"Visualizações","Like":"Curtir","Comment":"Comentar","Comments":"Comentários","Share":"Compartilhar","Repost":"Republicar","last seen":"visto por último","Last seen":"Visto por último","today":"hoje","Yesterday":"Ontem","Today":"Hoje","Add friend":"Adicionar amigo","Friends":"Amigos","Friend requests":"Pedidos de amizade","Accept":"Aceitar","Reject":"Recusar","Block":"Bloquear","Unblock":"Desbloquear","Report":"Denunciar","Mute":"Silenciar","Unmute":"Ativar som","Pin":"Fixar","Unpin":"Desfixar","Reply":"Responder","Copy":"Copiar","Forward":"Encaminhar","Group":"Grupo","Groups":"Grupos","New group":"Novo grupo","Create group":"Criar grupo","Add people":"Adicionar pessoas","Members":"Membros","Owner":"Proprietário","Privacy":"Privacidade","Notifications":"Notificações","Account":"Conta","Help":"Ajuda","Logout":"Sair","Login":"Entrar","Sign up":"Cadastrar-se","Email":"E-mail","Password":"Senha","Name":"Nome","Username":"Nome de usuário","City":"Cidade","About":"Sobre","Photo":"Foto","Video":"Vídeo","Voice message":"Mensagem de voz","Call":"Chamada","Video call":"Chamada de vídeo","Voice call":"Chamada de voz","Ringing":"Chamando","Calling":"Ligando","End call":"Encerrar chamada","My status":"Meu status","Post video":"Publicar vídeo","Watch video":"Assistir ao vídeo","New video":"Novo vídeo","Everyone":"Todos","Friends only":"Somente amigos","Only me":"Somente eu","Nobody":"Ninguém","Hidden chats":"Conversas ocultas","Hide chat":"Ocultar conversa","Unhide chat":"Mostrar conversa","Wallpaper":"Papel de parede","Theme":"Tema","Storage and data":"Armazenamento e dados","Appearance":"Aparência","Sound and vibration":"Som e vibração","Download app":"Baixar aplicativo","Upgrade":"Fazer upgrade","Add a caption":"Adicionar legenda","Who can see my status?":"Quem pode ver meu status?","Last seen & online":"Visto por último e online","Read receipts":"Confirmações de leitura","Seen":"Visto","Delivered":"Entregue","Upload":"Enviar","Download":"Baixar","Retry":"Tentar novamente","Add":"Adicionar","Remove":"Remover","Change":"Alterar","Done":"Concluído","Next":"Próximo","Skip":"Pular","Allow":"Permitir","Not now":"Agora não","Open":"Abrir","View profile":"Ver perfil","Send request":"Enviar pedido","Request sent":"Pedido enviado","Archive":"Arquivar","Archived":"Arquivadas","Search people":"Pesquisar pessoas","Type a message":"Digite uma mensagem","No chats yet":"Ainda não há conversas","No videos yet":"Ainda não há vídeos","Account info":"Informações da conta","Help and info":"Ajuda e informações","Contact support":"Falar com o suporte","Vibration pattern":"Padrão de vibração","Mute rooms":"Silenciar salas","Hide following list":"Ocultar lista de seguidos","Secret emoji":"Emoji secreto","Set secret emoji":"Definir emoji secreto","Change secret emoji":"Alterar emoji secreto","Emoji saved":"Emoji salvo","Chat hidden":"Conversa ocultada","Chat unhidden":"Conversa exibida","No hidden chats":"Sem conversas ocultas","Delete chat?":"Excluir conversa?","Delete all chat (for everyone)":"Excluir toda a conversa (para todos)","New message":"Nova mensagem","Voice message sent":"Mensagem de voz enviada","Photo sent":"Foto enviada","Video sent":"Vídeo enviado","Sticker sent":"Figurinha enviada","Sending voice":"Enviando voz","Sending video":"Enviando vídeo","Sending photo":"Enviando foto","Add a caption…":"Adicionar legenda…","Message…":"Mensagem…","Search…":"Pesquisar…","Loading":"Carregando","Please wait":"Aguarde","Something went wrong":"Algo deu errado","Try again":"Tentar novamente","Joined":"Entrou","Left":"Saiu","Admin":"Administrador","Make admin":"Tornar administrador","Remove from group":"Remover do grupo","Leave group":"Sair do grupo","Group info":"Informações do grupo","Room info":"Informações da sala","Edit group":"Editar grupo","Edit room":"Editar sala","Description":"Descrição","Create":"Criar","Select":"Selecionar","Selected":"Selecionado","All":"Todos","None":"Nenhum","On":"Ativado","Off":"Desativado","Default":"Padrão","Version":"Versão","Monetize":"Monetizar","Earn":"Ganhar","Invite friends":"Convidar amigos","Share app":"Compartilhar aplicativo","Rate app":"Avaliar aplicativo","Terms":"Termos","Privacy policy":"Política de privacidade","Blocked contacts":"Contatos bloqueados","Security":"Segurança","Two-step verification":"Verificação em duas etapas","Change password":"Alterar senha","Delete account":"Excluir conta","My profile":"Meu perfil","Edit Profile":"Editar perfil","Post videos":"Publicar vídeos","For You":"Para você","Following feed":"Seguindo","Trending":"Em alta","Live":"Ao vivo","Go live":"Entrar ao vivo","Gift":"Presente","Coins":"Moedas","Wallet":"Carteira","History":"Histórico","Favourites":"Favoritos","Favorites":"Favoritos","Recent":"Recentes","Viewed":"Vistos","Updates":"Atualizações","Channels":"Canais","Communities":"Comunidades","Calls":"Chamadas","Missed":"Perdidas","Incoming":"Recebidas","Outgoing":"Realizadas","Duration":"Duração","Speaker":"Alto-falante","Microphone":"Microfone","Camera":"Câmera","Gallery":"Galeria","Document":"Documento","Location":"Localização","Contact":"Contato","Poll":"Enquete","Event":"Evento","Sticker":"Figurinha","Text":"Texto","Draw":"Desenhar","Music":"Música","Trim":"Cortar","Caption":"Legenda","Audience":"Público","Public":"Público","Private":"Privado","Friends of friends":"Amigos de amigos","view":"visualização","views":"visualizações","Following list is private":"A lista de seguidos é privada","Listen":"Ouvir"},"tr":{"Chats":"Sohbetler","Status":"Durum","Videos":"Videolar","Rooms":"Odalar","Settings":"Ayarlar","Language":"Dil","Search":"Ara","Message":"Mesaj","Send":"Gönder","Close":"Kapat","Back":"Geri","Cancel":"İptal","Delete":"Sil","Edit":"Düzenle","Save":"Kaydet","Saved":"Kaydedildi","Yes":"Evet","No":"Hayır","Profile":"Profil","Edit profile":"Profili düzenle","Share profile":"Profili paylaş","Follow":"Takip et","Following":"Takip ediliyor","Followers":"Takipçiler","Likes":"Beğeniler","Views":"Görüntülenmeler","Like":"Beğen","Comment":"Yorum yap","Comments":"Yorumlar","Share":"Paylaş","Repost":"Yeniden paylaş","Online":"Çevrimiçi","online":"çevrimiçi","last seen":"son görülme","Last seen":"Son görülme","today":"bugün","Yesterday":"Dün","Today":"Bugün","Add friend":"Arkadaş ekle","Friends":"Arkadaşlar","Friend requests":"Arkadaşlık istekleri","Accept":"Kabul et","Reject":"Reddet","Block":"Engelle","Unblock":"Engeli kaldır","Report":"Şikayet et","Mute":"Sessize al","Unmute":"Sesi aç","Pin":"Sabitle","Unpin":"Sabitlemeyi kaldır","Reply":"Yanıtla","Copy":"Kopyala","Forward":"İlet","Group":"Grup","Groups":"Gruplar","New group":"Yeni grup","Create group":"Grup oluştur","Add people":"Kişi ekle","Members":"Üyeler","Owner":"Sahip","Privacy":"Gizlilik","Notifications":"Bildirimler","Account":"Hesap","Help":"Yardım","Logout":"Çıkış yap","Login":"Giriş yap","Sign up":"Kaydol","Email":"E-posta","Password":"Şifre","Name":"Ad","Username":"Kullanıcı adı","City":"Şehir","About":"Hakkında","Photo":"Fotoğraf","Voice message":"Sesli mesaj","Call":"Arama","Video call":"Görüntülü arama","Voice call":"Sesli arama","Ringing":"Çalıyor","Calling":"Aranıyor","End call":"Aramayı bitir","My status":"Durumum","Post video":"Video yayınla","Watch video":"Videoyu izle","New video":"Yeni video","Everyone":"Herkes","Friends only":"Yalnızca arkadaşlar","Only me":"Yalnızca ben","Nobody":"Hiç kimse","Hidden chats":"Gizli sohbetler","Hide chat":"Sohbeti gizle","Unhide chat":"Sohbeti göster","Wallpaper":"Duvar kağıdı","Theme":"Tema","Storage and data":"Depolama ve veriler","Appearance":"Görünüm","Sound and vibration":"Ses ve titreşim","Download app":"Uygulamayı indir","Upgrade":"Yükselt","Add a caption":"Açıklama ekle","Who can see my status?":"Durumumu kimler görebilir?","Last seen & online":"Son görülme ve çevrimiçi","Read receipts":"Okundu bilgisi","Seen":"Görüldü","Delivered":"İletildi","Upload":"Yükle","Download":"İndir","Retry":"Tekrar dene","Add":"Ekle","Remove":"Kaldır","Change":"Değiştir","Done":"Bitti","Next":"İleri","Skip":"Atla","Allow":"İzin ver","Not now":"Şimdi değil","Open":"Aç","View profile":"Profili gör","Send request":"İstek gönder","Request sent":"İstek gönderildi","Archive":"Arşivle","Archived":"Arşivlenenler","Search people":"Kişi ara","Type a message":"Mesaj yaz","No chats yet":"Henüz sohbet yok","No videos yet":"Henüz video yok","Account info":"Hesap bilgisi","Help and info":"Yardım ve bilgi","Contact support":"Destekle iletişime geç","Vibration pattern":"Titreşim deseni","Mute rooms":"Odaları sessize al","Hide following list":"Takip listesini gizle","Secret emoji":"Gizli emoji","Set secret emoji":"Gizli emoji ayarla","Change secret emoji":"Gizli emojiyi değiştir","Emoji saved":"Emoji kaydedildi","Chat hidden":"Sohbet gizlendi","Chat unhidden":"Sohbet gösterildi","No hidden chats":"Gizli sohbet yok","Delete chat?":"Sohbet silinsin mi?","Delete all chat (for everyone)":"Tüm sohbeti sil (herkes için)","New message":"Yeni mesaj","Voice message sent":"Sesli mesaj gönderildi","Photo sent":"Fotoğraf gönderildi","Video sent":"Video gönderildi","Sticker sent":"Çıkartma gönderildi","Sending voice":"Ses gönderiliyor","Sending video":"Video gönderiliyor","Sending photo":"Fotoğraf gönderiliyor","Add a caption…":"Açıklama ekle…","Message…":"Mesaj…","Search…":"Ara…","Loading":"Yükleniyor","Please wait":"Lütfen bekleyin","Something went wrong":"Bir şeyler ters gitti","Try again":"Tekrar dene","Joined":"Katıldı","Left":"Ayrıldı","Admin":"Yönetici","Make admin":"Yönetici yap","Remove from group":"Gruptan çıkar","Leave group":"Gruptan ayrıl","Group info":"Grup bilgisi","Room info":"Oda bilgisi","Edit group":"Grubu düzenle","Edit room":"Odayı düzenle","Description":"Açıklama","Create":"Oluştur","Select":"Seç","Selected":"Seçildi","All":"Tümü","None":"Hiçbiri","On":"Açık","Off":"Kapalı","Default":"Varsayılan","Version":"Sürüm","Monetize":"Para kazanma","Earn":"Kazan","Invite friends":"Arkadaşları davet et","Share app":"Uygulamayı paylaş","Rate app":"Uygulamayı değerlendir","Terms":"Şartlar","Privacy policy":"Gizlilik politikası","Blocked contacts":"Engellenen kişiler","Security":"Güvenlik","Two-step verification":"İki adımlı doğrulama","Change password":"Şifreyi değiştir","Delete account":"Hesabı sil","My profile":"Profilim","Edit Profile":"Profili düzenle","Post videos":"Video yayınla","For You":"Senin için","Following feed":"Takip edilenler","Trending":"Gündem","Live":"Canlı","Go live":"Canlı yayına başla","Gift":"Hediye","Coins":"Jetonlar","Wallet":"Cüzdan","History":"Geçmiş","Favourites":"Favoriler","Favorites":"Favoriler","Recent":"Son","Viewed":"Görülenler","Updates":"Güncellemeler","Channels":"Kanallar","Communities":"Topluluklar","Calls":"Aramalar","Missed":"Cevapsız","Incoming":"Gelen","Outgoing":"Giden","Duration":"Süre","Speaker":"Hoparlör","Microphone":"Mikrofon","Camera":"Kamera","Gallery":"Galeri","Document":"Belge","Location":"Konum","Contact":"Kişi","Poll":"Anket","Event":"Etkinlik","Sticker":"Çıkartma","Text":"Metin","Draw":"Çiz","Music":"Müzik","Trim":"Kırp","Caption":"Açıklama","Audience":"Kitle","Public":"Herkese açık","Private":"Özel","Friends of friends":"Arkadaşların arkadaşları","view":"görüntülenme","views":"görüntülenme","Following list is private":"Takip listesi gizli","Listen":"Dinle"},"id":{"Chats":"Chat","Videos":"Video","Rooms":"Ruangan","Settings":"Pengaturan","Language":"Bahasa","Search":"Cari","Message":"Pesan","Send":"Kirim","Close":"Tutup","Back":"Kembali","Cancel":"Batal","Delete":"Hapus","Save":"Simpan","Saved":"Tersimpan","Yes":"Ya","No":"Tidak","Profile":"Profil","Edit profile":"Edit profil","Share profile":"Bagikan profil","Follow":"Ikuti","Following":"Mengikuti","Followers":"Pengikut","Likes":"Suka","Views":"Dilihat","Like":"Suka","Comment":"Komentar","Comments":"Komentar","Share":"Bagikan","Repost":"Posting ulang","last seen":"terakhir dilihat","Last seen":"Terakhir dilihat","today":"hari ini","Yesterday":"Kemarin","Today":"Hari ini","Add friend":"Tambah teman","Friends":"Teman","Friend requests":"Permintaan pertemanan","Accept":"Terima","Reject":"Tolak","Block":"Blokir","Unblock":"Buka blokir","Report":"Laporkan","Mute":"Bisukan","Unmute":"Bunyikan","Pin":"Sematkan","Unpin":"Lepas sematan","Reply":"Balas","Copy":"Salin","Forward":"Teruskan","Group":"Grup","Groups":"Grup","New group":"Grup baru","Create group":"Buat grup","Add people":"Tambah orang","Members":"Anggota","Owner":"Pemilik","Privacy":"Privasi","Notifications":"Notifikasi","Account":"Akun","Help":"Bantuan","Logout":"Keluar","Login":"Masuk","Sign up":"Daftar","Password":"Kata sandi","Name":"Nama","Username":"Nama pengguna","City":"Kota","About":"Tentang","Photo":"Foto","Voice message":"Pesan suara","Call":"Panggilan","Video call":"Panggilan video","Voice call":"Panggilan suara","Ringing":"Berdering","Calling":"Memanggil","End call":"Akhiri panggilan","My status":"Status saya","Post video":"Posting video","Watch video":"Tonton video","New video":"Video baru","Everyone":"Semua orang","Friends only":"Hanya teman","Only me":"Hanya saya","Nobody":"Tidak ada","Hidden chats":"Chat tersembunyi","Hide chat":"Sembunyikan chat","Unhide chat":"Tampilkan chat","Theme":"Tema","Storage and data":"Penyimpanan dan data","Appearance":"Tampilan","Sound and vibration":"Suara dan getaran","Download app":"Unduh aplikasi","Add a caption":"Tambahkan keterangan","Who can see my status?":"Siapa yang dapat melihat status saya?","Last seen & online":"Terakhir dilihat & online","Read receipts":"Tanda dibaca","Seen":"Dilihat","Delivered":"Terkirim","Upload":"Unggah","Download":"Unduh","Retry":"Coba lagi","Add":"Tambah","Remove":"Hapus","Change":"Ubah","Done":"Selesai","Next":"Berikutnya","Skip":"Lewati","Allow":"Izinkan","Not now":"Nanti saja","Open":"Buka","View profile":"Lihat profil","Send request":"Kirim permintaan","Request sent":"Permintaan terkirim","Archive":"Arsipkan","Archived":"Diarsipkan","Search people":"Cari orang","Type a message":"Ketik pesan","No chats yet":"Belum ada chat","No videos yet":"Belum ada video","Account info":"Info akun","Help and info":"Bantuan dan info","Contact support":"Hubungi dukungan","Vibration pattern":"Pola getaran","Mute rooms":"Bisukan ruangan","Hide following list":"Sembunyikan daftar mengikuti","Secret emoji":"Emoji rahasia","Set secret emoji":"Atur emoji rahasia","Change secret emoji":"Ubah emoji rahasia","Emoji saved":"Emoji tersimpan","Chat hidden":"Chat disembunyikan","Chat unhidden":"Chat ditampilkan","No hidden chats":"Tidak ada chat tersembunyi","Delete chat?":"Hapus chat?","Delete all chat (for everyone)":"Hapus semua chat (untuk semua)","New message":"Pesan baru","Voice message sent":"Pesan suara terkirim","Photo sent":"Foto terkirim","Video sent":"Video terkirim","Sticker sent":"Stiker terkirim","Sending voice":"Mengirim suara","Sending video":"Mengirim video","Sending photo":"Mengirim foto","Add a caption…":"Tambahkan keterangan…","Message…":"Pesan…","Search…":"Cari…","Loading":"Memuat","Please wait":"Harap tunggu","Something went wrong":"Terjadi kesalahan","Try again":"Coba lagi","Joined":"Bergabung","Left":"Keluar","Make admin":"Jadikan admin","Remove from group":"Keluarkan dari grup","Leave group":"Keluar grup","Group info":"Info grup","Room info":"Info ruangan","Edit group":"Edit grup","Edit room":"Edit ruangan","Description":"Deskripsi","Create":"Buat","Select":"Pilih","Selected":"Dipilih","All":"Semua","None":"Tidak ada","On":"Aktif","Off":"Nonaktif","Version":"Versi","Monetize":"Monetisasi","Earn":"Hasilkan","Invite friends":"Undang teman","Share app":"Bagikan aplikasi","Rate app":"Nilai aplikasi","Terms":"Ketentuan","Privacy policy":"Kebijakan privasi","Blocked contacts":"Kontak terblokir","Security":"Keamanan","Two-step verification":"Verifikasi dua langkah","Change password":"Ubah kata sandi","Delete account":"Hapus akun","My profile":"Profil saya","Edit Profile":"Edit profil","Post videos":"Posting video","For You":"Untuk Anda","Following feed":"Mengikuti","Live":"Langsung","Go live":"Mulai live","Gift":"Hadiah","Coins":"Koin","Wallet":"Dompet","History":"Riwayat","Favourites":"Favorit","Favorites":"Favorit","Recent":"Terbaru","Viewed":"Dilihat","Updates":"Pembaruan","Channels":"Saluran","Communities":"Komunitas","Calls":"Panggilan","Missed":"Tak terjawab","Incoming":"Masuk","Outgoing":"Keluar","Duration":"Durasi","Microphone":"Mikrofon","Camera":"Kamera","Gallery":"Galeri","Document":"Dokumen","Location":"Lokasi","Contact":"Kontak","Poll":"Jajak pendapat","Event":"Acara","Sticker":"Stiker","Text":"Teks","Draw":"Gambar","Music":"Musik","Trim":"Potong","Caption":"Keterangan","Audience":"Audiens","Public":"Publik","Private":"Pribadi","Friends of friends":"Teman dari teman","view":"dilihat","views":"dilihat","Following list is private":"Daftar mengikuti bersifat pribadi","Listen":"Dengarkan"},"ru":{"Chats":"Чаты","Status":"Статус","Videos":"Видео","Rooms":"Комнаты","Settings":"Настройки","Language":"Язык","Search":"Поиск","Message":"Сообщение","Send":"Отправить","Close":"Закрыть","Back":"Назад","Cancel":"Отмена","Delete":"Удалить","Edit":"Изменить","Save":"Сохранить","Saved":"Сохранено","Yes":"Да","No":"Нет","Profile":"Профиль","Edit profile":"Изменить профиль","Share profile":"Поделиться профилем","Follow":"Подписаться","Following":"Подписки","Followers":"Подписчики","Likes":"Лайки","Views":"Просмотры","Like":"Нравится","Comment":"Комментировать","Comments":"Комментарии","Share":"Поделиться","Repost":"Репост","Online":"В сети","online":"в сети","last seen":"был(а) недавно","Last seen":"Был(а) недавно","today":"сегодня","Yesterday":"Вчера","Today":"Сегодня","Add friend":"Добавить друга","Friends":"Друзья","Friend requests":"Заявки в друзья","Accept":"Принять","Reject":"Отклонить","Block":"Заблокировать","Unblock":"Разблокировать","Report":"Пожаловаться","Mute":"Без звука","Unmute":"Включить звук","Pin":"Закрепить","Unpin":"Открепить","Reply":"Ответить","Copy":"Копировать","Forward":"Переслать","Group":"Группа","Groups":"Группы","New group":"Новая группа","Create group":"Создать группу","Add people":"Добавить людей","Members":"Участники","Owner":"Владелец","Privacy":"Конфиденциальность","Notifications":"Уведомления","Account":"Аккаунт","Help":"Помощь","Logout":"Выйти","Login":"Войти","Sign up":"Регистрация","Email":"Эл. почта","Password":"Пароль","Name":"Имя","Username":"Имя пользователя","City":"Город","About":"О себе","Photo":"Фото","Video":"Видео","Voice message":"Голосовое сообщение","Call":"Звонок","Video call":"Видеозвонок","Voice call":"Голосовой звонок","Ringing":"Звонит","Calling":"Вызов","End call":"Завершить звонок","My status":"Мой статус","Post video":"Опубликовать видео","Watch video":"Смотреть видео","New video":"Новое видео","Everyone":"Все","Friends only":"Только друзья","Only me":"Только я","Nobody":"Никто","Hidden chats":"Скрытые чаты","Hide chat":"Скрыть чат","Unhide chat":"Показать чат","Wallpaper":"Обои","Theme":"Тема","Storage and data":"Хранилище и данные","Appearance":"Внешний вид","Sound and vibration":"Звук и вибрация","Download app":"Скачать приложение","Upgrade":"Улучшить","Add a caption":"Добавить подпись","Who can see my status?":"Кто может видеть мой статус?","Last seen & online":"Был(а) недавно и в сети","Read receipts":"Отчёты о прочтении","Seen":"Просмотрено","Delivered":"Доставлено","Upload":"Загрузить","Download":"Скачать","Retry":"Повторить","Add":"Добавить","Remove":"Убрать","Change":"Изменить","Done":"Готово","Next":"Далее","Skip":"Пропустить","Allow":"Разрешить","Not now":"Не сейчас","Open":"Открыть","View profile":"Смотреть профиль","Send request":"Отправить заявку","Request sent":"Заявка отправлена","Archive":"Архивировать","Archived":"Архив","Search people":"Поиск людей","Type a message":"Введите сообщение","No chats yet":"Пока нет чатов","No videos yet":"Пока нет видео","Account info":"Информация об аккаунте","Help and info":"Помощь и информация","Contact support":"Связаться с поддержкой","Vibration pattern":"Тип вибрации","Mute rooms":"Заглушить комнаты","Hide following list":"Скрыть список подписок","Secret emoji":"Секретный эмодзи","Set secret emoji":"Установить секретный эмодзи","Change secret emoji":"Изменить секретный эмодзи","Emoji saved":"Эмодзи сохранён","Chat hidden":"Чат скрыт","Chat unhidden":"Чат показан","No hidden chats":"Нет скрытых чатов","Delete chat?":"Удалить чат?","Delete all chat (for everyone)":"Удалить весь чат (для всех)","New message":"Новое сообщение","Voice message sent":"Голосовое сообщение отправлено","Photo sent":"Фото отправлено","Video sent":"Видео отправлено","Sticker sent":"Стикер отправлен","Sending voice":"Отправка голоса","Sending video":"Отправка видео","Sending photo":"Отправка фото","Add a caption…":"Добавить подпись…","Message…":"Сообщение…","Search…":"Поиск…","Loading":"Загрузка","Please wait":"Подождите","Something went wrong":"Что-то пошло не так","Try again":"Попробовать снова","Joined":"Присоединился","Left":"Покинул","Admin":"Администратор","Make admin":"Сделать администратором","Remove from group":"Удалить из группы","Leave group":"Покинуть группу","Group info":"Информация о группе","Room info":"Информация о комнате","Edit group":"Изменить группу","Edit room":"Изменить комнату","Description":"Описание","Create":"Создать","Select":"Выбрать","Selected":"Выбрано","All":"Все","None":"Нет","On":"Вкл.","Off":"Выкл.","Default":"По умолчанию","Version":"Версия","Premium":"Премиум","Monetize":"Монетизация","Earn":"Зарабатывать","Invite friends":"Пригласить друзей","Share app":"Поделиться приложением","Rate app":"Оценить приложение","Terms":"Условия","Privacy policy":"Политика конфиденциальности","Blocked contacts":"Заблокированные контакты","Security":"Безопасность","Two-step verification":"Двухэтапная проверка","Change password":"Изменить пароль","Delete account":"Удалить аккаунт","My profile":"Мой профиль","Edit Profile":"Изменить профиль","Post videos":"Публиковать видео","For You":"Для вас","Following feed":"Подписки","Trending":"В тренде","Live":"Эфир","Go live":"Начать эфир","Gift":"Подарок","Coins":"Монеты","Wallet":"Кошелёк","History":"История","Favourites":"Избранное","Favorites":"Избранное","Recent":"Недавние","Viewed":"Просмотренные","Updates":"Обновления","Channels":"Каналы","Communities":"Сообщества","Calls":"Звонки","Missed":"Пропущенные","Incoming":"Входящие","Outgoing":"Исходящие","Duration":"Длительность","Speaker":"Динамик","Microphone":"Микрофон","Camera":"Камера","Gallery":"Галерея","Document":"Документ","Location":"Местоположение","Contact":"Контакт","Poll":"Опрос","Event":"Событие","Sticker":"Стикер","Emoji":"Эмодзи","Text":"Текст","Draw":"Рисовать","Music":"Музыка","Trim":"Обрезать","Caption":"Подпись","Audience":"Аудитория","Public":"Публичный","Private":"Личный","Friends of friends":"Друзья друзей","view":"просмотр","views":"просмотры","Following list is private":"Список подписок скрыт","Listen":"Слушать"}};
 const I18N_SORTED={};
-for(const l in I18N)I18N_SORTED[l]=Object.entries(I18N[l]).sort((a,b)=>b[0].length-a[0].length)
- .map(([a,b])=>[new RegExp('(?<![A-Za-z])'+a.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?![A-Za-z])','g'),b]);
+for(const l in I18N)I18N_SORTED[l]=Object.entries(I18N[l]).sort((a,b)=>b[0].length-a[0].length);
+/* v106: ek hi pass — output dobara scan nahi hota, is liye
+   'Logout karo?' -> 'Log out?' sahi rehta hai, 'People out?' nahi banta.
+   @username / naam ke andar wala lafz bhi nahi badalta. */
+const _trEsc=x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+let _trCache={lang:null,re:null,map:null};
 function trText(t){
  if(!t||LANG==='ur'||!/[A-Za-z]/.test(t))return t;
- let out=t;
- for(const [re,b] of TR_SORTED){ out=out.replace(re,b); }
- const dict=I18N_SORTED[LANG];
- if(dict)for(const [re,b] of dict){ out=out.replace(re,b); }
- return out;
+ if(_trCache.lang!==LANG){
+  const dict=LANG==='en'?{}:(I18N[LANG]||{});
+  const map=new Map();
+  for(const [a,b] of TR_SORTED)map.set(a,dict[b]||b);
+  for(const [a,b] of (I18N_SORTED[LANG]||[]))if(!map.has(a))map.set(a,b);
+  const keys=[...map.keys()].sort((a,b)=>b.length-a.length);
+  _trCache={lang:LANG,map,
+   re:new RegExp('(?<![A-Za-z0-9_@])('+keys.map(_trEsc).join('|')+')(?![A-Za-z0-9_])','g')};
+ }
+ return t.replace(_trCache.re,m=>_trCache.map.get(m)??m);
 }
-const TR_SKIP='.bubble,.msgbody,.vcap,.vtext,.vpostcap,.cpbio,.prof-bio,.sender,.name,.cpname,.prof-name,.row .preview,.chatname,.gname,.rname,.hu-msg,.hu-top b';
+const TR_SKIP='.bubble,.msgbody,.vcap,.vtext,.vpostcap,.cpbio,.prof-bio,.sender,.name,.cpname,.prof-name,.row .preview,.chatname,.gname,.rname,.hu-msg,.hu-top b,.vcbody,.vcname,.waname,.glast,.ovitem,.vscap,.pinbar,.vuser,.cpuser,.prof-user,.vsbio,.vscelluser,.fptitle,.mention,.edmentions b,.edmentions small,.uptagrow b,.uptagrow small';
 function applyLang(root){
  if(LANG==='ur'||!root)return;
  const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
@@ -729,13 +767,22 @@ function applyLang(root){
 }
 {
  const mo=new MutationObserver(muts=>{
-  for(const m of muts)for(const nd of m.addedNodes){
-   if(nd.nodeType===1)applyLang(nd);
-   else if(nd.nodeType===3&&nd.parentElement&&!nd.parentElement.closest(TR_SKIP)){
-    const nt=trText(nd.nodeValue);if(nt!==nd.nodeValue)nd.nodeValue=nt;
+  for(const m of muts){
+   if(m.type==='characterData'){
+    const nd=m.target;
+    if(nd.parentElement&&!nd.parentElement.closest('script,style,textarea')&&!nd.parentElement.closest(TR_SKIP)){
+     const nt=trText(nd.nodeValue);if(nt!==nd.nodeValue)nd.nodeValue=nt;
+    }
+    continue;
+   }
+   for(const nd of m.addedNodes){
+    if(nd.nodeType===1)applyLang(nd);
+    else if(nd.nodeType===3&&nd.parentElement&&!nd.parentElement.closest(TR_SKIP)){
+     const nt=trText(nd.nodeValue);if(nt!==nd.nodeValue)nd.nodeValue=nt;
+    }
    }
   }});
- const startMo=()=>{applyLang(document.body);mo.observe(document.body,{childList:true,subtree:true})};
+ const startMo=()=>{applyLang(document.body);mo.observe(document.body,{childList:true,subtree:true,characterData:true})};
  if(document.body)startMo();else document.addEventListener('DOMContentLoaded',startMo);
 }
 
@@ -832,6 +879,7 @@ const I={
  music:'<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
  sticker:'<path d="M14 3H6a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3h12a3 3 0 0 0 3-3v-8z"/><path d="M14 21v-5a2 2 0 0 1 2-2h5"/><circle cx="9.5" cy="10" r="1" fill="currentColor" stroke="none"/><circle cx="14.5" cy="10" r="1" fill="currentColor" stroke="none"/><path d="M9 14.5a4 4 0 0 0 6 0"/>',
  pencil:'<path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/><path d="m13.5 6.5 4 4"/>',
+ repost:'<path d="m17 2.5 3.5 3.5L17 9.5"/><path d="M3.5 11V9.5A3.5 3.5 0 0 1 7 6h13.5"/><path d="m7 21.5-3.5-3.5L7 14.5"/><path d="M20.5 13v1.5A3.5 3.5 0 0 1 17 18H3.5"/>',
  composechat:'<path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5c-1.5 0-3-.4-4.2-1.1L3 20l1.1-5.3A8.5 8.5 0 1 1 21 11.5z"/><path d="m15.8 8.2-5.6 5.6-2.2.7.7-2.2 5.6-5.6a1.6 1.6 0 0 1 2.3 0l.2.2a1.6 1.6 0 0 1 0 2.3z"/>',
 };
 const ic=(n,s=24)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${I[n]||''}</svg>`;
@@ -889,7 +937,7 @@ function usernameError(u){u=(u||'').trim().toLowerCase();if(u.length<8)return 'U
 function suggestions(name,base){const b=(base||name||'user').toLowerCase().replace(/[^a-z]/g,'').slice(0,10)||'user';const out=[];for(const s of ['786pk','123pk','786khan','123','007pk','786','1234','pk786']){const u=(b+s).slice(0,30);if(!usernameError(u)&&!out.includes(u))out.push(u)}return out.slice(0,5)}
 const COLORS=['#f15c6d','#53bdeb','#25d366','#ffb02e','#b388ff','#ff8a65','#4dd0e1','#aed581'];
 function nameColor(id){let h=0;for(const c of String(id))h=(h*31+c.charCodeAt(0))%997;return COLORS[h%COLORS.length]}
-const APP_V='105';
+const APP_V='106';
 /* v58: "Naya version" banner BILKUL hata diya (Ali: "New version khatao").
    Koi banner nahi, koi toast nahi, app khud reload bhi nahi hogi.
    Update khamoshi se sirf agli dafa app khulne par lagega: naya service
@@ -1341,7 +1389,20 @@ async function routeInner(){
  /* Notification se khula hai to seedha usi chat/group mein */
  const qp=new URLSearchParams(location.search);
  const chatId=qp.get('chat'),groupId=qp.get('group');
- if(qp.get('requests')||qp.get('tab')==='status'||qp.get('tab')==='videos'){history.replaceState(null,'',location.pathname);
+ const deepVideo=qp.get('video'),deepStatus=qp.get('status'),deepUser=(qp.get('user')||'').toLowerCase();
+ if(deepVideo||deepStatus||deepUser){history.replaceState(null,'',location.pathname);
+  if(deepVideo){tab='videos';view=null;feedMode='foryou';feedQ='';feedFocusId=deepVideo;
+   await loadFeed();
+   if(!feedVideos.some(v=>v.id===deepVideo)){
+    try{const{data}=await sb.from('videos').select('*').eq('id',deepVideo).maybeSingle();
+     if(data&&canSeeVideo(data)&&!blocks.includes(data.user_id))feedVideos.unshift(data)}catch(e){}}
+   feedLoaded=true;renderVideos()}
+  else if(deepStatus){tab='status';view=null;render();
+   if(profiles[deepStatus]&&!blocks.includes(deepStatus))openStatus(deepStatus)}
+  else{const pu=Object.values(profiles).find(x=>(x.username||'').toLowerCase()===deepUser);
+   tab='videos';view=null;render();
+   if(pu)openCreatorProfile(pu.id);else toast('Koi banda nahi mila')}}
+ else if(qp.get('requests')||qp.get('tab')==='status'||qp.get('tab')==='videos'){history.replaceState(null,'',location.pathname);
   if(qp.get('requests')){tab='chats';view=null;render();requestsSheet()}
   else{tab=qp.get('tab')==='videos'?'videos':'status';view=null;render()}}
  else if(chatId||groupId){history.replaceState(null,'',location.pathname);
@@ -1416,7 +1477,7 @@ function profileSetup(){
   if(!city)return toast('Apne sheher ka naam likho');
   const{error}=await sb.from('profiles').upsert({id:user.id,name:$('#pName').value.trim(),username:$('#pUser').value.trim().toLowerCase(),city,photo_url,about:'',settings:DEFSET});
   if(error)return toast(error.message);
-  await sb.from('rooms').upsert({id:cityRoomId(city),title:city+' Room',kind:'city'});
+  await sb.from('rooms').upsert({id:cityRoomId(city),title:city+' Room',kind:'city'},{onConflict:'id',ignoreDuplicates:true});
   toast('Khush amdeed GupShup mein!');await route()};
 }
 /* ---------- photo cropper (GupShup style) ---------- */
@@ -1665,12 +1726,12 @@ async function loadAll(){
  /* Dekhne walon ki list (status_views table SQL ke baad; pehle khamoshi se band) */
  {const myIds=statuses.filter(s=>s.user_id===me.id).map(s=>s.id);
   if(myIds.length){try{const vr=await sb.from('status_views').select('*').in('status_id',myIds);
-    if(vr.error)viewsOk=false;else{statusViews=vr.data||[];viewsOk=true;}}catch(e){viewsOk=false}}
+    if(vr.error){if(/status_views|does not exist|schema cache/i.test(vr.error.message||''))viewsOk=false}else{statusViews=vr.data||[];viewsOk=true;}}catch(e){}}
   else statusViews=[];}
  /* Heart likes (status_likes table SQL ke baad; pehle khamoshi se band, like par toast) */
  if(likesOk){const allIds=statuses.map(s=>s.id);
   if(allIds.length){try{const lr=await sb.from('status_likes').select('*').in('status_id',allIds);
-    if(lr.error)likesOk=false;else statusLikes=lr.data||[];}catch(e){likesOk=false}}
+    if(lr.error){if(/status_likes|does not exist|schema cache/i.test(lr.error.message||''))likesOk=false}else{statusLikes=lr.data||[];likesOk=true;}}catch(e){}}
   else statusLikes=[];}
  groupMembers={};(gm.data||[]).forEach(m=>{(groupMembers[m.group_id]??=[]).push(m)});
  myGroups=Object.keys(groupMembers).filter(g=>groupMembers[g].some(m=>m.user_id===me.id));
@@ -1785,10 +1846,10 @@ function subscribe(){if(channel)sb.removeChannel(channel);
       const eye=vw.querySelector('#vEye');
       if(eye){const vv=viewsFor(nw2.status_id).length,ll=likesFor(nw2.status_id).length;
        eye.innerHTML=eyeBtnHtml(nw2.status_id);}
-     }else{
+     }else if(settings().notifications.likes!==false){
       const nm=profiles[nw2.user_id]?.name||'Kisi';
       toast(' '+nm+' ne tumhara status like kiya');}
-     if(navigator.vibrate)navigator.vibrate([60,40,60]);
+     if(settings().notifications.likes!==false&&navigator.vibrate)navigator.vibrate([60,40,60]);
     }else if(payload.eventType==='DELETE'){
      statusLikes=statusLikes.filter(x=>!(x.status_id===nw2.status_id&&x.user_id===nw2.user_id));
      refreshLikeBadge();
@@ -1921,7 +1982,7 @@ function totalUnread(){let t=0;for(const cid in unreadByConv){
 
 /* ---------- shell ---------- */
 function shell(inner,fab='',opts={}){
- const tabs=[['chats','chat','Chats',totalUnread()+requests.length],['status','status','Status',unseenLikes().length],['videos','video','Videos',0],['rooms','rooms','Rooms',mentionBadgeTotal()],['settings','gear','Settings',requests.length]];
+ const tabs=[['chats','chat','Chats',totalUnread()+requests.length],['status','status','Status',unseenLikes().length],['videos','video','Videos',0],['rooms','rooms','Rooms',mentionBadgeTotal()],['settings','gear','Settings',0]];
  app.innerHTML=`<div class="whead"><svg class="logo2" viewBox="0 0 68 50" aria-hidden="true"><defs><linearGradient id="lg1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5cff7a"/><stop offset="1" stop-color="#00b33c"/></linearGradient><linearGradient id="lg2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#37c8ff"/><stop offset="1" stop-color="#0066e0"/></linearGradient></defs><path d="M46 4c10 0 18 6.6 18 15S56 34 46 34c-2.4 0-4.7-.4-6.8-1.2L32 37l1.6-6.6C29.4 27.4 28 23.4 28 19 28 10.6 36 4 46 4z" fill="url(#lg2)"/><circle cx="41" cy="19" r="2.6" fill="#dff4ff"/><circle cx="50" cy="19" r="2.6" fill="#dff4ff"/><path d="M24 6c12.2 0 22 8 22 18S36.2 42 24 42c-3 0-5.8-.5-8.4-1.5L6 46l2-8.4C4.4 34.2 2 29.4 2 24 2 14 11.8 6 24 6z" fill="url(#lg1)"/><circle cx="15" cy="24" r="3" fill="#eaffef"/><circle cx="24" cy="24" r="3" fill="#eaffef"/><circle cx="33" cy="24" r="3" fill="#eaffef"/></svg>
  <div class="titlewrap"><div class="title">Gup<span>Shup</span></div><div class="tagline">Chat • Share • Connect <span class="heart"></span></div></div>
  ${opts.gear?`<button class="iconbtn headgear" id="headGear" aria-label="Settings">${ic('gear',30)}</button>`:`${opts.noAdd?'':`<button class="iconbtn" id="headAdd" aria-label="Dost add karo">${ic('adduser',26)}${requests.length?`<span class="badge reqbadge">${requests.length}</span>`:''}</button>`}
@@ -2427,13 +2488,13 @@ function mediaLabel(body){
  return md.caption?base+' · '+md.caption:base;
 }
 /* ---------- v48: Videos tab (Videos style feed) ---------- */
-let feedVideos=[],feedLikes=[],feedComments=[],myFollows=[],myFollowers=[],feedSaves=[],feedReposts=[],feedShares=[],feedMode='foryou',feedQ='',feedOk=true,feedLoaded=false,feedCleaned=false,feedObs=null,feedFreshAt=0;
+let feedVideos=[],feedLikes=[],feedComments=[],myFollows=[],myFollowers=[],feedSaves=[],feedReposts=[],feedShares=[],feedMode='foryou',feedQ='',feedOk=true,feedLoaded=false,feedCleaned=false,feedObs=null,feedFreshAt=0,feedMoreBusy=false,feedMoreDone=false;
 function saveFeedCache(){try{
-  const j=JSON.stringify({v:feedVideos.slice(0,30),l:feedLikes,c:feedComments.slice(-200),f:myFollows});
+  const j=JSON.stringify({uid:me?me.id:'',v:feedVideos.slice(0,30),l:feedLikes,c:feedComments.slice(-200),f:myFollows});
   if(j.length<900000)localStorage.setItem('gupshup_feed_cache',j)}catch(e){}}
 function hydrateFeedCache(){try{
   const c=JSON.parse(localStorage.getItem('gupshup_feed_cache')||'null');
-  if(!c||!c.v||!c.v.length)return false;
+  if(!c||!c.v||!c.v.length||(c.uid&&me&&c.uid!==me.id))return false;
   const cut=Date.now()-FEED_MS;
   feedVideos=c.v.filter(x=>new Date(x.created_at).getTime()>cut&&!blocks.includes(x.user_id));
   if(!feedVideos.length)return false;
@@ -2483,6 +2544,7 @@ async function loadFeed(){
     if(paths.length)await sb.storage.from('gupshup').remove(paths);
     if(old&&old.length)await sb.from('videos').delete().eq('user_id',me.id).lt('created_at',cut);
    }catch(e){}})();}
+  feedMoreDone=false;
   const{data,error}=await sb.from('videos').select('*').gte('created_at',cut)
    .order('created_at',{ascending:false}).limit(60);
   if(error)throw error;
@@ -2507,6 +2569,40 @@ async function loadFeed(){
  }catch(e){feedOk=false;feedVideos=[]}
  feedLoaded=true;feedFreshAt=Date.now();saveFeedCache();
 }
+async function loadMoreFeed(){
+ if(feedMoreBusy||feedMoreDone||!feedVideos.length)return;
+ feedMoreBusy=true;
+ try{
+  const cut=new Date(Date.now()-FEED_MS).toISOString();
+  const oldest=[...feedVideos].sort((a,b)=>new Date(a.created_at)-new Date(b.created_at))[0];
+  const{data,error}=await sb.from('videos').select('*').gte('created_at',cut)
+   .lt('created_at',oldest.created_at)
+   .order('created_at',{ascending:false}).limit(40);
+  if(error)throw error;
+  const fresh=(data||[]).filter(v=>!blocks.includes(v.user_id)&&canSeeVideo(v)
+   &&!feedVideos.some(x=>x.id===v.id));
+  if(!data||data.length<40)feedMoreDone=true;
+  if(fresh.length){
+   const ids=fresh.map(v=>v.id);
+   const[l,c,sv,sh]=await Promise.all([
+    sb.from('video_likes').select('*').in('video_id',ids),
+    sb.from('video_comments').select('*').in('video_id',ids).order('created_at',{ascending:true}),
+    sb.from('video_saves').select('*').in('video_id',ids),
+    sb.from('video_shares').select('id,video_id,user_id').in('video_id',ids)]);
+   feedVideos=feedVideos.concat(fresh);
+   feedLikes=feedLikes.concat((l.data||[]).filter(x=>!feedLikes.some(y=>y.video_id===x.video_id&&y.user_id===x.user_id)));
+   feedComments=feedComments.concat((c.data||[]).filter(x=>!feedComments.some(y=>y.id===x.id)));
+   if(!sv.error)feedSaves=feedSaves.concat((sv.data||[]).filter(x=>!feedSaves.some(y=>y.video_id===x.video_id&&y.user_id===x.user_id)));
+   if(!sh.error)feedShares=feedShares.concat(sh.data||[]);
+   if(tab==='videos'&&!view&&!document.querySelector('.modal,.cprofile,.upflow,.vsearch')){
+    const sc=$('#feedScroll'),top=sc?sc.scrollTop:0;
+    renderVideos();
+    const sc2=$('#feedScroll');if(sc2)sc2.scrollTop=top;
+   }
+  }
+ }catch(e){}
+ feedMoreBusy=false;
+}
 const vLikes=id=>feedLikes.filter(x=>x.video_id===id);
 const vComments=id=>feedComments.filter(x=>x.video_id===id);
 const iLikedVideo=id=>feedLikes.some(x=>x.video_id===id&&x.user_id===me.id);
@@ -2515,7 +2611,12 @@ const vShares=id=>feedShares.filter(x=>x.video_id===id);
 const iSavedVideo=id=>feedSaves.some(x=>x.video_id===id&&x.user_id===me.id);
 const iRepostedVideo=id=>feedReposts.some(x=>x.video_id===id&&x.user_id===me.id);
 const bookmarkSvg=f=>`<svg viewBox="0 0 24 24" width="32" height="32" fill="${f?'#fac107':'#fff'}"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4.2L5 21V4a1 1 0 0 1 1-1z"/></svg>`;
+const _busyKeys=new Set();
 async function toggleVideoSave(id){
+ if(_busyKeys.has('save'+id))return;_busyKeys.add('save'+id);
+ try{await toggleVideoSaveInner(id)}finally{_busyKeys.delete('save'+id)}
+}
+async function toggleVideoSaveInner(id){
  const was=iSavedVideo(id);
  if(was){feedSaves=feedSaves.filter(x=>!(x.video_id===id&&x.user_id===me.id));
   const{error}=await sb.from('video_saves').delete().eq('video_id',id).eq('user_id',me.id);
@@ -2528,6 +2629,12 @@ async function toggleVideoSave(id){
   const ic3=e.querySelector('.vic');if(ic3)ic3.innerHTML=bookmarkSvg(iSavedVideo(id))});
 }
 async function toggleVideoRepost(id){
+ if(_busyKeys.has('repost'+id))return;_busyKeys.add('repost'+id);
+ try{await toggleVideoRepostInner(id)}finally{_busyKeys.delete('repost'+id)}
+}
+async function toggleVideoRepostInner(id){
+ const v=feedVideos.find(x=>x.id===id);
+ if(v&&v.user_id===me.id)return toast('Apni video repost nahi hoti');
  const was=iRepostedVideo(id);
  if(was){feedReposts=feedReposts.filter(x=>!(x.video_id===id&&x.user_id===me.id));
   const{error}=await sb.from('video_reposts').delete().eq('video_id',id).eq('user_id',me.id);
@@ -2535,6 +2642,8 @@ async function toggleVideoRepost(id){
  else{feedReposts.unshift({video_id:id,user_id:me.id,created_at:new Date().toISOString()});
   const{error}=await sb.from('video_reposts').insert({video_id:id,user_id:me.id});
   if(error){feedReposts=feedReposts.filter(x=>!(x.video_id===id&&x.user_id===me.id));toast('Repost nahi hua, dobara try karo')}}
+ document.querySelectorAll(`[data-repostcount="${id}"]`).forEach(e=>e.textContent=fmtN(feedReposts.filter(x=>x.video_id===id).length));
+ document.querySelectorAll(`[data-vrepost="${id}"]`).forEach(e=>e.classList.toggle('saved',iRepostedVideo(id)));
 }
 const canSeeVideo=v=>v.user_id===me.id||!v.audience||v.audience==='everyone'
  ||(v.audience==='friends'&&relState(v.user_id)==='friend');
@@ -2636,9 +2745,9 @@ async function vsFetchTrend(){
  if(vsTrend&&Date.now()-vsTrendAt<60000)return vsTrend;
  try{
   const cut=new Date(Date.now()-FEED_MS).toISOString();
-  const{data}=await sb.from('videos').select('hashtags,caption,views')
+  const{data}=await sb.from('videos').select('hashtags,caption,views,audience,user_id')
    .gte('created_at',cut).order('created_at',{ascending:false}).limit(200);
-  vsTrend=vsTagStats(data||[]);vsTrendAt=Date.now();
+  vsTrend=vsTagStats((data||[]).filter(v=>canSeeVideo(v)&&!blocks.includes(v.user_id)));vsTrendAt=Date.now();
  }catch(e){vsTrend=vsTagStats(feedVideos)}
  return vsTrend;}
 function vsMerge(vids,likes,comments){
@@ -2672,7 +2781,7 @@ async function vsFetch(q){
    (uv||[]).forEach(v=>{if(!vids.some(x=>x.id===v.id))vids.push(v)});}
  }catch(e){vids=feedVideos.filter(v=>((v.caption||'')+' '+(v.hashtags||''))
    .toLowerCase().includes(clean.toLowerCase()))}
- vids=vids.filter(v=>!blocks.includes(v.user_id)&&(v.audience!=='onlyme'||v.user_id===me.id));
+ vids=vids.filter(v=>!blocks.includes(v.user_id)&&canSeeVideo(v));
  if(isTag)vids=vids.filter(v=>vsTagsOf(v).some(t=>t.toLowerCase()===clean.toLowerCase()));
  const ids=vids.map(v=>v.id);
  let likes=[],comments=[],foll={};
@@ -2771,7 +2880,7 @@ function openVideoSearch(initialQ,submitNow){
  const renderHome=()=>{
   vsMode='home';
   const rec=vsRecent();
-  const trend=vsTrend||vsTagStats(feedVideos);
+  const trend=vsTrend||vsTagStats(feedVideos.filter(v=>canSeeVideo(v)));
   const discover=[...feedVideos]
    .filter(v=>v.audience!=='onlyme'||v.user_id===me.id)
    .sort((a,b)=>((+b.views||0)+vLikes(b.id).length*10)-((+a.views||0)+vLikes(a.id).length*10))
@@ -2893,7 +3002,7 @@ function renderVideos(){
   const _h=(v.video_url||'').split('#')[1]||'',_q=new URLSearchParams(_h);
   const _ts=parseFloat(_q.get('s'))||0,_te=parseFloat(_q.get('e'))||0;
   return `<section class="vslide" data-vid="${v.id}">
-   <video src="${esc((v.video_url||'').split('#')[0])}" data-ts="${_ts}" data-te="${_te}"${v.cover_url?' poster="'+esc(v.cover_url)+'"':''} loop playsinline preload="auto" disablepictureinpicture></video>
+   <video src="${esc((v.video_url||'').split('#')[0])}" data-ts="${_ts}" data-te="${_te}"${v.cover_url?' poster="'+esc(v.cover_url)+'"':''} loop playsinline preload="metadata" disablepictureinpicture></video>
    <div class="vgrad"></div><div id="heartFly" class="vheartfly"></div>
    ${(()=>{const r=repostOf(v);return r&&r.user_id!==v.user_id?`<div class="vrepost">${esc(profiles[r.user_id]?.name||'Dost')} ne repost kiya</div>`:''})()}
    <div class="vplayic" style="display:none">▶</div>
@@ -2903,6 +3012,7 @@ function renderVideos(){
     <button class="vact ${liked?'liked':''}" data-vlike="${v.id}" aria-label="Like"><span class="vic">${heartSvg(liked)}</span><small data-likecount="${v.id}">${fmtN(vLikes(v.id).length)}</small></button>
     <button class="vact" data-vcomment="${v.id}" aria-label="Comments"><span class="vic">${cmtSvg}</span><small data-commentcount="${v.id}">${fmtN(vComments(v.id).length)}</small></button>
     <button class="vact ${iSavedVideo(v.id)?'saved':''}" data-vsave="${v.id}" aria-label="Save"><span class="vic">${bookmarkSvg(iSavedVideo(v.id))}</span><small data-savecount="${v.id}">${fmtN(vSaves(v.id).length)}</small></button>
+    ${mine?'':`<button class="vact ${iRepostedVideo(v.id)?'saved':''}" data-vrepost="${v.id}" aria-label="Repost"><span class="vic">${ic('repost',30)}</span><small data-repostcount="${v.id}">${fmtN(feedReposts.filter(x=>x.video_id===v.id).length)}</small></button>`}
     <button class="vact" data-vshare="${v.id}" aria-label="Share"><span class="vic">${shareSvg}</span><small data-sharecount="${v.id}">${fmtN(vShares(v.id).length)}</small></button>
     ${mine||iAmAdmin()?`<button class="vact" data-vdel="${v.id}"><span class="vic"></span><small>Delete</small></button>`:''}
     <div class="vdisc">${av(p)}</div>
@@ -2942,10 +3052,15 @@ function renderVideos(){
  document.querySelectorAll('[data-vcomment]').forEach(wireCommentButton);
  document.querySelectorAll('[data-vshare]').forEach(b=>b.onclick=()=>shareVideo(b.dataset.vshare));
  document.querySelectorAll('[data-vsave]').forEach(b=>b.onclick=()=>toggleVideoSave(b.dataset.vsave));
+ document.querySelectorAll('[data-vrepost]').forEach(b=>b.onclick=()=>toggleVideoRepost(b.dataset.vrepost));
  document.querySelectorAll('[data-vfollow]').forEach(b=>b.onclick=()=>toggleFollow(b.dataset.vfollow));
  document.querySelectorAll('[data-vdel]').forEach(b=>b.onclick=()=>deleteFeedVideo(b.dataset.vdel));
  /* ek waqt mein sirf ek video chale, agli peeche tayyar */
- $('#feedScroll')?.addEventListener('scroll',closeQuickReact,{passive:true});
+ $('#feedScroll')?.addEventListener('scroll',e=>{
+  closeQuickReact();
+  const sc=e.currentTarget;
+  if(sc.scrollHeight-sc.scrollTop-sc.clientHeight<sc.clientHeight*2.5)loadMoreFeed();
+ },{passive:true});
  const slides=[...document.querySelectorAll('.vslide')];
  if(feedObs)feedObs.disconnect();
  feedObs=new IntersectionObserver(es=>{
@@ -2953,9 +3068,17 @@ function renderVideos(){
    if(en.intersectionRatio>0.65){const vidId=en.target.dataset.vid;
     if(feedOverlayOpen||feedBgHold){if(feedUserPausedId!==vidId)feedResumeVid=vid;vid.pause()}
     else if(feedUserPausedId!==vidId)vid.play().catch(()=>{vid.muted=true;vid.play().catch(()=>{})});
-    if(vidId&&!feedViewed.has(vidId)){feedViewed.add(vidId);
-     const vv=feedVideos.find(x=>x.id===vidId);if(vv)vv.views=(+vv.views||0)+1;
-     sb.rpc('increment_video_views',{vid:vidId}).then(()=>{},()=>{})}
+    if(vidId&&!feedViewed.has(vidId)){
+     const vv=feedVideos.find(x=>x.id===vidId);
+     if(vv&&vv.user_id!==me.id){
+      const countView=()=>{if(feedViewed.has(vidId))return;feedViewed.add(vidId);
+       vv.views=(+vv.views||0)+1;
+       sb.rpc('increment_video_views',{vid:vidId}).then(({error})=>{
+        if(error)vv.views=Math.max(0,(+vv.views||1)-1)},()=>{
+        vv.views=Math.max(0,(+vv.views||1)-1)})};
+      if(!vid.paused&&vid.readyState>=2)countView();
+      else vid.addEventListener('playing',countView,{once:true});
+     }}
     const nx=slides[slides.indexOf(en.target)+1]?.querySelector('video');
     if(nx&&nx.preload!=='auto'){nx.preload='auto';nx.load()}}
    else{vid.pause()}});
@@ -2971,21 +3094,29 @@ function renderVideos(){
     if(vid.currentTime>=te){try{vid.currentTime=ts}catch(e){}vid.play().catch(()=>{})}});
    vid.addEventListener('play',()=>{
     if(vid.currentTime<ts||vid.currentTime>=te)try{vid.currentTime=ts}catch(e){}})}
+  let tapTimer=null;
   vid.onclick=()=>{const now=Date.now();
-   if(now-lastTap<300){ /* double tap = like, dil ude */
+   if(now-lastTap<300){ /* double tap = like, dil ude; pause wala timer band */
+    clearTimeout(tapTimer);lastTap=0;
     if(!iLikedVideo(s.dataset.vid))toggleVideoLike(s.dataset.vid,s.querySelector('[data-vlike]'),{burst:false});
     heartBurst(s,true);return}
    lastTap=now;
-   setTimeout(()=>{if(Date.now()-lastTap>=290){
+   clearTimeout(tapTimer);
+   tapTimer=setTimeout(()=>{if(Date.now()-lastTap>=290){
     const ic2=s.querySelector('.vplayic');
     if(vid.paused){feedUserPausedId=null;vid.muted=false;vid.play().catch(()=>{});ic2.style.display='none'}
     else{feedUserPausedId=s.dataset.vid;if(feedResumeVid===vid)feedResumeVid=null;vid.pause();ic2.style.display='grid'}}},300)};
  });
 }
 async function toggleVideoLike(id,btn,opts){
+ if(_busyKeys.has('like'+id))return;_busyKeys.add('like'+id);
+ try{await toggleVideoLikeInner(id,btn,opts)}finally{_busyKeys.delete('like'+id)}
+}
+async function toggleVideoLikeInner(id,btn,opts){
  const was=iLikedVideo(id);
  if(was){feedLikes=feedLikes.filter(x=>!(x.video_id===id&&x.user_id===me.id));
-  sb.from('video_likes').delete().eq('video_id',id).eq('user_id',me.id).then(()=>{})}
+  const{error}=await sb.from('video_likes').delete().eq('video_id',id).eq('user_id',me.id);
+  if(error){feedLikes.push({video_id:id,user_id:me.id});toast('Like khatam nahi hua')}}
  else{feedLikes.push({video_id:id,user_id:me.id,created_at:new Date().toISOString()});
   /* v74: status jaisi 3 lal dil upar udne wali animation, heart button par bhi */
   if(!opts||opts.burst!==false){const sl=(btn&&btn.closest&&btn.closest('.vslide'))||document.querySelector(`.vslide[data-vid="${id}"]`);if(sl)heartBurst(sl,false)}
@@ -3007,6 +3138,10 @@ function paintFollow(uid){
   e.textContent=fmtN(Math.max(0,(+e.dataset.n||0)+(on?1:-1)))});
 }
 async function toggleFollow(uid){
+ if(uid===me.id||_busyKeys.has('follow'+uid))return;_busyKeys.add('follow'+uid);
+ try{await toggleFollowInner(uid)}finally{_busyKeys.delete('follow'+uid)}
+}
+async function toggleFollowInner(uid){
  if(uid===me.id)return;
  const was=myFollows.includes(uid);
  if(was){myFollows=myFollows.filter(x=>x!==uid);paintFollow(uid);
@@ -3025,9 +3160,10 @@ function cpCacheGet(uid){try{return JSON.parse(localStorage.getItem('gupshup_cp_
 /* v83: profile picture walay layout mein — left naam/@username/counts/bio,
    right bari gol DP (+ gola sirf apne profile par), neeche icon tabs
    (videos / private / saved / liked) aur 3-column video grid. */
-function cpTabsHtml(active,attr){
- const t=[['videos','grid','Videos'],['private','lock','Private videos'],
-          ['saved','bookmark','Saved videos'],['liked','heart','Liked videos']];
+function cpTabsHtml(active,attr,mine=true){
+ const t=mine?[['videos','grid','Videos'],['private','lock','Private videos'],
+          ['saved','bookmark','Saved videos'],['liked','heart','Liked videos']]
+  :[['videos','grid','Videos'],['liked','heart','Liked videos']];
  return `<div class="cptabs">${t.map(([k,i,l])=>
   `<button class="${active===k?'on':''}" ${attr}="${k}" aria-label="${l}">${ic(i,27)}</button>`).join('')}</div>`}
 function cpTopHtml(uid,p,o){
@@ -3059,10 +3195,11 @@ function cpInstantHtml(uid,p){
     :relState(uid)==='incoming'?cpReqActions(uid)
     :`<button class="cpfollow${isF?' on':''}" data-followbtn="${uid}">${isF?'Following':(myFollowers.includes(uid)?'Follow back':'Follow')}</button>
       <button class="cpmsg" id="cpMsg">Chat Karo</button>`})
- +cpTabsHtml(cpTab,'data-cptab0')
+ +cpTabsHtml(cpTab,'data-cptab0',mine)
  +`<div id="cpGrid">${cpTab==='videos'&&c&&c.grid?c.grid:'<div class="cpgrid">'+'<div class="vsskel"></div>'.repeat(6)+'</div>'}</div>`}
 async function openCreatorProfile(uid,ctx){pauseFeedForOverlay();closeSheet();
  const p=profiles[uid];if(!p){maybeResumeFeed();return}
+ if(uid!==me.id&&(cpTab==='saved'||cpTab==='private'))cpTab='videos';
  document.querySelector('.cprofile')?.remove();
  const ov=document.createElement('div');ov.className='cprofile';ov.id='cprofile';
  const mine0=uid===me.id;
@@ -3076,8 +3213,13 @@ async function openCreatorProfile(uid,ctx){pauseFeedForOverlay();closeSheet();
  document.body.append(ov);
  const goEdit=()=>{ov.remove();tab='settings';settingsPage('profile')};
  ov.querySelector('#cpBack').onclick=()=>mine0?goEdit():(ov.remove(),ctx?.fromRequests?requestsPage():maybeResumeFeed());
- ov.querySelector('#cpAdd').onclick=()=>{if(mine0){ov.remove();addQ='';addFriendsView()}
-  else ov.querySelector('#cpMsg')?.click()};
+ ov.querySelector('#cpAdd').onclick=()=>{
+  if(mine0){ov.remove();addQ='';addFriendsView();return}
+  const rel=relState(uid);
+  if(rel==='incoming'){ov.querySelector('[data-cpacc]')?.click();return}
+  const m=ov.querySelector('#cpMsg');
+  if(m)m.click();
+  else toast(rel==='friend'?'Dost hai':'Friend request bhejo');};
  ov.querySelector('#cpMenu').onclick=()=>{if(mine0){ov.remove();tab='settings';view=null;render()}
   else profileMenuSheet(uid,ctx,ov)};
  {const b0=ov.querySelector('#cpBody');
@@ -3120,7 +3262,7 @@ async function openCreatorProfile(uid,ctx){pauseFeedForOverlay();closeSheet();
   const myIds=(my.data||[]).map(x=>x.video_id);
   if(myIds.length){const{data}=await sb.from('videos').select('*').in('id',myIds).gte('created_at',cut)
    .order('created_at',{ascending:false});
-   likedVids=(data||[]).filter(v=>!blocks.includes(v.user_id));
+   likedVids=(data||[]).filter(v=>!blocks.includes(v.user_id)&&canSeeVideo(v));
    const lids=likedVids.map(v=>v.id).filter(id=>!ids.includes(id));
    if(lids.length){const{data:ll}=await sb.from('video_likes').select('*').in('video_id',lids);
     likes=likes.concat(ll||[])}}
@@ -3138,7 +3280,7 @@ async function openCreatorProfile(uid,ctx){pauseFeedForOverlay();closeSheet();
  try{const{data:fc,error:fe}=await sb.rpc('follow_counts',{uid});
   const row=Array.isArray(fc)?fc[0]:fc;
   if(!fe&&row){foCount=+row.following_count||0;frCount=+row.followers_count||0}}catch(e){}
- const publicVids=vids.filter(v=>v.audience!=='onlyme');
+ const publicVids=vids.filter(v=>canSeeVideo(v)&&v.audience!=='onlyme');
  const privateVids=mine?vids.filter(v=>v.audience==='onlyme'):[];
  if(mine){try{const{data:sv}=await sb.from('video_saves').select('video_id,created_at')
     .eq('user_id',uid).order('created_at',{ascending:false}).limit(60);
@@ -3171,7 +3313,7 @@ async function openCreatorProfile(uid,ctx){pauseFeedForOverlay();closeSheet();
     :relState(uid)==='incoming'?cpReqActions(uid)
     :`<button class="cpfollow${isF?' on':''}" data-followbtn="${uid}">${isF?'Following':(myFollowers.includes(uid)?'Follow back':'Follow')}</button>
       <button class="cpmsg" id="cpMsg">${relState(uid)==='friend'?'Chat Karo':relState(uid)==='sent'?'Request Bheji Hai':'Chat Karo'}</button>`})
-  +cpTabsHtml(cpTab,'data-cptab')
+  +cpTabsHtml(cpTab,'data-cptab',mine)
   +`<div id="cpGrid">${grid(tabList())}</div>`;
  try{const gj=grid(publicVids);
   localStorage.setItem('gupshup_cp_'+uid,JSON.stringify(
@@ -3236,7 +3378,7 @@ async function openFollowPage(uid,startTab,pre){
  const body=ov.querySelector('#fpBody');
  ov.querySelector('#fpBack').onclick=()=>{ov.remove();maybeResumeFeed()};
  const rowHtml=id=>{const u=profiles[id];if(!u||blocks.includes(id))return'';
-  const on=myFollows.includes(id),back=!on&&followers.includes(me.id)&&id!==me.id;
+  const on=myFollows.includes(id),back=!on&&myFollowers.includes(id)&&id!==me.id;
   return `<div class="fprow"><button class="flmain" data-fpuser="${id}">${av(u)}
    <span class="grow"><b>${esc(u.name||'')}${isAdminP(u)?' ':''}</b>
    <small>@${esc(u.username||'')}${id===me.id?' · Tum':''}</small></span></button>
@@ -3247,16 +3389,16 @@ async function openFollowPage(uid,startTab,pre){
   if(cur==='following'&&hidden){
    body.innerHTML=`<div class="fpempty"><div class="fpemptyic"></div>
     <b>Following list private hai</b>
-    <p>${esc(p.name||'Is bande')} ne apni following list chhupa rakhi hai. Followers upar wale tab mein dekh sakte ho.</p></div>`;
+    <p>${esc(p.name||'This person')} ne apni following list chhupa rakhi hai. Followers upar wale tab mein dekh sakte ho.</p></div>`;
    return}
   let ids=cur==='following'?following:followers;
   if(q){const t=q.toLowerCase();
    ids=ids.filter(id=>{const u=profiles[id];return u&&((u.name||'')+' @'+(u.username||'')).toLowerCase().includes(t)})}
-  body.innerHTML=ids.length?ids.map(rowHtml).join('')
+  body.innerHTML=(ids.length?ids.map(rowHtml).join('')
    :`<div class="fpempty"><div class="fpemptyic">${cur==='following'?'':''}</div>
      <b>${q?'Koi nahi mila':cur==='following'?(mine?'Tum ne abhi kisi ko follow nahi kiya':'Abhi kisi ko follow nahi kiya'):'Abhi koi follower nahi hai'}</b>
-     <p>${q?'Dusra naam likh kar dekho.':cur==='following'?'Videos mein pasand aane wale bande ko follow karo, woh yahan dikhega.':'Jab log follow karenge, woh yahan dikhenge.'}</p></div>`
-   +(mine&&cur==='following'?`<button class="fphide" id="fpHide">${hideFollowingOf(me)
+     <p>${q?'Dusra naam likh kar dekho.':cur==='following'?'Videos mein pasand aane wale bande ko follow karo, woh yahan dikhega.':'Jab log follow karenge, woh yahan dikhenge.'}</p></div>`)
+   +(mine&&cur==='following'&&!q?`<button class="fphide" id="fpHide">${hideFollowingOf(me)
      ?' Tumhari following list chhupi hui hai — setting badlo'
      :' Following list hide karo'}</button>`:'');
   body.querySelectorAll('[data-fpuser]').forEach(b=>b.onclick=()=>openCreatorProfile(b.dataset.fpuser));
@@ -3284,7 +3426,7 @@ async function openFollowPage(uid,startTab,pre){
   }catch(e){}}
 }
 async function shareProfile(){
- const url=location.origin+location.pathname;
+ const url=location.origin+location.pathname+'?user='+encodeURIComponent(me.username||'');
  const text='GupShup par mujhe follow karo  @'+(me.username||'');
  pauseFeedForOverlay();
  try{if(navigator.share){await navigator.share({title:'GupShup',text,url});maybeResumeFeed();return}}catch(e){maybeResumeFeed();if(e.name==='AbortError')return}
@@ -3292,7 +3434,7 @@ async function shareProfile(){
  catch(e){toast(url)}
 }
 function shareVideo(id){
- const url=location.origin+location.pathname+'?tab=videos';
+ const url=location.origin+location.pathname+'?video='+encodeURIComponent(id);
  const v=feedVideos.find(x=>x.id===id);
  const text='GupShup par ye video dekho  '+(v?.caption||'');
  pauseFeedForOverlay();
@@ -3307,20 +3449,31 @@ function shareVideo(id){
   <button class="setrow" id="shSend"><span class="grow"><div class="t">Share karo</div></span></button>
   <button class="setrow" id="shCopy"><span class="grow"><div class="t">Link copy karo</div></span></button>`,()=>{
   $('#shRepost').onclick=async()=>{closeSheet();await toggleVideoRepost(id);maybeResumeFeed()};
+  let shareCounted=false;
+  const countOnce=()=>{if(!shareCounted){shareCounted=true;countShare()}};
   $('#shSend').onclick=async()=>{closeSheet();
-   try{if(navigator.share){await navigator.share({title:'GupShup',text,url});countShare()}}
-   catch(e){if(e.name!=='AbortError'){try{await navigator.clipboard.writeText(text+'\n'+url);countShare();toast('Link copy ho gaya')}catch(_){}}}
+   try{
+    if(navigator.share){await navigator.share({title:'GupShup',text,url});countOnce()}
+    else{await navigator.clipboard.writeText(text+'\n'+url);countOnce();toast('Link copy ho gaya')}
+   }catch(e){
+    if(e.name!=='AbortError'){
+     try{await navigator.clipboard.writeText(text+'\n'+url);countOnce();toast('Link copy ho gaya')}
+     catch(_){toast(url)}}}
    maybeResumeFeed()};
   $('#shCopy').onclick=async()=>{closeSheet();
-   try{await navigator.clipboard.writeText(text+'\n'+url);countShare();toast('Link copy ho gaya')}
+   try{await navigator.clipboard.writeText(text+'\n'+url);countOnce();toast('Link copy ho gaya')}
    catch(e){toast(url)}maybeResumeFeed()};
  });
 }
 function videoCommentsSheet(id,replyTo){/* v96: TikTok jaisa — video peeche chalta rahe */
  const v=feedVideos.find(x=>x.id===id);if(!v){maybeResumeFeed();return}
- const rows=vComments(id);
- const tops=rows.filter(c=>!c.parent_id);
- const repliesOf=pid=>rows.filter(c=>c.parent_id===pid);
+ const rows=vComments(id).filter(c=>!blocks.includes(c.user_id)&&!blockedBy.includes(c.user_id));
+ const byId=new Map(rows.map(c=>[c.id,c]));
+ const topOf=c=>{let cur=c,guard=0;
+  while(cur&&cur.parent_id&&byId.has(cur.parent_id)&&guard++<20)cur=byId.get(cur.parent_id);
+  return cur};
+ const tops=rows.filter(c=>!c.parent_id||!byId.has(c.parent_id));
+ const repliesOf=pid=>rows.filter(c=>c.parent_id&&topOf(c)?.id===pid&&c.id!==pid);
  const clikes=cid=>feedCommentLikes.filter(x=>x.comment_id===cid);
  const iCliked=cid=>clikes(cid).some(x=>x.user_id===me.id);
  const row=(c,sub)=>{const p=profiles[c.user_id]||{};const lk=iCliked(c.id);
@@ -3347,7 +3500,7 @@ function videoCommentsSheet(id,replyTo){/* v96: TikTok jaisa — video peeche ch
    :'<div class="cpempty">Abhi koi comment nahi hai.<br>Pehla comment tum karo!</div>'}</div>
   ${v.comments_on===false?'<p class="small muted" style="text-align:center;padding:10px">Is video par comments band hain.</p>'
    :`<div class="vcemoji">${['❤️','😂','🔥','👏','😍','🙏','💯','😮'].map(e=>`<button data-vcemo="${e}">${e}</button>`).join('')}</div>
-     ${replyTo?`<div class="vcreplying">Reply @${esc(replyTo.name)} ko
+     ${replyTo?`<div class="vcreplying">Reply to @${esc(replyTo.name)}
        <button id="vcReplyX" aria-label="Reply band karo">×</button></div>`:''}
      <div class="vcform">${av(me)}
       <input id="vcIn" placeholder="${replyTo?'Reply likho…':'Comment likho…'}" maxlength="300" autocomplete="off">
@@ -3370,16 +3523,22 @@ function videoCommentsSheet(id,replyTo){/* v96: TikTok jaisa — video peeche ch
   document.querySelectorAll('[data-vcemo]').forEach(b=>b.onclick=()=>{
    const i=$('#vcIn');if(i){i.value+=b.dataset.vcemo;i.focus()}});
   document.querySelectorAll('[data-vclike]').forEach(b=>b.onclick=async()=>{
-   const cid=b.dataset.vclike,was=iCliked(cid);
+   const cid=b.dataset.vclike;
+   if(_busyKeys.has('clike'+cid))return;_busyKeys.add('clike'+cid);
+   try{
+   const was=iCliked(cid);
    if(was){feedCommentLikes=feedCommentLikes.filter(x=>!(x.comment_id===cid&&x.user_id===me.id));
     sb.from('video_comment_likes').delete().eq('comment_id',cid).eq('user_id',me.id).then(()=>{},()=>{})}
    else{feedCommentLikes.push({comment_id:cid,user_id:me.id});
     const{error}=await sb.from('video_comment_likes').insert({comment_id:cid,user_id:me.id});
     if(error){feedCommentLikes=feedCommentLikes.filter(x=>!(x.comment_id===cid&&x.user_id===me.id));
-     return toast('Comment like wala option jald aa raha hai')}}
-   videoCommentsSheet(id,replyTo)});
+     toast('Comment like wala option jald aa raha hai');videoCommentsSheet(id,replyTo);return}}
+   videoCommentsSheet(id,replyTo);
+   }finally{_busyKeys.delete('clike'+cid)}});
   document.querySelectorAll('[data-cdel]').forEach(b=>b.onclick=async()=>{
-   await sb.from('video_comments').delete().eq('id',b.dataset.cdel);
+   b.disabled=true;
+   const{error}=await sb.from('video_comments').delete().eq('id',b.dataset.cdel);
+   if(error){b.disabled=false;return toast('Comment delete nahi hua, dobara try karo')}
    feedComments=feedComments.filter(x=>x.id!==b.dataset.cdel&&x.parent_id!==b.dataset.cdel);
    document.querySelectorAll(`[data-commentcount="${id}"]`).forEach(e=>e.textContent=fmtN(vComments(id).length));
    videoCommentsSheet(id)});
@@ -3387,7 +3546,10 @@ function videoCommentsSheet(id,replyTo){/* v96: TikTok jaisa — video peeche ch
   const doSend=async()=>{const body=$('#vcIn').value.trim();if(!body)return;
    send.disabled=true;
    let ins={video_id:id,user_id:me.id,body};
-   if(replyTo)ins.parent_id=replyTo.id;
+   if(replyTo){
+    const parentRow=feedComments.find(x=>x.id===replyTo.id);
+    ins.parent_id=parentRow&&parentRow.parent_id?parentRow.parent_id:replyTo.id;
+   }
    let{data,error}=await sb.from('video_comments').insert(ins).select().single();
    if(error&&replyTo){ /* parent_id column na ho to @naam ke saath bhej do */
     const r=await sb.from('video_comments')
@@ -3457,6 +3619,26 @@ async function draftSave(d){try{const db=await draftDB();
   q.onsuccess=res;q.onerror=res});return true}catch(e){return false}}
 async function draftDel(id){try{const db=await draftDB();
  db.transaction('drafts','readwrite').objectStore('drafts').delete(id)}catch(e){}}
+async function showDrafts(){
+ const drafts=await draftAll();
+ sheet(`<h3>Video drafts</h3>
+ ${drafts.length?drafts.map(d=>`<div class="row" style="margin:0 0 8px;width:100%">
+   ${d.coverUrl?`<img src="${esc(d.coverUrl)}" alt="" style="width:44px;height:58px;object-fit:cover;border-radius:8px">`:'<span class="av"></span>'}
+   <div class="grow"><div class="name">${esc((d.caption||'Video draft').slice(0,50))}</div>
+   <div class="preview">${agoRoman(d.at||Date.now())}</div></div>
+   <button class="btn sm" data-draftopen="${esc(d.id)}">Draft kholo</button>
+   <button class="btn sm danger" data-draftdel="${esc(d.id)}" aria-label="Draft delete karo">${ic('trash',17)}</button>
+  </div>`).join('')
+  :'<p class="small muted">Abhi koi draft nahi hai</p>'}
+ <button class="btn ghost" id="draftClose" style="margin-top:12px">Band Karo</button>`,()=>{
+  $('#draftClose').onclick=closeSheet;
+  document.querySelectorAll('[data-draftopen]').forEach(b=>b.onclick=()=>{
+   const d=drafts.find(x=>x.id===b.dataset.draftopen);if(!d)return;
+   closeSheet();uploadVideoSheet(d.file,d)});
+  document.querySelectorAll('[data-draftdel]').forEach(b=>b.onclick=async()=>{
+   await draftDel(b.dataset.draftdel);toast('Draft delete ho gaya');showDrafts()});
+ });
+}
 
 /* v86: + dabao to seedhi gallery khulay — beech mein koi page nahi.
    Gallery band/cancel karo to app wahi rehta hai jahan thay. */
@@ -3509,6 +3691,7 @@ function uploadVideoSheet(picked,draft){pauseFeedForOverlay();
     <div class="upbtnrow">
      <button class="upbtn primary" id="upNext">Agay ›</button></div>
    </div></div>`;
+  const v=q('#upVid');
   v.play().catch(()=>{v.muted=true;v.play().catch(()=>{})});
   v.onclick=()=>{const ic=q('#upPlayIc');
    if(v.paused){v.muted=false;v.play().catch(()=>{});ic.style.display='none'}
@@ -3691,20 +3874,29 @@ function uploadVideoSheet(picked,draft){pauseFeedForOverlay();
    let cover_url=null;
    if(st.coverBlob)
     cover_url=await uploadPhoto(new File([st.coverBlob],'cover.jpg',{type:'image/jpeg'}),'cover-');
-   if(token.cancelled){st.busy=false;screenPost();return}
+   if(token.cancelled){st.busy=false;
+    const paths=[storagePathOf(url),storagePathOf(cover_url)].filter(Boolean);
+    if(paths.length)try{await sb.storage.from('gupshup').remove(paths)}catch(e){}
+    screenPost();return}
    const base={user_id:me.id,video_url:url,caption,hashtags,audience:st.audience,
     comments_on:st.comments,duration:Math.round(st.trimE-st.trimS)};
    let ins=await sb.from('videos').insert({...base,cover_url,
-    allow_duet:st.duet,allow_stitch:st.stitch,tagged:st.tagged.join(' ')});
+    allow_duet:false,allow_stitch:false,tagged:st.tagged.join(' ')});
    if(ins.error)ins=await sb.from('videos').insert(base);
-   if(ins.error)throw ins.error;
+   if(ins.error){
+    const paths=[storagePathOf(url),storagePathOf(cover_url)].filter(Boolean);
+    if(paths.length)try{await sb.storage.from('gupshup').remove(paths)}catch(e){}
+    throw ins.error;
+   }
    if(st.draftId)await draftDel(st.draftId);
    st.busy=false;close();feedLoaded=false;feedMode='foryou';feedQ='';tab='videos';view=null;
    toast('Video post ho gayi ');renderVideos();
   }catch(e){st.busy=false;shadeDone('vidpost');
    if(!token.cancelled)toast('Video post nahi hui, dobara try karo');screenPost()}
  }
- if(picked instanceof File)setFile(picked);else{ov.remove();pickVideoDirect()}
+ if(picked instanceof File)setFile(picked);
+ else if(draft&&draft.file)setFile(draft.file);
+ else{ov.remove();pickVideoDirect()}
 }
 
 /* ---------- status tab (v14: GupShup style, sirf video, sab ko, 24 ghante) ---------- */
@@ -3721,7 +3913,7 @@ function agoRoman(ts){const m=Math.floor((Date.now()-new Date(ts).getTime())/6e4
 function statusTimeLabel(ts){const dt=new Date(ts),now=new Date();
  const sameDay=dt.toDateString()===now.toDateString();
  const yest=new Date(now-864e5).toDateString()===dt.toDateString();
- if(LANG==='en'){const m=Math.floor((now-dt)/6e4);
+ if(LANG!=='ur'){const m=Math.floor((now-dt)/6e4);
   if(m<1)return 'Just now';if(m<60)return m+(m===1?' minute ago':' minutes ago');
   const hh=Math.floor(m/60);if(hh<24)return hh+(hh===1?' hour ago':' hours ago');
   return (yest?'Yesterday':dt.toLocaleDateString('en-GB',{day:'numeric',month:'short'}))+', '+time(ts)}
@@ -3780,6 +3972,7 @@ async function removeMsgMedia(rows){
 async function deleteStatusRow(s){
  if(s.pending){if(s.token)s.token.cancel();shadeDone(s.id);pendingStatuses=pendingStatuses.filter(x=>x.id!==s.id);return true}
  const path=storagePathOf(s.image_url);
+ const musicPath=storagePathOf(statusMeta(s).ov?.m||'');
  /* Direct delete: UI se foran hatao, DB/storage peeche saaf ho */
  statuses=statuses.filter(x=>x.id!==s.id);
  statusLikes=statusLikes.filter(x=>x.status_id!==s.id);
@@ -3787,7 +3980,8 @@ async function deleteStatusRow(s){
  if(statusBlobCache.has(s.id)){URL.revokeObjectURL(statusBlobCache.get(s.id));statusBlobCache.delete(s.id)}
  const{error}=await sb.from('statuses').delete().eq('id',s.id);
  if(error){toast(error.message);await loadAll();render();return false}
- if(path)try{await sb.storage.from('gupshup').remove([path])}catch(e){}
+ const paths=[path,musicPath].filter(Boolean);
+ if(paths.length)try{await sb.storage.from('gupshup').remove(paths)}catch(e){}
  return true}
 function confirmSheet(title,body,yesLabel,onYes){
  sheet(`<h3>${title}</h3><p class="small muted" style="line-height:1.6">${body}</p>
@@ -3830,6 +4024,7 @@ function myStatusMenu(){
   <div class="grow"><div class="name">Video ${i+1} · ${agoRoman(st.created_at)}</div>
   <div class="preview">${viewsFor(st.id).length} Views · ${likesFor(st.id).length} Likes</div></div>
   <button class="btn sm danger" data-delst="${st.id}" aria-label="Delete">Delete</button></div>`).join('')}
+ <button class="setrow" id="msLikes"><span class="grow"><div class="t">❤️ Likes</div><div class="d">${totL} likes</div></span><span class="chev">›</span></button>
  <button class="setrow" id="msPriv"><span class="grow"><div class="t">Status privacy</div><div class="d">${esc(audienceLabel(statusAudienceOf(me)))}</div></span><span class="chev">›</span></button>
  <button class="setrow" id="msView"><span class="grow"><div class="t">▶ View</div></span><span class="chev">›</span></button>
  <button class="setrow" id="msAdd"><span class="grow"><div class="t"> Add status</div></span><span class="chev">›</span></button>
@@ -3839,6 +4034,7 @@ function myStatusMenu(){
    b.disabled=true;
    if(await deleteStatusRow(st)){toast('Status delete ho gaya ');
     if(myStatuses().length)myStatusMenu();else{closeSheet();render()}}});
+  $('#msLikes').onclick=()=>showMyLikes();
   $('#msPriv').onclick=()=>statusAudienceSheet(()=>render());
   $('#msView').onclick=()=>{closeSheet();openStatus(me.id)};
   $('#msAdd').onclick=()=>{closeSheet();addStatusSheet()};
@@ -3987,13 +4183,14 @@ function mediaEditor(o){
  const vid=q('#edVid'),stage=q('#edStage'),layer=q('#edOvLayer'),
   canvas=q('#edCanvas'),panel=q('#edPanel');
  const musicAudio=new Audio();musicAudio.loop=true;
- const close=()=>{vid?.pause();musicAudio.pause();el.remove();
+ const close=()=>{vid?.pause();musicAudio.pause();
+  removeEventListener('resize',fitCanvas);el.remove();
   URL.revokeObjectURL(url);if(musicUrl)URL.revokeObjectURL(musicUrl)};
  q('#edClose').onclick=close;
  /* --- overlay paint + drag --- */
  const paintOv=()=>{
   layer.innerHTML=ov.i.map((it,n)=>{
-   if(it.t==='d')return ovHtml({i:[it]});
+   if(it.t==='d')return ''; /* draw sirf canvas par, double nahi */
    const cls=it.t==='s'?'ovitem ovsticker':'ovitem ovtext';
    const fs=it.s||(it.t==='s'?44:26);
    return `<span class="${cls} editem" data-editem="${n}" style="left:${it.x}%;top:${it.y}%;font-size:${fs}px;${it.t==='x'?'color:'+esc(it.c||'#fff'):''}">${esc(it.v||'')}<button class="editemx" data-editemx="${n}" aria-label="Remove">✕</button></span>`}).join('');
@@ -4022,7 +4219,8 @@ function mediaEditor(o){
   if(m)m.textContent=fmtDur(trimE-trimS)+' · '+sizeMb+' MB';};
  if(vid){
   vid.onloadedmetadata=()=>{
-   dur=isFinite(vid.duration)?vid.duration:0;trimS=0;trimE=dur;
+   dur=isFinite(vid.duration)?vid.duration:0;trimS=0;
+   trimE=o.mode==='status'?Math.min(dur,60):dur;
    paintTrim();makeFrames();
    vid.play().catch(()=>{});};
   vid.ontimeupdate=()=>{
@@ -4046,8 +4244,11 @@ function mediaEditor(o){
    node.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();
     const move=ev=>{if(!dur)return;const r=bar.getBoundingClientRect();
      const t=Math.max(0,Math.min(dur,(ev.clientX-r.left)/r.width*dur));
-     if(side==='l')trimS=Math.min(t,Math.max(0,trimE-1));
-     else trimE=Math.max(t,trimS+1);
+     const maxLen=o.mode==='status'?60:dur;
+     if(side==='l'){trimS=Math.min(t,Math.max(0,trimE-1));
+      if(trimE-trimS>maxLen)trimE=trimS+maxLen}
+     else{trimE=Math.max(t,trimS+1);
+      if(trimE-trimS>maxLen)trimS=trimE-maxLen}
      paintTrim();if(side==='l')vid.currentTime=trimS};
     const up=()=>{removeEventListener('pointermove',move);
      removeEventListener('pointerup',up)};
@@ -4055,18 +4256,21 @@ function mediaEditor(o){
   drag(q('#edHandleL'),'l');drag(q('#edHandleR'),'r');
   const makeFrames=()=>{
    const strip=q('#edFrames');if(!strip||!dur)return;
+   const fv=document.createElement('video');
+   fv.muted=true;fv.playsInline=true;fv.preload='auto';fv.src=url;
    const cv=document.createElement('canvas');cv.width=72;cv.height=48;
    const cx=cv.getContext('2d');let i=0;const N=8;
-   const grab=()=>{if(i>=N||!document.body.contains(el))return;
+   const grab=()=>{if(i>=N||!document.body.contains(el)){fv.removeAttribute('src');return}
     const t=dur*(i+0.5)/N;
-    const onSeek=()=>{vid.removeEventListener('seeked',onSeek);
-     try{cx.drawImage(vid,0,0,72,48);
+    const onSeek=()=>{fv.removeEventListener('seeked',onSeek);
+     try{cx.drawImage(fv,0,0,72,48);
       const img=document.createElement('img');
       img.src=cv.toDataURL('image/jpeg',0.6);strip.append(img)}catch(e){}
      i++;grab()};
-    vid.addEventListener('seeked',onSeek);
-    try{vid.currentTime=t}catch(e){onSeek()}};
-   grab();};
+    fv.addEventListener('seeked',onSeek);
+    try{fv.currentTime=t}catch(e){onSeek()}};
+   fv.onloadedmetadata=grab;
+   fv.onerror=()=>{};};
   q('#edSound').onclick=()=>{
    ov.mute=ov.mute?0:1;vid.muted=!!ov.mute;
    q('#edSound').innerHTML=ic(ov.mute?'mute':'volume',18);
@@ -4239,24 +4443,34 @@ function addStatusSheet(picked){
     if(!/\.(mp4|webm|mov|m4v)$/i.test(f.name||'')){
      const ext=(f.type||'').includes('webm')?'webm':(f.type||'').includes('quicktime')?'mov':'mp4';
      f=new File([f],'status-video.'+ext,{type:f.type||'video/mp4'})}
-    let ov=res.ov;
+    let ov=res.ov,musicPath=null;
     if(res.musicFile){
      const mUrl=await uploadPhoto(res.musicFile,'music-',
       {id:pend.id,token:pend.token});
-     if(pend.token.cancelled)return;
-     if(mUrl)ov={...ov,m:mUrl};}
+     if(pend.token.cancelled){
+      const mp=storagePathOf(mUrl);if(mp)try{await sb.storage.from('gupshup').remove([mp])}catch(e){}
+      return}
+     if(mUrl){ov={...ov,m:mUrl};musicPath=storagePathOf(mUrl)}
+     else toast('Music nahi laga, status bina music ke lag raha hai');}
     let image_url=await uploadPhoto(f,'status-',
      {id:pend.id,token:pend.token,onProgress:p=>setP(p)});
-    if(pend.token.cancelled)return;
+    if(pend.token.cancelled){
+     const paths=[storagePathOf(image_url),musicPath].filter(Boolean);
+     if(paths.length)try{await sb.storage.from('gupshup').remove(paths)}catch(e){}
+     return}
     if(!image_url)throw new Error('upload');
     const enc2=ovEncode(ov);
     image_url+='#d='+dur.toFixed(1)+'&s='+s0.toFixed(1)+'&e='+e0.toFixed(1)
      +(enc2?'&ov='+enc2:'');
-    const{error}=await sb.from('statuses').insert(
-     {user_id:me.id,image_url,text:res.caption});
+    if(pend.token.cancelled){
+     const paths=[storagePathOf(image_url),musicPath].filter(Boolean);
+     if(paths.length)try{await sb.storage.from('gupshup').remove(paths)}catch(e){}
+     return}
+    const{data:insRow,error}=await sb.from('statuses').insert(
+     {user_id:me.id,image_url,text:res.caption}).select('id').single();
     if(error)throw error;
     setP(100);
-    try{statusBlobCache.set(pend.id,URL.createObjectURL(f))}catch(e){}
+    try{if(insRow&&insRow.id)statusBlobCache.set(insRow.id,URL.createObjectURL(f))}catch(e){}
     pendingStatuses=pendingStatuses.filter(x=>x.id!==pend.id);
     await loadAll();if(tab==='status'&&!view)render();
    }catch(e){
@@ -4295,9 +4509,12 @@ function statusViewer(uid,list,idx){
  const seen=seenSet();seen.add(s.id);
  localStorage.setItem('gupshup_seen_status',JSON.stringify([...seen].slice(-300)));
  /* Dekhne walon ki list ke liye nishan lagao (table SQL ke baad banti hai, pehle khamoshi) */
- if(uid!==me.id){
+ const markViewed=()=>{
+  if(uid===me.id||v._viewMarked)return;v._viewMarked=true;
   sb.from('status_views').upsert({status_id:s.id,viewer_id:me.id,viewed_at:new Date().toISOString()},
-   {onConflict:'status_id,viewer_id'}).then(({error})=>{viewsOk=!error}).catch(()=>{});}
+   {onConflict:'status_id,viewer_id'}).then(({error})=>{
+    if(error&&/status_views|does not exist|schema cache/i.test(error.message||''))viewsOk=false;
+   }).catch(()=>{});};
  const grads=['linear-gradient(160deg,#0a4d3a,#04101f)','linear-gradient(160deg,#123a6d,#04101f)','linear-gradient(160deg,#5c2e0a,#160b04)','linear-gradient(160deg,#3a0a4d,#0d0416)'];
  let h=0;for(const c of s.id)h=(h*31+c.charCodeAt(0))%997;
  const v=document.createElement('div');v.className='viewer';v.id='viewer';
@@ -4394,6 +4611,7 @@ function statusViewer(uid,list,idx){
   if(nx&&isVideoStatus(nx)&&!nx.pending&&!statusBlobCache.has(nx.id))
    setTimeout(()=>{if(document.body.contains(v))downloadStatusBlob(nx,null,undefined).catch(()=>{})},4000);
   /* waiting par bhi koi spinner nahi — video khud aage badhegi */
+  vid.addEventListener('playing',markViewed,{once:true});
   vid.ontimeupdate=()=>{const end=endAt||vid.duration||0,span=Math.max(0.1,end-startAt);
    if(bar)bar.style.transform='scaleX('+Math.min(1,Math.max(0,(vid.currentTime-startAt)/span))+')';
    if(endAt&&vid.currentTime>=endAt){vid.pause();next()}};
@@ -4401,7 +4619,13 @@ function statusViewer(uid,list,idx){
   if(mb){mb.innerHTML=ic(vid.muted?'mute':'volume',20);
    mb.onclick=e=>{e.stopPropagation();vid.muted=!vid.muted;
     mb.innerHTML=ic(vid.muted?'mute':'volume',20)}}
- }else armTimer();
+ }else{
+  const imgEl=v.querySelector('.vbody img');
+  if(imgEl){if(imgEl.complete&&imgEl.naturalWidth)markViewed();
+   else imgEl.addEventListener('load',markViewed,{once:true})}
+  else setTimeout(()=>{if(document.body.contains(v))markViewed()},1200);
+  armTimer();
+ }
  /* Tap = agla/pichla · daba kar rakho = pause · neeche swipe = band */
  v.querySelectorAll('.tapzone').forEach(z=>{
   z.onpointerdown=e=>{startX=e.clientX;startY=e.clientY;held=false;swiped=false;
@@ -4431,13 +4655,17 @@ function statusViewer(uid,list,idx){
  const vw=v.querySelector('#vWho');if(vw)vw.onclick=()=>{closeViewer();uid===me.id?addStatusSheet():openCreatorProfile(uid)};
  const vmenu=v.querySelector('#vMenu');
  if(vmenu)vmenu.onclick=()=>{pauseAll();
-  sheet(`<button class="setrow" id="vmMute"><span class="grow"><div class="t">${vid&&vid.muted?'Unmute':'Mute'}</div></span></button>
-  ${uid===me.id?'<button class="setrow" id="vmDel"><span class="grow"><div class="t" style="color:#ff8fa0">Delete</div></span></button>':''}
+  sheet(`${vid?`<button class="setrow" id="vmMute"><span class="grow"><div class="t">${vid.muted?'Unmute':'Mute'}</div></span></button>`:''}
+  ${uid===me.id||iAmAdmin()?'<button class="setrow" id="vmDel"><span class="grow"><div class="t" style="color:#ff8fa0">Delete</div></span></button>':''}
+  ${uid!==me.id?`<button class="setrow" id="vmReport"><span class="grow"><div class="t">Report karo</div></span></button>
+  <button class="setrow" id="vmBlock"><span class="grow"><div class="t">${blocks.includes(uid)?'Unblock Karo':'Block Karo'}</div></span></button>`:''}
   <button class="btn ghost" id="vmClose" style="margin-top:10px">Band Karo</button>`,()=>{
    $('#vmClose').onclick=()=>{closeSheet();resumeAll()};
    const mm=$('#vmMute');if(mm)mm.onclick=()=>{closeSheet();if(vid)vid.muted=!vid.muted;resumeAll()};
    const dd=$('#vmDel');if(dd)dd.onclick=async()=>{closeSheet();closeViewer();render();
-    if(await deleteStatusRow(s)){render();toast('Status delete ho gaya ')}}})};
+    if(await deleteStatusRow(s)){render();toast('Status delete ho gaya ')}};
+   const rp=$('#vmReport');if(rp)rp.onclick=async()=>{closeSheet();await reportUser(uid);resumeAll()};
+   const bl=$('#vmBlock');if(bl)bl.onclick=()=>{closeSheet();closeViewer();blockUser(uid)}})};
  const heart=v.querySelector('#vHeart');
  if(heart)heart.onclick=async e=>{e.stopPropagation();
   if(!likesOk)return toast(' Like wala option jald aa raha hai');
@@ -4451,7 +4679,15 @@ function statusViewer(uid,list,idx){
   const q=was?sb.from('status_likes').delete().eq('status_id',s.id).eq('user_id',me.id)
              :sb.from('status_likes').insert({status_id:s.id,user_id:me.id});
   const{error}=await q;
-  if(error){likesOk=false;toast(' Like wala option jald aa raha hai')}};
+  if(error){
+   if(was)statusLikes.push({status_id:s.id,user_id:me.id,created_at:new Date().toISOString()});
+   else statusLikes=statusLikes.filter(x=>!(x.status_id===s.id&&x.user_id===me.id));
+   const now2=iLiked(s.id),cnt2=likesFor(s.id).length;
+   heart.classList.toggle('on',now2);
+   heart.innerHTML=(now2?'❤️':'🤍')+'<span>'+(cnt2||'')+'</span>';
+   if(/status_likes|does not exist|schema cache/i.test(error.message||''))likesOk=false;
+   toast(' Like nahi hua, dobara try karo');
+  }};
  const eye=v.querySelector('#vEye');
  if(eye){/* v82: apna status khultay hi taaza views lao, count foran sahi dikhe */
   (async()=>{try{const[vs,ls]=await Promise.all([
@@ -4469,7 +4705,10 @@ function statusViewer(uid,list,idx){
    if(!vs.error){statusViews=statusViews.filter(x=>x.status_id!==s.id).concat(vs.data||[]);viewsOk=true}
    if(!ls.error){statusLikes=statusLikes.filter(x=>x.status_id!==s.id).concat(ls.data||[]);likesOk=true}
   }catch(e){}
-  markLikesSeen(); /* list dekh li,  badge clear */
+  {const seen=seenLikeKeys();
+   myLikeRows().filter(x=>x.status_id===s.id).forEach(x=>seen.add(likeKey(x)));
+   try{localStorage.setItem('gupshup_likes_seen_'+me.id,JSON.stringify([...seen].slice(-300)))}catch(e){}
+   refreshLikeBadge();}
   const viewers=viewsFor(s.id),likers=likesFor(s.id);
   const likerIds=new Set(likers.map(x=>x.user_id));
   const onlySeen=viewers.filter(x=>!likerIds.has(x.viewer_id));
@@ -4493,7 +4732,7 @@ function statusViewer(uid,list,idx){
     closeSheet();closeViewer();openCreatorProfile(b.dataset.eyeuser)})});};
  const vshare=v.querySelector('#vShare');
  if(vshare)vshare.onclick=async e=>{e.stopPropagation();pauseAll();
-  const url='https://tehsinu297-sudo.github.io/gupshup-app/';
+  const url=location.origin+location.pathname+'?status='+encodeURIComponent(me.id);
   try{if(navigator.share)await navigator.share({title:'GupShup',text:'GupShup par mera status dekho',url});
    else{await navigator.clipboard.writeText(url);toast('Link copy ho gaya')}}catch(err){}
   resumeAll()};
@@ -4512,8 +4751,12 @@ function statusViewer(uid,list,idx){
   v.querySelector('#vSend').onclick=async()=>{
    const body=inp.value.trim();if(!body)return;
    closeViewer();await openChat(uid);
-   const cid=view.id;
-   await sb.from('messages').insert({conversation_id:cid,sender:me.id,body:'Status par reply: '+body});
+   const cid=view&&view.id;
+   if(!cid)return toast('Chat nahi khuli, dobara try karo');
+   const snip=(s.text||'Video status').replace(/[|\n]/g,' ').slice(0,90);
+   const{error}=await sb.from('messages').insert(
+    {conversation_id:cid,sender:me.id,body:'[reply]Status|'+snip+'\n'+body});
+   if(error)return toast('Reply nahi gaya, dobara try karo');
    loadMessages()}}
 }
 function closeViewer(keep){clearTimeout(viewerTimer);
@@ -4550,7 +4793,9 @@ function topPills(active){
 }
 function bindPills(){document.querySelectorAll('[data-pill]').forEach(b=>b.onclick=()=>{tab=b.dataset.pill;view=null;render()})}
 function renderRooms(){
- const city=me.city,all=Object.values(profiles);
+ const city=me.city;
+ const all=Object.values(profiles).filter(p=>p.name!=='Deleted User'
+  &&!(p.settings&&p.settings.deleted)&&!blocks.includes(p.id)&&!blockedBy.includes(p.id));
  const membersOf=kind=>kind==='city'?all.filter(p=>normCity(p.city)===normCity(city)):all;
  const own=ownerProfile();
  const roomCard=(id,name,tagline,kind)=>{
@@ -4599,9 +4844,19 @@ function renderRooms(){
  '',{noAdd:true});
  bindPills();
  document.querySelectorAll('[data-room]').forEach(b=>b.onclick=async()=>{
-  if(iAmBanned('room',b.dataset.room))return toast('Tumhein is room se nikala gaya hai ');
-  if(b.dataset.room.startsWith('city:'))
-   await sb.from('rooms').upsert({id:b.dataset.room,title:b.dataset.title,kind:'city'});
+  const banRow=banOf('room',b.dataset.room,me.id,['ban']);
+  const kickRow=banOf('room',b.dataset.room,me.id,['kick']);
+  if(banRow)return toast('Tumhein is room se ban kiya gaya hai ');
+  if(kickRow){
+   const age=kickRow.created_at?Date.now()-new Date(kickRow.created_at).getTime():0;
+   if(age<10*60*1000)return toast('Tumhein is room se nikala gaya hai, thodi dair baad wapas aa sakte ho ');
+   try{await sb.from('admin_bans').delete().eq('scope','room')
+    .eq('scope_id',String(b.dataset.room)).eq('user_id',me.id).eq('kind','kick');
+    adminBans=adminBans.filter(x=>x!==kickRow)}catch(e){}
+  }
+  if(b.dataset.room.startsWith('city:')&&!roomMeta[b.dataset.room])
+   await sb.from('rooms').upsert({id:b.dataset.room,title:b.dataset.title,kind:'city'},
+    {onConflict:'id',ignoreDuplicates:true});
   view={kind:'room',id:b.dataset.room,title:b.dataset.title};renderView()});
  document.querySelectorAll('[data-chip]').forEach(b=>b.onclick=()=>{
   groupChip=groupChip===b.dataset.chip?'':b.dataset.chip;renderRooms();
@@ -4633,9 +4888,15 @@ async function saveSettings(s){
  s.notifications.v72loud=true;
  const clean={privacy:s.privacy,notifications:s.notifications,chats:s.chats,roomsMuted:s.roomsMuted};
  if(me)me.settings=clean;
- try{swKvSet('vib',vibPattern(clean.notifications&&clean.notifications.vibPattern))}catch(e){}
+ try{
+  swKvSet('vib',vibPattern(clean.notifications&&clean.notifications.vibPattern));
+  swKvSet('notifPrefs',{sound:clean.notifications.sound!==false,
+   vibration:clean.notifications.vibration!==false,
+   preview:clean.notifications.preview!==false,lang:LANG});
+  swKvSet('lang',LANG);
+ }catch(e){}
  const{error}=await sb.from('profiles').update({settings:clean}).eq('id',me.id);
- if(error)toast(error.message);
+ if(error)toast('Setting save nahi hui, dobara try karo');
  return !error;
 }
 /* Privacy gate: dusre ki setting ke mutabiq photo/about/online/status dikhao ya chhupao */
@@ -4666,7 +4927,7 @@ async function saveStatusAudience(mode,exclude,only){
  /* purani app version ke liye qareebi setting: exclude/only par sirf dost (zyada mehfooz) */
  cur.privacy.status=mode==='koi'?'koi':mode==='sab'?'sab':'dost';
  await saveSettings(cur);
- toast('Status privacy save ho gayi: '+audienceLabel(statusAudienceOf(me)).replace(' ','').replace(' ',''));
+ toast('Status privacy save ho gayi: '+audienceLabel(statusAudienceOf(me)));
 }
 function statusAudienceSheet(onDone){
  const cur=statusAudienceOf(me);
@@ -4770,7 +5031,7 @@ let monCache=null;
 function monCachedStats(){
  if(monCache)return monCache;
  try{const c=JSON.parse(localStorage.getItem('gupshup_mon')||'null');
-  if(c)return{followers:c.followers||0,likes:c.likes||0}}catch(e){}
+  if(c&&(!c.uid||!me||c.uid===me.id))return{followers:c.followers||0,likes:c.likes||0}}catch(e){}
  return{followers:0,likes:0}}
 async function monetizeStats(){
  if(monCache&&Date.now()-monCache.at<60000)return monCache;
@@ -4788,7 +5049,7 @@ async function monetizeStats(){
     .select('video_id',{count:'exact',head:true}).in('video_id',ids);likes=count||0}}
  }catch(e){}
  monCache={followers,likes,at:Date.now()};
- try{localStorage.setItem('gupshup_mon',JSON.stringify({followers,likes}))}catch(e){}
+ try{localStorage.setItem('gupshup_mon',JSON.stringify({uid:me?me.id:'',followers,likes}))}catch(e){}
  return monCache;
 }
 function monetizeHtml(st){
@@ -4800,10 +5061,38 @@ function monetizeHtml(st){
    <div class="monleft">${n>=target?' Poora ho gaya':'Abhi '+fmtN(target-n)+' aur chahiye'}</div></div>`;
  return `<div class="monhead"><span class="moncoin"></span>
    <span class="grow"><span class="t">Kamai <em>(Monetize)</em></span>
-   <span class="d">${unlocked?' Mubarak! Tumhara channel monetize ho gaya':'10,000 followers + 10 lakh likes par channel monetize hoga'}</span></span>
-   <span class="monlock">${unlocked?' Khula':' Band'}</span></div>
+   <span class="d">${unlocked?' Shartein poori ho gayi hain. Payout abhi on nahi hai':'10,000 followers + 10 lakh likes par channel monetize hoga'}</span></span>
+   <span class="monlock">${unlocked?' Shartein poori':' Band'}</span></div>
   ${bar(' Followers',st.followers,MON_FOLLOWERS,fp)}
   ${bar(' Likes',st.likes,MON_LIKES,lp)}`;
+}
+async function showReports(){
+ if(!iAmAdmin())return;
+ let rows=[];
+ try{
+  const{data,error}=await sb.from('reports').select('*')
+   .order('created_at',{ascending:false}).limit(100);
+  if(error)throw error;
+  rows=data||[];
+ }catch(e){return toast('Reports nahi khuli, dobara try karo')}
+ sheet(`<h3>Reports</h3>
+ ${rows.length?rows.map(r=>{const a=profiles[r.reporter],b=profiles[r.reported];
+  return `<div class="row" style="margin:0 0 8px;width:100%">${av(b)}
+   <div class="grow"><div class="name">${esc(b?.name||'User')} <span class="preview">@${esc(b?.username||'')}</span></div>
+   <div class="preview">${esc(a?.name||'User')} ne report kiya · ${agoRoman(r.created_at)}${r.reason?' · '+esc(r.reason):''}</div></div>
+   <button class="btn sm" data-repuser="${esc(r.reported)}">Profile</button>
+   <button class="btn sm danger" data-repdel="${esc(r.id)}" aria-label="Report delete karo">${ic('trash',17)}</button>
+  </div>`}).join('')
+  :'<p class="small muted">Abhi koi report nahi hai</p>'}
+ <button class="btn ghost" id="repClose" style="margin-top:12px">Band Karo</button>`,()=>{
+  $('#repClose').onclick=closeSheet;
+  document.querySelectorAll('[data-repuser]').forEach(b=>b.onclick=()=>{
+   closeSheet();openCreatorProfile(b.dataset.repuser)});
+  document.querySelectorAll('[data-repdel]').forEach(b=>b.onclick=async()=>{
+   const{error}=await sb.from('reports').delete().eq('id',b.dataset.repdel);
+   if(error)return toast('Report delete nahi hui');
+   toast('Report delete ho gayi');showReports()});
+ });
 }
 function renderSettings(){
  const items=[['account','key','Account','Email, password, delete account','ti-blue2'],
@@ -4824,12 +5113,16 @@ function renderSettings(){
  <div class="secttl" style="padding:14px 16px 4px">Chat settings</div>
  ${items.map(([k,i,t,d,c])=>`<button class="setcard" data-set="${k}"><span class="tile ${c}">${ic(i,25)}</span>
   <span class="grow"><span class="t">${t}</span><span class="d">${d}</span></span><span class="chev">›</span></button>`).join('')}
- <button class="setcard" id="langRow"><span class="tile ti-teal2">${ic('help',25)}</span>
+ <button class="setcard" id="langRow"><span class="tile ti-teal2">${ic('sliders',25)}</span>
   <span class="grow"><span class="t">Language</span><span class="d" id="langCur">${langName()}</span></span><span class="chev">›</span></button>
  ${installRowHtml()}
+ ${iAmAdmin()?`<button class="setcard" id="reportsRow"><span class="tile ti-red2">${ic('block',25)}</span>
+  <span class="grow"><span class="t">Reports</span><span class="d">Logon ki bheji hui reports</span></span><span class="chev">›</span></button>`:''}
  <div class="secttl" style="padding:14px 16px 4px">Creator tools</div>
  <button class="setcard" id="creatorRow"><span class="tile ti-orange">${ic('video',25)}</span>
   <span class="grow"><span class="t">Video ki report</span><span class="d">Meri videos kitni chali</span></span><span class="chev">›</span></button>
+ <button class="setcard" id="draftsRow"><span class="tile ti-purple2">${ic('video',25)}</span>
+  <span class="grow"><span class="t">Video drafts</span><span class="d">Save ki hui videos yahan se kholo</span></span><span class="chev">›</span></button>
  <button class="moncard" id="monetize">${monetizeHtml(monCachedStats())}</button>
  <button class="setcard" id="logout"><span class="tile ti-red2">${ic('back',25)}</span>
   <span class="grow"><span class="t" style="color:#ff8fa0">Logout</span><span class="d">Dobara login karna hoga</span></span><span class="chev">›</span></button>
@@ -4838,6 +5131,8 @@ function renderSettings(){
  '',{gear:true});
  $('#profHead').onclick=()=>settingsPage('profile');
  const cr=$('#creatorRow');if(cr)cr.onclick=()=>settingsPage('creator');
+ const dr=$('#draftsRow');if(dr)dr.onclick=()=>showDrafts();
+ const rr=$('#reportsRow');if(rr)rr.onclick=()=>showReports();
  /* v81: DP/profile par click = apna POORA profile (videos, views,
     followers/following/likes). Gallery yahan NAHI khulegi —
     picture badalna sirf Edit Profile se hoga. */
@@ -4848,8 +5143,8 @@ function renderSettings(){
   sheet(`<h3> Kamai (Monetize)</h3>
    <div class="moncard in">${monetizeHtml(st)}</div>
    <p class="small muted" style="line-height:1.7;margin-top:14px">
-   ${unlocked?' Tumne dono shartein poori kar li hain. Gift aur Live wali kamai jald on hogi, phir yahin tumhari kamai aur Easypaisa/JazzCash se paisay nikalna dikhega.'
-    :'Channel monetize karne ke liye dono shartein poori karo:<br>• <b>10,000 followers</b><br>• <b>10,00,000 (10 lakh) likes</b><br><br>Roz achi videos lagao, doston ko follow karne ko kaho. Shartein poori hote hi ye khud khul jayega, phir Gift aur Live se kamai shuru hogi.'}</p>
+   ${unlocked?' Tumne dono shartein poori kar li hain. Gift aur Live wali kamai abhi on nahi hai — payout on honay par yahin khabar milegi, us se pehle paisay nahi milenge.'
+    :'Channel monetize karne ke liye dono shartein poori karo:<br>• <b>10,000 followers</b><br>• <b>10,00,000 (10 lakh) likes</b><br><br>Roz achi videos lagao, doston ko follow karne ko kaho. Shartein poori honay par payout ka system on kiya jayega — abhi Gift/Live kamai on nahi hai.'}</p>
    <button class="btn" id="monGo" style="margin-top:14px"> Videos Lagao</button>`,()=>{
    $('#monGo').onclick=()=>{closeSheet();tab='videos';view=null;renderVideos()}})};
  const ir=$('#installRow');if(ir)ir.onclick=promptInstall;
@@ -4873,7 +5168,8 @@ function renderSettings(){
   <button class="btn ghost" id="loNo" style="margin-top:10px">Nahi, Rehne Do</button>`,()=>{
    $('#loNo').onclick=closeSheet;
    $('#loYes').onclick=async()=>{closeSheet();await sb.auth.signOut();
-    try{localStorage.removeItem('gupshup_cache')}catch(e){}
+    try{['gupshup_cache','gupshup_feed_cache','gupshup_mon','gupshup_msgs_cache']
+     .forEach(k=>localStorage.removeItem(k))}catch(e){}
     me=null;user=null;view=null;routedUserId=null;tab='chats';welcome()}})};
 }
 /* notification sound (WebAudio, koi file nahi) */
@@ -5006,6 +5302,7 @@ function clearMentionBadge(roomId){const b=mentionBadges();if(!b[roomId])return;
  try{localStorage.setItem('gupshup_mentions_'+(me?.id||''),JSON.stringify(b))}catch(e){}}
 function notifyNew(table,row){
  if(!row||!me||row.sender===me.id)return;
+ if(blocks.includes(row.sender)||blockedBy.includes(row.sender))return;
  const n=settings().notifications;
  let kind=null,title='GupShup',mentioned=false;
  if(table==='messages'){kind='messages';title=profiles[row.sender]?.name||'Naya message';
@@ -5018,6 +5315,7 @@ function notifyNew(table,row){
   if(chatPrefs().muted.includes('group:'+row.group_id))return;
   const myMem=(groupMembers[row.group_id]||[]).find(m=>m.user_id===me.id);
   if(myMem&&myMem.muted)return;
+  mentioned=!!me?.username&&new RegExp('@'+me.username.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b','i').test(String(row.body||''));
   if(view&&view.kind==='group'&&view.id===row.group_id)return;}
  else if(table==='room_messages'){kind='rooms';
   const key=row.room_id==='pakistan'?'pakistan':row.room_id==='world'?'world':'city';
@@ -5030,7 +5328,9 @@ function notifyNew(table,row){
   if(mentioned)bumpMentionBadge(row.room_id);}
  else return;
  if(!n[kind]&&!mentioned)return;
- const senderName=profiles[row.sender]?.name||(LANG==='ur'?'Dost':'Friend');
+ if(kind==='rooms'&&mentioned&&!(groupMembers&&roomMembersList(row.room_id).some(p=>p.id===me.id)))return;
+ const senderName=n.preview?(profiles[row.sender]?.name||(LANG==='ur'?'Dost':'Friend')):'GupShup';
+ if(!n.preview)title='GupShup';
  const msg=n.preview?mediaLabel(String(row.body||'')).slice(0,120):(LANG==='ur'?'Naya message aaya hai':'New message');
  /* GupShup jaisa: private mein title=naam, body=message;
     group/room mein title=group, body="Naam: message" */
@@ -5079,7 +5379,8 @@ function notifyNew(table,row){
     :(profiles[row.sender]?.photo_url&&canSee(profiles[row.sender],'photo')?profiles[row.sender].photo_url:'icons/icon-192.png');
   navigator.serviceWorker.ready.then(reg=>showNotifWithActions(reg,title,{
    body,icon:dpIcon,badge:'icons/icon-192.png',
-   vibrate:notifVibrate(),tag,renotify:true,silent:false,requireInteraction:false,timestamp:Date.now(),
+   vibrate:n.vibration?notifVibrate():[],tag,renotify:true,
+   silent:!n.sound,requireInteraction:false,timestamp:Date.now(),
    /* v70: notification par hi Reply + Mark as read (room par nahi) */
    actions:kind==='rooms'?[]:notifActions(kind),
    data:{chat:kind==='messages'?row.sender:'',group:kind==='groups'?row.group_id:'',
@@ -5152,7 +5453,7 @@ function settingsPage(k){
        <div class="field"><label>Naya password dobara likho</label><input id="pwNew2" type="password" autocomplete="new-password" placeholder="Dobara wahi password"></div>
        <button class="btn" id="pwGo" style="margin:8px 0 14px">Password Badlo</button></div>`)
    +sect('Khatarnaak hissa')
-   +`<div class="card">Account delete karne se tumhari <b>profile, photo, status aur dost</b> khatam ho jayenge aur tum sab ki list se ghayab ho jaoge. Jo chats dusron ke paas hain woh unke paas reh sakti hain.<br><br>
+   +`<div class="card">Account delete karne se tumhari <b>profile, photo, videos, status, likes, followers aur dost</b> khatam ho jayenge aur tum sab ki list se ghayab ho jaoge. Jo chats dusron ke paas hain woh unke paas reh sakti hain.<br><br>
      <button class="btn danger" id="delAcc"> Mera Account Delete Karo</button></div>`;
  }
  else if(k==='privacy')body=sect('Kaun kya dekh sakta hai')
@@ -5181,7 +5482,10 @@ function settingsPage(k){
   body=`<div style="text-align:center;padding:26px 24px 6px;color:var(--muted,#8696a0)">${ic('lock',44)}
    <p class="small" style="line-height:1.7;margin-top:12px">Chhupayi chats chat list mein nahi dikhtin. Woh sirf yahan se khulti hain — apna khufiya emoji likho to chhupayi chats saamne aa jayengi.</p></div>`
   +sect('Khufiya emoji')
-  +`<div style="padding:0 20px"><div class="field"><label>${cur?'Khufiya emoji badlo':'Khufiya emoji set karo'}</label>
+  +`<div style="padding:0 20px">
+    ${cur?`<div class="field"><label>Pehle purana khufiya emoji likho</label>
+    <input id="hideEmojiOld" placeholder="Phone ke keyboard se emoji likho" maxlength="8" autocomplete="off" style="font-size:20px;text-align:center"></div>`:''}
+    <div class="field"><label>${cur?'Khufiya emoji badlo':'Khufiya emoji set karo'}</label>
     <input id="hideEmojiIn" placeholder="Phone ke keyboard se emoji likho" maxlength="8" autocomplete="off" style="font-size:20px;text-align:center"></div>
     <button class="btn" id="hideEmojiSave" style="margin:6px 0 4px">${cur?'Emoji Badlo':'Emoji Set Karo'}</button>
     <p class="small muted" style="line-height:1.6">Emoji sirf is phone par save hota hai. Yaad rakhna — yehi emoji likhne se chhupayi chats khulti hain.</p></div>`
@@ -5232,8 +5536,8 @@ function settingsPage(k){
     ['Google se login kaise hoga?','Logout karke login screen par "Google Se Login Karo" dabao. Ek dafa login ho jaye to app seedha khulti hai.'],
     ['Status kaun dekh sakta hai?','Tum khud chunte ho: Status page ke upar "kis kis ko dikhana hai" wale option se sab ko, sirf doston ko, kuch logon ko chhupa kar, ya sirf chune hue logon ko. Status sirf video hota hai aur 24 ghante baad khud hat jata hai.'],
     ['Koi tang kare to kya karoon?','Us ki profile khol kar Block aur Report karo. Block ke baad woh tumhein message nahi kar sakega.'],
-    ['App band ho to notification aayegi?','Haan, Settings → Notifications mein "App band ho to bhi notification" on karo aur ijazat do. App home screen par install ho to sab se acha chalta hai. Notification par Reply likh kar wahin se jawab bhi ja sakta hai. App khuli ho to GupShup ki apni awaaz bajti hai; app poori band ho to awaaz phone khud deta hai, woh phone ki setting se badalti hai.'],
-    ['Call kaise hogi?','Dost ki private chat kholo, upar  voice call aur  video call ke button hain. Call ke liye dost ki app khuli ya background mein honi chahiye, app poori band ho to call nahi aayegi. Mobile data par call na lage to WiFi par try karo.']]
+    ['App band ho to notification aayegi?','Haan, Settings → Notifications mein "App band ho to bhi notification" on karo aur ijazat do. App home screen par install ho to sab se acha chalta hai. Notification par Reply likh kar wahin se jawab bhi ja sakta hai. App khuli ho to GupShup ki apni awaaz bajti hai; app poori band ho to awaaz phone khud deta hai, woh phone ki setting se badalti hai. Message preview, sound aur vibration ki settings app khuli/background mein lagti hain; band app mein phone ki notification category sab se zyada asar karti hai.'],
+    ['Call kaise hogi?','Dost ki private chat kholo, upar voice call aur video call ke button hain. App band ho to call ki notification aa sakti hai, lekin ring nahi bajegi — notification tap karke app kholo, phir call uthao. Mobile data par call na lage to WiFi par try karo.']]
    .map(([q,a])=>`<details class="faq"><summary>${q}</summary><p>${a}</p></details>`).join('')
   +sect('Madad aur maloomat')
   +`<a class="setrow" href="mailto:tehsinu297@gmail.com?subject=GupShup%20help"><span class="grow"><div class="t">Support se rabta karo</div><div class="d">Email bhejo, jawab milega</div></span><span class="chev">›</span></a>
@@ -5249,7 +5553,8 @@ function settingsPage(k){
  const setPath=async(path,val)=>{
   const[a,b]=path.split('.');const cur=settings();cur[a][b]=val;
   if(path==='privacy.status')cur.privacy.statusSet=true; /* user ne khud chuna hai */
-  await saveSettings(cur);applyLook();toast('Setting save ho gayi');
+  const ok=await saveSettings(cur);applyLook();
+  if(ok)toast('Setting save ho gayi');
  };
  document.querySelectorAll('[data-choice]').forEach(btn=>btn.onclick=()=>{
   const opts=JSON.parse(btn.dataset.opts),path=btn.dataset.choice;
@@ -5304,9 +5609,28 @@ function settingsPage(k){
    const tl=Object.values(likeN).reduce((s,n)=>s+n,0);
    const tc=Object.values(comN).reduce((s,n)=>s+n,0);
    const sorted=[...mine].sort((x,y)=>(+y.views||0)-(+x.views||0));
+   let trendHtml='';
+   try{
+    const snapKey='gupshup_creator_snap_'+me.id;
+    const oldSnap=JSON.parse(localStorage.getItem(snapKey)||'null');
+    const nowSnap={at:Date.now(),views:tv,likes:tl,followers:st.followers};
+    if(oldSnap&&Date.now()-oldSnap.at>3600000){
+     const diff=(label,now,old)=>{
+      const d=now-old;
+      return `<div class="setrow"><span class="grow"><div class="t">${label}</div>
+       <div class="d">${d>0?'▲ Upar gaya':d<0?'▼ Neeche gaya':'— Waisa hi hai'}</div></span>
+       <b>${d>0?'+':''}${fmtN(d)}</b></div>`};
+     trendHtml=sect('Pichli report se')
+      +diff('Views',tv,oldSnap.views||0)
+      +diff('Likes',tl,oldSnap.likes||0)
+      +diff('Followers',st.followers,oldSnap.followers||0);
+    }
+    if(!oldSnap||Date.now()-oldSnap.at>86400000)
+     localStorage.setItem(snapKey,JSON.stringify(nowSnap));
+   }catch(e){}
    const stat=(t,n)=>`<div class="setrow"><span class="grow"><div class="t">${t}</div></span><b>${fmtN(n)}</b></div>`;
    box.innerHTML=stat('Kul views',tv)+stat('Kul likes',tl)+stat('Kul comments',tc)
-    +stat('Followers',st.followers)+stat('Videos',mine.length)
+    +stat('Followers',st.followers)+stat('Videos',mine.length)+trendHtml
     +(sorted.length?sect('Sab se zyada chali video')+sorted.map(v=>
       `<div class="setrow"><span class="grow"><div class="t">${esc((v.caption||'Video').slice(0,60))}</div>
        <div class="d">${listTime(v.created_at)} · ${fmtN(+v.views||0)} views · ${fmtN(likeN[v.id]||0)} likes · ${fmtN(comN[v.id]||0)} comments</div></span></div>`).join('')
@@ -5321,6 +5645,11 @@ function settingsPage(k){
  const gb=$('#goBlock');if(gb)gb.onclick=()=>settingsPage('block');
  const her=$('#hideEmojiRow');if(her)her.onclick=()=>settingsPage('hidechats');
  const hes=$('#hideEmojiSave');if(hes)hes.onclick=()=>{
+  const curEmoji=globalSecretEmoji();
+  if(curEmoji&&!pendingHideKeys){
+   const oldE=cleanEmoji($('#hideEmojiOld')?.value||'');
+   if(oldE!==curEmoji){toast('Purana emoji theek nahi hai');$('#hideEmojiOld')?.focus();return}
+  }
   const e=cleanEmoji($('#hideEmojiIn').value);
   if(!e){toast('Phone ke keyboard se ek emoji likho');$('#hideEmojiIn').focus();return}
   setSecretEmoji(e);
@@ -5332,15 +5661,26 @@ function settingsPage(k){
   if(!e||e!==globalSecretEmoji()){toast('Emoji theek nahi hai');$('#hideOpenIn').focus();return}
   hiddenUnlocked=true;renderHiddenList()};
  const varow=$('#voiceAllowRow');if(varow)varow.onclick=()=>sheet(`<h3>Voice ke liye Allow ek hi dafa</h3>
+  <button class="btn" id="micAllowNow" style="margin:4px 0 12px">Abhi Mic Allow Karo</button>
   <p class="small" style="line-height:1.9">Mic dabate hi recording direct start hogi, bas ek dafa ye pakka kar do:<br>
   1. Allow wala box aaye to sirf <b>Allow</b> dabao — <b>Allow this time</b> wala nahi, woh ek dafa ki ijazat hoti hai aur phir dobara maangta hai<br>
   2. App ko <b>home screen par install</b> karke wahan se kholo, browser tab se nahi — install wali app mein ijazat pakki yaad rehti hai</p>
   <p class="small muted" style="line-height:1.7">Ye ek dafa ho jaye to phone ijazat yaad rakh leta hai aur phir mic dabate hi voice direct start hoti hai, Allow wala box nahi aata.</p>`);
+ const man=$('#micAllowNow');if(man)man.onclick=async()=>{
+  try{
+   const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+   stream.getTracks().forEach(t=>t.stop());
+   closeSheet();toast('Mic allow ho gaya');
+  }catch(e){toast('Mic allow nahi hua — phone settings mein GupShup ko mic ki ijazat do')}};
  document.querySelectorAll('[data-unblock]').forEach(b=>b.onclick=async()=>{
   await sb.from('blocks').delete().eq('blocker',me.id).eq('blocked',b.dataset.unblock);
   await loadAll();settingsPage('block');toast('Unblock ho gaya')});
  const cc=$('#clearCache');if(cc)cc.onclick=async()=>{
   const ks=await caches.keys();await Promise.all(ks.map(x=>caches.delete(x)));
+  try{['gupshup_feed_cache','gupshup_msgs_cache','gupshup_cache']
+   .forEach(k=>localStorage.removeItem(k));
+   Object.keys(localStorage).filter(k=>k.startsWith('gupshup_cp_'))
+    .forEach(k=>localStorage.removeItem(k));}catch(e){}
   toast('Cache saaf ho gaya');settingsPage('storage')};
  const si=$('#storageInfo');
  if(si)(async()=>{
@@ -5350,9 +5690,10 @@ function settingsPage(k){
    if(e.quota)quota=' / '+(e.quota/1073741824).toFixed(1)+' GB jagah mili hai';
   }catch(err){}
   let lsBytes=0;for(const key of Object.keys(localStorage))lsBytes+=(localStorage.getItem(key)||'').length;
+  const since24=new Date(Date.now()-864e5).toISOString();
   const[ph,st]=await Promise.all([
    sb.from('messages').select('id',{count:'exact',head:true}).eq('sender',me.id).like('body','[photo]%'),
-   sb.from('statuses').select('id',{count:'exact',head:true}).eq('user_id',me.id)]);
+   sb.from('statuses').select('id',{count:'exact',head:true}).eq('user_id',me.id).gte('created_at',since24)]);
   si.innerHTML=`<b>Is phone par GupShup ki jagah</b><br><br>
     App ka data: <b>${est}</b>${quota}<br>
     Save settings: <b>${(lsBytes/1024).toFixed(1)} KB</b><br>
@@ -5365,8 +5706,20 @@ function settingsPage(k){
   try{
    const myConvIds=Object.keys(convs).filter(c=>convs[c].includes(me.id));
    const lines=['GupShup Chat Backup','@'+me.username+' · '+new Date().toLocaleString(),''];
+   const fetchAll=async(table,col,ids)=>{
+    let out=[],from=0;
+    while(true){
+     const{data,error}=await sb.from(table).select('*').in(col,ids)
+      .order('created_at').range(from,from+999);
+     if(error)throw error;
+     out=out.concat(data||[]);
+     if(!data||data.length<1000)break;
+     from+=1000;
+    }
+    return out;
+   };
    if(myConvIds.length){
-    const{data}=await sb.from('messages').select('*').in('conversation_id',myConvIds).order('created_at');
+    const data=await fetchAll('messages','conversation_id',myConvIds);
     const byConv={};(data||[]).forEach(m=>{(byConv[m.conversation_id]??=[]).push(m)});
     for(const cid of myConvIds){
      const other=convs[cid].find(x=>x!==me.id);
@@ -5376,7 +5729,7 @@ function settingsPage(k){
     }
    }
    if(myGroups.length){
-    const{data}=await sb.from('group_messages').select('*').in('group_id',myGroups).order('created_at');
+    const data=await fetchAll('group_messages','group_id',myGroups);
     const byG={};(data||[]).forEach(m=>{(byG[m.group_id]??=[]).push(m)});
     for(const gid of myGroups){
      const g=groups.find(x=>x.id===gid);
@@ -5418,18 +5771,48 @@ function settingsPage(k){
     if($('#delWord').value.trim()!=='DELETE')return toast('Pehle DELETE likho');
     const btn=$('#delYes');btn.disabled=true;btn.textContent='Delete ho raha hai…';
     try{
-     await sb.from('statuses').delete().eq('user_id',me.id);
-     await sb.from('blocks').delete().eq('blocker',me.id);
-     await sb.from('friendships').delete().or(`requester.eq.${me.id},addressee.eq.${me.id}`);
-     await sb.from('group_members').delete().eq('user_id',me.id);
-     try{const{data:files}=await sb.storage.from('gupshup').list(me.id);
-      if(files&&files.length)await sb.storage.from('gupshup').remove(files.map(f=>me.id+'/'+f.name));}catch(e){}
+     const delTry=async(q)=>{try{await q}catch(e){}};
+     /* apni videos/status ke file paths pehle ikathay karo */
+     let mediaPaths=[];
+     try{
+      const[{data:myVids},{data:myStats}]=await Promise.all([
+       sb.from('videos').select('video_url,cover_url').eq('user_id',me.id),
+       sb.from('statuses').select('image_url').eq('user_id',me.id)]);
+      mediaPaths=[...(myVids||[]).flatMap(v=>[storagePathOf(v.video_url),storagePathOf(v.cover_url)]),
+       ...(myStats||[]).flatMap(x=>[storagePathOf(x.image_url),
+        storagePathOf(statusMeta(x).ov?.m||'')])].filter(Boolean);
+     }catch(e){}
+     await delTry(sb.from('video_comments').delete().eq('user_id',me.id));
+     await delTry(sb.from('video_comment_likes').delete().eq('user_id',me.id));
+     await delTry(sb.from('video_likes').delete().eq('user_id',me.id));
+     await delTry(sb.from('video_saves').delete().eq('user_id',me.id));
+     await delTry(sb.from('video_reposts').delete().eq('user_id',me.id));
+     await delTry(sb.from('video_shares').delete().eq('user_id',me.id));
+     await delTry(sb.from('videos').delete().eq('user_id',me.id));
+     await delTry(sb.from('status_likes').delete().eq('user_id',me.id));
+     await delTry(sb.from('status_views').delete().eq('viewer_id',me.id));
+     await delTry(sb.from('statuses').delete().eq('user_id',me.id));
+     await delTry(sb.from('follows').delete().or(`follower_id.eq.${me.id},following_id.eq.${me.id}`));
+     await delTry(sb.from('blocks').delete().or(`blocker.eq.${me.id},blocked.eq.${me.id}`));
+     await delTry(sb.from('friendships').delete().or(`requester.eq.${me.id},addressee.eq.${me.id}`));
+     await delTry(sb.from('group_members').delete().eq('user_id',me.id));
+     await delTry(sb.from('push_subscriptions').delete().eq('user_id',me.id));
+     await delTry(sb.from('reports').delete().eq('reporter',me.id));
+     try{
+      const{data:files}=await sb.storage.from('gupshup').list(me.id,{limit:1000});
+      const all=[...new Set([...mediaPaths,
+       ...(files||[]).map(f=>me.id+'/'+f.name)])];
+      for(let i=0;i<all.length;i+=100)
+       await sb.storage.from('gupshup').remove(all.slice(i,i+100));
+     }catch(e){}
      const anon='deleted'+Math.floor(100000+Math.random()*900000);
      const{error}=await sb.from('profiles').update({
       name:'Deleted User',username:anon,photo_url:null,about:'',city:'Other',
       settings:{deleted:true,privacy:{photo:'koi',about:'koi',online:'koi',status:'koi',requests:'koi',groups:'koi',readReceipts:false}}}).eq('id',me.id);
      if(error)throw error;
      closeSheet();await sb.auth.signOut();
+     try{['gupshup_cache','gupshup_feed_cache','gupshup_mon','gupshup_msgs_cache']
+      .forEach(k=>localStorage.removeItem(k))}catch(e){}
      me=null;user=null;view=null;routedUserId=null;tab='chats';welcome();
      toast('Account delete ho gaya');
     }catch(err){btn.disabled=false;btn.textContent='Haan, Account Delete Karo';
@@ -5450,7 +5833,9 @@ function settingsPage(k){
    const b=await cropPhoto(f);if(!b)return;sBlob=b;
    $('#sPrev').innerHTML=`<span class="cropprev big" style="background-image:url(${URL.createObjectURL(b)})"></span>`;
    toast('Photo tayyar hai, Save Karo dabao')};
-  ss.onclick=async()=>{if(!await check())return toast('Username theek karo');
+  ss.onclick=async()=>{
+   if(!$('#sName').value.trim())return toast('Naam likho');
+   if(!await check())return toast('Username theek karo');
    let photo_url=me.photo_url;
    if(sBlob){photo_url=await uploadPhoto(sBlob);if(!photo_url)return}
    const city=cityFieldValue('sCity');
@@ -5507,7 +5892,7 @@ function wpCfg(t){
 async function setWallpaper(id,t){
  const cur=settings();
  if(t==='home')cur.chats.homeWallpaper=id;else cur.chats.chatWallpaper=id;
- await saveSettings(cur);applyLook();
+ const _wpOk=await saveSettings(cur);applyLook();
 }
 function syncWpScreen(){
  const chat=view&&['chat','group','room'].includes(view.kind);
@@ -5522,7 +5907,7 @@ function wallpaperSheet(target){
   <button class="${t==='home'?'on':''}" id="wpTabHome"> Home screen</button>
   <button class="${t==='chat'?'on':''}" id="wpTabChat"> Chat screen</button>
  </div>
- <p class="small muted" style="margin:0 0 12px"><b>${lbl}</b> alag set hoga, dusri screen wala nahi badlega. Photo poori screen par fixed lagegi, scroll par nahi hilegi.</p>
+ <p class="small muted" style="margin:0 0 12px"><b>${lbl}</b> alag set hoga, dusri screen wala nahi badlega. Photo poori screen par fixed lagegi, scroll par nahi hilegi. Apni photo sirf is phone par rehti hai — dusre phone par design lagega.</p>
  <button class="wpphotobtn ${cfg.id==='photo'?'on':''}" id="wpMine" style="${photo?`background-image:linear-gradient(rgba(0,0,0,.35),rgba(0,0,0,.35)),url(${photo})`:''}">
   <span class="wpphotobtn-ic">${ic('camera',24)}</span>
   <span class="wpphotobtn-tx"><b>${photo?'Meri photo lagi hui hai':'Apni photo lagao'}</b>
@@ -5550,8 +5935,10 @@ function wallpaperSheet(target){
     if(wpCfg(other).id!=='photo'||localStorage.getItem(wpPhotoKey(other)))
      localStorage.removeItem(wpOldPhotoKey());
    }catch(e){}
-   if(wpCfg(t).id==='photo')await setWallpaper('rainbow',t);else applyLook();
-   wallpaperSheet(t);toast('Photo hata di, Rainbow design lag gaya ')};
+   const wasPhoto=wpCfg(t).id==='photo';
+   if(wasPhoto)await setWallpaper('rainbow',t);else applyLook();
+   wallpaperSheet(t);
+   toast(wasPhoto?'Photo hata di, Rainbow design lag gaya ':'Photo hata di ')};
   document.querySelectorAll('[data-wp]').forEach(b=>b.onclick=async()=>{
    await setWallpaper(b.dataset.wp,t);wallpaperSheet(t);toast(lbl+' lag gaya ')});
   const setDim=(v,save)=>{const c=settings();
@@ -5585,7 +5972,7 @@ function wpBg(t){
  if(id==='photo')
   return `linear-gradient(rgba(2,10,18,${dim}),rgba(2,10,18,${dim})),url("${photo}") center/cover no-repeat`;
  const w=WALLPAPERS.find(x=>x[0]===id)||WALLPAPERS[0];
- const d2=(dim*.3).toFixed(3); /* designs par bohat halka dim, roshan rahen */
+ const d2=(dim*.65).toFixed(3); /* designs par dim asal mehsoos ho */
  return `linear-gradient(rgba(2,10,18,${d2}),rgba(2,10,18,${d2})),${w[2]}`;
 }
 function applyLook(){
@@ -5614,7 +6001,7 @@ async function wallpaperCrop(file,lbl){
   let W=Math.min(window.innerWidth-32,400);
   let H=Math.min(window.innerHeight-270,W*2.05);
   H=Math.max(320,H);W=Math.min(W,H/1.55);
-  const minScale=Math.max(W/iw,H/ih);
+  let minScale=Math.max(W/iw,H/ih);
   const st={scale:minScale,ox:0,oy:0,rot:0};
   const wrap=document.createElement('div');wrap.className='cropwrap wpcrop';
   wrap.innerHTML=`<div class="crophead"><button class="cropbtn ghost" id="wpCropCancel"> Cancel</button>
@@ -5692,7 +6079,12 @@ async function wallpaperCrop(file,lbl){
    zoomAt(e.clientX-rect.left-W/2,e.clientY-rect.top-H/2,
     st.scale*(e.deltaY<0?1.08:0.92))},{passive:false});
   zoom.oninput=()=>zoomAt(0,0,minScale*zoom.value/100);
-  wrap.querySelector('#wpCropRot').onclick=()=>{st.rot=(st.rot+90)%360;draw()};
+  wrap.querySelector('#wpCropRot').onclick=()=>{
+   st.rot=(st.rot+90)%360;
+   const rot=((st.rot%180)+180)%180===90;
+   minScale=Math.max(W/(rot?ih:iw),H/(rot?iw:ih));
+   if(st.scale<minScale)st.scale=minScale;
+   draw()};
   function close(val){wrap.remove();document.removeEventListener('keydown',onKey);
    if(bmp.close)bmp.close();resolve(val)}
   function onKey(e){if(e.key==='Escape')close(null)}
@@ -7372,9 +7764,26 @@ function mentionHtml(text){
  return esc(text).replace(/@([A-Za-z0-9_]{3,30})/g,(m,u)=>{
   const p=Object.values(profiles).find(x=>x.username&&x.username.toLowerCase()===u.toLowerCase());
   return p?`<span class="mention${p.id===me?.id?' me':''}" data-mention="${p.id}">@${esc(p.username)}</span>`:m})}
-function scrollToMsg(mid){
+async function scrollToMsg(mid){
  const bub=document.querySelector(`.bub[data-mid="${CSS.escape(String(mid))}"]`);
- if(!bub)return toast('Asal message nahi mila — purana ya delete ho gaya hai');
+ if(!bub){
+  if(view&&(view.kind==='room'||view.kind==='group')){
+   try{
+    const table=view.kind==='room'?'room_messages':'group_messages';
+    const{data}=await sb.from(table).select('*').eq('id',mid).maybeSingle();
+    if(data){
+     const p=profiles[data.sender];
+     sheet(`<h3>Pinned message</h3>
+      <p class="small muted">${esc(p?.name||'User')} · ${listTime(data.created_at)} ${time(data.created_at)}</p>
+      <p style="line-height:1.7">${esc(msgPlainText(data.body))}</p>
+      <button class="btn ghost" id="pinMsgClose" style="margin-top:12px">Band Karo</button>`,
+      ()=>{$('#pinMsgClose').onclick=closeSheet});
+     return;
+    }
+   }catch(e){}
+  }
+  return toast('Asal message nahi mila — purana ya delete ho gaya hai');
+ }
  bub.scrollIntoView({behavior:'smooth',block:'center'});
  bub.classList.remove('flash');void bub.offsetWidth;bub.classList.add('flash');
  setTimeout(()=>bub.classList.remove('flash'),1700)}
@@ -7387,12 +7796,15 @@ function bindMsgTaps(){
 /* v78: room mein @ likho to logon ki list aaye, tap = @username lag jaye */
 function paintMentionBox(inp){
  const box=$('#mentionBox');if(!box)return;
- if(!view||view.kind!=='room'){box.innerHTML='';return}
+ if(!view||(view.kind!=='room'&&view.kind!=='group')){box.innerHTML='';return}
  const upto=inp.value.slice(0,inp.selectionStart??inp.value.length);
  const m=/(?:^|\s)@([A-Za-z0-9_]*)$/.exec(upto);
  if(!m){box.innerHTML='';return}
  const q=m[1].toLowerCase();
- const mem=roomMembersList(view.id).filter(p=>p.id!==me.id&&p.username
+ const pool=view.kind==='group'
+  ?(groupMembers[view.id]||[]).map(m=>profiles[m.user_id]).filter(Boolean)
+  :roomMembersList(view.id);
+ const mem=pool.filter(p=>p.id!==me.id&&p.username
   &&(p.username.toLowerCase().includes(q)||p.name.toLowerCase().includes(q))).slice(0,6);
  if(!mem.length){box.innerHTML='';return}
  box.innerHTML=`<div class="mentionbox">${mem.map(p=>
@@ -7681,7 +8093,11 @@ function groupInfoView(){
  const gc=$('#gClearAll');if(gc)gc.onclick=()=>{view={kind:'group',id:g.id,title:g.name};adminClearChat()};
  $('#addMem').onclick=()=>{
   const inGroup=new Set(mem.map(m=>m.user_id));
-  const cand=friendIds().filter(id=>!inGroup.has(id)&&!blocks.includes(id)&&privOf(profiles[id]).groups!=='koi');
+  const cand=Object.values(profiles)
+   .filter(pr=>pr.id!==me.id&&!inGroup.has(pr.id)&&!blocks.includes(pr.id)
+    &&privOf(pr).groups!=='koi'
+    &&(privOf(pr).groups==='sab'||friendIds().includes(pr.id)))
+   .map(pr=>pr.id);
   sheet(`<h3>Member Add Karo</h3>${cand.length?cand.map(id=>{const p=profiles[id];
    return `<div class="row" style="padding-left:0;padding-right:0">${av(p)}
    <div class="grow"><div class="name">${esc(p?.name||'')}</div><div class="preview">@${esc(p?.username||'')}</div></div>
@@ -7780,8 +8196,9 @@ async function adminBan(scope,sid,uid,kind){
 }
 async function adminUnban(scope,sid,uid,kinds){
  if(!iAmAdmin())return;
+ const allKinds=[...new Set([...(kinds||[]),'mute'])];
  const{error}=await sb.from('admin_bans').delete()
-  .eq('scope',scope).eq('scope_id',String(sid)).eq('user_id',uid).in('kind',kinds);
+  .eq('scope',scope).eq('scope_id',String(sid)).eq('user_id',uid).in('kind',allKinds);
  if(error)return adminFail(error);
  await loadAll();toast(' Pabandi hat gayi');
  if(view&&(view.kind==='room'||view.kind==='group'))loadMessages();
@@ -7816,14 +8233,23 @@ async function adminClearChat(){
   'Haan, sab delete karo',async()=>{
    const table=v.kind==='room'?'room_messages':'group_messages';
    const col=v.kind==='room'?'room_id':'group_id';
-   const{data:dm}=await sb.from(table).select('body').eq(col,v.id);
+   let dm=[],from=0;
+   while(true){
+    const{data}=await sb.from(table).select('body').eq(col,v.id).range(from,from+999);
+    dm=dm.concat(data||[]);
+    if(!data||data.length<1000)break;
+    from+=1000;
+   }
    const{error}=await sb.from(table).delete().eq(col,v.id);
    if(error)return adminFail(error);
    await removeMsgMedia(dm);
    toast(' Saari chat saaf ho gayi');loadMessages();});
 }
 function roomMembersList(roomId){
- const all=Object.values(profiles);
+ const bannedIds=new Set(adminBans.filter(b=>b.scope==='room'
+  &&String(b.scope_id)===String(roomId)&&['ban','kick'].includes(b.kind)).map(b=>b.user_id));
+ const all=Object.values(profiles).filter(p=>p.name!=='Deleted User'
+  &&!(p.settings&&p.settings.deleted)&&!bannedIds.has(p.id));
  if(roomId.startsWith('city:')){const c=roomId.slice(5);
   return all.filter(p=>normCity(p.city).toLowerCase()===c)}
  return all;
@@ -7898,7 +8324,7 @@ function roomAddSheet(roomId,roomTitle){
     const{data,error}=await sb.from('profiles').update({city:cityName}).eq('id',uid).select('id');
     if(error||!data||!data.length){b.disabled=false;
      return toast(' Add wala control abhi on ho raha hai, thodi dair mein try karo')}
-    await sb.from('rooms').upsert({id:roomId,title:cityName+' Room',kind:'city'});
+    await sb.from('rooms').upsert({id:roomId,title:roomMeta[roomId]?.title||cityName+' Room',kind:'city'},{onConflict:'id',ignoreDuplicates:true});
    }
    await loadAll();closeSheet();
    toast(` ${p?.name||'User'} room mein add ho gaya`);
