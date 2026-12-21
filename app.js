@@ -937,7 +937,7 @@ function usernameError(u){u=(u||'').trim().toLowerCase();if(u.length<8)return 'U
 function suggestions(name,base){const b=(base||name||'user').toLowerCase().replace(/[^a-z]/g,'').slice(0,10)||'user';const out=[];for(const s of ['786pk','123pk','786khan','123','007pk','786','1234','pk786']){const u=(b+s).slice(0,30);if(!usernameError(u)&&!out.includes(u))out.push(u)}return out.slice(0,5)}
 const COLORS=['#f15c6d','#53bdeb','#25d366','#ffb02e','#b388ff','#ff8a65','#4dd0e1','#aed581'];
 function nameColor(id){let h=0;for(const c of String(id))h=(h*31+c.charCodeAt(0))%997;return COLORS[h%COLORS.length]}
-const APP_V='106';
+const APP_V='107';
 /* v58: "Naya version" banner BILKUL hata diya (Ali: "New version khatao").
    Koi banner nahi, koi toast nahi, app khud reload bhi nahi hogi.
    Update khamoshi se sirf agli dafa app khulne par lagega: naya service
@@ -1752,18 +1752,35 @@ async function loadAll(){
 function friendIds(){return friends.map(f=>f.requester===me.id?f.addressee:f.requester)}
 function subscribe(){if(channel)sb.removeChannel(channel);
  clearInterval(heartbeatT);
- /* v90: heartbeat background mein bhi chale (app peeche ho, doosri app
-    khuli ho) taake dost ko online dikhe aur tick theek rahe. App poori
-    band ho jaye to phone khud sula deta hai — woh had hai, jhoota
-    online nahi dikhate, last seen dikhta hai. */
- const beat=()=>{if(me)sb.from('profiles').update({last_seen:new Date().toISOString()}).eq('id',me.id).then(()=>{},()=>{})};
+ /* v107 presence fix: pehle heartbeat sirf 30s timer par tha. App
+    background mein jaye (game khul jaye) to Chrome timer sust kar deta
+    hai aur kuch dair baad page freeze kar deta hai — heartbeat ruk jata
+    tha, 2.5 minute baad dost ko offline dikhta tha, data on honay ke
+    bawajood. Ab: (1) Web Lock pakra rehta hai, is se Chrome page ko
+    freeze nahi karta, heartbeat + presence + login token taaza rehte
+    hain; (2) har mauqay par beat (online/pageshow/focus/resume/freeze);
+    (3) online window 6 minute, taake sust timer ke gap mein offline
+    na dikhe. App poori band kar di jaye to heartbeat rukega aur last
+    seen dikhega — jhoota online nahi. */
+ try{if(navigator.locks&&!window._presLock)
+  window._presLock=navigator.locks.request('gupshup-presence',{mode:'shared'},
+   ()=>new Promise(()=>{})).catch(()=>{})}catch(e){}
+ const beat=()=>{if(!me)return;const now=new Date().toISOString();
+  if(profiles[me.id])profiles[me.id].last_seen=now;
+  sb.from('profiles').update({last_seen:now}).eq('id',me.id).then(()=>{},()=>{});
+  if(window._presTrack)window._presTrack()};
  beat();
- heartbeatT=setInterval(beat,30000);
+ heartbeatT=setInterval(beat,25000);
  document.onvisibilitychange=()=>{beat();
   if(document.visibilityState==='visible'){
    markDelivered();syncPush();
    clearTimeout(rtTimer);rtTimer=setTimeout(rtRefresh,400);}};
  window.onpagehide=()=>{beat()};
+ window.onpageshow=()=>{beat()};
+ window.ononline=()=>{beat()};
+ window.onfocus=()=>{beat()};
+ document.onfreeze=()=>{beat()};
+ document.onresume=()=>{beat()};
  let rtTimer=null,rtBusy=false,rtAgain=false;
  const rtRefresh=async()=>{
   if(document.hidden)return; /* background mein render nahi, wapas aane par hoga */
@@ -1806,6 +1823,16 @@ function subscribe(){if(channel)sb.removeChannel(channel);
    document.querySelectorAll('.bub[data-mid="'+m.id+'"] .ticks').forEach(el=>{
     const tmp=document.createElement('span');tmp.innerHTML=tickHtml(m);
     if(tmp.firstChild)el.replaceWith(tmp.firstChild)});
+   /* v107: delivered/read ho gaya = dost ka phone pohanch gaya. Us ka
+      last_seen yahin taaza kar do taake chat ke upar offline ki jagah
+      Online aa jaye, sirf tick na badle. */
+   if(me&&m.sender===me.id&&(m.delivered_at||m.read_at)){
+    const other=(convs[m.conversation_id]||[]).find(x=>x!==me.id);
+    const at=m.read_at||m.delivered_at;
+    if(other&&profiles[other]&&(!profiles[other].last_seen
+      ||new Date(at)>new Date(profiles[other].last_seen)))
+     profiles[other].last_seen=at;
+    updateOnlineDots();if(view?.kind==='chat')updateChatSub();}
    return;}
   if((payload.table==='group_messages'||payload.table==='room_messages')
      &&payload.eventType==='UPDATE')return;
@@ -1884,6 +1911,7 @@ function subscribe(){if(channel)sb.removeChannel(channel);
   .on('presence',{event:'leave'},presSync)
   .subscribe(async s=>{if(s==='SUBSCRIBED'){await pres.track({at:Date.now()});
    /* v59: presence taaza rakho taake online/offline theek pata chale */
+   window._presTrack=()=>{if(me)pres.track({at:Date.now()}).catch(()=>{})};
    clearInterval(window._presBeat);
    window._presBeat=setInterval(()=>{if(me)pres.track({at:Date.now()}).catch(()=>{})},30000);}});
  clearInterval(window._onlineTick);
@@ -1894,10 +1922,19 @@ function subscribe(){if(channel)sb.removeChannel(channel);
 function online(id){if(me&&id===me.id)return true;const p=profiles[id];
  if(p&&!canSee(p,'online'))return false;
  if(presence[id])return true;
- /* v90: app background mein ho to heartbeat se last_seen taaza rehta hai
-    — pichhle dhai minute mein active tha to online dikhao. Is se purana
-    ho to online NAHI, saaf last seen dikhega (fake online nahi). */
- return !!(p&&p.last_seen&&Date.now()-new Date(p.last_seen).getTime()<150000)}
+ /* v107: 6 minute window — background mein Chrome heartbeat timer sust
+    kar deta hai, gap aata hai; dhai minute par dost game khelte hue bhi
+    offline dikh jata tha. 6 minute se purana ho to online NAHI, saaf
+    last seen (fake online nahi). */
+ if(p&&p.last_seen&&Date.now()-new Date(p.last_seen).getTime()<360000)return true;
+ /* v107: mera message abhi delivered hua hai = us ka phone data par
+    pohanch gaya, app background/band thi tab bhi. Ye asal saboot hai,
+    is liye online dikhao chahe last_seen purana reh gaya ho. */
+ try{for(const cid in lastByConv){const m=lastByConv[cid];
+  if(m&&me&&m.sender===me.id&&m.delivered_at
+   &&Date.now()-new Date(m.delivered_at).getTime()<360000
+   &&(convs[cid]||[]).includes(id))return true}}catch(e){}
+ return false}
 function updateOnlineDots(){ /* presence par sirf hari batti badlo, screen dobara nahi */
  document.querySelectorAll('[data-uid]').forEach(el=>{
   const wrap=el.querySelector('.avwrap');if(!wrap)return;
