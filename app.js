@@ -51,7 +51,7 @@ const TR=[
 ['Log add karo','Add people'],['Kisi ko is room mein shamil karo','Add someone to this room'],
 ['Saari chat delete karo (sab ke liye)','Delete all chat (for everyone)'],
 ['Chat delete karo?','Delete chat?'],['Chat delete karo','Delete chat'],['Chat saaf karo?','Clear chat?'],['Chat saaf karo','Clear chat'],
-['Block Karo','Block'],['Block karo','Block'],['Unblock Karo','Unblock'],['Mute karo','Mute'],
+['Block Karo','Block'],['Video ki report','Video analytics'],['Meri videos kitni chali','How my videos are doing'],['Kul views','Total views'],['Kul likes','Total likes'],['Kul comments','Total comments'],['Sab se zyada chali video','Top videos'],['Abhi koi video nahi lagayi','No videos posted yet'],['Report ban rahi hai…','Building your report…'],['Dost khatam karo','Unfriend'],['Dosti khatam ho gayi','Unfriended'],['Dosti khatam karo?','Unfriend?'],['Haan, dosti khatam karo','Yes, unfriend'],['Block karo','Block'],['Unblock Karo','Unblock'],['Mute karo','Mute'],
 ['Report karo','Report'],['Pin karo (upar rakho)','Pin'],['Pin karo','Pin'],
 ['Repost karo','Repost'],['Repost khatam karo','Remove repost'],['Share karo','Share'],['Link copy karo','Copy link'],
 ['Photo Badlo','Change photo'],['Wallpaper badlo','Change wallpaper'],['Apni photo lagao','Add your photo'],
@@ -889,7 +889,7 @@ function usernameError(u){u=(u||'').trim().toLowerCase();if(u.length<8)return 'U
 function suggestions(name,base){const b=(base||name||'user').toLowerCase().replace(/[^a-z]/g,'').slice(0,10)||'user';const out=[];for(const s of ['786pk','123pk','786khan','123','007pk','786','1234','pk786']){const u=(b+s).slice(0,30);if(!usernameError(u)&&!out.includes(u))out.push(u)}return out.slice(0,5)}
 const COLORS=['#f15c6d','#53bdeb','#25d366','#ffb02e','#b388ff','#ff8a65','#4dd0e1','#aed581'];
 function nameColor(id){let h=0;for(const c of String(id))h=(h*31+c.charCodeAt(0))%997;return COLORS[h%COLORS.length]}
-const APP_V='104';
+const APP_V='105';
 /* v58: "Naya version" banner BILKUL hata diya (Ali: "New version khatao").
    Koi banner nahi, koi toast nahi, app khud reload bhi nahi hogi.
    Update khamoshi se sirf agli dafa app khulne par lagega: naya service
@@ -1915,7 +1915,9 @@ function stopActivity(){
 function totalUnread(){let t=0;for(const cid in unreadByConv){
   const other=(convs[cid]||[]).find(x=>x!==me?.id);
   if(other&&isSecretKey('chat:'+other))continue;
-  t+=unreadByConv[cid]||0}return t}
+  t+=unreadByConv[cid]||0}
+ for(const gid in unreadByGroup){if(isSecretKey('group:'+gid))continue;t+=unreadByGroup[gid]||0}
+ return t}
 
 /* ---------- shell ---------- */
 function shell(inner,fab='',opts={}){
@@ -1955,6 +1957,7 @@ function menuAction(k){
  if(k==='contact')return userSheet(view.other);
  if(k==='groupinfo')return groupInfoView();
  if(k==='block')return blockUser(view.other);
+ if(k==='unfriend')return unfriendUser(view.other);
  if(k==='report')return reportUser(view.other);
  if(k==='hidechat'){const kk=view.kind==='group'?'group:'+view.id:'chat:'+view.other;
   return hideChatKeys([kk])}
@@ -2112,7 +2115,7 @@ function renderChats(){
   items.push({type:'chat',id,p,cid,last,unread:cid?(unreadByConv[cid]||0):0,ts:last?+new Date(last.created_at):0})}
  for(const g of groups.filter(g=>myGroups.includes(g.id))){
   const last=lastByGroup[g.id];
-  items.push({type:'group',id:g.id,g,last,unread:0,ts:last?+new Date(last.created_at):+new Date(g.created_at)})}
+  items.push({type:'group',id:g.id,g,last,unread:unreadByGroup[g.id]||0,ts:last?+new Date(last.created_at):+new Date(g.created_at)})}
  const cp=chatPrefs();
  const secretQ=normEmoji(searchQ);
  items=items.filter(i=>{const k=itemKey(i);
@@ -2344,14 +2347,15 @@ function groupSubjectView(selected){
   toast('Group photo tayyar hai')};
  $('#gIcon').oninput=e=>{if(!gBlob)$('#gAv').textContent=e.target.value||''};
  $('#gColor').oninput=e=>{$('#gAv').style.background=e.target.value};
- $('#gGo').onclick=async()=>{
-  const name=$('#gName').value.trim();if(!name)return toast('Group ka naam likho');
+ $('#gGo').onclick=async()=>{const goBtn=$('#gGo');if(goBtn.disabled)return;goBtn.disabled=true;
+  const name=$('#gName').value.trim();if(!name){goBtn.disabled=false;return toast('Group ka naam likho')}
   let gIcon=$('#gIcon').value||'';
   if(gBlob){const u=await uploadPhoto(gBlob,'group-');if(!u)return;gIcon=u}
   const{data,error}=await sb.from('groups').insert({name,description:$('#gDesc').value.trim(),
    icon:gIcon,color:$('#gColor').value,owner:me.id}).select().single();
-  if(error)return toast(error.message);
-  await sb.from('group_members').insert([me.id,...selected].map(user_id=>({group_id:data.id,user_id})));
+  if(error){goBtn.disabled=false;return toast(error.message)}
+  const{error:memErr}=await sb.from('group_members').insert([me.id,...selected].map(user_id=>({group_id:data.id,user_id})));
+  if(memErr){goBtn.disabled=false;return toast('Group bana lekin dost add nahi hue, dobara try karo')}
   await loadAll();view={kind:'group',id:data.id,title:name};renderView();toast('Group ban gaya')};
 }
 
@@ -4566,7 +4570,7 @@ function renderRooms(){
  const chips=[['trending',' Trending'],['friends',' Friends'],['gaming',' Gaming'],['music',' Music'],['fun',' Fun']];
  const myG=groups.filter(g=>myGroups.includes(g.id));
  const kw={trending:'',friends:'friend dost',gaming:'gaming game cricket',music:'music gana',fun:'fun maza'};
- const shown=!groupChip?myG:myG.filter(g=>{const hay=(g.name+' '+(g.description||'')).toLowerCase();
+ const shown=(!groupChip||groupChip==='trending')?myG:myG.filter(g=>{const hay=(g.name+' '+(g.description||'')).toLowerCase();
    return kw[groupChip].split(' ').some(w=>w&&hay.includes(w))});
  const coverGrads=['linear-gradient(140deg,#0a7a4a,#063a5c)','linear-gradient(140deg,#7a2e8a,#1a0b3a)','linear-gradient(140deg,#0b4a9a,#041a3a)','linear-gradient(140deg,#b35c0a,#3a1604)','linear-gradient(140deg,#0a6d6d,#042a2a)','linear-gradient(140deg,#8a1a3a,#2a0412)'];
  const gcard=g=>{const last=lastByGroup[g.id],mem=(groupMembers[g.id]||[]).length,un=unreadByGroup[g.id]||0;
@@ -4817,27 +4821,27 @@ function renderSettings(){
    ${me.about?`<div class="prof-bio">${esc(me.about)} </div>`:''}</div>
   <button class="editprof" id="profHead">${ic('compose',16)} Edit Profile</button></div>
  <div class="setcards">
+ <div class="secttl" style="padding:14px 16px 4px">Chat settings</div>
  ${items.map(([k,i,t,d,c])=>`<button class="setcard" data-set="${k}"><span class="tile ${c}">${ic(i,25)}</span>
   <span class="grow"><span class="t">${t}</span><span class="d">${d}</span></span><span class="chev">›</span></button>`).join('')}
  <button class="setcard" id="langRow"><span class="tile ti-teal2">${ic('help',25)}</span>
   <span class="grow"><span class="t">Language</span><span class="d" id="langCur">${langName()}</span></span><span class="chev">›</span></button>
  ${installRowHtml()}
+ <div class="secttl" style="padding:14px 16px 4px">Creator tools</div>
+ <button class="setcard" id="creatorRow"><span class="tile ti-orange">${ic('video',25)}</span>
+  <span class="grow"><span class="t">Video ki report</span><span class="d">Meri videos kitni chali</span></span><span class="chev">›</span></button>
  <button class="moncard" id="monetize">${monetizeHtml(monCachedStats())}</button>
- <button class="premiumcard" id="premium"><span class="prem-star"></span>
-  <span class="grow"><span class="t">GupShup <em>Premium</em></span>
-  <span class="d">Get more features & enjoy ad-free experience!</span></span>
-  <span class="upgrade"> Upgrade</span></button>
  <button class="setcard" id="logout"><span class="tile ti-red2">${ic('back',25)}</span>
   <span class="grow"><span class="t" style="color:#ff8fa0">Logout</span><span class="d">Dobara login karna hoga</span></span><span class="chev">›</span></button>
  </div>
  <p class="small muted" style="text-align:center;padding:16px"> GupShup · @${esc(me.username)} · Version ${APP_V}</p>`,
  '',{gear:true});
  $('#profHead').onclick=()=>settingsPage('profile');
+ const cr=$('#creatorRow');if(cr)cr.onclick=()=>settingsPage('creator');
  /* v81: DP/profile par click = apna POORA profile (videos, views,
     followers/following/likes). Gallery yahan NAHI khulegi —
     picture badalna sirf Edit Profile se hoga. */
  $('#profPhoto').onclick=()=>openCreatorProfile(me.id);
- $('#premium').onclick=()=>toast('Premium jald aa raha hai ');
  monetizeStats().then(st=>{const mc=$('#monetize');if(mc)mc.innerHTML=monetizeHtml(st)});
  $('#monetize').onclick=async()=>{const st=await monetizeStats();
   const unlocked=st.followers>=MON_FOLLOWERS&&st.likes>=MON_LIKES;
@@ -5074,7 +5078,7 @@ function notifyNew(table,row){
     ?groups.find(x=>x.id===row.group_id).icon
     :(profiles[row.sender]?.photo_url&&canSee(profiles[row.sender],'photo')?profiles[row.sender].photo_url:'icons/icon-192.png');
   navigator.serviceWorker.ready.then(reg=>showNotifWithActions(reg,title,{
-   body,icon:dpIcon,image:/^https?:\/\//.test(dpIcon)?dpIcon:undefined,badge:'icons/icon-192.png',
+   body,icon:dpIcon,badge:'icons/icon-192.png',
    vibrate:notifVibrate(),tag,renotify:true,silent:false,requireInteraction:false,timestamp:Date.now(),
    /* v70: notification par hi Reply + Mark as read (room par nahi) */
    actions:kind==='rooms'?[]:notifActions(kind),
@@ -5236,7 +5240,8 @@ function settingsPage(k){
     <a class="setrow" href="privacy.html" target="_blank" rel="noopener"><span class="grow"><div class="t">Privacy Policy</div><div class="d">Tumhara data kaise istemal hota hai</div></span><span class="chev">›</span></a>
     <a class="setrow" href="terms.html" target="_blank" rel="noopener"><span class="grow"><div class="t">Terms of Service</div><div class="d">App ke usool</div></span><span class="chev">›</span></a>`
   +line('App version','GupShup Version '+APP_V,'');
- const titles={profile:'Profile',account:'Account',privacy:'Privacy',notif:'Notifications',chats:'Chats',storage:'Storage and data',block:'Blocked contacts',help:'Help',hidechats:'Chhupayi chats'};
+ if(k==='creator')body=sect('Video ki report')+'<div id="creatorBox"><div class="card">Report ban rahi hai…</div></div>';
+ const titles={profile:'Profile',creator:'Video ki report',account:'Account',privacy:'Privacy',notif:'Notifications',chats:'Chats',storage:'Storage and data',block:'Blocked contacts',help:'Help',hidechats:'Chhupayi chats'};
  app.innerHTML=`<div class="chathead"><button class="iconbtn" id="backBtn">${ic('back',23)}</button>
  <div class="grow" style="padding-left:4px"><div class="nm">${titles[k]||'Settings'}</div></div></div>
  <div class="main">${body}</div>`;
@@ -5283,6 +5288,32 @@ function settingsPage(k){
   <button class="btn" id="lockTest">Abhi Test Karo</button>`,()=>{
    const lt=$('#lockTest');if(lt)lt.onclick=()=>{closeSheet();testPush()};});
  const vr=$('#vibRow');if(vr)vr.onclick=vibPickerSheet;
+ if(k==='creator'){(async()=>{
+  const box=$('#creatorBox');if(!box)return;
+  try{
+   const[{data:vids},{data:likes},{data:coms},st]=await Promise.all([
+    sb.from('videos').select('*').eq('user_id',me.id).order('created_at',{ascending:false}).limit(100),
+    sb.from('video_likes').select('video_id'),
+    sb.from('video_comments').select('video_id'),
+    monetizeStats()]);
+   const mine=vids||[],ids=new Set(mine.map(v=>v.id));
+   const likeN={},comN={};
+   (likes||[]).forEach(x=>{if(ids.has(x.video_id))likeN[x.video_id]=(likeN[x.video_id]||0)+1});
+   (coms||[]).forEach(x=>{if(ids.has(x.video_id))comN[x.video_id]=(comN[x.video_id]||0)+1});
+   const tv=mine.reduce((s,v)=>s+(+v.views||0),0);
+   const tl=Object.values(likeN).reduce((s,n)=>s+n,0);
+   const tc=Object.values(comN).reduce((s,n)=>s+n,0);
+   const sorted=[...mine].sort((x,y)=>(+y.views||0)-(+x.views||0));
+   const stat=(t,n)=>`<div class="setrow"><span class="grow"><div class="t">${t}</div></span><b>${fmtN(n)}</b></div>`;
+   box.innerHTML=stat('Kul views',tv)+stat('Kul likes',tl)+stat('Kul comments',tc)
+    +stat('Followers',st.followers)+stat('Videos',mine.length)
+    +(sorted.length?sect('Sab se zyada chali video')+sorted.map(v=>
+      `<div class="setrow"><span class="grow"><div class="t">${esc((v.caption||'Video').slice(0,60))}</div>
+       <div class="d">${listTime(v.created_at)} · ${fmtN(+v.views||0)} views · ${fmtN(likeN[v.id]||0)} likes · ${fmtN(comN[v.id]||0)} comments</div></span></div>`).join('')
+     :'<div class="empty">Abhi koi video nahi lagayi</div>')
+    +'<p class="small muted" style="padding:12px 16px;line-height:1.7">Video 7 din baad khud hat jati hai, is liye report mein wohi videos hain jo abhi app mein hain.</p>';
+  }catch(e){box.innerHTML='<div class="card">Report nahi bani, internet check karke dobara kholo</div>'}
+ })()}
  const pt=$('#pushTest');if(pt){pushStatusText().then(t=>{const el=$('#pushStatus');if(el)el.textContent=t});pt.onclick=testPush}
  const spr=$('#statusPrivRow');if(spr)spr.onclick=()=>statusAudienceSheet(()=>settingsPage('privacy'));
  const wph=$('#wpHomeRow');if(wph)wph.onclick=()=>wallpaperSheet('home');
@@ -5753,7 +5784,8 @@ async function openChat(otherId){
  let cid=Object.keys(convs).find(c=>convs[c].includes(me.id)&&convs[c].includes(otherId));
  if(!cid){cid=crypto.randomUUID();const{error}=await sb.from('conversations').insert({id:cid});
   if(error)return toast(error.message);
-  await sb.from('conversation_members').insert([{conversation_id:cid,user_id:me.id},{conversation_id:cid,user_id:otherId}]);
+  const{error:memErr}=await sb.from('conversation_members').insert([{conversation_id:cid,user_id:me.id},{conversation_id:cid,user_id:otherId}]);
+  if(memErr)return toast('Chat nahi khuli, dobara try karo');
   await loadAll()}
  view={kind:'chat',id:cid,other:otherId,title:profiles[otherId]?.name||'Chat'};renderView();
 }
@@ -5797,7 +5829,7 @@ function renderView(){
   <div class="grow"><div class="nm">${esc(v.title)}</div><div class="sub" id="chatSub"></div></div>`;
  app.innerHTML=`<div class="chathead chatview"><button class="iconbtn backbtn" id="backBtn">${ic('back',26)}</button>
  <button class="who" id="whoBtn">${head}</button>
- ${v.kind==='room'?'':`<button class="callbtn" id="callBtn" aria-label="Voice call">${ic('phone',22)}</button>
+ ${v.kind!=='chat'?'':`<button class="callbtn" id="callBtn" aria-label="Voice call">${ic('phone',22)}</button>
  <button class="callbtn" id="vidBtn" aria-label="Video call">${ic('video',24)}</button>`}
  <button class="iconbtn menubtn" id="menuBtn" aria-label="Menu">${ic('dots',24)}</button></div>
  <div id="pinBar"></div>
@@ -5807,7 +5839,7 @@ function renderView(){
  <div id="emojiBox"></div>
  <div class="composer"><div class="inputpill">
   <button class="iconbtn emojibtn" id="emojiBtn">${ic('emoji',27)}</button>
-  <textarea id="msgIn" placeholder="Message likho..." rows="1" autocomplete="off"></textarea>
+  <textarea id="msgIn" maxlength="1900" placeholder="Message likho..." rows="1" autocomplete="off"></textarea>
   <button class="cambtn" id="camBtn" aria-label="Photo ya video bhejo">${ic('camera',24)}</button>
   <input type="file" id="photoIn" accept="image/*,video/mp4,video/webm,video/quicktime,video/*" multiple hidden></div>
  <button class="sendbtn" id="sendBtn" aria-label="Voice message">${ic('micfill',25)}</button></div>`;
@@ -5821,7 +5853,7 @@ function renderView(){
  if(cb)cb.onclick=()=>startCall('voice');
  if(v.kind==='room'){clearMentionBadge(v.id);paintPinBar()}
  $('#menuBtn').onclick=e=>{e.stopPropagation();
-  if(v.kind==='chat')dropdown([...(isSecretKey('chat:'+v.other)?[['unhidechat',' Chat wapas lao'],['contact',' Contact dekho']]:[['contact',' Contact dekho'],['hidechat',' Chat chhupao']]),['wallpaper',' Wallpaper badlo'],['clear',' Chat saaf karo'],['delchat',' Chat delete karo'],['block',' Block karo'],['report',' Report karo']]);
+  if(v.kind==='chat')dropdown([...(isSecretKey('chat:'+v.other)?[['unhidechat',' Chat wapas lao'],['contact',' Contact dekho']]:[['contact',' Contact dekho'],['hidechat',' Chat chhupao']]),['wallpaper',' Wallpaper badlo'],['clear',' Chat saaf karo'],['delchat',' Chat delete karo'],...(friendIds().includes(v.other)?[['unfriend','Dost khatam karo']]:[]),['block',' Block karo'],['report',' Report karo']]);
   else if(v.kind==='group')dropdown([...(isSecretKey('group:'+v.id)?[['unhidechat',' Chat wapas lao'],['groupinfo',' Group info']]:[['groupinfo',' Group info'],['hidechat',' Chat chhupao']]),['wallpaper',' Wallpaper badlo'],...(iAmAdmin()||groups.find(g=>g.id===v.id)?.owner===me.id?[['groupedit',' Group badlo (naam/photo)'],['adminclear',' Saari chat delete karo (sab ke liye)']]:[]),['clear',' Chat saaf karo'],['delchat',' Chat delete karo']]);
   else dropdown([['roominfo','Room info · log dekho'],['wallpaper',' Wallpaper badlo'],...(iAmAdmin()?[['roomedit',' Room badlo (naam/photo)'],['adminclear',' Saari chat delete karo (sab ke liye)']]:[]),['mute','Room mute / unmute'],['clear',' Chat saaf karo']])};
  const inp=$('#msgIn'),sendBtn=$('#sendBtn');
@@ -5867,7 +5899,10 @@ function renderView(){
  joinAct(v.kind,v.id); /* v44: channel chat list ke liye bhi zinda rehta hai */
  if((v.kind==='room'||v.kind==='group')&&(iAmMuted(v.kind,v.id)||iAmBanned(v.kind,v.id))){
   inp.disabled=true;inp.placeholder=iAmBanned(v.kind,v.id)?'Tumhein yahan se nikala gaya hai ':'Tumhein mute kiya gaya hai ';
-  sendBtn.disabled=true;sendBtn.style.opacity=.4;}
+  sendBtn.disabled=true;sendBtn.style.opacity=.4;
+  const eb=$('#emojiBtn'),cb2=$('#camBtn');
+  if(eb){eb.disabled=true;eb.style.opacity=.4}
+  if(cb2){cb2.disabled=true;cb2.style.opacity=.4}}
  loadMessages();
 }
 function mediaBubbleHtml(md,mine,senderP,pend){
@@ -6682,14 +6717,12 @@ function updateCallUi(){
    <button class="callact" id="callMute" aria-label="Mute">${ic(call.muted?'mute':'mic',24)}</button>
    ${call.kind==='video'?`<button class="callact" id="callCam" aria-label="Camera band/chalu">${ic('video',24)}</button>
    <button class="callact" id="callFlip" aria-label="Camera ghumao">${ic('camera',24)}</button>`:''}
-   <button class="callact" id="callSpk" aria-label="Speaker">${ic('volume',24)}</button>
    <button class="callact reject" id="callEnd" aria-label="Call band karo">${ic('phone',26)}</button>`;
   $('#callMute').onclick=()=>{call.muted=!call.muted;
    call.stream?.getAudioTracks().forEach(t=>t.enabled=!call.muted);updateCallUi()};
   const cam=$('#callCam');if(cam)cam.onclick=()=>{call.camOff=!call.camOff;
    call.stream?.getVideoTracks().forEach(t=>t.enabled=!call.camOff);updateCallUi()};
   const flip=$('#callFlip');if(flip)flip.onclick=flipCamera;
-  $('#callSpk').onclick=()=>toast('Awaaz phone ke speaker se aa rahi hai  Volume button se tez karo');
   $('#callEnd').onclick=()=>{callSend(call.peer,{type:'hangup',callId:call.id});
    endCall(call.state==='active'?'done':'cancelled')};
  }
@@ -7199,7 +7232,8 @@ async function loadMessagesInner(){
  if(v.kind==='room'&&iAmBanned('room',v.id)){view=null;tab='rooms';render();toast('Tumhein is room se nikala gaya hai ');return}
  const table=v.kind==='chat'?'messages':v.kind==='room'?'room_messages':'group_messages';
  const col=v.kind==='chat'?'conversation_id':v.kind==='room'?'room_id':'group_id';
- const{data}=await sb.from(table).select('*').eq(col,v.id).order('created_at').limit(300);
+ const{data:rawMsgs}=await sb.from(table).select('*').eq(col,v.id).order('created_at',{ascending:false}).limit(300);
+ const data=(rawMsgs||[]).slice().reverse(); /* v105 aakhri 300, purane pehle nahi */
  const cleared=+localStorage.getItem('gupshup_clear_'+v.kind+'_'+v.id)||0;
  if(!$('#msgs')||view!==v)return;
  const dmSet=delMeSet();
@@ -7666,13 +7700,28 @@ function groupInfoView(){
 }
 /* ---------- user sheet / block / report ---------- */
 async function blockUser(id){
- if(blocks.includes(id))await sb.from('blocks').delete().eq('blocker',me.id).eq('blocked',id);
- else await sb.from('blocks').insert({blocker:me.id,blocked:id});
+ const was=blocks.includes(id);
+ const{error}=was?await sb.from('blocks').delete().eq('blocker',me.id).eq('blocked',id)
+  :await sb.from('blocks').insert({blocker:me.id,blocked:id});
+ if(error)return toast('Kaam nahi hua, dobara try karo');
  await loadAll();view=null;tab='chats';render();toast(blocks.includes(id)?'Block ho gaya':'Unblock ho gaya');
 }
+/* v105 Unfriend: dosti dono taraf se khatam, Block se alag.
+   Purani chat history server par rehti hai lekin chat list se hat
+   jati hai; dobara dost banne par wohi chat wapas dikhti hai. */
+function unfriendUser(id){
+ const p=profiles[id];
+ confirmSheet('Dosti khatam karo?',
+  esc(p?.name||'Is dost')+' se dosti dono taraf se khatam ho jayegi. Private chat band ho jayegi, dobara baat ke liye friend request bhejni paregi.',
+  'Haan, dosti khatam karo',async()=>{
+   const{error}=await sb.from('friendships').delete().eq('status','accepted')
+    .or(`and(requester.eq.${me.id},addressee.eq.${id}),and(requester.eq.${id},addressee.eq.${me.id})`);
+   if(error)return toast('Dosti khatam nahi hui, dobara try karo');
+   await loadAll();view=null;tab='chats';render();toast('Dosti khatam ho gayi')});
+}
 async function reportUser(id){
- await sb.from('reports').insert({reporter:me.id,reported:id,reason:'User report'});
- toast('Report bhej di, shukriya');
+ const{error}=await sb.from('reports').insert({reporter:me.id,reported:id,reason:'User report'});
+ toast(error?'Report nahi gayi, dobara try karo':'Report bhej di, shukriya');
 }
 /* v62: profile tap = seedha poora profile (Videos/GupShup jaisa).
    Darmiyan wali sheet khatam — Block/Report/Owner control ab
@@ -7683,7 +7732,8 @@ function profileMenuSheet(id,ctx,ov){
  const banned=adm?banOf(ctx.scope,ctx.id,id,['ban','kick']):null;
  const muted=adm?banOf(ctx.scope,ctx.id,id,['mute']):null;
  sheet(`<h3 style="margin:2px 0 12px">${esc(p.name||'')}</h3>
- <button class="btn ghost" id="pmBlock">${blocks.includes(id)?'Unblock Karo':' Block Karo'}</button>
+ ${friendIds().includes(id)?'<button class="btn ghost" id="pmUnfriend">Dost khatam karo</button>':''}
+ <button class="btn ghost" id="pmBlock" style="margin-top:9px">${blocks.includes(id)?'Unblock Karo':' Block Karo'}</button>
  <button class="btn danger" id="pmReport" style="margin-top:9px"> Report Karo</button>
  ${adm?`<div class="adminbox"><div class="adminttl"> Owner Control</div>
   ${muted?`<button class="btn ghost" id="pmUnmute"> Unmute karo</button>`:`<button class="btn ghost" id="pmMute"> Mute karo (message nahi bhej sakega)</button>`}
@@ -7692,6 +7742,7 @@ function profileMenuSheet(id,ctx,ov){
      <button class="btn danger" id="pmBan" style="margin-top:9px"> Ban karo (hamesha ke liye)</button>`}
  </div>`:''}`,()=>{
   const done=fn=>()=>{closeSheet();if(ov)ov.remove();fn()};
+  const uf=$('#pmUnfriend');if(uf)uf.onclick=done(()=>unfriendUser(id));
   $('#pmBlock').onclick=done(()=>blockUser(id));
   $('#pmReport').onclick=done(()=>reportUser(id));
   const bind=(sel,fn)=>{const el=$(sel);if(el)el.onclick=done(fn)};
