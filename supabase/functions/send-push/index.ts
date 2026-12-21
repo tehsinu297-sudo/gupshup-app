@@ -17,10 +17,10 @@ function preview(body: string): string {
   const rp = /^\[reply\][^|\n]+\|[^\n]*\n([\s\S]*)$/.exec(b);
   if (rp) b = rp[1];
   if (b.startsWith('[call]')) return b.includes('video') ? 'Video call' : 'Voice call';
-  if (b.startsWith('[photo]')) return 'Photo bheji hai';
-  if (b.startsWith('[video]')) return 'Video bheji hai';
-  if (b.startsWith('[voice]')) return 'Voice message bheja hai';
-  if (b.startsWith('[sticker]')) return 'Sticker bheja hai';
+  if (b.startsWith('[photo]')) return 'Photo sent';
+  if (b.startsWith('[video]')) return 'Video sent';
+  if (b.startsWith('[voice]')) return 'Voice message sent';
+  if (b.startsWith('[sticker]')) return 'Sticker sent';
   return b.length > 90 ? b.slice(0, 90) + '…' : b;
 }
 
@@ -54,8 +54,8 @@ Deno.serve(async (req) => {
     recipientIds = [rec.callee_id].filter(Boolean);
     title = senderNameEarly;
     bodyText = rec.kind === 'video'
-      ? 'Video call aa rahi hai'
-      : 'Voice call aa rahi hai';
+      ? 'Incoming video call'
+      : 'Incoming voice call';
     if (senderEarly?.photo_url) icon = senderEarly.photo_url;
     chat = rec.caller_id;
     url = APP_URL + '?chat=' + rec.caller_id;
@@ -80,7 +80,7 @@ Deno.serve(async (req) => {
 
   // Kis ko bhejna hai? (recipientIds/title/url/tag/chat/group/open/conv upar)
 
-  const { data: sender } = await sb.from('profiles').select('name,photo_url').eq('id', actorId).maybeSingle();
+  const { data: sender } = await sb.from('profiles').select('name,photo_url,settings').eq('id', actorId).maybeSingle();
   const senderName = sender?.name || 'GupShup dost';
   if (!icon && sender?.photo_url) icon = sender.photo_url;
 
@@ -89,8 +89,8 @@ Deno.serve(async (req) => {
     recipientIds = [accepted ? rec.requester : rec.addressee].filter(Boolean);
     title = senderName;
     bodyText = accepted
-      ? 'Tumhari friend request accept kar li hai'
-      : 'Tumhein friend request bheji hai';
+      ? 'Accepted your friend request'
+      : 'Sent you a friend request';
     open = 'requests';
     url = APP_URL + '?requests=1';
     tag = 'friend-request-' + rec.id;
@@ -99,7 +99,7 @@ Deno.serve(async (req) => {
     if (!st?.user_id || st.user_id === actorId) return new Response('skip own like', { status: 200 });
     recipientIds = [st.user_id];
     title = senderName;
-    bodyText = 'Tumhara status like kiya hai';
+    bodyText = 'Liked your status';
     open = 'status';
     url = APP_URL + '?tab=status';
     tag = 'status-like-' + rec.status_id;
@@ -155,14 +155,36 @@ Deno.serve(async (req) => {
     Deno.env.get('VAPID_PRIVATE_KEY')!,
   );
   if (!bodyText) bodyText = preview(rec.body);
-  const note = JSON.stringify({ title, body: bodyText, tag, url, chat, group, open, conv, icon: /^https:\/\//.test(icon) ? icon : '' });
+  // v106: har recipient ki preview setting + sender ki photo privacy
+  const photoPriv = sender?.settings?.privacy?.photo || 'sab';
+  let friendIds = new Set<string>();
+  if (photoPriv === 'dost') {
+    const { data: fr } = await sb.from('friendships').select('requester,addressee')
+      .eq('status', 'accepted')
+      .or(`requester.eq.${actorId},addressee.eq.${actorId}`);
+    friendIds = new Set((fr || []).map((f: any) =>
+      f.requester === actorId ? f.addressee : f.requester));
+  }
+  const noteFor = (recipientId: string) => {
+    const p = (profs || []).find((x: any) => x.id === recipientId);
+    const n = p?.settings?.notifications || {};
+    const hidePreview = n.preview === false && table !== 'call_invites';
+    const canPhoto = photoPriv === 'sab' || recipientId === actorId
+      || (photoPriv === 'dost' && friendIds.has(recipientId));
+    return JSON.stringify({
+      title: hidePreview ? 'GupShup' : title,
+      body: hidePreview ? 'New message' : bodyText,
+      tag, url, chat, group, open, conv,
+      icon: !hidePreview && canPhoto && /^https:\/\//.test(icon) ? icon : '',
+    });
+  };
 
   let sent = 0;
   await Promise.all(subs.map(async (s: any) => {
     try {
       await webpush.sendNotification(
         { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
-        note,
+        noteFor(s.user_id),
         { TTL: ttl, urgency: 'high', topic: tag.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 32) },
       );
       sent++;
