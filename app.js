@@ -3127,6 +3127,32 @@ const heartSvg=f=>`<svg viewBox="0 0 24 24" width="34" height="34" fill="${f?'#f
 const cmtSvg=`<svg viewBox="0 0 24 24" width="33" height="33" fill="#fff"><path d="M12 3C6.5 3 2 6.9 2 11.8c0 2.7 1.4 5.2 3.7 6.7-.2 1.2-.7 2.6-1.5 3.7 2-.2 4-1 5.4-2 .8.2 1.6.3 2.4.3 5.5 0 10-3.9 10-8.7S17.5 3 12 3z"/></svg>`;
 const shareSvg=`<svg viewBox="0 0 24 24" width="32" height="32" fill="#fff"><path d="M13 5.2V3l8 7-8 7v-2.2C7 14.8 4.3 16.6 2.5 20 2.7 13.5 5.6 8.6 13 5.2z"/></svg>`;
 const FEED_MS=7*864e5; /* video 7 din baad khud saaf — storage bache */
+/* v112: Post options (location/link/language/disclosure/reuse/HQ/18+).
+   Asal columns supabase/video-post-options-v112.sql mein hain; jab tak woh
+   SQL nahi chalta, ye maloomat caption ke aakhir mein chhupi hui jaati hai
+   aur har jagah caption se alag karke dikhai jaati hai — fake kuch nahi. */
+const VID_LANGS=[['ur','Urdu'],['en','English'],['hi','Hindi'],['ps','Pashto'],
+ ['pa','Punjabi'],['sd','Sindhi'],['bal','Balochi'],['ar','Arabic'],['other','Other']];
+const vidLangName=c=>(VID_LANGS.find(x=>x[0]===c)||[])[1]||'';
+const VMETA_SEP='\u001fGS1\u001f';
+function capOf(v){return String(v?.caption||'').split(VMETA_SEP)[0].trim()}
+function vMeta(v){
+ if(!v)return{reuse:true,highQuality:true};
+ if(v.location!==undefined||v.link_url!==undefined||v.language!==undefined||
+    v.disclosure!==undefined||v.allow_reuse!==undefined)
+  return{location:v.location||'',link:v.link_url||'',language:v.language||'',
+   disclosure:v.disclosure||'',reuse:v.allow_reuse!==false,
+   highQuality:v.high_quality!==false,adult:!!v.adult_only};
+ const parts=String(v.caption||'').split(VMETA_SEP);
+ if(parts.length>1){try{const m=JSON.parse(decodeURIComponent(parts[1]));
+  return{location:m.loc||'',link:m.link||'',language:m.lang||'',
+   disclosure:m.dis||'',reuse:m.reuse!==false,highQuality:m.hq!==false,
+   adult:!!m.adult}}catch(e){}}
+ return{location:'',link:'',language:'',disclosure:'',reuse:true,highQuality:true,adult:false}}
+function vMetaToken(m){
+ return VMETA_SEP+encodeURIComponent(JSON.stringify({loc:m.location||'',
+  link:m.link||'',lang:m.language||'',dis:m.disclosure||'',
+  reuse:m.reuse!==false,hq:m.highQuality!==false,adult:!!m.adult}))}
 async function loadFeed(){
  try{
   const cut=new Date(Date.now()-FEED_MS).toISOString();
@@ -3227,6 +3253,8 @@ async function toggleVideoRepost(id){
 async function toggleVideoRepostInner(id){
  const v=feedVideos.find(x=>x.id===id);
  if(v&&v.user_id===me.id)return toast('Apni video repost nahi hoti');
+ if(v&&vMeta(v).reuse===false&&!iRepostedVideo(id))
+  return toast('Reuse is turned off for this video');
  const was=iRepostedVideo(id);
  if(was){feedReposts=feedReposts.filter(x=>!(x.video_id===id&&x.user_id===me.id));
   const{error}=await sb.from('video_reposts').delete().eq('video_id',id).eq('user_id',me.id);
@@ -3254,7 +3282,7 @@ function feedList(){
  list=[...list].sort((a,b)=>feedTime(b)-feedTime(a)); /* v88: nayi video/repost sab se upar */
  if(feedQ){const q=feedQ.toLowerCase().replace(/^#/,'');
   list=list.filter(v=>{const p=profiles[v.user_id]||{};
-   return ((v.caption||'')+' '+(v.hashtags||'')+' '+(p.name||'')+' '+(p.username||'')).toLowerCase().includes(q)})}
+   const m=vMeta(v);return (capOf(v)+' '+(v.hashtags||'')+' '+(p.name||'')+' '+(p.username||'')+' '+m.location+' '+vidLangName(m.language)).toLowerCase().includes(q)})}
  return list;
 }
 
@@ -3413,7 +3441,7 @@ function vsGrid(vids){
    ${v.cover_url?`<img src="${esc(v.cover_url)}" alt="" loading="lazy">`
     :`<video src="${esc((v.video_url||'').split('#')[0])}#t=${((parseFloat(new URLSearchParams((v.video_url||'').split('#')[1]||'').get('s'))||0)+0.1).toFixed(1)}" muted playsinline preload="metadata"></video>`}
    <span class="vscellgrad"></span>
-   ${v.caption?`<span class="vscap">${esc(v.caption)}</span>`:''}
+   ${capOf(v)?`<span class="vscap">${esc(capOf(v))}</span>`:''}
    <span class="vscellmeta"><span>▶ ${fmtN(v.views||0)}</span>
     <span class="vscelllike">${heartSvg(true)} ${fmtN(vLikes(v.id).length)}</span></span>
    <span class="vscelluser">@${esc(p.username||'user')}</span>
@@ -3594,6 +3622,7 @@ function renderVideos(){
  const list=feedList();
  const slide=v=>{const p=profiles[v.user_id]||{name:'User',username:''};
   const liked=iLikedVideo(v.id),following=myFollows.includes(v.user_id),mine=v.user_id===me.id;
+  const vm=vMeta(v),vcap=capOf(v);
   const tags=(v.hashtags||'').split(/\s+/).filter(Boolean)
    .map(t=>`<button class="vtag" data-tag="${esc(t.replace(/^#/,''))}">#${esc(t.replace(/^#/,''))}</button>`).join(' ');
   const _h=(v.video_url||'').split('#')[1]||'',_q=new URLSearchParams(_h);
@@ -3609,16 +3638,19 @@ function renderVideos(){
     <button class="vact ${liked?'liked':''}" data-vlike="${v.id}" aria-label="Like"><span class="vic">${heartSvg(liked)}</span><small data-likecount="${v.id}">${fmtN(vLikes(v.id).length)}</small></button>
     <button class="vact" data-vcomment="${v.id}" aria-label="Comments"><span class="vic">${cmtSvg}</span><small data-commentcount="${v.id}">${fmtN(vComments(v.id).length)}</small></button>
     <button class="vact ${iSavedVideo(v.id)?'saved':''}" data-vsave="${v.id}" aria-label="Save"><span class="vic">${bookmarkSvg(iSavedVideo(v.id))}</span><small data-savecount="${v.id}">${fmtN(vSaves(v.id).length)}</small></button>
-    ${mine?'':`<button class="vact ${iRepostedVideo(v.id)?'saved':''}" data-vrepost="${v.id}" aria-label="Repost"><span class="vic">${ic('repost',30)}</span><small data-repostcount="${v.id}">${fmtN(feedReposts.filter(x=>x.video_id===v.id).length)}</small></button>`}
+    ${mine||vm.reuse===false?'':`<button class="vact ${iRepostedVideo(v.id)?'saved':''}" data-vrepost="${v.id}" aria-label="Repost"><span class="vic">${ic('repost',30)}</span><small data-repostcount="${v.id}">${fmtN(feedReposts.filter(x=>x.video_id===v.id).length)}</small></button>`}
     <button class="vact" data-vshare="${v.id}" aria-label="Share"><span class="vic">${shareSvg}</span><small data-sharecount="${v.id}">${fmtN(vShares(v.id).length)}</small></button>
     ${mine||iAmAdmin()?`<button class="vact" data-vdel="${v.id}"><span class="vic"></span><small>Delete</small></button>`:''}
     <div class="vdisc">${av(p)}</div>
    </div>
    <div class="vmeta">
     <button class="vuser" data-vuser="${v.user_id}">@${esc(p.username||'user')}${isAdminP(p)?' ':''}</button>
-    ${v.caption?`<div class="vcap">${richText(v.caption)}</div>`:''}
+    ${vcap?`<div class="vcap">${richText(vcap)}</div>`:''}
     ${tags?`<div class="vtags">${tags}</div>`:''}
-    <div class="vmusic"> ${esc(p.name||'')} · asal awaaz · ${agoRoman(v.created_at)}</div>
+    ${vm.location?`<div class="vloc">${esc(vm.location)}</div>`:''}
+    ${vm.link?`<div class="vlink">${richText(vm.link)}</div>`:''}
+    ${(vm.disclosure||vm.adult)?`<div class="vlabels">${vm.disclosure==='ai'?'<span>AI-generated</span>':vm.disclosure==='paid'?'<span>Paid promotion</span>':''}${vm.adult?'<span>18+</span>':''}</div>`:''}
+    <div class="vmusic"> ${esc(p.name||'')} · asal awaaz${vm.language?' · '+esc(vidLangName(vm.language)):''} · ${agoRoman(v.created_at)}</div>
    </div></section>`};
  const empty=`<div class="feedempty">
    <div class="fe-ic"></div>
@@ -4042,7 +4074,7 @@ async function shareProfile(){
 function shareVideo(id){
  const url=location.origin+location.pathname+'?video='+encodeURIComponent(id);
  const v=feedVideos.find(x=>x.id===id);
- const text='GupShup par ye video dekho  '+(v?.caption||'');
+ const text='GupShup par ye video dekho  '+capOf(v);
  pauseFeedForOverlay();
  const countShare=async()=>{feedShares.push({video_id:id,user_id:me.id});
   document.querySelectorAll(`[data-sharecount="${id}"]`).forEach(e=>e.textContent=fmtN(vShares(id).length));
@@ -4050,14 +4082,14 @@ function shareVideo(id){
   if(error){feedShares.pop();
    document.querySelectorAll(`[data-sharecount="${id}"]`).forEach(e=>e.textContent=fmtN(vShares(id).length))}};
  sheet(`<h3>Share karo</h3>
-  <button class="setrow" id="shRepost"><span class="grow"><div class="t">${iRepostedVideo(id)?'Repost khatam karo':'Repost karo'}</div>
-   <div class="d">Tumhare followers ko ye video dikhegi</div></span></button>
+  ${(v&&v.user_id!==me.id&&vMeta(v).reuse===false&&!iRepostedVideo(id))?'':`<button class="setrow" id="shRepost"><span class="grow"><div class="t">${iRepostedVideo(id)?'Repost khatam karo':'Repost karo'}</div>
+   <div class="d">Tumhare followers ko ye video dikhegi</div></span></button>`}
   <button class="setrow" id="shSend"><span class="grow"><div class="t">Share karo</div></span></button>
   <button class="setrow" id="shCopy"><span class="grow"><div class="t">Link copy karo</div></span></button>
-  ${(v&&(v.user_id===me.id||privOf(profiles[v.user_id]).downloads!==false))
+  ${(v&&(v.user_id===me.id||(privOf(profiles[v.user_id]).downloads!==false&&vMeta(v).reuse!==false)))
    ?'<button class="setrow" id="shDl"><span class="grow"><div class="t">Download video</div><div class="d">Offline videos mein save hogi</div></span></button>':''}`,()=>{
   const dl=$('#shDl');if(dl)dl.onclick=()=>{closeSheet();downloadVideoOffline(v);maybeResumeFeed()};
-  $('#shRepost').onclick=async()=>{closeSheet();await toggleVideoRepost(id);maybeResumeFeed()};
+  const rp=$('#shRepost');if(rp)rp.onclick=async()=>{closeSheet();await toggleVideoRepost(id);maybeResumeFeed()};
   let shareCounted=false;
   const countOnce=()=>{if(!shareCounted){shareCounted=true;countShare()}};
   $('#shSend').onclick=async()=>{closeSheet();
@@ -4218,7 +4250,12 @@ function uploadWithProgress(f,prefix,onProgress,label,opts={}){
   xhr.send(f);
  });
 }
-/* Drafts phone mein hi save (IndexedDB) — video file samet */
+/* Drafts phone mein hi save (IndexedDB) — video file samet.
+   v112 BUG FIX: pehle draftSave error par bhi "save ho gaya" bolta tha
+   (onerror bhi resolve karta tha aur hamesha true lautata tha), is liye
+   Ali ki draft video khamoshi se kho gayi. Ab transaction mukammal honay
+   ka intezaar hota hai, phir parh kar verify hota hai; fail ho to saaf
+   bata kar video screen par hi rehti hai. */
 function draftDB(){return new Promise((res,rej)=>{
  const r=indexedDB.open('gupshup-drafts',1);
  r.onupgradeneeded=()=>r.result.createObjectStore('drafts',{keyPath:'id'});
@@ -4226,35 +4263,63 @@ function draftDB(){return new Promise((res,rej)=>{
 async function draftAll(){try{const db=await draftDB();
  return await new Promise(res=>{const q=db.transaction('drafts').objectStore('drafts').getAll();
   q.onsuccess=()=>res((q.result||[]).sort((a,b)=>b.at-a.at));q.onerror=()=>res([])})}catch(e){return[]}}
-async function draftSave(d){try{const db=await draftDB();
- await new Promise(res=>{const q=db.transaction('drafts','readwrite').objectStore('drafts').put(d);
-  q.onsuccess=res;q.onerror=res});return true}catch(e){return false}}
+async function draftSave(d){
+ try{
+  if(navigator.storage?.persist)navigator.storage.persist().catch(()=>{});
+  const db=await draftDB();
+  await new Promise((res,rej)=>{
+   const tx=db.transaction('drafts','readwrite');
+   tx.objectStore('drafts').put(d);
+   tx.oncomplete=res;tx.onerror=()=>rej(tx.error);tx.onabort=()=>rej(tx.error)});
+  /* parh kar verify — file asal mein wahan hai ya nahi */
+  const back=await new Promise(res=>{
+   const q=db.transaction('drafts').objectStore('drafts').get(d.id);
+   q.onsuccess=()=>res(q.result);q.onerror=()=>res(null)});
+  return !!(back&&back.file&&back.file.size>0);
+ }catch(e){return false}}
 async function draftDel(id){try{const db=await draftDB();
- db.transaction('drafts','readwrite').objectStore('drafts').delete(id)}catch(e){}}
+ await new Promise(res=>{const tx=db.transaction('drafts','readwrite');
+  tx.objectStore('drafts').delete(id);
+  tx.oncomplete=res;tx.onerror=res;tx.onabort=res})}catch(e){}}
 async function showDrafts(){
  const drafts=await draftAll();
- sheet(`<h3>Video drafts</h3>
- ${drafts.length?drafts.map(d=>`<div class="row" style="margin:0 0 8px;width:100%">
-   ${d.coverUrl?`<img src="${esc(d.coverUrl)}" alt="" style="width:44px;height:58px;object-fit:cover;border-radius:8px">`:'<span class="av"></span>'}
+ sheet(`<h3>Drafts</h3>
+ ${drafts.length?drafts.map(d=>`<div class="draftrow">
+   ${d.coverUrl?`<img src="${esc(d.coverUrl)}" alt="">`:'<span class="draftnoimg"></span>'}
    <div class="grow"><div class="name">${esc((d.caption||'Video draft').slice(0,50))}</div>
-   <div class="preview">${agoRoman(d.at||Date.now())}</div></div>
-   <button class="btn sm" data-draftopen="${esc(d.id)}">Draft kholo</button>
-   <button class="btn sm danger" data-draftdel="${esc(d.id)}" aria-label="Draft delete karo">${ic('trash',17)}</button>
+   <div class="preview">${agoRoman(d.at||Date.now())}${d.file?.size?' · '+(d.file.size/1048576).toFixed(1)+' MB':''}</div></div>
+   <button class="btn sm" data-draftopen="${esc(d.id)}">Open</button>
+   <button class="btn sm danger" data-draftdel="${esc(d.id)}" aria-label="Delete draft">${ic('trash',17)}</button>
   </div>`).join('')
-  :'<p class="small muted">Abhi koi draft nahi hai</p>'}
- <button class="btn ghost" id="draftClose" style="margin-top:12px">Band Karo</button>`,()=>{
-  $('#draftClose').onclick=closeSheet;
+  :'<p class="small muted">No drafts yet. While posting a video, tap Drafts and it will be saved here.</p>'}
+ <button class="btn ghost" id="draftClose" style="margin-top:12px">Close</button>`,()=>{
+  $('#draftClose').onclick=()=>{closeSheet();maybeResumeFeed()};
   document.querySelectorAll('[data-draftopen]').forEach(b=>b.onclick=()=>{
    const d=drafts.find(x=>x.id===b.dataset.draftopen);if(!d)return;
    closeSheet();uploadVideoSheet(d.file,d)});
   document.querySelectorAll('[data-draftdel]').forEach(b=>b.onclick=async()=>{
-   await draftDel(b.dataset.draftdel);toast('Draft delete ho gaya');showDrafts()});
+   await draftDel(b.dataset.draftdel);toast('Draft deleted');showDrafts()});
  });
 }
 
 /* v86: + dabao to seedhi gallery khulay — beech mein koi page nahi.
    Gallery band/cancel karo to app wahi rehta hai jahan thay. */
-function pickVideoDirect(){pauseFeedForOverlay();
+async function pickVideoDirect(){pauseFeedForOverlay();
+ const drafts=await draftAll();
+ if(drafts.length){
+  sheet(`<h3>Create video</h3>
+   <button class="setrow" id="cvNew"><span class="grow"><div class="t">Upload video</div>
+    <div class="d">Choose a video from your gallery</div></span></button>
+   <button class="setrow" id="cvDrafts"><span class="grow"><div class="t">Drafts (${drafts.length})</div>
+    <div class="d">Your saved draft videos</div></span></button>`,()=>{
+   $('#cvNew').onclick=()=>{closeSheet();pickVideoFile()};
+   $('#cvDrafts').onclick=()=>showDrafts();
+  });
+  return;
+ }
+ pickVideoFile();
+}
+function pickVideoFile(){
  const inp=document.createElement('input');
  inp.type='file';inp.accept='video/*';
  inp.style.display='none';document.body.append(inp);
@@ -4263,21 +4328,69 @@ function pickVideoDirect(){pauseFeedForOverlay();
  inp.oncancel=()=>{inp.remove();maybeResumeFeed()};
  inp.click();
 }
+/* v112: Allow high-quality uploads OFF ho to video asal mein halki
+   quality (854px) mein dobara banti hai, trim samet. Na ban sakay to
+   null — caller sach bata kar asal file bhejta hai. */
+async function convertStandard(st,token,onPct){
+ if(typeof MediaRecorder==='undefined')return null;
+ const vid=document.createElement('video');
+ vid.src=st.url;vid.muted=true;vid.playsInline=true;vid.preload='auto';
+ try{
+  await new Promise((res,rej)=>{vid.onloadedmetadata=res;vid.onerror=rej;
+   setTimeout(rej,8000)});
+  if(!vid.captureStream)return null;
+  const vw=vid.videoWidth||720,vh=vid.videoHeight||1280;
+  const sc=Math.min(1,854/Math.max(vw,vh));
+  if(sc>=1&&st.file.size<3*1048576)return null; /* pehle hi chhoti hai */
+  const c=document.createElement('canvas');
+  c.width=Math.round(vw*sc/2)*2;c.height=Math.round(vh*sc/2)*2;
+  const cx=c.getContext('2d');
+  const stream=c.captureStream(30);
+  try{vid.captureStream().getAudioTracks().forEach(t=>stream.addTrack(t))}catch(e){}
+  const mime=['video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9,opus','video/webm']
+   .find(m=>{try{return MediaRecorder.isTypeSupported(m)}catch(e){return false}});
+  if(!mime)return null;
+  const rec=new MediaRecorder(stream,{mimeType:mime,
+   videoBitsPerSecond:1200000,audioBitsPerSecond:96000});
+  const chunks=[];rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+  const done=new Promise(r=>rec.onstop=r);
+  const start=st.trimS||0,end=st.trimE>start?st.trimE:(st.dur||vid.duration||0);
+  vid.currentTime=start;
+  await new Promise(r=>{const h=()=>{vid.removeEventListener('seeked',h);r()};
+   vid.addEventListener('seeked',h);setTimeout(r,1500)});
+  rec.start(250);vid.muted=false;
+  await vid.play();
+  await new Promise(res=>{
+   const tick=()=>{
+    cx.drawImage(vid,0,0,c.width,c.height);
+    if(onPct&&end>start)onPct(Math.min(100,Math.round((vid.currentTime-start)/(end-start)*100)));
+    if(token?.cancelled||vid.currentTime>=end-0.05||vid.ended){vid.pause();res();return}
+    requestAnimationFrame(tick)};
+   tick()});
+  rec.stop();await done;
+  if(token?.cancelled)return null;
+  const blob=new Blob(chunks,{type:mime.split(';')[0]});
+  if(!blob.size||blob.size>=st.file.size)return null;
+  const ext=mime.includes('mp4')?'mp4':'webm';
+  return new File([blob],'video.'+ext,{type:blob.type});
+ }catch(e){return null}
+ finally{vid.removeAttribute('src');try{vid.load()}catch(e){}}
+}
 function uploadVideoSheet(picked,draft){pauseFeedForOverlay();
- const st={file:null,url:null,dur:0,trimS:0,trimE:0,highQuality:false,
-  caption:'',audience:'everyone',comments:true,duet:true,stitch:true,
+ const st={file:null,url:null,dur:0,trimS:0,trimE:0,highQuality:true,
+  caption:'',audience:'everyone',comments:true,reuse:true,
+  location:'',link:'',language:'ur',disclosure:'',adult:false,
   tagged:[],coverBlob:null,coverUrl:'',coverAt:null,draftId:draft?.id||null,busy:false};
  if(draft){Object.assign(st,{caption:draft.caption||'',audience:draft.audience||'everyone',
-  comments:draft.comments!==false,duet:draft.duet!==false,stitch:draft.stitch!==false,
-  tagged:draft.tagged||[],highQuality:draft.highQuality??(draft.quality==='fhd1080'),
+  comments:draft.comments!==false,reuse:draft.reuse!==false,
+  location:draft.location||'',link:draft.link||'',language:draft.language||'ur',
+  disclosure:draft.disclosure||'',adult:!!draft.adult,
+  tagged:draft.tagged||[],highQuality:draft.highQuality!==false,
   trimS:draft.trimS||0,trimE:draft.trimE||0,coverAt:draft.coverAt,coverUrl:draft.coverUrl||''})}
  const ov=document.createElement('div');ov.className='upflow';document.body.append(ov);
  const close=()=>{if(st.busy)return;ov.remove();if(st.url)URL.revokeObjectURL(st.url)};
  const q=(s,r=ov)=>r.querySelector(s), qa=(s,r=ov)=>[...r.querySelectorAll(s)];
- const audLbl={everyone:'Sab log',friends:'Sirf dost',onlyme:'Sirf main'};
- const qualOpt=()=>st.highQuality
-  ?{maxLong:1920,maxShort:1080,v:5500000,a:160000}
-  :{maxLong:1280,maxShort:720,v:2800000,a:128000};
+ const audLbl={everyone:'Everyone',friends:'Friends',onlyme:'Only me'};
 
  function setFile(f){
   if(!f)return;
@@ -4294,7 +4407,7 @@ function uploadVideoSheet(picked,draft){pauseFeedForOverlay();
    <div class="uphead over"><button class="upicon" id="upBack" aria-label="Band karo">✕</button>
     <span style="width:40px"></span></div>
    <div class="uptools">
-    <button class="uptool" id="upToolCover"><span class="uptoolic">▦</span>Cover badlo</button>
+    <button class="uptool" id="upToolCover"><span class="uptoolic">▦</span>Edit cover</button>
    </div>
    <div class="upplayic" id="upPlayIc" style="display:none">▶</div>
    <div class="upprevbot">
@@ -4305,7 +4418,7 @@ function uploadVideoSheet(picked,draft){pauseFeedForOverlay();
      <span id="upTE">0:00</span></div>
     <div class="upbtnrow">
      <button class="upbtn ghost" id="upEdDraft">Drafts</button>
-     <button class="upbtn primary" id="upNext">Agay</button></div>
+     <button class="upbtn primary" id="upNext">Next</button></div>
    </div></div>`;
   const v=q('#upVid');
   v.play().catch(()=>{v.muted=true;v.play().catch(()=>{})});
@@ -4355,65 +4468,208 @@ function uploadVideoSheet(picked,draft){pauseFeedForOverlay();
   });
  }
  async function saveDraft(vidEl){
+  if(st.busy)return;st.busy=true;
   if(vidEl&&!st.coverBlob)await captureCover(vidEl,st.coverAt??st.trimS+0.5);
   const id=st.draftId||('d'+Date.now());
   const ok=await draftSave({id,file:st.file,caption:st.caption,audience:st.audience,
-   comments:st.comments,duet:st.duet,stitch:st.stitch,tagged:st.tagged,
+   comments:st.comments,reuse:st.reuse,location:st.location,link:st.link,
+   language:st.language,disclosure:st.disclosure,adult:st.adult,tagged:st.tagged,
    highQuality:st.highQuality,trimS:st.trimS,trimE:st.trimE,coverAt:st.coverAt,
    coverUrl:st.coverUrl,at:Date.now()});
-  toast(ok?'Draft save ho gaya  Baad mein yahin se milega':'Draft save nahi hua');
-  if(ok){st.draftId=id;close()}
+  st.busy=false;
+  if(!ok)return toast('Draft could not be saved. Your video is still here, try again.');
+  st.draftId=id;toast('Saved to Drafts');close();showDrafts();
  }
- /* ---- Screen 3: Post settings (Videos jaisa) ---- */
+ /* ---- Screen 3: Post — Ali ki screenshot jaisa (safed, saaf rows) ---- */
+ const svgI=(paths,fill)=>`<svg viewBox="0 0 24 24" width="23" height="23" fill="${fill||'none'}" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${paths}</svg>`;
+ const icPin=svgI('<path d="M12 21s-7-5.6-7-11a7 7 0 1 1 14 0c0 5.4-7 11-7 11z"/><circle cx="12" cy="10" r="2.6"/>');
+ const icGlobe=svgI('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.7 3.8 9S14.5 18.4 12 21c-2.5-2.6-3.8-5.7-3.8-9S9.5 5.6 12 3z"/>');
+ const icGear=svgI('<circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/>');
+ const icCmt=svgI('<path d="M21 12a8 8 0 0 1-8 8H4l2.3-2.9A8 8 0 1 1 21 12z"/>');
+ const icReuse=svgI('<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9.5l5 2.5-5 2.5z" fill="currentColor" stroke="none"/>');
+ const icLink=svgI('<path d="M10 14a5 5 0 0 0 7.1 0l2.8-2.8a5 5 0 1 0-7.1-7.1L11.5 5.4"/><path d="M14 10a5 5 0 0 0-7.1 0L4.1 12.8a5 5 0 1 0 7.1 7.1l1.3-1.3"/>');
+ const icLang=svgI('<path d="M4 5h9M8.5 3v2c0 4-2.3 7.4-5 9.5M5.5 8.5c1.2 3 3.6 5.6 6.5 7"/><path d="M13 21l4.5-10L22 21M14.8 17h5.4"/>');
+ const icDis=svgI('<rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10h18M7 15.5h4"/>');
+ const icHQ=svgI('<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9.5l5 2.5-5 2.5z" fill="currentColor" stroke="none"/><path d="M17.5 2.8l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z" fill="currentColor" stroke="none"/>');
+ const icAdult=svgI('<path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6z"/><circle cx="12" cy="12" r="3"/><path d="M4 4l16 16"/>');
  function screenPost(){
-  const tog=(id,label,on)=>`<div class="uprow"><div class="grow"><b>${label}</b></div>
-   <button class="upswitch ${on?'on':''}" id="${id}" role="switch" aria-checked="${on}"><span></span></button></div>`;
-  ov.innerHTML=`<div class="uphead"><button class="upicon plain" id="upBack" aria-label="Wapas">‹</button>
-   <div class="uptitle">Post karo</div><span style="width:40px"></span></div>
-   <div class="upbody">
+  ov.classList.add('postwhite');
+  const audRow={everyone:'Everyone can view this post',friends:'Friends can view this post',
+   onlyme:'Only you can view this post'}[st.audience];
+  const myCity=(me&&me.city)||'';
+  const ci=CITIES.findIndex(c=>c.toLowerCase()===String(myCity).toLowerCase());
+  const chips=[...new Set([myCity,...(ci>=0?CITIES.slice(ci+1,ci+4):CITIES.slice(0,3))].filter(Boolean))];
+  ov.innerHTML=`<div class="uphead posthead"><button class="upback" id="upBack" aria-label="Back">‹</button>
+   <span style="width:40px"></span></div>
+   <div class="upbody postbody">
     <div class="upposttop">
      <div class="grow">
-      <textarea id="upCap" maxlength="300" rows="4" placeholder="Video ki tafseel likho… #hashtag @dost">${esc(st.caption)}</textarea>
-      <div class="upcaprow"><span class="upcapbtns">
+      <textarea id="upCap" maxlength="300" rows="4" placeholder="Add description...">${esc(st.caption)}</textarea>
+      <div class="upcapbtns">
         <button class="upmini" id="upHashBtn"># Hashtags</button>
-        <button class="upmini" id="upTagBtn">@ Mention</button></span>
-       <small id="upCapCount">${st.caption.length}/300</small></div>
+        <button class="upmini" id="upTagBtn">@ Mention</button>
+      </div>
      </div>
      <button class="upcover" id="upCover">
       ${st.coverUrl?`<img src="${st.coverUrl}" alt="">`:'<span class="upcoveric"></span>'}
-      <span class="upcoverlbl">Cover badlo</span></button>
+      <span class="uppreviewlbl">Preview</span>
+      <span class="upcoverlbl">Edit cover</span></button>
     </div>
     <div id="upTagged">${st.tagged.length?`<div class="upchips">${st.tagged.map(u=>
-      `<span class="upchip on">@${esc(u)} <button data-untag="${esc(u)}" aria-label="Tag hatao">×</button></span>`).join('')}</div>`:''}</div>
-    <div class="uprows">
-     <button class="uprow btnrow" id="upAudRow"><div class="grow"><b>Kon is video ko dekh sakta hai</b></div>
-      <span class="upaudval" id="upAudLbl">${audLbl[st.audience]}</span><span class="upchev">›</span></button>
+      `<span class="upchip on">@${esc(u)} <button data-untag="${esc(u)}" aria-label="Remove tag">×</button></span>`).join('')}</div>`:''}</div>
+    <div class="postrows">
+     <button class="postrow" id="upLocRow"><span class="postic">${icPin}</span>
+      <span class="grow"><b>Location</b>${st.location?`<small>${esc(st.location)}</small>`:''}</span>
+      <span class="upchev">›</span></button>
+     <div class="locchips">${chips.map(c=>
+      `<button class="locchip ${st.location===c?'on':''}" data-loc="${esc(c)}">${esc(c)}</button>`).join('')}</div>
+     <button class="postrow" id="upAudRow"><span class="postic">${icGlobe}</span>
+      <span class="grow"><b>${audRow}</b></span><span class="upchev">›</span></button>
      <div id="upAudOpts" style="display:none">${Object.entries(audLbl).map(([k,l])=>
-      `<button class="uprow btnrow upaud ${st.audience===k?'on':''}" data-aud="${k}">
-       <div class="grow"><b>${l}</b></div><span class="upradio">${st.audience===k?'●':'○'}</span></button>`).join('')}</div>
-     ${tog('upTogComments','Comments allow karo',st.comments)}
+      `<button class="postrow audopt ${st.audience===k?'on':''}" data-aud="${k}">
+       <span class="grow"><b>${l}</b></span><span class="upradio">${st.audience===k?'●':'○'}</span></button>`).join('')}</div>
+     <button class="postrow" id="upMoreRow"><span class="postic">${icGear}</span>
+      <span class="grow"><b>More options</b></span><span class="upchev">›</span></button>
     </div>
    </div>
-   <div class="upfoot">
-    <button class="upbtn ghost" id="upDraftBtn">Drafts</button>
-    <button class="upbtn primary" id="upPost">Post karo</button></div>`;
+   <div class="upfoot postfoot">
+    <button class="upbtn draftbtn" id="upDraftBtn">▣ Drafts</button>
+    <button class="upbtn primary" id="upPost">⬆ Post</button></div>
+   <div id="upSheetHost"></div>`;
   const cap=q('#upCap');
-  cap.oninput=()=>{st.caption=cap.value;q('#upCapCount').textContent=cap.value.length+'/300'};
-  q('#upBack').onclick=screenPreview;
-  q('#upCover').onclick=()=>screenCover();
+  cap.oninput=()=>{st.caption=cap.value};
+  q('#upBack').onclick=()=>{ov.classList.remove('postwhite');screenPreview()};
+  q('#upCover').onclick=()=>{ov.classList.remove('postwhite');screenCover()};
   q('#upHashBtn').onclick=()=>{cap.focus();
    if(!cap.value.endsWith('#')){cap.value+=(cap.value&&!cap.value.endsWith(' ')?' ':'')+'#';cap.oninput()}};
   qa('[data-untag]').forEach(b=>b.onclick=()=>{st.tagged=st.tagged.filter(u=>u!==b.dataset.untag);screenPost()});
-  q('#upTagBtn').onclick=screenTag;
+  q('#upTagBtn').onclick=()=>{ov.classList.remove('postwhite');screenTag()};
+  qa('[data-loc]').forEach(b=>b.onclick=()=>{
+   st.location=st.location===b.dataset.loc?'':b.dataset.loc;screenPost()});
+  q('#upLocRow').onclick=locationSheet;
   q('#upAudRow').onclick=()=>{const o=q('#upAudOpts');
    o.style.display=o.style.display==='none'?'block':'none'};
   qa('[data-aud]').forEach(b=>b.onclick=()=>{st.audience=b.dataset.aud;screenPost()});
+  q('#upMoreRow').onclick=()=>moreOptionsSheet();
+  q('#upDraftBtn').onclick=()=>saveDraft(null);
+  q('#upPost').onclick=doPost;
+ }
+ function postSheet(inner){
+  const host=q('#upSheetHost');if(!host)return null;
+  host.innerHTML=`<div class="postsheetwrap" id="postSheetWrap">
+   <div class="postsheet">${inner}</div></div>`;
+  const wrap=q('#postSheetWrap');
+  wrap.onclick=e=>{if(e.target===wrap)closePostSheet()};
+  return wrap;
+ }
+ function closePostSheet(){const h=q('#upSheetHost');if(h)h.innerHTML=''}
+ function sheetHead(title,back){
+  return `<div class="postsheethead">${back?'<button class="psback" id="psBack" aria-label="Back">‹</button>':'<span style="width:34px"></span>'}
+   <b>${title}</b><button class="psx" id="psX" aria-label="Close">✕</button></div>`}
+ function wireSheetHead(backFn){
+  const x=q('#psX');if(x)x.onclick=closePostSheet;
+  const b=q('#psBack');if(b)b.onclick=backFn||(()=>moreOptionsSheet());
+ }
+ function locationSheet(){
+  postSheet(`${sheetHead('Location',true)}
+   <div class="psbody">
+    <input id="locQ" class="locsearch" placeholder="Search or type a place" value="${esc(st.location)}">
+    <div id="locList"></div>
+    ${st.location?'<button class="postrow" id="locRemove"><span class="grow"><b>Remove location</b></span></button>':''}
+   </div>`);
+  wireSheetHead(()=>closePostSheet());
+  const renderList=()=>{
+   const query=q('#locQ').value.trim();
+   const list=CITIES.filter(c=>!query||c.toLowerCase().includes(query.toLowerCase())).slice(0,30);
+   q('#locList').innerHTML=
+    (query&&!CITIES.some(c=>c.toLowerCase()===query.toLowerCase())
+     ?`<button class="postrow" data-locpick="${esc(query)}"><span class="postic">${icPin}</span><span class="grow"><b>${esc(query)}</b></span></button>`:'')
+    +list.map(c=>`<button class="postrow" data-locpick="${esc(c)}">
+      <span class="postic">${icPin}</span><span class="grow"><b>${esc(c)}</b></span>
+      ${st.location===c?'<span class="upradio">●</span>':''}</button>`).join('');
+   qa('[data-locpick]').forEach(b=>b.onclick=()=>{
+    st.location=b.dataset.locpick;closePostSheet();screenPost()});
+  };
+  q('#locQ').oninput=renderList;renderList();
+  const rm=q('#locRemove');if(rm)rm.onclick=()=>{st.location='';closePostSheet();screenPost()};
+ }
+ function moreOptionsSheet(){
+  const tog=(id,icon,label,sub,on)=>`<div class="postrow togrow">
+   <span class="postic">${icon}</span>
+   <span class="grow"><b>${label}</b>${sub?`<small>${sub}</small>`:''}</span>
+   <button class="upswitch cyan ${on?'on':''}" id="${id}" role="switch" aria-checked="${on}"><span></span></button></div>`;
+  const disLbl={ai:'AI-generated content',paid:'Paid promotion'}[st.disclosure]||'';
+  postSheet(`${sheetHead('More options')}
+   <div class="psbody">
+    <div class="pssect">Privacy settings</div>
+    <div class="pscard">
+     ${tog('moComments',icCmt,'Allow comments','',st.comments)}
+     ${tog('moReuse',icReuse,'Allow reuse of content','Repost and download',st.reuse)}
+    </div>
+    <div class="pssect">Advanced settings</div>
+    <div class="pscard">
+     <button class="postrow" id="moLink"><span class="postic">${icLink}</span>
+      <span class="grow"><b>Add link</b>${st.link?`<small>${esc(st.link)}</small>`:''}</span>
+      <span class="upchev">›</span></button>
+     <button class="postrow" id="moLang"><span class="postic">${icLang}</span>
+      <span class="grow"><b>Select video language</b></span>
+      <span class="psval">${esc(vidLangName(st.language))}</span><span class="upchev">›</span></button>
+     <button class="postrow" id="moDis"><span class="postic">${icDis}</span>
+      <span class="grow"><b>Content disclosure and ads</b>${disLbl?`<small>${disLbl}</small>`:''}</span>
+      <span class="upchev">›</span></button>
+     ${tog('moHQ',icHQ,'Allow high-quality uploads','Higher quality videos may take longer to upload',st.highQuality)}
+     ${tog('moAdult',icAdult,'Audience controls','This video will be labelled 18+. Age is not checked.',st.adult)}
+    </div>
+   </div>`);
+  wireSheetHead();
   const wireTog=(id,key)=>{q('#'+id).onclick=e=>{st[key]=!st[key];
    e.currentTarget.classList.toggle('on',st[key]);
    e.currentTarget.setAttribute('aria-checked',st[key])}};
-  wireTog('upTogComments','comments');
-  q('#upDraftBtn').onclick=()=>saveDraft(null);
-  q('#upPost').onclick=doPost;
+  wireTog('moComments','comments');wireTog('moReuse','reuse');
+  wireTog('moHQ','highQuality');wireTog('moAdult','adult');
+  q('#moLink').onclick=linkSheet;
+  q('#moLang').onclick=langSheet;
+  q('#moDis').onclick=disclosureSheet;
+ }
+ function linkSheet(){
+  postSheet(`${sheetHead('Add link',true)}
+   <div class="psbody">
+    <input id="linkIn" class="locsearch" placeholder="Paste a link, e.g. youtube.com/..." value="${esc(st.link)}">
+    <p class="psnote">The link will show on your video. Anyone who taps it will open it.</p>
+    <button class="upbtn primary pssave" id="linkSave">Save</button>
+    ${st.link?'<button class="postrow" id="linkRemove"><span class="grow"><b>Remove link</b></span></button>':''}
+   </div>`);
+  wireSheetHead();
+  q('#linkSave').onclick=()=>{
+   let v=q('#linkIn').value.trim();
+   if(v&&!/^https?:\/\//i.test(v))v='https://'+v;
+   if(v){try{const u=new URL(v);if(!u.hostname.includes('.'))throw 0}
+    catch(e){return toast('This link does not look right')}}
+   st.link=v;moreOptionsSheet()};
+  const rm=q('#linkRemove');if(rm)rm.onclick=()=>{st.link='';moreOptionsSheet()};
+ }
+ function langSheet(){
+  postSheet(`${sheetHead('Select video language',true)}
+   <div class="psbody"><div class="pscard">
+   ${VID_LANGS.map(([c,n])=>`<button class="postrow" data-lang="${c}">
+     <span class="grow"><b>${n}</b></span>
+     <span class="upradio">${st.language===c?'●':'○'}</span></button>`).join('')}
+   </div></div>`);
+  wireSheetHead();
+  qa('[data-lang]').forEach(b=>b.onclick=()=>{st.language=b.dataset.lang;moreOptionsSheet()});
+ }
+ function disclosureSheet(){
+  const opts=[['','None'],['ai','AI-generated content'],['paid','Paid promotion']];
+  postSheet(`${sheetHead('Content disclosure and ads',true)}
+   <div class="psbody">
+    <p class="psnote">If this video is made with AI or is a paid promotion, choose a label. It will show on your video.</p>
+    <div class="pscard">
+    ${opts.map(([k,n])=>`<button class="postrow" data-dis="${k}">
+      <span class="grow"><b>${n}</b></span>
+      <span class="upradio">${st.disclosure===k?'●':'○'}</span></button>`).join('')}
+    </div></div>`);
+  wireSheetHead();
+  qa('[data-dis]').forEach(b=>b.onclick=()=>{st.disclosure=b.dataset.dis;moreOptionsSheet()});
  }
  /* ---- Cover choose ---- */
  function screenCover(from){
@@ -4462,7 +4718,7 @@ function uploadVideoSheet(picked,draft){pauseFeedForOverlay();
  async function doPost(){
   if(st.busy)return;
   if(await mediaBlocked(st.file,true))return toast(' Ye video nahi bhej sakte');
-  st.busy=true;
+  st.busy=true;ov.classList.remove('postwhite');
   const token=makeCancelToken();st.token=token;
   const hashtags=(st.caption.match(/#[\w\u0600-\u06FF]+/g)||[]).join(' ');
   let caption=st.caption.replace(/#[\w\u0600-\u06FF]+/g,'').replace(/\s+/g,' ').trim();
@@ -4475,15 +4731,21 @@ function uploadVideoSheet(picked,draft){pauseFeedForOverlay();
   const setProg=p=>{const r=q('#upRing'),pc=q('#upProgPct');
    if(r)r.style.setProperty('--p',p);if(pc)pc.textContent=p+'%'};
   try{
-   let f=st.file; /* asal file, jaisi hai waisi */
+   let f=st.file,converted=false; /* HQ on = asal file, jaisi hai waisi */
+   if(!st.highQuality){
+    const conv=await convertStandard(st,token,p=>setProg(Math.round(p*0.5)));
+    if(token.cancelled){st.busy=false;shadeDone('vidpost');screenPost();return}
+    if(conv){f=conv;converted=true}
+    else toast('Standard quality is not supported on this phone, posting in high quality');
+   }
    if(!/\.(mp4|webm|mov|m4v)$/i.test(f.name||'')){
     const ext=(f.type||'').includes('webm')?'webm':'mp4';
     f=new File([f],'gupshup-video.'+ext,{type:f.type||'video/mp4'})}
    let url=await uploadWithProgress(f,'video-',
-    p=>setProg(p),'Video upload ho rahi hai',{id:'vidpost',token});
+    p=>setProg(converted?50+Math.round(p*0.5):p),'Video upload ho rahi hai',{id:'vidpost',token});
    if(token.cancelled){st.busy=false;shadeDone('vidpost');screenPost();return}
    if(!url)throw new Error('upload');
-   const trimmed=st.dur>0&&(st.trimS>0.05||st.trimE<st.dur-0.05);
+   const trimmed=!converted&&st.dur>0&&(st.trimS>0.05||st.trimE<st.dur-0.05);
    if(trimmed)url+='#s='+st.trimS.toFixed(1)+'&e='+st.trimE.toFixed(1);
    let cover_url=null;
    if(st.coverBlob)
@@ -4492,11 +4754,21 @@ function uploadVideoSheet(picked,draft){pauseFeedForOverlay();
     const paths=[storagePathOf(url),storagePathOf(cover_url)].filter(Boolean);
     if(paths.length)try{await sb.storage.from('gupshup').remove(paths)}catch(e){}
     screenPost();return}
+   const meta={location:st.location,link:st.link,language:st.language,
+    disclosure:st.disclosure,reuse:st.reuse,highQuality:st.highQuality,adult:st.adult};
    const base={user_id:me.id,video_url:url,caption,hashtags,audience:st.audience,
     comments_on:st.comments,duration:Math.round(st.trimE-st.trimS)};
    let ins=await sb.from('videos').insert({...base,cover_url,
-    allow_duet:false,allow_stitch:false,tagged:st.tagged.join(' ')});
-   if(ins.error)ins=await sb.from('videos').insert(base);
+    allow_duet:st.reuse,allow_stitch:st.reuse,tagged:st.tagged.join(' '),
+    location:meta.location||null,link_url:meta.link||null,language:meta.language||null,
+    disclosure:meta.disclosure||null,allow_reuse:meta.reuse,
+    high_quality:meta.highQuality,adult_only:meta.adult});
+   if(ins.error) /* columns abhi nahi bane (SQL baaki) — meta caption mein chhupa kar */
+    ins=await sb.from('videos').insert({...base,cover_url,
+     allow_duet:st.reuse,allow_stitch:st.reuse,tagged:st.tagged.join(' '),
+     caption:caption+vMetaToken(meta)});
+   if(ins.error)ins=await sb.from('videos').insert(
+    {...base,caption:caption+vMetaToken(meta)});
    if(ins.error){
     const paths=[storagePathOf(url),storagePathOf(cover_url)].filter(Boolean);
     if(paths.length)try{await sb.storage.from('gupshup').remove(paths)}catch(e){}
@@ -6147,7 +6419,7 @@ async function renderAnalytics(box){
     const avg=w&&w.n?(w.s/w.n).toFixed(1)+'s avg watch':'';
     return `<div class="anvid">
      <video muted playsinline preload="metadata" src="${esc(v.video_url)}#t=0.1"></video>
-     <div class="grow"><div class="anvidcap">${esc((v.caption||'Video').slice(0,70))}</div>
+     <div class="grow"><div class="anvidcap">${esc((capOf(v)||'Video').slice(0,70))}</div>
       <div class="anvidmeta">${listTime(v.created_at)}${avg?' · '+avg:''}</div>
       <div class="anvidnums">
        <span>▶ ${fmtN(+v.views||0)}</span><span>❤️ ${fmtN(likeP[v.id]||0)}</span>

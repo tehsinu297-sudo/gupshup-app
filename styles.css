@@ -2333,3 +2333,57 @@ body::before,body::after{height:var(--vvh,100dvh)}
 .meditor.moding .edtop,.meditor.moding .edtrim,.meditor.moding .edmetarow,
 .meditor.moding .edcaprow,.meditor.moding .edbottom,.meditor.moding .edselbar{display:none!important}
 .edto{width:fit-content;max-width:70%}
+
+/* v112: Post screen safed screenshot jaisi + More options sheet + drafts */
+.upflow.postwhite{background:#fff!important;color:#111}
+.posthead{padding-bottom:2px}
+.upback{width:40px;height:40px;font-size:34px;line-height:1;color:#111;display:grid;place-items:center}
+.postbody{padding:8px 18px 24px}
+.postwhite #upCap{background:transparent!important;border:0!important;color:#111;padding:10px 2px;font-size:16.5px;min-height:96px}
+.postwhite #upCap::placeholder{color:#a8a8a8}
+.postwhite .upcover{width:112px;aspect-ratio:4/5;border-radius:14px}
+.uppreviewlbl{position:absolute;top:9px;left:11px;color:#fff;font-size:13.5px;font-weight:600;text-shadow:0 1px 6px rgba(0,0,0,.55)}
+.postwhite .upcoverlbl{left:8px;right:8px;bottom:8px;padding:7px 4px;border-radius:99px;background:rgba(0,0,0,.55);font-size:13px;font-weight:600}
+.postwhite .upmini{background:#f1f1f2!important;color:#111!important;border-radius:8px;padding:9px 14px;font-size:14.5px;font-weight:600;margin-right:10px}
+.postwhite .upchip{background:#f1f1f2;color:#111}
+.postrows{margin-top:20px;border-top:1px solid #f0f0f0}
+.postrow{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:17px 2px;color:#111;background:none}
+.postrow b{display:block;font-size:16.5px;font-weight:550}
+.postrow small{display:block;color:#8a8a8a;font-size:13.5px;margin-top:2px;word-break:break-all}
+.postrow .grow{flex:1;min-width:0}
+.postic{display:grid;place-items:center;color:#111;flex:0 0 auto}
+.postwhite .upchev,.postsheet .upchev{color:#b5b5b5;font-size:22px}
+.locchips{display:flex;gap:9px;overflow-x:auto;padding:0 0 14px 37px;scrollbar-width:none}
+.locchips::-webkit-scrollbar{display:none}
+.locchip{background:#f1f1f2;color:#111;border-radius:8px;padding:9px 14px;font-size:14.5px;font-weight:550;white-space:nowrap}
+.locchip.on{background:#111;color:#fff}
+.audopt{padding-left:37px}
+.audopt .upradio{color:#fe2c55}
+.postfoot{background:#fff!important;border-top:0;padding:10px 18px calc(14px + env(safe-area-inset-bottom))}
+.postfoot .upbtn{border-radius:10px!important;padding:16px;font-size:16.5px}
+.postfoot .draftbtn{background:#f1f1f2!important;color:#111!important;border:0;font-weight:700;flex:1}
+.postfoot .upbtn.primary{flex:1.25}
+.postsheetwrap{position:absolute;inset:0;background:rgba(0,0,0,.45);z-index:20;display:flex;align-items:flex-end}
+.postsheet{background:#fff;color:#111;width:100%;max-height:88%;overflow-y:auto;border-radius:20px 20px 0 0;padding:8px 18px calc(20px + env(safe-area-inset-bottom));animation:rise .22s ease both}
+.postsheethead{display:flex;align-items:center;justify-content:space-between;padding:10px 0 6px}
+.postsheethead b{font-size:17.5px}
+.psx{width:34px;height:34px;border-radius:50%;background:#f1f1f2;color:#111;font-size:15px;display:grid;place-items:center}
+.psback{width:34px;height:34px;font-size:28px;line-height:1;color:#111;display:grid;place-items:center}
+.pssect{color:#8a8a8a;font-size:14.5px;font-weight:600;margin:18px 2px 9px}
+.pscard{background:#f7f7f8;border-radius:14px;padding:2px 14px}
+.pscard .postrow{padding:15px 0}
+.pscard .postrow+.postrow{border-top:1px solid #eee}
+.psval{color:#8a8a8a;font-size:15px}
+.upswitch.cyan{background:#d9d9d9}
+.upswitch.cyan.on{background:#25c7d9!important}
+.psnote{color:#8a8a8a;font-size:13.5px;line-height:1.55;margin:10px 2px}
+.locsearch{width:100%;background:#f1f1f2;border:0;border-radius:10px;color:#111;padding:14px;font-size:16px;margin:8px 0}
+.pssave{width:100%;border-radius:10px!important;margin-top:8px}
+.draftrow{display:flex;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid rgba(128,128,128,.18)}
+.draftrow img,.draftnoimg{width:46px;height:60px;flex:0 0 auto;border-radius:9px;object-fit:cover;background:#222}
+.draftrow .grow{flex:1;min-width:0}
+.vloc{color:#fff;font-size:13.5px;font-weight:600;margin-top:5px;text-shadow:0 1px 5px rgba(0,0,0,.6)}
+.vlink{margin-top:4px;font-size:13.5px}
+.vlink .msglink{color:#7dd3fc}
+.vlabels{display:flex;gap:7px;margin-top:7px;flex-wrap:wrap}
+.vlabels span{background:rgba(0,0,0,.55);color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:6px;padding:3px 8px;font-size:11.5px;font-weight:700}
