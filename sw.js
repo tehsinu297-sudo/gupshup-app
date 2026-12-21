@@ -1,7 +1,7 @@
 // GupShup service worker — v28
 // Har deploy par CACHE version aur index.html ke ?v= number barhao.
-const CACHE = 'gupshup-v104';
-const ASSETS = ['./', 'index.html', 'styles.css?v=104', 'app.js?v=104', 'config.js?v=104', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-192.png', 'icons/icon-maskable-512.png', 'assets/room-city.jpg', 'assets/room-pakistan.jpg', 'assets/room-world.jpg'];
+const CACHE = 'gupshup-v105';
+const ASSETS = ['./', 'index.html', 'styles.css?v=105', 'app.js?v=105', 'config.js?v=105', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-192.png', 'icons/icon-maskable-512.png', 'assets/room-city.jpg', 'assets/room-pakistan.jpg', 'assets/room-world.jpg'];
 
 self.addEventListener('install', e => {
   e.waitUntil(
@@ -51,7 +51,7 @@ self.addEventListener('fetch', e => {
 // khulte hi chala jata hai. Awaaz: band app mein phone khud awaaz
 // deta hai, website apni awaaz nahi baja sakti — is liye vibration
 // ka andaaz GupShup wala rakha hai taake pehchan ho jaye.
-const NOTIF_VIBRATE = [200, 100, 200]; // v87 halki saaf vibration, tung-tung nahi
+const NOTIF_VIBRATE = [250, 100, 250]; // v105 mazboot vibration taake banner screen par pop ho
 function swIdb() {
   return new Promise((res, rej) => {
     const r = indexedDB.open('gupshup-sw', 1);
@@ -231,7 +231,6 @@ self.addEventListener('push', e => {
   const opts = {
     body: d.body || 'New message',
     icon: (typeof d.icon === 'string' && /^https:\/\//.test(d.icon)) ? d.icon : 'icons/icon-192.png',
-    image: (typeof d.icon === 'string' && /^https:\/\//.test(d.icon)) ? d.icon : undefined,
     badge: 'icons/icon-192.png',
     vibrate: NOTIF_VIBRATE,
     tag: d.tag || 'gupshup',
