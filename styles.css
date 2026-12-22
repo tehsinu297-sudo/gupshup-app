@@ -2499,3 +2499,76 @@ body::before,body::after{height:var(--vvh,100dvh)}
 .trimsel{background:transparent;border-left:0;border-right:0}
 .trimrange::-webkit-slider-thumb{width:14px;height:44px;border-radius:5px;background:#fff;border:0;box-shadow:0 1px 6px rgba(0,0,0,.5)}
 .trimrange::-moz-range-thumb{width:14px;height:44px;border-radius:5px;background:#fff;border:0}
+
+/* ===== v114: mazay wali feel — har tap par jawab, smooth har jagah =====
+   Sirf transform/opacity, kamzor phone par bhi halki. */
+@keyframes v114screen{from{opacity:.55;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes v114pop{0%{transform:scale(.6)}55%{transform:scale(1.18)}100%{transform:scale(1)}}
+@keyframes v114navbounce{0%{transform:translateY(0) scale(1)}35%{transform:translateY(-6px) scale(1.22)}65%{transform:translateY(1px) scale(.94)}100%{transform:translateY(0) scale(1)}}
+@keyframes v114sheetup{from{transform:translateY(56px);opacity:.4}to{transform:none;opacity:1}}
+@keyframes v114toastin{from{opacity:0;transform:translate(-50%,16px) scale(.92)}to{opacity:1;transform:translate(-50%,0) scale(1)}}
+@keyframes v114heart{0%{transform:scale(1)}35%{transform:scale(1.45) rotate(-8deg)}65%{transform:scale(.9)}100%{transform:scale(1)}}
+@keyframes v114ringspin{to{transform:rotate(360deg)}}
+@keyframes v114fabin{0%{transform:scale(.4) rotate(-30deg);opacity:0}60%{transform:scale(1.12) rotate(4deg);opacity:1}100%{transform:scale(1) rotate(0)}}
+@keyframes v114rowin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.main{animation:v114screen .26s cubic-bezier(.22,.9,.32,1) both}
+.chathead{animation:v114screen .22s ease both}
+button{transition:transform .13s ease,background-color .15s ease,opacity .15s ease;-webkit-tap-highlight-color:transparent}
+button:active{transform:scale(.94)}
+.row,.setrow,.roomcard,.gcard{transition:transform .13s ease,background-color .15s ease}
+.row:active,.setrow:active{transform:scale(.985)}
+.nav button:active{transform:none}
+.nav button:active .nic{transform:scale(.82)}
+.nav .nic{transition:transform .16s cubic-bezier(.34,1.56,.64,1),color .15s ease}
+.nav button.on .nic{animation:v114navbounce .45s cubic-bezier(.34,1.56,.64,1) both}
+.badge{animation:v114pop .38s cubic-bezier(.34,1.56,.64,1) both}
+.sheet{animation:v114sheetup .34s cubic-bezier(.22,1.25,.36,1) both}
+.menu{transform-origin:top right;animation:v114pop .2s cubic-bezier(.34,1.4,.64,1) both}
+.toast{animation:v114toastin .3s cubic-bezier(.34,1.4,.64,1) both}
+.switch{transition:background-color .22s ease,box-shadow .22s ease}
+.switch:after{transition:left .24s cubic-bezier(.34,1.56,.64,1),background-color .2s ease}
+.bubrow.newmsg{animation:v114pop .28s cubic-bezier(.34,1.4,.64,1) both;transform-origin:bottom right}
+.bubrow.them.newmsg{transform-origin:bottom left}
+.reactbar{animation:v114pop .24s cubic-bezier(.34,1.56,.64,1) both}
+.reactbar button:active{transform:scale(1.35)}
+.vact .vic{transition:transform .16s cubic-bezier(.34,1.56,.64,1)}
+.vact:active .vic{transform:scale(.8)}
+.vact.liked .vic{animation:v114heart .5s cubic-bezier(.34,1.56,.64,1) both}
+.vfollow{transition:transform .2s cubic-bezier(.34,1.56,.64,1),background-color .2s ease}
+.vfollow.on{transform:rotate(0) scale(1)}
+.feedscroll{scroll-behavior:smooth}
+.fab{animation:v114fabin .4s cubic-bezier(.34,1.56,.64,1) both}
+.fupload:active,.navplus:active .nic{transform:scale(.88) rotate(90deg)}
+.fupload,.navplus .nic{transition:transform .22s cubic-bezier(.34,1.56,.64,1)}
+.av{transition:transform .15s ease}
+.row:active .av,.srow:active .av{transform:scale(.92)}
+.headsup{transition:transform .38s cubic-bezier(.22,1.25,.36,1),opacity .3s ease}
+.headsup.in{transform:translateY(0) scale(1)}
+.headsup{transform:translateY(-130%) scale(.96)}
+.headsup.out{transform:translateY(-130%) scale(.96);opacity:0}
+.draftdel{position:absolute;top:8px;right:8px;z-index:3;display:flex;align-items:center;gap:4px;
+ background:#e01e4f;color:#fff;border-radius:999px;padding:7px 11px;font-size:12.5px;font-weight:700;
+ box-shadow:0 4px 14px rgba(224,30,79,.55);width:auto;height:auto}
+.draftdel:active{transform:scale(.9)}
+.vlspeeds{display:flex;gap:6px}
+.vlspeeds button{padding:7px 12px;border-radius:999px;background:rgba(127,150,175,.22);font-weight:700;font-size:13px}
+.vlspeeds button.on{background:#00a884;color:#fff}
+.vlspeeds.big{justify-content:center;padding:8px 0 4px}
+.vlspeeds.big button{padding:11px 18px;font-size:15px}
+.modal{z-index:97}
+@media (prefers-reduced-motion:reduce){
+ .main,.chathead,.sheet,.menu,.toast,.badge,.fab,.nav button.on .nic,.bubrow.newmsg,.reactbar,.vact.liked .vic{animation:none}
+ button,.row,.setrow,.nav .nic,.switch:after{transition:none}
+}
+.applock{position:fixed;inset:0;z-index:300;background:linear-gradient(180deg,#071a30,#030c18);color:#eef6ff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;animation:v114screen .3s ease both}
+.applock img{width:74px;height:74px;border-radius:20px}
+.applock h2{margin:0;font-size:21px}
+.pindots{display:flex;gap:14px}
+.pindots i{width:15px;height:15px;border-radius:50%;border:2px solid rgba(255,255,255,.55);transition:background .15s,transform .15s}
+.pindots i.on{background:#2bff6a;border-color:#2bff6a;transform:scale(1.15)}
+.pinkeys{display:grid;grid-template-columns:repeat(3,76px);gap:14px;margin-top:8px}
+.pinkeys button{height:64px;border-radius:50%;font-size:25px;font-weight:700;background:rgba(255,255,255,.08);color:#fff}
+.pinkeys button:active{background:rgba(43,255,106,.35);transform:scale(.9)}
+@keyframes v114shake{0%,100%{transform:none}25%{transform:translateX(-9px)}75%{transform:translateX(9px)}}
+.applock.shake{animation:v114shake .4s ease}
+body.reduce-motion *{animation:none!important;transition:none!important}

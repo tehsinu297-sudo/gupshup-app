@@ -281,7 +281,7 @@ const TR=[
 ['Kam se kam ek banda chuno jis ko status dikhana hai','Choose at least one person to show your status to'],
 ['Kam se kam ek banda chuno jis se status chhupana hai','Choose at least one person to hide your status from'],
 ['dost chune','friends selected'],['log chune','people selected'],['logon ko chhupa hai','people hidden'],
-['Abhi','Now'],['aur chahiye','more needed'],['Poora ho gaya','Completed'],
+['Abhi',''],['aur chahiye','more needed'],['Poora ho gaya','Completed'],
 ['Mubarak! Tumhara channel monetize ho gaya','Congratulations! Your channel is monetized'],
 ['10,000 followers + 10 lakh likes par channel monetize hoga','Channel monetizes at 10,000 followers + 1,000,000 likes'],
 ['GupShup install ho gayi  Home screen se kholo','GupShup installed. Open it from your home screen'],
@@ -729,6 +729,121 @@ const TR=[
 ['ON karo','turn ON'],['karo','do it'],
 ['na mile to','or'],['Saath ye bhi','Also'],
 
+/* v114: Settings/menus/toasts ke bache hue Roman Urdu leaks — full phrase */
+['Kisi','Someone'],['Koi','Someone'],
+['Community name likho','Write a community name'],
+['Community ban gayi lekin members add nahi hue','Community created, but members could not be added'],
+['Kam se kam ek dost chuno','Choose at least one friend'],
+['har ek ko alag chat mein jayega','each person gets it in a separate chat'],
+['Message likho...','Write a message...'],['Message likho','Write a message'],
+['Server doosri devices ke naam nahi dikhata, lekin ye button un sab ko asal mein logout kar deta hai. Ye device login rahegi.','The server does not show other device names, but this button really logs them all out. This device stays signed in.'],
+['Nahi hua, dobara try karo','It did not work, try again'],
+['Message ko daba kar rakho, phir star dabao.','Press and hold a message, then tap star.'],
+['Read all nahi hua, internet check karo','Could not mark all as read. Check your internet.'],
+['Event ka naam aur waqt likho','Write the event name and time'],
+['Event nahi gaya','Event could not be sent'],
+['Timer on karo to is chat ke naye message waqt poora honay par khud delete ho jayenge. Tumhare bheje message server se delete honge, doosray ke message tumhari screen se hat jayenge.','With the timer on, new messages in this chat delete themselves when the time is up. Messages you send are deleted from the server, and the other person\u2019s messages disappear from your screen.'],
+['Chat export ho rahi hai...','Exporting chat...'],
+['Export nahi hua, dobara try karo','Export failed, try again'],
+['List ka naam likho','Write a list name'],
+['Video par Share dabao, phir Download video chuno.','Tap Share on a video, then choose Download video.'],
+['Video phone mein nahi mili, dobara download karo','Video not found on this phone. Download it again.'],
+['Video nahi chali','Video could not play'],
+['Download nahi hua, dobara try karo','Download failed, try again'],
+['Requests band hain','Requests are off'],
+['Offline videos mein save hogi','Will save to Offline videos'],
+['Share karo','Share'],['Repost karo','Repost'],['Repost khatam karo','Remove repost'],
+['Tumhare followers ko ye video dikhegi','Your followers will see this video'],
+['Link copy karo','Copy link'],['Poori screen','Full screen'],
+['App ke sab logon ko status show hoga, dost ho ya na ho','Everyone in the app sees your status, friend or not'],
+['Sirf doston ko status show hoga','Only friends see your status'],
+['Sirf chune hue doston ko status show hoga','Only selected friends see your status'],
+['Sirf tumhari Close Friends list walon ko status show hoga','Only people on your Close Friends list see your status'],
+['Kuch logon ko chhupao','Hide from some people'],
+['Sab ko show hoga, jin logon ko chuno ge woh nahi dekhenge','Everyone sees it except the people you choose'],
+['Kisi ko nahi','Nobody'],['Status koi nahi dekhega','Nobody sees your status'],
+['Status kis ko show ho?','Who can see your status?'],
+['Jo chuno ge, status sirf unhi ko show hoga.','Your status shows only to the people you choose.'],
+['Abhi:','Now:'],['aur chahiye','more needed'],['Poora ho gaya','Complete'],
+['Shartein poori ho gayi hain. Payout abhi on nahi hai','Conditions complete. Payout is not on yet'],
+['10,000 followers + 10 lakh likes par channel monetize hoga','Reach 10,000 followers + 1,000,000 likes to monetize your channel'],
+['Shartein poori','Conditions complete'],['Kamai (Monetize)','Earnings (Monetize)'],['Kamai','Earnings'],
+['Tumne dono shartein poori kar li hain. Gift aur Live wali kamai abhi on nahi hai — payout on honay par yahin khabar milegi, us se pehle paisay nahi milenge.','You have completed both conditions. Gift and Live earnings are not on yet — you will see the news here when payout turns on. No money is paid before that.'],
+['Channel monetize karne ke liye dono shartein poori karo:','Complete both conditions to monetize your channel:'],
+['Roz achi videos lagao, doston ko follow karne ko kaho. Shartein poori honay par payout ka system on kiya jayega — abhi Gift/Live kamai on nahi hai.','Post good videos every day and ask friends to follow you. The payout system turns on when the conditions are complete — Gift and Live earnings are not on yet.'],
+['Videos Lagao','Post videos'],['Band Karo','Close'],
+['Feed scroll karte hi video khud chale','Videos play automatically as you scroll the feed'],
+['Video bina awaaz shuru ho','Videos start without sound'],
+['Tez (Default)','Loud (Default)'],
+['Sab se tez aur zor ki awaaz — door rakha phone bhi sunai de','The loudest, strongest sound — hear it even from far away'],
+['Naram, meethi, saaf — GupShup ki pehchan','Soft, sweet and clear — the GupShup sound'],
+['Chhota sa pop','A small pop'],['Ghanti','Bell'],['Ghanti jaisi goonj','A ringing bell sound'],
+['Seeti','Whistle'],['Upar jaati seeti','A rising whistle'],
+['Chamakti hui halki dhun','A bright, light tune'],['Saaf bell, do sur','A clear bell, two notes'],
+['Paani ke bulbule jaisi','Like water bubbles'],['Piano ke teen sur','Three piano notes'],
+['Lakdi jaisi meethi thap','A sweet wooden tap'],['Game jaisi digital beep','A game-like digital beep'],
+['Bohat halki, raat ke liye','Very soft, for the night'],
+['Koi awaaz nahi','No sound'],['Sirf notification, awaaz band','Notification only, no sound'],
+['Do chhoti, ek lambi','Two short, one long'],
+['Sab se zor ki vibration — side rakha phone bhi hil jaye','The strongest vibration — the phone shakes even beside you'],
+['Do barabar jhatke','Two equal buzzes'],['Halka','Light'],['Ek halka sa jhatka','One light buzz'],
+['Lamba','Long'],['Ek lambi vibration','One long vibration'],
+['Dil ki dharkan','Heartbeat'],['Dharkan jaisa andaaz','A heartbeat pattern'],
+['Vibration nahi','No vibration'],['Phone vibrate nahi karega','The phone will not vibrate'],
+['Tumhara account','Your account'],
+['se hai, is liye password yahan se nahi badlega. Password badalna ho to apne Google account ki settings se badlo.','sign-in, so the password cannot change here. To change it, use your Google account settings.'],
+['Naya password dobara likho','Write the new password again'],['Naya password','New password'],
+['Kam se kam 6 harf','At least 6 characters'],['Dobara wahi password','Same password again'],
+['Password Badlo','Change password'],['Khatarnaak hissa','Danger zone'],
+['Account delete karne se tumhari','Deleting your account removes your'],
+['profile, photo, videos, status, likes, followers aur dost','profile, photo, videos, status, likes, followers and friends'],
+['khatam ho jayenge aur tum sab ki list se ghayab ho jaoge. Jo chats dusron ke paas hain woh unke paas reh sakti hain.','and you disappear from everyone\u2019s list. Chats other people have may stay with them.'],
+['Mera Account Delete Karo','Delete my account'],
+['Kaun kya dekh sakta hai','Who can see what'],
+['Online hona aur aakhri dafa kab aaye','Online status and when you were last here'],
+['Tumhari photo kaun dekh sakta hai','Who can see your photo'],
+['Tumhara about kaun dekh sakta hai','Who can see your about'],
+['Status kis kis ko dikhe','Who sees your status'],
+['Video status kaun dekh sakta hai','Who can see your video status'],
+['Following list hide karo','Hide following list'],
+['On karo to koi nahi dekh sakega tum kin logon ko follow karte ho. Followers ki list aur ginti sab ko dikhegi','When on, nobody can see who you follow. Your followers list and count stay visible to everyone'],
+['Kaun rabta kar sakta hai','Who can contact you'],
+['Request kaun bhej sakta hai','Who can send you requests'],
+['Hisab ho raha hai…','Calculating…'],['Cache saaf karo','Clear cache'],
+['Phone mein save app ki purani files saaf ho jayengi. Chats aur account ko kuch nahi hoga.','Old app files saved on this phone will be cleared. Your chats and account stay safe.'],
+['Is Phone Ka Cache Saaf Karo','Clear cache on this phone'],
+['Chats aur photos server (Supabase free plan) par save hote hain: 500 MB database, 1 GB files.','Chats and photos are saved on the server (free plan): 500 MB database, 1 GB files.'],
+['Koi block nahi hai','Nobody is blocked'],
+['Aksar sawal (FAQ)','Frequently asked questions'],
+['Dost kaise banayen?','How do I make friends?'],
+['Upar add wale button se username (ID) likh kar dost dhoondho aur friend request bhejo. Woh Accept kare to hi private chat khulegi.','Use the add button at the top, type a username (ID), find your friend and send a friend request. Private chat opens only after they accept.'],
+['Google se login kaise hoga?','How does Google sign-in work?'],
+['Logout karke login screen par "Google Se Login Karo" dabao. Ek dafa login ho jaye to app seedha khulti hai.','Log out and tap the Google sign-in button on the login screen. Once signed in, the app opens straight away.'],
+['Status kaun dekh sakta hai?','Who can see my status?'],
+['Tum khud chunte ho: Status page ke upar "kis kis ko dikhana hai" wale option se sab ko, sirf doston ko, kuch logon ko chhupa kar, ya sirf chune hue logon ko. Status sirf video hota hai aur 24 ghante baad khud hat jata hai.','You choose: use the audience option at the top of the Status page — everyone, friends only, hide from some people, or selected friends only. Status is video only and disappears after 24 hours.'],
+['Koi tang kare to kya karoon?','What if someone bothers me?'],
+['Us ki profile khol kar Block aur Report karo. Block ke baad woh tumhein message nahi kar sakega.','Open their profile and tap Block and Report. After blocking, they cannot message you.'],
+['App band ho to notification aayegi?','Will notifications come when the app is closed?'],
+['Haan, Settings → Notifications mein "App band ho to bhi notification" on karo aur ijazat do. App home screen par install ho to sab se acha chalta hai. Notification par Reply likh kar wahin se jawab bhi ja sakta hai. App khuli ho to GupShup ki apni awaaz bajti hai; app poori band ho to awaaz phone khud deta hai, woh phone ki setting se badalti hai. Message preview, sound aur vibration ki settings app khuli/background mein lagti hain; band app mein phone ki notification category sab se zyada asar karti hai.','Yes. Turn on "Notifications even when the app is closed" in Settings, Notifications, and allow permission. It works best when the app is installed on your home screen. You can also reply right from the notification. While the app is open, GupShup plays its own sound; when fully closed, the phone gives the sound from its own settings. Preview, sound and vibration settings apply while the app is open or in the background; for a closed app, the phone notification category matters most.'],
+['Call kaise hogi?','How do calls work?'],
+['Dost ki private chat kholo, upar voice call aur video call ke button hain. App band ho to call ki notification aa sakti hai, lekin ring nahi bajegi — notification tap karke app kholo, phir call uthao. Mobile data par call na lage to WiFi par try karo.','Open a friend\u2019s private chat — the voice and video call buttons are at the top. If the app is closed, a call notification can arrive but it will not ring — tap it, open the app, then answer. If a call does not connect on mobile data, try WiFi.'],
+['Madad aur maloomat','Help and info'],['Support se rabta karo','Contact support'],
+['Email bhejo, jawab milega','Send an email and you will get a reply'],
+['Tumhara data kaise istemal hota hai','How your data is used'],['App ke usool','App rules'],
+['Chhupayi chats','Hidden chats'],
+['alag set hoga, dusri screen wala nahi badlega. Photo poori screen par fixed lagegi, scroll par nahi hilegi. Apni photo sirf is phone par rehti hai — dusre phone par design lagega.','is set separately; the other screen will not change. The photo stays fixed on the full screen and will not move when scrolling. Your photo stays only on this phone — other phones use the design.'],
+['Meri photo lagi hui hai','My photo is set'],['Apni photo lagao','Set your own photo'],
+['Photo badalne ke liye dabao, phir crop karke Done aur Save karo','Tap to change the photo, then crop and tap Done and Save'],
+['Gallery se koi bhi photo chuno, crop karo, Done phir Save dabao','Choose any photo from the gallery, crop it, then tap Done and Save'],
+['Kitna gehra (dim) ho — kam rakho ge to design roshan aur mazay wala lagega','How dark (dim) — keep it low and the design stays bright and fun'],
+
+['Jagah, waqt, sab kuch','Place, time, everything'],['Pehli','First'],['Agli','Next'],['Call uthao','Answer call'],['Roko','Stop'],
+
+['Log out','Log out'],['Logged out','Logged out'],['Logging out','Logging out'],['log out','log out'],['logged out','logged out'],
+['10,00,000 (10 lakh) likes','1,000,000 likes'],['Abhi',''],
+
+['Nahi, rehne do','No, keep it'],['Nahi, Rehne Do','No, keep it'],['Haan, sab delete karo','Yes, delete all'],
+
 ];
 /* v104: tarjuma sirf poore lafz/phrase par — 'ya' jaisa chhota lafz
    'kiya' ke andar ghus kar 'kior' nahi banayega, 'Log' Logout ko nahi torega. */
@@ -950,7 +1065,7 @@ function usernameError(u){u=(u||'').trim().toLowerCase();if(u.length<8)return 'U
 function suggestions(name,base){const b=(base||name||'user').toLowerCase().replace(/[^a-z]/g,'').slice(0,10)||'user';const out=[];for(const s of ['786pk','123pk','786khan','123','007pk','786','1234','pk786']){const u=(b+s).slice(0,30);if(!usernameError(u)&&!out.includes(u))out.push(u)}return out.slice(0,5)}
 const COLORS=['#f15c6d','#53bdeb','#25d366','#ffb02e','#b388ff','#ff8a65','#4dd0e1','#aed581'];
 function nameColor(id){let h=0;for(const c of String(id))h=(h*31+c.charCodeAt(0))%997;return COLORS[h%COLORS.length]}
-const APP_V='110';
+const APP_V='114';
 /* v58: "Naya version" banner BILKUL hata diya (Ali: "New version khatao").
    Koi banner nahi, koi toast nahi, app khud reload bhi nahi hogi.
    Update khamoshi se sirf agli dafa app khulne par lagega: naya service
@@ -1417,7 +1532,7 @@ async function routeInner(){
  if(!me||(me.settings&&me.settings.deleted)){
   try{localStorage.removeItem('gupshup_cache')}catch(e){}
   return profileSetup()}
- await loadAll();subscribe();applyLook();saveAppCache();
+ await loadAll();subscribe();applyLook();saveAppCache();registerDevice();
  if(cached)silentRefreshRender();else render();
  /* Notification se khula hai to seedha usi chat/group mein */
  const qp=new URLSearchParams(location.search);
@@ -2271,23 +2386,72 @@ function broadcastView(){
  });
 }
 /* ---- Linked devices: asal session, doosri devices logout ---- */
-async function linkedDevicesView(){
- pageShell('Linked devices','<div class="card" id="ldBox">Checking this device...</div>');
- let sess=null;try{sess=(await sb.auth.getSession()).data.session}catch(e){}
- const ua=navigator.userAgent;
- const dev=/Android/i.test(ua)?'Android phone':/iPhone|iPad/i.test(ua)?'iPhone / iPad':'Computer';
+/* v114 Linked devices: har device apna record profile settings mein rakhta hai.
+   Doosri device yahan se logout karo to woh device agli baar khulte hi
+   khud sign out ho jata hai. QR se link server function maangta hai
+   (Supabase login blocked) — woh fake nahi lagaya. */
+function thisDeviceId(){let id=localStorage.getItem('gupshup_device_id');
+ if(!id){id='d'+Date.now().toString(36)+Math.random().toString(36).slice(2,9);
+  try{localStorage.setItem('gupshup_device_id',id)}catch(e){}}return id}
+function deviceName(){const ua=navigator.userAgent;
+ const os=/Android/i.test(ua)?'Android phone':/iPhone/i.test(ua)?'iPhone':/iPad/i.test(ua)?'iPad':
+  /Windows/i.test(ua)?'Windows computer':/Macintosh/i.test(ua)?'Mac computer':'Computer';
  const installed=window.matchMedia&&matchMedia('(display-mode: standalone)').matches;
+ return os+(installed?' · installed app':' · browser')}
+async function registerDevice(){
+ if(!me)return;
+ const id=thisDeviceId();
+ const list=((me.settings&&me.settings.devices)||[]).filter(d=>d&&d.id);
+ const mine=list.find(d=>d.id===id);
+ if(mine&&mine.revoked){ /* is device ko doosri jagah se logout kiya gaya tha */
+  try{await sb.auth.signOut()}catch(e){}
+  me=null;user=null;view=null;tab='chats';welcome();
+  toast('This device was logged out from Linked devices');return}
+ const now=Date.now();
+ if(mine&&now-(mine.lastSeen||0)<10*60*1000)return;
+ const next=list.filter(d=>d.id!==id&&!d.revoked).slice(-9);
+ next.push({id,name:deviceName(),lastSeen:now,addedAt:mine?.addedAt||now});
+ me.settings={...(me.settings||{}),devices:next};
+ try{await sb.from('profiles').update({settings:me.settings}).eq('id',me.id)}catch(e){}
+}
+async function linkedDevicesView(){
+ pageShell('Linked devices','<div class="card" id="ldBox">Checking your devices...</div>',()=>{view=null;tab='settings';render()});
+ let sess=null;try{sess=(await sb.auth.getSession()).data.session}catch(e){}
  const box=$('#ldBox');if(!box)return;
- box.innerHTML=`<b>This device</b><br><br>
-  ${esc(dev)}${installed?' · installed app':' · browser'}<br>
-  <span class="small muted">Signed in as @${esc(me.username)}${sess&&sess.user&&sess.user.email?' · '+esc(sess.user.email):''}</span>
-  <br><br><button class="btn ghost" id="ldOut">Log out all other devices</button>
-  <p class="small muted" style="line-height:1.6">Server doosri devices ke naam nahi dikhata, lekin ye button un sab ko asal mein logout kar deta hai. Ye device login rahegi.</p>`;
- $('#ldOut').onclick=async()=>{
-  const b=$('#ldOut');b.disabled=true;b.textContent='Logging out...';
+ const myId=thisDeviceId();
+ const list=(((me.settings&&me.settings.devices)||[]).filter(d=>d&&d.id&&!d.revoked))
+  .sort((a,b)=>(b.lastSeen||0)-(a.lastSeen||0));
+ const rows=list.length?list.map(d=>`<div class="setrow" style="cursor:default">
+   <span class="grow"><div class="t">${esc(d.name||'Device')}${d.id===myId?' · This device':''}</div>
+   <div class="d">Last active ${agoRoman(d.lastSeen||Date.now())}</div></span>
+   ${d.id===myId?'':`<button class="btn sm danger" data-ldout="${esc(d.id)}">Log out</button>`}</div>`).join('')
+  :`<div class="setrow" style="cursor:default"><span class="grow"><div class="t">${esc(deviceName())} · This device</div>
+   <div class="d">Signed in as @${esc(me.username)}</div></span></div>`;
+ box.outerHTML=`<p class="small muted" style="padding:4px 20px 10px;line-height:1.6">
+   Use GupShup on another phone or computer with the same account — chats stay in sync on every device.
+   Sign in there with your email or Google, and that device appears here. Log out any device you do not recognise.</p>
+  <div class="ttcard" style="margin:0 14px">${rows}</div>
+  <div style="padding:16px 20px">
+   <button class="btn ghost" id="ldOut">Log out all other devices</button>
+   <p class="small muted" style="line-height:1.6;margin-top:12px">A logged-out device signs itself out the next time GupShup opens there. This device stays signed in.</p>
+  </div>`;
+ document.querySelectorAll('[data-ldout]').forEach(b=>b.onclick=async()=>{
+  const id=b.dataset.ldout;
+  const next=((me.settings&&me.settings.devices)||[]).map(d=>d.id===id?{...d,revoked:true}:d);
+  me.settings={...(me.settings||{}),devices:next};
+  const{error}=await sb.from('profiles').update({settings:me.settings}).eq('id',me.id);
+  toast(error?'Could not log out that device':'Device logged out');
+  if(!error)linkedDevicesView()});
+ const lo=$('#ldOut');if(lo)lo.onclick=async()=>{
+  lo.disabled=true;lo.textContent='Logging out...';
   const{error}=await sb.auth.signOut({scope:'others'});
-  b.disabled=false;b.textContent='Log out all other devices';
-  toast(error?'Nahi hua, dobara try karo':'All other devices logged out')};
+  if(!error){
+   const next=((me.settings&&me.settings.devices)||[]).map(d=>d.id===myId?d:{...d,revoked:true});
+   me.settings={...(me.settings||{}),devices:next};
+   try{await sb.from('profiles').update({settings:me.settings}).eq('id',me.id)}catch(e){}}
+  lo.disabled=false;lo.textContent='Log out all other devices';
+  toast(error?'It did not work, try again':'All other devices logged out');
+  if(!error)linkedDevicesView()};
 }
 /* ---- Starred messages ---- */
 const starredList=()=>lsGet('starred',[]);
@@ -2476,7 +2640,10 @@ function disappearingSheet(){
  });
 }
 async function applyDisappearing(v,msgs){
- const cfg=disappearMap()[v.kind==='chat'?'chat:'+v.other:v.kind==='group'?'group:'+v.id:'room:'+v.id];
+ let cfg=disappearMap()[v.kind==='chat'?'chat:'+v.other:v.kind==='group'?'group:'+v.id:'room:'+v.id];
+ if(!cfg&&settings().privacy.defaultDisappear>0&&(v.kind==='chat'||v.kind==='group')){
+  const map=disappearMap(),kk=v.kind==='chat'?'chat:'+v.other:'group:'+v.id;
+  cfg={sec:settings().privacy.defaultDisappear,since:Date.now()};map[kk]=cfg;lsSet('disappear',map)}
  if(!cfg)return msgs;
  const cut=Date.now()-cfg.sec*1000;
  const old=msgs.filter(m=>!m.pending&&+new Date(m.created_at)>cfg.since&&+new Date(m.created_at)<cut);
@@ -2943,7 +3110,7 @@ function newChatView(){
   const q=e.target.value.trim().toLowerCase().replace(/^@/,'');
   if(q.length<2){$('#ncRes').innerHTML='';return}
   const{data}=await sb.from('profiles').select('*').ilike('username',`%${q}%`).limit(10);
-  $('#ncRes').innerHTML=(data||[]).filter(p=>p.id!==me.id).map(p=>{const isF=friendIds().includes(p.id);
+  $('#ncRes').innerHTML=(data||[]).filter(p=>p.id!==me.id&&(privOf(p).discoverable!==false||friendIds().includes(p.id))).map(p=>{const isF=friendIds().includes(p.id);
    return `<div class="row">${av(p)}<div class="grow"><div class="name">${esc(p.name)}</div>
    <div class="preview">@${esc(p.username)} · ${esc(p.city)}</div></div>
    ${isF?'<span class="green small">Dost hai </span>':blocks.includes(p.id)?'<span class="small muted">Block hai</span>'
@@ -3148,13 +3315,13 @@ function vMeta(v){
  if(parts.length>1){try{const m=JSON.parse(decodeURIComponent(parts[1]));
   return{location:m.loc||'',link:m.link||'',language:m.lang||'',
    disclosure:m.dis||'',reuse:m.reuse!==false,highQuality:m.hq!==false,
-   adult:!!m.adult,ovText:m.txt||'',ovSticker:m.stk||'',filter:m.filt||''}}catch(e){}}
+   adult:!!m.adult,ovText:m.txt||'',ovSticker:m.stk||'',filter:m.filt||'',speed:m.spd||1}}catch(e){}}
  return{location:'',link:'',language:'',disclosure:'',reuse:true,highQuality:true,adult:false}}
 function vMetaToken(m){
  return VMETA_SEP+encodeURIComponent(JSON.stringify({loc:m.location||'',
   link:m.link||'',lang:m.language||'',dis:m.disclosure||'',
   reuse:m.reuse!==false,hq:m.highQuality!==false,adult:!!m.adult,
-  txt:m.ovText||'',stk:m.ovSticker||'',filt:m.filter||''}))}
+  txt:m.ovText||'',stk:m.ovSticker||'',filt:m.filter||'',spd:m.speed||1}))}
 const VID_FILTERS={vivid:'saturate(1.5) contrast(1.08)',warm:'sepia(.35) saturate(1.25)',
  cool:'hue-rotate(12deg) saturate(1.15)',bw:'grayscale(1) contrast(1.05)'};
 const vidFilterCss=f=>VID_FILTERS[f]||'';
@@ -3283,6 +3450,8 @@ const feedTime=v=>Math.max(new Date(v.created_at).getTime(),
    .map(r=>new Date(r.created_at).getTime())));
 function feedList(){
  let list=feedVideos.filter(canSeeVideo);
+ const _ni=lsGet('notInterested',[]);if(_ni.length)list=list.filter(v=>v.user_id===me.id||!_ni.includes(v.id));
+ if(settings().privacy.restricted)list=list.filter(v=>!vMeta(v).adult);
  if(feedMode==='following')list=list.filter(v=>myFollows.includes(v.user_id)||v.user_id===me.id||!!repostOf(v));
  list=[...list].sort((a,b)=>feedTime(b)-feedTime(a)); /* v88: nayi video/repost sab se upar */
  if(feedQ){const q=feedQ.toLowerCase().replace(/^#/,'');
@@ -3633,7 +3802,7 @@ function renderVideos(){
   const _h=(v.video_url||'').split('#')[1]||'',_q=new URLSearchParams(_h);
   const _ts=parseFloat(_q.get('s'))||0,_te=parseFloat(_q.get('e'))||0;
   return `<section class="vslide" data-vid="${v.id}">
-   <video src="${esc((v.video_url||'').split('#')[0])}" data-ts="${_ts}" data-te="${_te}"${v.cover_url?' poster="'+esc(v.cover_url)+'"':''}${vm.filter?' style="filter:'+vidFilterCss(vm.filter)+'"':''} loop playsinline preload="metadata" disablepictureinpicture></video>
+   <video src="${esc((v.video_url||'').split('#')[0])}" data-ts="${_ts}" data-te="${_te}" data-speed="${vm.speed||1}"${v.cover_url?' poster="'+esc(v.cover_url)+'"':''}${vm.filter?' style="filter:'+vidFilterCss(vm.filter)+'"':''} loop playsinline preload="metadata" disablepictureinpicture></video>
    ${vm.ovText?`<div class="vovtext">${esc(vm.ovText)}</div>`:''}${vm.ovSticker?`<div class="vovstk">${esc(vm.ovSticker)}</div>`:''}
    <div class="vgrad"></div><div id="heartFly" class="vheartfly"></div>
    ${(()=>{const r=repostOf(v);return r&&r.user_id!==v.user_id?`<div class="vrepost">${esc(profiles[r.user_id]?.name||'Dost')} ne repost kiya</div>`:''})()}
@@ -3729,13 +3898,19 @@ function renderVideos(){
  slides.forEach(s=>{feedObs.observe(s);
   const vid=s.querySelector('video');let lastTap=0;
   const ts=parseFloat(vid.dataset.ts)||0,te=parseFloat(vid.dataset.te)||0;
+  vid.playbackRate=parseFloat(vid.dataset.speed)||1;
   if(te>ts){vid.loop=false;
    vid.addEventListener('loadedmetadata',()=>{try{vid.currentTime=ts}catch(e){}});
    vid.addEventListener('timeupdate',()=>{
     if(vid.currentTime>=te){try{vid.currentTime=ts}catch(e){}vid.play().catch(()=>{})}});
    vid.addEventListener('play',()=>{
     if(vid.currentTime<ts||vid.currentTime>=te)try{vid.currentTime=ts}catch(e){}})}
-  let tapTimer=null;
+  let tapTimer=null,lpTimer=null;
+  s.addEventListener('pointerdown',e=>{
+   if(e.target.closest('button,.vrail,.vmeta'))return;
+   lpTimer=setTimeout(()=>{if(navigator.vibrate)navigator.vibrate(30);videoLongPressMenu(s.dataset.vid,s)},550)});
+  ['pointerup','pointercancel','pointermove'].forEach(ev=>s.addEventListener(ev,()=>clearTimeout(lpTimer),{passive:true}));
+  s.addEventListener('contextmenu',e=>{e.preventDefault();videoLongPressMenu(s.dataset.vid,s)});
   vid.onclick=()=>{const now=Date.now();
    if(now-lastTap<300){ /* double tap = like, dil ude; pause wala timer band */
     clearTimeout(tapTimer);lastTap=0;
@@ -3747,6 +3922,38 @@ function renderVideos(){
     const ic2=s.querySelector('.vplayic');
     if(vid.paused){feedUserPausedId=null;vid.muted=false;vid.play().catch(()=>{});ic2.style.display='none'}
     else{feedUserPausedId=s.dataset.vid;if(feedResumeVid===vid)feedResumeVid=null;vid.pause();ic2.style.display='grid'}}},300)};
+ });
+}
+
+/* v114: TikTok jaisa video long-press menu — har option asal kaam karta hai */
+function videoLongPressMenu(id,slide){
+ const v=feedVideos.find(x=>x.id===id);if(!v)return;
+ const mine=v.user_id===me.id;
+ const vid=slide?slide.querySelector('video'):null;
+ const speeds=[0.5,1,1.5,2];
+ sheet(`<h3>Video options</h3>
+  <button class="setrow" id="vlSave"><span class="grow"><div class="t">${iSavedVideo(id)?'Remove from Saved':'Save video'}</div></span></button>
+  <button class="setrow" id="vlCopy"><span class="grow"><div class="t">Copy link</div></span></button>
+  <button class="setrow" id="vlShare"><span class="grow"><div class="t">Share</div></span></button>
+  <div class="setrow" style="cursor:default"><span class="grow"><div class="t">Playback speed</div></span>
+   <span class="vlspeeds">${speeds.map(x=>`<button data-vlspeed="${x}" class="${vid&&vid.playbackRate===x?'on':''}">${x}x</button>`).join('')}</span></div>
+  ${mine?'':`<button class="setrow" id="vlNotInt"><span class="grow"><div class="t">Not interested</div><div class="d">Hide this video from your feed</div></span></button>
+  <button class="setrow" id="vlReport"><span class="grow"><div class="t">Report video</div></span></button>`}
+  ${mine?`<button class="setrow" id="vlDel"><span class="grow"><div class="t" style="color:#ff5c5c">Delete video</div></span></button>`:''}`,()=>{
+  $('#vlSave').onclick=()=>{closeSheet();toggleVideoSave(id);maybeResumeFeed()};
+  $('#vlCopy').onclick=async()=>{closeSheet();try{await navigator.clipboard.writeText(location.origin+location.pathname+'?video='+encodeURIComponent(id));toast('Link copied')}catch(e){toast('Copy nahi hua')}maybeResumeFeed()};
+  $('#vlShare').onclick=()=>{closeSheet();shareVideo(id)};
+  document.querySelectorAll('[data-vlspeed]').forEach(b=>b.onclick=()=>{
+   if(vid)vid.playbackRate=parseFloat(b.dataset.vlspeed);
+   document.querySelectorAll('[data-vlspeed]').forEach(x=>x.classList.toggle('on',x===b));
+   toast('Speed '+b.dataset.vlspeed+'x')});
+  const ni=$('#vlNotInt');if(ni)ni.onclick=()=>{closeSheet();
+   const arr=lsGet('notInterested',[]);if(!arr.includes(id))arr.push(id);lsSet('notInterested',arr.slice(-300));
+   toast('Video hidden from your feed');renderVideos()};
+  const rp=$('#vlReport');if(rp)rp.onclick=async()=>{closeSheet();
+   const{error}=await sb.from('reports').insert({reporter:me.id,reported:v.user_id,reason:'Video report: '+id});
+   toast(error?'Report nahi gayi':'Report sent');maybeResumeFeed()};
+  const dl=$('#vlDel');if(dl)dl.onclick=()=>{closeSheet();deleteFeedVideo(id)};
  });
 }
 async function toggleVideoLike(id,btn,opts){
@@ -4137,7 +4344,7 @@ function videoCommentsSheet(id,replyTo){/* v96: TikTok jaisa — video peeche ch
    <button class="vcav" data-vcuser="${c.user_id}">${av(p)}</button>
    <div class="grow">
     <button class="vcname" data-vcuser="${c.user_id}">${esc(p.name||'User')}${isAdminP(p)?' ':''}</button>
-    <div class="vcbody">${richText(c.body)}</div>
+    <div class="vcbody">${richText(settings().privacy.commentFilter?cleanBadWords(c.body):c.body)}</div>
     <div class="vcmeta"><span>${agoRoman(c.created_at)}</span>
      ${v.comments_on===false?'':`<button data-vcreply="${c.id}" data-vcname="${esc(p.username||'')}">Reply</button>`}
      ${c.user_id===me.id||iAmAdmin()?`<button data-cdel="${c.id}">Delete</button>`:''}
@@ -4305,7 +4512,7 @@ async function showDrafts(){
   ${drafts.length?`<div class="draftgrid">${drafts.map(d=>`
    <div class="drafttile" data-draftopen="${esc(d.id)}" role="button" tabindex="0">
     ${d.coverUrl?`<img src="${esc(d.coverUrl)}" alt="">`:'<span class="drafttileimg"></span>'}
-    <button class="draftdel" data-draftdel="${esc(d.id)}" aria-label="Delete draft">${ic('trash',16)}</button>
+    <button class="draftdel" data-draftdel="${esc(d.id)}" aria-label="Delete draft">${ic('trash',17)}<span>Delete</span></button>
     <span class="drafttilecap">${esc((d.caption||'Video draft').slice(0,40))}</span>
     <span class="drafttilemeta">${agoRoman(d.at||Date.now())}${d.file?.size?' · '+(d.file.size/1048576).toFixed(1)+' MB':''}</span>
    </div>`).join('')}</div>`
@@ -4316,8 +4523,14 @@ async function showDrafts(){
   if(e.target.closest('[data-draftdel]'))return;
   const d=drafts.find(x=>x.id===t.dataset.draftopen);if(!d)return;
   ov.remove();closeSheet();uploadVideoSheet(d.file,d)});
- ov.querySelectorAll('[data-draftdel]').forEach(b=>b.onclick=async e=>{
-  e.stopPropagation();await draftDel(b.dataset.draftdel);toast('Draft deleted');showDrafts()});
+ ov.querySelectorAll('[data-draftdel]').forEach(b=>b.onclick=e=>{
+  e.stopPropagation();
+  confirmSheet('Delete this draft?','This draft video will be deleted from this phone. It cannot be recovered.','Delete draft',async()=>{
+   await draftDel(b.dataset.draftdel);
+   const left=await draftAll();
+   document.querySelectorAll('.draftcelln').forEach(n=>n.textContent=left.length);
+   if(!left.length)document.querySelectorAll('[data-cpdrafts]').forEach(n=>n.remove());
+   toast('Draft deleted');showDrafts()})});
 }
 /* v86: + dabao to seedhi gallery khulay — beech mein koi page nahi.
    Gallery band/cancel karo to app wahi rehta hai jahan thay. */
@@ -4395,16 +4608,16 @@ async function convertStandard(st,token,onPct){
 }
 const svgI=(paths,fill)=>`<svg viewBox="0 0 24 24" width="23" height="23" fill="${fill||'none'}" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${paths}</svg>`;
 function uploadVideoSheet(picked,draft){pauseFeedForOverlay();
- const st={file:null,url:null,dur:0,trimS:0,trimE:0,highQuality:true,
+ const st={file:null,url:null,dur:0,trimS:0,trimE:0,highQuality:settings().chats.uploadHQ!==false,
   caption:'',audience:'everyone',comments:true,reuse:true,
   location:'',link:'',language:'ur',disclosure:'',adult:false,
-  ovText:'',ovSticker:'',filter:'',
+  ovText:'',ovSticker:'',filter:'',speed:1,
   tagged:[],coverBlob:null,coverUrl:'',coverAt:null,draftId:draft?.id||null,busy:false};
  if(draft){Object.assign(st,{caption:draft.caption||'',audience:draft.audience||'everyone',
   comments:draft.comments!==false,reuse:draft.reuse!==false,
   location:draft.location||'',link:draft.link||'',language:draft.language||'ur',
   disclosure:draft.disclosure||'',adult:!!draft.adult,
-  ovText:draft.ovText||'',ovSticker:draft.ovSticker||'',filter:draft.filter||'',
+  ovText:draft.ovText||'',ovSticker:draft.ovSticker||'',filter:draft.filter||'',speed:draft.speed||1,
   tagged:draft.tagged||[],highQuality:draft.highQuality!==false,
   trimS:draft.trimS||0,trimE:draft.trimE||0,coverAt:draft.coverAt,coverUrl:draft.coverUrl||''})}
  const ov=document.createElement('div');ov.className='upflow';document.body.append(ov);
@@ -4432,6 +4645,7 @@ function uploadVideoSheet(picked,draft){pauseFeedForOverlay();
     <button class="uptool" id="upToolText"><span class="uptoolic">${svgI('<path d="M5 6V4h14v2M12 4v16M9 20h6"/>')}</span>Text</button>
     <button class="uptool" id="upToolStk"><span class="uptoolic">${svgI('<circle cx="12" cy="12" r="9"/><path d="M8.5 14.5c1 1.2 2.2 1.8 3.5 1.8s2.5-.6 3.5-1.8"/><circle cx="9" cy="10" r=".6" fill="currentColor"/><circle cx="15" cy="10" r=".6" fill="currentColor"/>')}</span>Stickers</button>
     <button class="uptool" id="upToolFilt"><span class="uptoolic">${svgI('<circle cx="9" cy="9" r="5.5"/><circle cx="15" cy="15" r="5.5"/>')}</span>Filters</button>
+    <button class="uptool" id="upToolSpeed"><span class="uptoolic">${svgI('<path d="M4 14a8 8 0 1 1 16 0"/><path d="M12 14l4-4"/><path d="M2 14h20"/>')}</span>Speed</button>
     <button class="uptool" id="upToolCover"><span class="uptoolic">${svgI('<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 9.3h16M4 14.7h16M9.3 4v16M14.7 4v16"/>')}</span>Edit cover</button>
    </div>
    <div id="upToolPanel"></div>
@@ -4472,6 +4686,12 @@ function uploadVideoSheet(picked,draft){pauseFeedForOverlay();
   q('#upNext').onclick=async()=>{v.pause();
    if(!st.coverBlob)await captureCover(v,st.coverAt??Math.min(st.trimS+0.5,st.trimE));
    screenPost()};
+  q('#upToolSpeed').onclick=()=>{const sp=[0.5,1,1.5,2];
+   panel.innerHTML=`<div class="uppanel"><div class="uppanelhead"><b>Speed</b><button id="upPanelX">✕</button></div>
+    <div class="vlspeeds big">${sp.map(x=>`<button data-upspeed="${x}" class="${(st.speed||1)===x?'on':''}">${x}x</button>`).join('')}</div></div>`;
+   q('#upPanelX').onclick=()=>panel.innerHTML='';
+   qa('[data-upspeed]').forEach(b=>b.onclick=()=>{st.speed=parseFloat(b.dataset.upspeed);v.playbackRate=st.speed;
+    qa('[data-upspeed]').forEach(x=>x.classList.toggle('on',x===b))})};
   q('#upToolCover').onclick=async()=>{v.pause();
    if(!st.coverBlob)await captureCover(v,st.coverAt??Math.min(st.trimS+0.5,st.trimE));
    screenCover('preview')};
@@ -4529,7 +4749,7 @@ function uploadVideoSheet(picked,draft){pauseFeedForOverlay();
   const ok=await draftSave({id,file:st.file,caption:st.caption,audience:st.audience,
    comments:st.comments,reuse:st.reuse,location:st.location,link:st.link,
    language:st.language,disclosure:st.disclosure,adult:st.adult,tagged:st.tagged,
-   ovText:st.ovText,ovSticker:st.ovSticker,filter:st.filter,
+   ovText:st.ovText,ovSticker:st.ovSticker,filter:st.filter,speed:st.speed||1,
    highQuality:st.highQuality,trimS:st.trimS,trimE:st.trimE,coverAt:st.coverAt,
    coverUrl:st.coverUrl,at:Date.now()});
   st.busy=false;
@@ -4811,10 +5031,10 @@ function uploadVideoSheet(picked,draft){pauseFeedForOverlay();
     screenPost();return}
    const meta={location:st.location,link:st.link,language:st.language,
     disclosure:st.disclosure,reuse:st.reuse,highQuality:st.highQuality,adult:st.adult,
-   ovText:st.ovText,ovSticker:st.ovSticker,filter:st.filter};
+   ovText:st.ovText,ovSticker:st.ovSticker,filter:st.filter,speed:st.speed||1};
    const base={user_id:me.id,video_url:url,caption,hashtags,audience:st.audience,
     comments_on:st.comments,duration:Math.round(st.trimE-st.trimS)};
-   let ins=(st.ovText||st.ovSticker||st.filter)?{error:true}
+   let ins=(st.ovText||st.ovSticker||st.filter||(st.speed&&st.speed!==1))?{error:true}
     :await sb.from('videos').insert({...base,cover_url,
     allow_duet:st.reuse,allow_stitch:st.reuse,tagged:st.tagged.join(' '),
     location:meta.location||null,link_url:meta.link||null,language:meta.language||null,
@@ -6148,9 +6368,9 @@ function renderRooms(){
 }
 /* ---------- settings tab (v10 GupShup style) ---------- */
 const DEFSET={
- privacy:{photo:'sab',about:'sab',online:'sab',status:'sab',statusSet:false,statusExclude:[],statusOnly:[],requests:'sab',groups:'dost',readReceipts:true,hideFollowing:false,privateAccount:false,closeFriends:[],comments:'sab',mentions:'sab',downloads:true,likedVideos:'koi',viewers:true},
- notifications:{messages:true,groups:true,rooms:false,requests:true,likes:true,sound:true,tone:'tez',vibration:true,vibPattern:'tez',preview:true,phone:false},
- chats:{theme:'dark',wallpaper:'doodle',wpDim:15,homeWallpaper:null,homeWpDim:null,chatWallpaper:null,chatWpDim:null,fontSize:'normal',enterToSend:true,mediaAuto:true,playbackAuto:true,playbackMute:false,dataSaver:false},
+ privacy:{photo:'sab',about:'sab',online:'sab',status:'sab',statusSet:false,statusExclude:[],statusOnly:[],requests:'sab',groups:'dost',readReceipts:true,hideFollowing:false,privateAccount:false,closeFriends:[],comments:'sab',mentions:'sab',downloads:true,likedVideos:'koi',viewers:true,discoverable:true,silenceUnknown:false,restricted:false,commentFilter:false,defaultDisappear:0},
+ notifications:{messages:true,groups:true,rooms:false,requests:true,likes:true,comments:true,followers:true,mentions:true,reactions:true,statusNew:true,sound:true,tone:'tez',vibration:true,vibPattern:'tez',preview:true,phone:false},
+ chats:{theme:'dark',wallpaper:'doodle',wpDim:15,homeWallpaper:null,homeWpDim:null,chatWallpaper:null,chatWpDim:null,fontSize:'normal',enterToSend:true,mediaAuto:true,playbackAuto:true,playbackMute:false,dataSaver:false,reduceMotion:false,screenLimit:0,uploadHQ:true},
  roomsMuted:{city:false,pakistan:false,world:false}};
 function settings(){
  const s=(me&&me.settings)||{};
@@ -6165,7 +6385,7 @@ function settings(){
 }
 async function saveSettings(s){
  s.notifications.v72loud=true;
- const clean={privacy:s.privacy,notifications:s.notifications,chats:s.chats,roomsMuted:s.roomsMuted};
+ const clean={privacy:s.privacy,notifications:s.notifications,chats:s.chats,roomsMuted:s.roomsMuted,devices:(me&&me.settings&&me.settings.devices)||[]};
  if(me)me.settings=clean;
  try{
   swKvSet('vib',vibPattern(clean.notifications&&clean.notifications.vibPattern));
@@ -6562,7 +6782,8 @@ function renderSettings(){
   return grp('Visibility',[
     row('private','lock','Private account',pr.privateAccount?'On':'Off'),
     row('closefriends','star','Close Friends',String((pr.closeFriends||[]).length)),
-    row('blocked','block','Blocked accounts',String(blocks.length))])
+    row('blocked','block','Blocked accounts',String(blocks.length)),
+    row('discoverable','search','Suggest my account',pr.discoverable===false?'Off':'On')])
   +grp('Interactions',[
     row('comments','chat','Comments',PRIVLBL2[pr.comments||'sab']),
     row('mentions','search','Mentions',PRIVLBL2[pr.mentions||'sab']),
@@ -6570,13 +6791,19 @@ function renderSettings(){
     row('downloads','download','Downloads',pr.downloads===false?'Off':'On'),
     row('following','rooms','Following list',pr.hideFollowing?'Only you':'Everyone'),
     row('liked','heart','Liked videos',pr.likedVideos==='sab'?'Everyone':'Only you'),
-    row('viewers','eye','Viewers',pr.viewers===false?'Off':'On')])
+    row('viewers','eye','Viewers',pr.viewers===false?'Off':'On'),
+    row('commentfilter','chat','Filter offensive comments',pr.commentFilter?'On':'Off')])
   +grp('Content & Display',[
     row('playback','playfill','Playback',ch.dataSaver?'Data Saver':ch.playbackAuto===false?'Manual':'Autoplay'),
     row('display','eye','Display',({dark:'Dark',green:'Green',blue:'Blue',light:'Light'})[ch.theme]||'Dark'),
     row('language','sliders','Language',langName()),
     row('accessibility','user','Accessibility',({small:'Small text',normal:'Normal text',large:'Large text'})[ch.fontSize]||'Normal text'),
-    row('wallpaper','gallery','Wallpaper','')])
+    row('wallpaper','gallery','Wallpaper',''),
+    row('restricted','lock','Restricted mode',pr.restricted?'On':'Off'),
+    row('notinterested','eye','Hidden videos',String(lsGet('notInterested',[]).length)),
+    row('uploadhq','video','Upload quality',ch.uploadHQ===false?'Standard':'High'),
+    row('screentime','eye','Daily screen time',ch.screenLimit?ch.screenLimit+' min':'Off'),
+    row('reducemotion','sliders','Reduce motion',ch.reduceMotion?'On':'Off')])
   +grp('Cache & Cellular',[
     row('offline','download','Offline videos',String(lsGet('offline',[]).length)),
     row('freeup','trash','Free up space',''),
@@ -6585,7 +6812,11 @@ function renderSettings(){
     row('helpcenter','help','Help Center',''),
     row('privacycenter','lock','Privacy Center',''),
     row('terms','copy','Terms and Policies','')])
-  +grp('Login',[row('linked','key','Linked devices','')]);
+  +grp('Your chats',[
+    row('starred','star','Starred messages',String(starredList().length)),
+    row('invite','send','Invite a friend','')])
+  +grp('Login',[row('linked','key','Linked devices',''),
+    row('applock','lock','App lock',appLockOn()?'On':'Off')]);
  })()}
  <button class="setcard" id="logout"><span class="tile ti-red2">${ic('back',25)}</span>
   <span class="grow"><span class="t" style="color:#ff8fa0">Logout</span><span class="d">Dobara login karna hoga</span></span><span class="chev">›</span></button>
@@ -6667,6 +6898,24 @@ function renderSettings(){
   if(k==='helpcenter')return settingsPage('help');
   if(k==='privacycenter')return window.open('privacy.html','_blank');
   if(k==='terms')return window.open('terms.html','_blank');
+  if(k==='discoverable')return onoff('Suggest my account',pr.discoverable!==false,v=>setPriv('discoverable',v));
+  if(k==='commentfilter')return onoff('Filter offensive comments',!!pr.commentFilter,v=>setPriv('commentFilter',v));
+  if(k==='restricted')return onoff('Restricted mode',!!pr.restricted,v=>setPriv('restricted',v));
+  if(k==='notinterested'){const n=lsGet('notInterested',[]).length;
+   return sheet(`<h3>Hidden videos</h3><p class="small muted" style="line-height:1.6">${n?n+' video(s) are hidden from your feed because you tapped Not interested.':'No videos are hidden. Long-press a video and tap Not interested to hide it.'}</p>
+   ${n?'<button class="btn" id="niClear" style="margin-top:14px">Show hidden videos again</button>':''}`,()=>{
+    const b=$('#niClear');if(b)b.onclick=()=>{lsSet('notInterested',[]);closeSheet();toast('Hidden videos will show again');renderSettings()}})}
+  if(k==='uploadhq')return choiceSheet('Upload quality',[['high','High quality'],['standard','Standard (smaller file)']],
+   ch.uploadHQ===false?'standard':'high',v=>setChatPref('uploadHQ',v==='high'));
+  if(k==='screentime')return choiceSheet('Daily screen time',
+   [['0','Off'],['30','30 minutes'],['60','1 hour'],['120','2 hours'],['180','3 hours']],
+   String(ch.screenLimit||0),v=>setChatPref('screenLimit',+v));
+  if(k==='reducemotion')return onoff('Reduce motion',!!ch.reduceMotion,v=>setChatPref('reduceMotion',v));
+  if(k==='starred')return starredView();
+  if(k==='invite'){const url=location.origin+location.pathname;
+   if(navigator.share)return navigator.share({title:'GupShup',text:'Chat with me on GupShup',url}).catch(()=>{});
+   return navigator.clipboard?.writeText(url).then(()=>toast('Invite link copied')).catch(()=>toast(url))}
+  if(k==='applock')return appLockSheet();
   if(k==='linked')return linkedDevicesView();
  });
  document.querySelectorAll('[data-set]').forEach(b=>b.onclick=()=>settingsPage(b.dataset.set));
@@ -6958,6 +7207,7 @@ function settingsPage(k){
    +line('Email',esc(user&&user.email||'—'),'')
    +line('Login ka tareeqa',isGoogle?'Google se login hai':'Email aur password se login hai','')
    +line('Username','@'+esc(me.username),'')
+   +`<button class="setrow" id="changeEmailRow"><span class="grow"><div class="t">Change email</div><div class="d">A confirmation link is sent to the new email</div></span><span class="chev">›</span></button>`
    +sect('Password')
    +(isGoogle
      ?`<div class="card">Tumhara account <b>Google</b> se hai, is liye password yahan se nahi badlega. Password badalna ho to apne Google account ki settings se badlo.</div>`
@@ -6981,6 +7231,7 @@ function settingsPage(k){
   +choice('privacy.groups','Groups','Group mein kaun add kar sakta hai',privOpts,s.privacy.groups)
   +sect('Messages')
   +line('Read receipts (neelay tick)','Band karo to na dusre ko tumhare neelay (seen wale) tick dikhenge, na tumhein unke',sw('privacy.readReceipts',s.privacy.readReceipts!==false))
+  +choice('privacy.defaultDisappear','Default message timer','New chats delete messages after this time',[['0','Off'],['86400','24 hours'],['604800','7 days'],['7776000','90 days']],String(s.privacy.defaultDisappear||0))
   +sect('Chhupayi chats')
   +`<button class="setrow" id="hideEmojiRow"><span class="grow"><div class="t">Chhupayi chats</div><div class="d">Chhupayi chats yahan se khulti hain</div></span><span class="chev">›</span></button>`
   +sect('Voice message')
@@ -7013,6 +7264,11 @@ function settingsPage(k){
   +line('Room notifications','City, Pakistan aur World rooms',sw('notifications.rooms',s.notifications.rooms))
   +line('Friend request notification','Koi dost banne ki request bheje to khabar mile',sw('notifications.requests',s.notifications.requests!==false))
   +line('Status like notification','Koi tumhara status like kare to khabar mile',sw('notifications.likes',s.notifications.likes!==false))
+  +line('Comment notifications','Someone comments on your video',sw('notifications.comments',s.notifications.comments!==false))
+  +line('New follower notifications','Someone starts following you',sw('notifications.followers',s.notifications.followers!==false))
+  +line('Mention notifications','Someone mentions you',sw('notifications.mentions',s.notifications.mentions!==false))
+  +line('Reaction notifications','Someone reacts to your message',sw('notifications.reactions',s.notifications.reactions!==false))
+  +line('New status notifications','A friend posts a new status',sw('notifications.statusNew',s.notifications.statusNew!==false))
   +line('App band ho to bhi notification','Message aaye to phone par awaaz ke saath notification aaye, app band ho tab bhi. Pehli dafa ijazat mangega',sw('notifications.phone',s.notifications.phone))
   +`<div class="card"><b>Notification ki haalat</b><br><span id="pushStatus">Check ho raha hai…</span><br><br>
     <button class="btn ghost" id="pushTest"> Notification Test Karo</button></div>`
@@ -7111,6 +7367,13 @@ function settingsPage(k){
  const wph=$('#wpHomeRow');if(wph)wph.onclick=()=>wallpaperSheet('home');
  const wpc=$('#wpChatRow');if(wpc)wpc.onclick=()=>wallpaperSheet('chat');
  const gb=$('#goBlock');if(gb)gb.onclick=()=>settingsPage('block');
+ const ce=$('#changeEmailRow');if(ce)ce.onclick=()=>sheet(`<h3>Change email</h3>
+  <div class="field"><label>New email</label><input id="ceNew" type="email" placeholder="you@email.com"></div>
+  <button class="btn" id="ceGo">Send confirmation link</button>`,()=>{
+  $('#ceGo').onclick=async()=>{const v=$('#ceNew').value.trim();
+   if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v))return toast('Write a correct email');
+   const{error}=await sb.auth.updateUser({email:v});
+   closeSheet();toast(error?'Could not change email':'Confirmation link sent to '+v)}});
  const her=$('#hideEmojiRow');if(her)her.onclick=()=>settingsPage('hidechats');
  const hes=$('#hideEmojiSave');if(hes)hes.onclick=()=>{
   const curEmoji=globalSecretEmoji();
@@ -7453,6 +7716,7 @@ function applyLook(){
  document.documentElement.style.setProperty('--wpbg-chat',wpBg('chat'));
  document.documentElement.style.setProperty('--wpbg',wpBg('home'));
  syncWpScreen();
+ document.body.classList.toggle('reduce-motion',!!c.reduceMotion);
  document.body.style.fontSize=c.fontSize==='small'?'14px':c.fontSize==='large'?'17px':'15px';
  document.documentElement.style.setProperty('--chatfont',c.fontSize==='small'?'14px':c.fontSize==='large'?'18px':'16px');
 }
@@ -10014,4 +10278,63 @@ async function mediaBlocked(file,isVideo){
  }catch(e){return false}
 }
 
-boot().catch(e=>{app.innerHTML=`<div class="welcome"><img src="icons/icon-512.png"><h1>Gup<span>Shup</span></h1><p class="err">${esc(e.message)}</p><button class="btn" onclick="localStorage.removeItem('gupshup_cfg');location.reload()">Keys Dobara Lagao</button></div>`});
+/* v114 App lock: is phone par PIN. App khule ya 1 minute peeche rahe to PIN maangta hai. */
+const pinHash=pin=>{let h=5381;for(const c of String(pin))h=((h<<5)+h+c.charCodeAt(0))>>>0;return 'p'+h.toString(36)};
+let _lockShown=false,_hiddenAt=0;
+function appLockOn(){return !!localStorage.getItem('gupshup_pin')}
+function showAppLock(){
+ if(_lockShown||!appLockOn())return;_lockShown=true;
+ const ov=document.createElement('div');ov.className='applock';ov.id='appLock';
+ ov.innerHTML=`<img src="icons/icon-192.png" alt=""><h2>Enter your PIN</h2>
+  <div class="pindots" id="pinDots"><i></i><i></i><i></i><i></i></div>
+  <div class="pinkeys">${[1,2,3,4,5,6,7,8,9,'',0,'⌫'].map(k=>
+   k===''?'<span></span>':`<button data-pin="${k}">${k}</button>`).join('')}</div>`;
+ document.body.append(ov);
+ let pin='';
+ const paint=()=>{ov.querySelectorAll('#pinDots i').forEach((d,i)=>d.classList.toggle('on',i<pin.length))};
+ ov.querySelectorAll('[data-pin]').forEach(b=>b.onclick=()=>{
+  const k=b.dataset.pin;
+  if(k==='⌫')pin=pin.slice(0,-1);else if(pin.length<4)pin+=k;
+  paint();
+  if(pin.length===4){
+   if(pinHash(pin)===localStorage.getItem('gupshup_pin')){ov.remove();_lockShown=false}
+   else{pin='';ov.classList.add('shake');setTimeout(()=>{ov.classList.remove('shake');paint()},450);paint()}
+  }});
+}
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden)_hiddenAt=Date.now();
+ else if(_hiddenAt&&Date.now()-_hiddenAt>60000)showAppLock()});
+function appLockSheet(){
+ const on=appLockOn();
+ sheet(`<h3>App lock</h3>
+  <p class="small muted" style="line-height:1.6">A 4-digit PIN on this phone. GupShup asks for it when the app opens and after it stays in the background for a minute.</p>
+  ${on?`<button class="btn danger" id="pinOff" style="margin-top:14px">Turn off app lock</button>`
+      :`<div class="field" style="margin-top:12px"><label>New 4-digit PIN</label>
+        <input id="pinNew" type="password" inputmode="numeric" maxlength="4" placeholder="4 digits"></div>
+        <button class="btn" id="pinOn">Turn on app lock</button>`}`,()=>{
+  const onB=$('#pinOn');if(onB)onB.onclick=()=>{
+   const v=$('#pinNew').value.trim();
+   if(!/^\d{4}$/.test(v))return toast('Write a 4-digit PIN');
+   try{localStorage.setItem('gupshup_pin',pinHash(v))}catch(e){}
+   closeSheet();toast('App lock is on');renderSettings()};
+  const offB=$('#pinOff');if(offB)offB.onclick=()=>{
+   try{localStorage.removeItem('gupshup_pin')}catch(e){}
+   closeSheet();toast('App lock is off');renderSettings()};
+ });
+}
+/* v114 Screen time: roz ka limit, poora ho to ek dafa khabar */
+setInterval(()=>{
+ try{
+  if(!me||document.hidden)return;
+  const lim=settings().chats.screenLimit||0;if(!lim)return;
+  const day=new Date().toDateString();
+  const cur=lsGet('screenTime',{day,sec:0,warned:false});
+  if(cur.day!==day){cur.day=day;cur.sec=0;cur.warned=false}
+  cur.sec+=30;
+  if(cur.sec>=lim*60&&!cur.warned){cur.warned=true;
+   toast('Daily screen time limit reached ('+lim+' min)')}
+  lsSet('screenTime',cur);
+ }catch(e){}
+},30000);
+
+boot().then(()=>showAppLock()).catch(e=>{app.innerHTML=`<div class="welcome"><img src="icons/icon-512.png"><h1>Gup<span>Shup</span></h1><p class="err">${esc(e.message)}</p><button class="btn" onclick="localStorage.removeItem('gupshup_cfg');location.reload()">Keys Dobara Lagao</button></div>`});
