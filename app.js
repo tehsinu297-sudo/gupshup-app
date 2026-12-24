@@ -1065,7 +1065,7 @@ function usernameError(u){u=(u||'').trim().toLowerCase();if(u.length<8)return 'U
 function suggestions(name,base){const b=(base||name||'user').toLowerCase().replace(/[^a-z]/g,'').slice(0,10)||'user';const out=[];for(const s of ['786pk','123pk','786khan','123','007pk','786','1234','pk786']){const u=(b+s).slice(0,30);if(!usernameError(u)&&!out.includes(u))out.push(u)}return out.slice(0,5)}
 const COLORS=['#f15c6d','#53bdeb','#25d366','#ffb02e','#b388ff','#ff8a65','#4dd0e1','#aed581'];
 function nameColor(id){let h=0;for(const c of String(id))h=(h*31+c.charCodeAt(0))%997;return COLORS[h%COLORS.length]}
-const APP_V='114';
+const APP_V='115';
 /* v58: "Naya version" banner BILKUL hata diya (Ali: "New version khatao").
    Koi banner nahi, koi toast nahi, app khud reload bhi nahi hogi.
    Update khamoshi se sirf agli dafa app khulne par lagega: naya service
@@ -3448,12 +3448,65 @@ const repostOf=v=>feedReposts.find(r=>r.video_id===v.id&&(r.user_id===me.id||myF
 const feedTime=v=>Math.max(new Date(v.created_at).getTime(),
  ...(feedReposts.filter(r=>r.video_id===v.id&&(r.user_id===me.id||myFollows.includes(r.user_id)))
    .map(r=>new Date(r.created_at).getTime())));
+/* v115 For You algorithm: score = tazgi (nayi video ko mauqa, umar ke saath kam)
+   + asal like/comment/share/save/repost counts + views ke hisaab se pasand ki sharah
+   + follow kiya hua + dost + apna sheher + is phone par pehle dekhi/skip ki gayi.
+   Doosron ka watch time server par nahi hai, is liye woh score mein nahi hai. */
+const feedSessionStart=Date.now();
+function fyScore(v,now,watch){
+ const ageH=Math.max(0,(now-feedTime(v))/3600000);
+ let s=60*Math.exp(-ageH/18);
+ const likes=vLikes(v.id).length,cmts=vComments(v.id).length,
+  shrs=vShares(v.id).length,savs=vSaves(v.id).length,
+  reps=feedReposts.filter(x=>x.video_id===v.id).length,
+  views=Math.max(+v.views||0,likes);
+ s+=Math.log1p(likes)*14+Math.log1p(cmts)*18+Math.log1p(shrs)*20
+   +Math.log1p(savs)*10+Math.log1p(reps)*16+Math.log1p(views)*3;
+ if(views>=5)s+=Math.min(40,(likes+2*cmts+2*shrs)/views*40);
+ if(myFollows.includes(v.user_id))s+=25;
+ else if(relState(v.user_id)==='friend')s+=15;
+ const p=profiles[v.user_id]||{};
+ if(me.city&&p.city&&String(p.city).trim().toLowerCase()===String(me.city).trim().toLowerCase())s+=12;
+ const w=watch[v.id];
+ if(w&&w.at<feedSessionStart&&v.user_id!==me.id){
+  if(w.skip)s-=35;
+  else if(w.full)s+=iLikedVideo(v.id)?10:-10;
+  else if(w.sec>=8)s+=iLikedVideo(v.id)?8:-18;
+  else s-=25;
+ }
+ return s;
+}
+function fyOrder(list){
+ const now=Date.now(),watch=lsGet('feedWatch',{});
+ const scored=list.map(v=>({v,s:fyScore(v,now,watch)}))
+  .sort((a,b)=>b.s-a.s||feedTime(b.v)-feedTime(a.v)).map(x=>x.v);
+ /* ek hi bande ki videos lagataar chipki na aayein */
+ for(let i=2;i<scored.length;i++){
+  if(scored[i].user_id===scored[i-1].user_id&&scored[i].user_id===scored[i-2].user_id){
+   const j=scored.findIndex((x,k)=>k>i&&k<=i+5&&x.user_id!==scored[i].user_id);
+   if(j>0){const[t]=scored.splice(j,1);scored.splice(i,0,t)}}}
+ return scored;
+}
+function recordFeedWatch(id,sec,dur){
+ if(!id||sec<0.3)return;
+ const watch=lsGet('feedWatch',{});
+ const old=watch[id]||{};
+ watch[id]={sec:Math.max(old.sec||0,Math.round(sec*10)/10),
+  full:!!old.full||(dur>0&&sec>=dur*0.8)||sec>=20,
+  skip:sec<2&&!old.full&&!(old.sec>=8),at:Date.now()};
+ const keys=Object.keys(watch);
+ if(keys.length>300)keys.sort((a,b)=>watch[a].at-watch[b].at)
+  .slice(0,keys.length-300).forEach(k=>delete watch[k]);
+ lsSet('feedWatch',watch);
+}
 function feedList(){
  let list=feedVideos.filter(canSeeVideo);
  const _ni=lsGet('notInterested',[]);if(_ni.length)list=list.filter(v=>v.user_id===me.id||!_ni.includes(v.id));
  if(settings().privacy.restricted)list=list.filter(v=>!vMeta(v).adult);
  if(feedMode==='following')list=list.filter(v=>myFollows.includes(v.user_id)||v.user_id===me.id||!!repostOf(v));
- list=[...list].sort((a,b)=>feedTime(b)-feedTime(a)); /* v88: nayi video/repost sab se upar */
+ list=feedMode==='following'||feedQ
+  ?[...list].sort((a,b)=>feedTime(b)-feedTime(a))
+  :fyOrder(list);
  if(feedQ){const q=feedQ.toLowerCase().replace(/^#/,'');
   list=list.filter(v=>{const p=profiles[v.user_id]||{};
    const m=vMeta(v);return (capOf(v)+' '+(v.hashtags||'')+' '+(p.name||'')+' '+(p.username||'')+' '+m.location+' '+vidLangName(m.language)).toLowerCase().includes(q)})}
@@ -3890,6 +3943,7 @@ function renderVideos(){
    else{vid.pause();
     if(vid._anT&&vid._anId){const sec=(Date.now()-vid._anT)/1000;vid._anT=0;
      const vv2=feedVideos.find(x=>x.id===vid._anId);
+     if(vv2&&vv2.user_id!==me.id)recordFeedWatch(vid._anId,sec,vid.duration||0);
      if(sec>=1&&vv2&&vv2.user_id!==me.id)
       anTrack('video_watch_events',{video_id:vid._anId,viewer_id:me.id,seconds:Math.round(sec*10)/10})}}});
  },{root:$('#feedScroll'),threshold:[0.65]});
