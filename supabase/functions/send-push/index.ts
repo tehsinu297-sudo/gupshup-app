@@ -35,7 +35,7 @@ Deno.serve(async (req) => {
   const table = payload.table;
   const rec = payload.record || {};
   const old = payload.old_record || {};
-  const okTables = ['messages','group_messages','friendships','status_likes','call_invites'];
+  const okTables = ['messages','group_messages','friendships','status_likes','call_invites','video_likes','video_comments','video_comment_likes','video_shares','video_saves','video_reposts','follows'];
   if (!okTables.includes(table)) return new Response('skip', { status: 200 });
   let ttl = 60 * 60 * 12;
   let recipientIds: string[] = [];
@@ -69,7 +69,8 @@ Deno.serve(async (req) => {
   // Kis ne kiya (actor) — message bhejne wala / request karne wala / like karne wala
   const actorId = table === 'friendships'
     ? (payload.type === 'UPDATE' ? rec.addressee : rec.requester)
-    : table === 'status_likes' ? rec.user_id
+    : table === 'follows' ? rec.follower_id
+    : ['status_likes','video_likes','video_comments','video_comment_likes','video_shares','video_saves','video_reposts'].includes(table) ? rec.user_id
     : table === 'call_invites' ? rec.caller_id : rec.sender;
   if (!actorId) return new Response('skip', { status: 200 });
 
@@ -103,6 +104,39 @@ Deno.serve(async (req) => {
     open = 'status';
     url = APP_URL + '?tab=status';
     tag = 'status-like-' + rec.status_id;
+  } else if (['video_likes','video_comments','video_shares','video_saves','video_reposts'].includes(table)) {
+    const { data: vid } = await sb.from('videos').select('user_id').eq('id', rec.video_id).maybeSingle();
+    let target = vid?.user_id;
+    let reply = false;
+    if (table === 'video_comments' && rec.parent_id) {
+      const { data: par } = await sb.from('video_comments').select('user_id').eq('id', rec.parent_id).maybeSingle();
+      if (par?.user_id && par.user_id !== actorId) { target = par.user_id; reply = true; }
+    }
+    if (!target || target === actorId) return new Response('skip own', { status: 200 });
+    recipientIds = [target];
+    title = senderName;
+    bodyText = table === 'video_likes' ? 'Liked your video'
+      : table === 'video_comments' ? (reply ? 'Replied to your comment: ' : 'Commented on your video: ') + preview(rec.body)
+      : table === 'video_shares' ? 'Shared your video'
+      : table === 'video_saves' ? 'Saved your video'
+      : 'Reposted your video';
+    url = APP_URL + '?video=' + rec.video_id;
+    tag = 'video-' + rec.video_id;
+  } else if (table === 'video_comment_likes') {
+    const { data: c } = await sb.from('video_comments').select('user_id,video_id').eq('id', rec.comment_id).maybeSingle();
+    if (!c?.user_id || c.user_id === actorId) return new Response('skip own', { status: 200 });
+    recipientIds = [c.user_id];
+    title = senderName;
+    bodyText = 'Liked your comment';
+    url = APP_URL + '?video=' + c.video_id;
+    tag = 'comment-like-' + rec.comment_id;
+  } else if (table === 'follows') {
+    if (!rec.following_id || rec.following_id === actorId) return new Response('skip own', { status: 200 });
+    recipientIds = [rec.following_id];
+    title = senderName;
+    bodyText = 'Started following you';
+    url = APP_URL + '?tab=videos';
+    tag = 'follow-' + actorId;
   } else if (table === 'messages') {
     const { data: members } = await sb.from('conversation_members')
       .select('user_id').eq('conversation_id', rec.conversation_id);
@@ -134,7 +168,16 @@ Deno.serve(async (req) => {
     sb.from('blocks').select('blocker').eq('blocked', actorId).in('blocker', recipientIds),
   ]);
   const blockedBy = new Set((blk || []).map((b: any) => b.blocker));
-  const kind = table === 'messages' || table === 'call_invites' ? 'messages' : table === 'group_messages' ? 'groups' : table === 'friendships' ? 'requests' : 'likes';
+  const kind = table === 'messages' || table === 'call_invites' ? 'messages'
+    : table === 'group_messages' ? 'groups'
+    : table === 'friendships' ? 'requests'
+    : table === 'video_likes' ? 'videoLikes'
+    : table === 'video_comments' ? 'comments'
+    : table === 'video_comment_likes' ? 'commentLikes'
+    : table === 'video_shares' ? 'shares'
+    : table === 'video_saves' ? 'saves'
+    : table === 'video_reposts' ? 'reposts'
+    : table === 'follows' ? 'followers' : 'likes';
   recipientIds = recipientIds.filter((id) => {
     if (blockedBy.has(id)) return false;
     const p = (profs || []).find((x: any) => x.id === id);
