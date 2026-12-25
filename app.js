@@ -11,6 +11,36 @@ const langName=()=> (LANGS.find(x=>x[0]===LANG)||LANGS[0])[1];
 function setDocLang(){document.documentElement.lang=LANG;document.documentElement.dir=(LANG==='ar'||LANG==='ps')?'rtl':'ltr'}
 setDocLang();
 const TR=[
+['ne tumhari video like ki','liked your video'],
+['ne tumhari video par comment kiya','commented on your video'],
+['ne tumhare comment ka jawab diya','replied to your comment'],
+['ne tumhara comment like kiya','liked your comment'],
+['ne tumhari video save ki','saved your video'],
+['ne tumhari video share ki','shared your video'],
+['ne tumhari video repost ki','reposted your video'],
+['ne tumhein follow kiya','started following you'],
+['ne naya status lagaya','posted a new status'],
+['ne tumhare message par reaction diya','reacted to your message'],
+['nayi khabrein','new updates'],['Sab parh liya','All caught up'],
+['Din ka streak','Day streak'],['sab se lamba','longest'],
+['Roz app kholo, streak barhta rahega','Open the app every day to grow your streak'],
+['Monetize ki shartein','Monetize conditions'],
+['Abhi koi activity nahi hai','No activity yet'],
+['Video lagao, dost banao — like, comment, follow sab yahan aayega','Post a video, make friends — likes, comments and follows will show here'],
+['Sab parha hua kar do','Mark all as read'],
+['Online aa gaya hai — chat karo','is online now — say hi'],
+['Koi tumhari video like kare to khabar mile','Get notified when someone likes your video'],
+['Koi tumhara comment like kare to khabar mile','Get notified when someone likes your comment'],
+['Koi tumhari video save kare to khabar mile','Get notified when someone saves your video'],
+['Koi tumhari video share kare to khabar mile','Get notified when someone shares your video'],
+['Koi tumhari video repost kare to khabar mile','Get notified when someone reposts your video'],
+['Dost online aaye to ishara mile','Get a heads-up when a friend comes online'],
+['Video like notifications','Video like notifications'],
+['Comment like notifications','Comment like notifications'],
+['Save notifications','Save notifications'],
+['Share notifications','Share notifications'],
+['Repost notifications','Repost notifications'],
+['Dost online notification','Friend online notification'],
 ['Like khatam nahi hua','Could not remove like'],['Comment delete nahi hua','Comment could not be deleted'],
 ['Tumhein is room se ban kiya gaya hai','You are banned from this room'],
 ['thodi dair baad wapas aa sakte ho','you can come back after a while'],
@@ -1000,6 +1030,7 @@ const I={
  eye:'<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3.2"/>',
  heartfill:'<path fill="currentColor" stroke="none" d="M12 20.5S3.5 15.3 3.5 9.6A4.6 4.6 0 0 1 12 6.7a4.6 4.6 0 0 1 8.5 2.9c0 5.7-8.5 10.9-8.5 10.9z"/>',
  menu:'<path d="M4 6.5h16M4 12h16M4 17.5h16"/>',
+ bell:'<path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 3h-15z"/><path d="M10 21a2.2 2.2 0 0 0 4 0"/>',
  bookmark:'<path d="M6.5 3.5h11V21L12 16.8 6.5 21z"/>',
  grid:'<path d="M5 4v16M12 4v16M19 4v16" stroke-width="2.6"/>',
  heart:'<path d="M12 20.5S3.5 15.3 3.5 9.6A4.6 4.6 0 0 1 12 6.7a4.6 4.6 0 0 1 8.5 2.9c0 5.7-8.5 10.9-8.5 10.9z"/>',
@@ -1065,7 +1096,7 @@ function usernameError(u){u=(u||'').trim().toLowerCase();if(u.length<8)return 'U
 function suggestions(name,base){const b=(base||name||'user').toLowerCase().replace(/[^a-z]/g,'').slice(0,10)||'user';const out=[];for(const s of ['786pk','123pk','786khan','123','007pk','786','1234','pk786']){const u=(b+s).slice(0,30);if(!usernameError(u)&&!out.includes(u))out.push(u)}return out.slice(0,5)}
 const COLORS=['#f15c6d','#53bdeb','#25d366','#ffb02e','#b388ff','#ff8a65','#4dd0e1','#aed581'];
 function nameColor(id){let h=0;for(const c of String(id))h=(h*31+c.charCodeAt(0))%997;return COLORS[h%COLORS.length]}
-const APP_V='115';
+const APP_V='116';
 /* v58: "Naya version" banner BILKUL hata diya (Ali: "New version khatao").
    Koi banner nahi, koi toast nahi, app khud reload bhi nahi hogi.
    Update khamoshi se sirf agli dafa app khulne par lagega: naya service
@@ -1533,6 +1564,7 @@ async function routeInner(){
   try{localStorage.removeItem('gupshup_cache')}catch(e){}
   return profileSetup()}
  await loadAll();subscribe();applyLook();saveAppCache();registerDevice();
+ try{streakInfo();actBackfill()}catch(e){}
  if(cached)silentRefreshRender();else render();
  /* Notification se khula hai to seedha usi chat/group mein */
  const qp=new URLSearchParams(location.search);
@@ -1966,6 +1998,8 @@ function subscribe(){if(channel)sb.removeChannel(channel);
   /* v57: sirf kaam ki tables. Pehle videos/likes/comments/follows समेत
      HAR table ka har change poora loadAll+render chalata tha — yehi
      "bar bar refresh" ki sab se bari wajah thi. */
+  if(payload.eventType==='INSERT'&&['video_likes','video_comments','video_comment_likes','video_shares','video_saves','video_reposts','follows','message_reactions','statuses'].includes(payload.table))
+   actRealtime(payload.table,payload.new);
   if(!RT_TABLES.includes(payload.table))return;
   /* tick (delivered/read) update par poori chat dobara nahi — sirf tick badlo */
   if(payload.table==='messages'&&payload.eventType==='UPDATE'&&payload.new){
@@ -2028,6 +2062,7 @@ function subscribe(){if(channel)sb.removeChannel(channel);
      }else if(settings().notifications.likes!==false){
       const nm=profiles[nw2.user_id]?.name||'Kisi';
       toast(' '+nm+' ne tumhara status like kiya');}
+     actAdd('statuslike',nw2.user_id,{});
      if(settings().notifications.likes!==false&&navigator.vibrate)navigator.vibrate([60,40,60]);
     }else if(payload.eventType==='DELETE'){
      statusLikes=statusLikes.filter(x=>!(x.status_id===nw2.status_id&&x.user_id===nw2.user_id));
@@ -2040,10 +2075,12 @@ function subscribe(){if(channel)sb.removeChannel(channel);
     const nm=profiles[fr.requester]?.name||'Kisi';
     if(settings().notifications.requests!==false){toast(' '+nm+' ne tumhein friend request bheji hai');
      if(navigator.vibrate)navigator.vibrate([60,40,60]);}
+    actAdd('request',fr.requester,{key:'req'+fr.id});
    }else if(payload.eventType==='UPDATE'&&fr.status==='accepted'&&fr.requester===me.id
      &&payload.old&&payload.old.status==='pending'){
     const nm=profiles[fr.addressee]?.name||'Dost';
-    toast(' '+nm+' ne tumhari friend request accept kar li');}}
+    toast(' '+nm+' ne tumhari friend request accept kar li');
+    actAdd('accepted',fr.addressee,{key:'acc'+fr.id});}}
   if(payload.eventType==='INSERT')notifyNew(payload.table,payload.new);
   /* v36: khuli chat mein naya message (khaas voice) FORAN — loadAll ka intezaar nahi */
   const nw=payload.new;
@@ -2059,7 +2096,8 @@ function subscribe(){if(channel)sb.removeChannel(channel);
  const pres=sb.channel('presence',{config:{presence:{key:me.id}}});
  const presSync=()=>{presence=pres.presenceState();if($('#viewer'))return;if(view?.kind==='chat')updateChatSub();else if(!view)updateOnlineDots()};
  pres.on('presence',{event:'sync'},presSync)
-  .on('presence',{event:'join'},presSync)
+  .on('presence',{event:'join'},p=>{presSync();
+   try{(p.newPresences||[]).forEach(x=>friendOnlinePing(p.key))}catch(e){}})
   .on('presence',{event:'leave'},presSync)
   .subscribe(async s=>{if(s==='SUBSCRIBED'){await pres.track({at:Date.now()});
    /* v59: presence taaza rakho taake online/offline theek pata chale */
@@ -2171,16 +2209,18 @@ function totalUnread(){let t=0;for(const cid in unreadByConv){
 
 /* ---------- shell ---------- */
 function shell(inner,fab='',opts={}){
- const tabs=[['chats','chat','Chats',totalUnread()+requests.length],['status','status','Status',unseenLikes().length],['videos','video','Videos',0],['rooms','rooms','Rooms',mentionBadgeTotal()],['settings','gear','Settings',0]];
+ const tabs=[['chats','chat','Chats',totalUnread()+requests.length],['status','status','Status',unseenLikes().length],['videos','video','Videos',typeof actUnread==='function'?actUnread():0],['rooms','rooms','Rooms',mentionBadgeTotal()],['settings','gear','Settings',0]];
  app.innerHTML=`<div class="whead"><svg class="logo2" viewBox="0 0 68 50" aria-hidden="true"><defs><linearGradient id="lg1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5cff7a"/><stop offset="1" stop-color="#00b33c"/></linearGradient><linearGradient id="lg2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#37c8ff"/><stop offset="1" stop-color="#0066e0"/></linearGradient></defs><path d="M46 4c10 0 18 6.6 18 15S56 34 46 34c-2.4 0-4.7-.4-6.8-1.2L32 37l1.6-6.6C29.4 27.4 28 23.4 28 19 28 10.6 36 4 46 4z" fill="url(#lg2)"/><circle cx="41" cy="19" r="2.6" fill="#dff4ff"/><circle cx="50" cy="19" r="2.6" fill="#dff4ff"/><path d="M24 6c12.2 0 22 8 22 18S36.2 42 24 42c-3 0-5.8-.5-8.4-1.5L6 46l2-8.4C4.4 34.2 2 29.4 2 24 2 14 11.8 6 24 6z" fill="url(#lg1)"/><circle cx="15" cy="24" r="3" fill="#eaffef"/><circle cx="24" cy="24" r="3" fill="#eaffef"/><circle cx="33" cy="24" r="3" fill="#eaffef"/></svg>
  <div class="titlewrap"><div class="title">Gup<span>Shup</span></div><div class="tagline">Chat • Share • Connect <span class="heart"></span></div></div>
  ${opts.gear?`<button class="iconbtn headgear" id="headGear" aria-label="Settings">${ic('gear',30)}</button>`:`${opts.noAdd?'':`<button class="iconbtn" id="headAdd" aria-label="Dost add karo">${ic('adduser',26)}${requests.length?`<span class="badge reqbadge">${requests.length}</span>`:''}</button>`}
+ <button class="iconbtn" id="headBell" aria-label="Activity">${ic('bell',25)}<span class="badge" data-actbadge style="display:none"></span></button>
  <button class="iconbtn" id="headSearch" aria-label="Search">${ic('search',25)}</button>
  <button class="iconbtn" id="headMenu" aria-label="Menu">${ic('dots',25)}</button>`}</div>
  <div class="main" id="main">${inner}</div>${fab}
  <nav class="nav nav5">${tabs.map(([k,i,l,b])=>`<button data-tab="${k}" class="${tab===k?'on':''}" aria-label="${l}"><span class="nic">${ic(i,23)}${k==='status'?`<span class="badge likebadge" style="display:${b?'inline-grid':'none'}">${b?'❤️'+b:''}</span>`:b?`<span class="badge">${b}</span>`:''}</span>${l}</button>`).join('')}</nav>`;
  document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;view=null;searchQ='';render()});
  const ha=$('#headAdd');if(ha)ha.onclick=()=>{addQ='';addFriendsView()};
+ const hb=$('#headBell');if(hb)hb.onclick=()=>renderActivity();paintActBadges();
  const hs=$('#headSearch');if(hs)hs.onclick=()=>{if(tab!=='chats'){tab='chats';render()}setTimeout(()=>$('#chatSearch')?.focus(),60)};
  const hm=$('#headMenu');if(hm)hm.onclick=e=>{e.stopPropagation();mainMenu()};
  const hg=$('#headGear');if(hg)hg.onclick=()=>{tab='settings';view=null;render()};
@@ -3453,23 +3493,59 @@ const feedTime=v=>Math.max(new Date(v.created_at).getTime(),
    + follow kiya hua + dost + apna sheher + is phone par pehle dekhi/skip ki gayi.
    Doosron ka watch time server par nahi hai, is liye woh score mein nahi hai. */
 const feedSessionStart=Date.now();
-function fyScore(v,now,watch){
+/* v116: is phone ki pasand seekhna — jin creators/tags ki videos like,
+   save ya poori dekhi, un jaisi videos upar; jin par Not interested
+   kiya, woh creator/tag neeche. Sab on-device, koi fake signal nahi. */
+function fyInterest(){
+ const creators={},tags={};
+ const bump=(v,w)=>{if(!v||v.user_id===me.id)return;
+  creators[v.user_id]=(creators[v.user_id]||0)+w;
+  vsTagsOf(v).forEach(t=>{const k=t.toLowerCase();tags[k]=(tags[k]||0)+w})};
+ feedLikes.filter(x=>x.user_id===me.id)
+  .forEach(x=>bump(feedVideos.find(v=>v.id===x.video_id),3));
+ feedSaves.filter(x=>x.user_id===me.id)
+  .forEach(x=>bump(feedVideos.find(v=>v.id===x.video_id),4));
+ const watch=lsGet('feedWatch',{});
+ Object.keys(watch).forEach(id=>{const w=watch[id];
+  if(w.full||(w.loops||0)>=1)bump(feedVideos.find(v=>v.id===id),2);
+  else if(w.skip)bump(feedVideos.find(v=>v.id===id),-2)});
+ const aff=lsGet('creatorAffinity',{});
+ Object.keys(aff).forEach(uid=>{creators[uid]=(creators[uid]||0)+aff[uid]});
+ return{creators,tags,
+  niCreators:lsGet('niCreators',[]),niTags:lsGet('niTags',[])};
+}
+function fyScore(v,now,watch,interest,creatorVidCount){
  const ageH=Math.max(0,(now-feedTime(v))/3600000);
  let s=60*Math.exp(-ageH/18);
- const likes=vLikes(v.id).length,cmts=vComments(v.id).length,
+ const likes=vLikes(v.id).length,cmtsList=vComments(v.id),cmts=cmtsList.length,
   shrs=vShares(v.id).length,savs=vSaves(v.id).length,
   reps=feedReposts.filter(x=>x.video_id===v.id).length,
   views=Math.max(+v.views||0,likes);
  s+=Math.log1p(likes)*14+Math.log1p(cmts)*18+Math.log1p(shrs)*20
    +Math.log1p(savs)*10+Math.log1p(reps)*16+Math.log1p(views)*3;
- if(views>=5)s+=Math.min(40,(likes+2*cmts+2*shrs)/views*40);
+ /* comment quality: lambe asal comments aur replies zyada wazan */
+ if(cmts){const q=cmtsList.reduce((a,c)=>a+Math.min(3,String(c.body||'').length/40)
+   +(c.parent_id?1.5:0),0)/cmts;s+=Math.min(12,q*4)}
+ /* rates: views ke hisaab se pasand — share/save/repost sab se zyada */
+ if(views>=5)s+=Math.min(45,(likes+2*cmts+3*shrs+2*savs+2*reps)/views*40);
  if(myFollows.includes(v.user_id))s+=25;
  else if(relState(v.user_id)==='friend')s+=15;
  const p=profiles[v.user_id]||{};
  if(me.city&&p.city&&String(p.city).trim().toLowerCase()===String(me.city).trim().toLowerCase())s+=12;
+ /* naye creator ko pehla mauqa: kam videos + taaza video = boost */
+ if(v.user_id!==me.id&&(creatorVidCount[v.user_id]||0)<=2&&ageH<48)s+=10;
+ /* seekhi hui pasand / na-pasand */
+ if(interest&&v.user_id!==me.id){
+  s+=Math.max(-20,Math.min(30,(interest.creators[v.user_id]||0)*2));
+  vsTagsOf(v).forEach(t=>{const k=t.toLowerCase();
+   s+=Math.max(-8,Math.min(12,(interest.tags[k]||0)*1.5));
+   if(interest.niTags.includes(k))s-=18});
+  if(interest.niCreators.includes(v.user_id))s-=30;
+ }
  const w=watch[v.id];
  if(w&&w.at<feedSessionStart&&v.user_id!==me.id){
-  if(w.skip)s-=35;
+  if((w.loops||0)>=1)s+=iLikedVideo(v.id)?14:-6; /* dobara dekhi = pasand */
+  else if(w.skip)s-=35;
   else if(w.full)s+=iLikedVideo(v.id)?10:-10;
   else if(w.sec>=8)s+=iLikedVideo(v.id)?8:-18;
   else s-=25;
@@ -3477,14 +3553,33 @@ function fyScore(v,now,watch){
  return s;
 }
 function fyOrder(list){
- const now=Date.now(),watch=lsGet('feedWatch',{});
- const scored=list.map(v=>({v,s:fyScore(v,now,watch)}))
+ const now=Date.now(),watch=lsGet('feedWatch',{}),interest=fyInterest();
+ const creatorVidCount={};
+ list.forEach(v=>creatorVidCount[v.user_id]=(creatorVidCount[v.user_id]||0)+1);
+ const scored=list.map(v=>({v,s:fyScore(v,now,watch,interest,creatorVidCount)}))
   .sort((a,b)=>b.s-a.s||feedTime(b.v)-feedTime(a.v)).map(x=>x.v);
- /* ek hi bande ki videos lagataar chipki na aayein */
- for(let i=2;i<scored.length;i++){
-  if(scored[i].user_id===scored[i-1].user_id&&scored[i].user_id===scored[i-2].user_id){
-   const j=scored.findIndex((x,k)=>k>i&&k<=i+5&&x.user_id!==scored[i].user_id);
-   if(j>0){const[t]=scored.splice(j,1);scored.splice(i,0,t)}}}
+ /* diversity: ek hi creator lagataar na aaye (doosra maujood ho to) */
+ const diversify=()=>{for(let i=1;i<scored.length;i++){
+  if(scored[i].user_id===scored[i-1].user_id){
+   let j=scored.findIndex((x,k)=>k>i&&x.user_id!==scored[i].user_id);
+   if(j>0){const[t]=scored.splice(j,1);scored.splice(i,0,t)}
+   else{ /* aakhir mein chipak gaya: peeche kisi aur se badal do */
+    for(let k=i-2;k>=0;k--){
+     if(scored[k].user_id!==scored[i].user_id
+       &&(k===0||scored[k-1].user_id!==scored[i].user_id)
+       &&scored[k+1].user_id!==scored[i].user_id){
+      const[t]=scored.splice(i,1);scored.splice(k,0,t);break}}}}}};
+ diversify();
+ /* exploration: har ~7vi jagah ek taaza kam-views video ko mauqa,
+    taake naye creators bhi test hon (asal views par, fake nahi) */
+ const fresh=scored.filter(v=>v.user_id!==me.id&&(+v.views||0)<20
+  &&now-feedTime(v)<24*3600000&&!watch[v.id]);
+ let fi=0;
+ for(let i=6;i<scored.length&&fi<fresh.length;i+=7){
+  const cand=fresh[fi++];
+  const at=scored.indexOf(cand);
+  if(at>i){scored.splice(at,1);scored.splice(i,0,cand)}}
+ diversify();
  return scored;
 }
 function recordFeedWatch(id,sec,dur){
@@ -3493,7 +3588,9 @@ function recordFeedWatch(id,sec,dur){
  const old=watch[id]||{};
  watch[id]={sec:Math.max(old.sec||0,Math.round(sec*10)/10),
   full:!!old.full||(dur>0&&sec>=dur*0.8)||sec>=20,
-  skip:sec<2&&!old.full&&!(old.sec>=8),at:Date.now()};
+  loops:(old.loops||0)+(dur>2&&sec>=dur*1.05?1:0),
+  views:(old.views||0)+1,
+  skip:sec<2&&!old.full&&!(old.sec>=8)&&!(old.loops>=1),at:Date.now()};
  const keys=Object.keys(watch);
  if(keys.length>300)keys.sort((a,b)=>watch[a].at-watch[b].at)
   .slice(0,keys.length-300).forEach(k=>delete watch[k]);
@@ -3892,6 +3989,7 @@ function renderVideos(){
    <button class="ftab ${feedMode==='following'?'on':''}" data-fmode="following">Following</button>
    <button class="ftab ${feedMode==='foryou'?'on':''}" data-fmode="foryou">For You</button>
    <button class="fupload" id="feedUpload" aria-label="Video upload karo">${ic('plus',24)}</button>
+   <button class="fsearch" id="feedBell" aria-label="Activity">${ic('bell',22)}<span class="badge feedbadge" data-actbadge style="display:none"></span></button>
    <button class="fsearch" id="feedSearch" aria-label="Search">${ic('search',22)}</button>
   </div>
   <div class="feedscroll" id="feedScroll">${list.length?list.map(slide).join(''):empty}</div>
@@ -3900,6 +3998,7 @@ function renderVideos(){
  document.querySelectorAll('[data-fmode]').forEach(b=>b.onclick=()=>{
   feedMode=b.dataset.fmode;renderVideos()});
  $('#feedSearch').onclick=()=>openVideoSearch(feedQ||'');
+ const fb=$('#feedBell');if(fb)fb.onclick=()=>renderActivity();paintActBadges();
  const fup=$('#feedUpload');if(fup)fup.onclick=pickVideoDirect;
  const fu=$('#feedUp');if(fu)fu.onclick=pickVideoDirect;
  const fc=$('#feedClearQ');if(fc)fc.onclick=()=>{feedQ='';renderVideos()};
@@ -4003,6 +4102,14 @@ function videoLongPressMenu(id,slide){
    toast('Speed '+b.dataset.vlspeed+'x')});
   const ni=$('#vlNotInt');if(ni)ni.onclick=()=>{closeSheet();
    const arr=lsGet('notInterested',[]);if(!arr.includes(id))arr.push(id);lsSet('notInterested',arr.slice(-300));
+   const _nv=feedVideos.find(x=>x.id===id);
+   if(_nv){const nc=lsGet('niCreators',[]);
+    if(!nc.includes(_nv.user_id))nc.push(_nv.user_id);
+    lsSet('niCreators',nc.slice(-100));
+    const nt=lsGet('niTags',[]);
+    vsTagsOf(_nv).forEach(t=>{const k=t.toLowerCase();
+     if(!nt.includes(k))nt.push(k)});
+    lsSet('niTags',nt.slice(-100))}
    toast('Video hidden from your feed');renderVideos()};
   const rp=$('#vlReport');if(rp)rp.onclick=async()=>{closeSheet();
    const{error}=await sb.from('reports').insert({reporter:me.id,reported:v.user_id,reason:'Video report: '+id});
@@ -4051,6 +4158,9 @@ async function toggleFollowInner(uid){
   if(error){myFollows.push(uid);paintFollow(uid);return toast('Follow khatam nahi hua')}
   }
  else{myFollows.push(uid);paintFollow(uid);
+  /* video dekh kar follow kiya = is creator ki pasand seekh lo */
+  try{const aff=lsGet('creatorAffinity',{});
+   aff[uid]=Math.min(20,(aff[uid]||0)+5);lsSet('creatorAffinity',aff)}catch(e){}
   const{error}=await sb.from('follows').insert({follower_id:me.id,following_id:uid});
   if(error){myFollows=myFollows.filter(x=>x!==uid);paintFollow(uid);return toast('Follow nahi hua, dobara try karo')}
   }
@@ -6423,7 +6533,7 @@ function renderRooms(){
 /* ---------- settings tab (v10 GupShup style) ---------- */
 const DEFSET={
  privacy:{photo:'sab',about:'sab',online:'sab',status:'sab',statusSet:false,statusExclude:[],statusOnly:[],requests:'sab',groups:'dost',readReceipts:true,hideFollowing:false,privateAccount:false,closeFriends:[],comments:'sab',mentions:'sab',downloads:true,likedVideos:'koi',viewers:true,discoverable:true,silenceUnknown:false,restricted:false,commentFilter:false,defaultDisappear:0},
- notifications:{messages:true,groups:true,rooms:false,requests:true,likes:true,comments:true,followers:true,mentions:true,reactions:true,statusNew:true,sound:true,tone:'tez',vibration:true,vibPattern:'tez',preview:true,phone:false},
+ notifications:{messages:true,groups:true,rooms:false,requests:true,likes:true,comments:true,followers:true,mentions:true,reactions:true,statusNew:true,videoLikes:true,commentLikes:true,saves:true,shares:true,reposts:true,onlineFriends:true,sound:true,tone:'tez',vibration:true,vibPattern:'tez',preview:true,phone:false},
  chats:{theme:'dark',wallpaper:'doodle',wpDim:15,homeWallpaper:null,homeWpDim:null,chatWallpaper:null,chatWpDim:null,fontSize:'normal',enterToSend:true,mediaAuto:true,playbackAuto:true,playbackMute:false,dataSaver:false,reduceMotion:false,screenLimit:0,uploadHQ:true},
  roomsMuted:{city:false,pakistan:false,world:false}};
 function settings(){
@@ -6958,7 +7068,7 @@ function renderSettings(){
   if(k==='notinterested'){const n=lsGet('notInterested',[]).length;
    return sheet(`<h3>Hidden videos</h3><p class="small muted" style="line-height:1.6">${n?n+' video(s) are hidden from your feed because you tapped Not interested.':'No videos are hidden. Long-press a video and tap Not interested to hide it.'}</p>
    ${n?'<button class="btn" id="niClear" style="margin-top:14px">Show hidden videos again</button>':''}`,()=>{
-    const b=$('#niClear');if(b)b.onclick=()=>{lsSet('notInterested',[]);closeSheet();toast('Hidden videos will show again');renderSettings()}})}
+    const b=$('#niClear');if(b)b.onclick=()=>{lsSet('notInterested',[]);lsSet('niCreators',[]);lsSet('niTags',[]);closeSheet();toast('Hidden videos will show again');renderSettings()}})}
   if(k==='uploadhq')return choiceSheet('Upload quality',[['high','High quality'],['standard','Standard (smaller file)']],
    ch.uploadHQ===false?'standard':'high',v=>setChatPref('uploadHQ',v==='high'));
   if(k==='screentime')return choiceSheet('Daily screen time',
@@ -7127,6 +7237,7 @@ function notifyNew(table,row){
   const myMem=(groupMembers[row.group_id]||[]).find(m=>m.user_id===me.id);
   if(myMem&&myMem.muted)return;
   mentioned=!!me?.username&&new RegExp('@'+me.username.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b','i').test(String(row.body||''));
+  if(mentioned)actAdd('mention',row.sender,{text:mediaLabel(String(row.body||'')),key:'gm'+row.id});
   if(view&&view.kind==='group'&&view.id===row.group_id)return;}
  else if(table==='room_messages'){kind='rooms';
   const key=row.room_id==='pakistan'?'pakistan':row.room_id==='world'?'world':'city';
@@ -7137,7 +7248,8 @@ function notifyNew(table,row){
   /* v78: @mention par room notification band ho tab bhi khabar aayegi
      + Rooms tab par badge (room mute ho to nahi) */
   mentioned=!!me?.username&&new RegExp('@'+me.username.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b','i').test(String(row.body||''));
-  if(mentioned)bumpMentionBadge(row.room_id);}
+  if(mentioned){bumpMentionBadge(row.room_id);
+   actAdd('mention',row.sender,{roomId:row.room_id,text:mediaLabel(String(row.body||'')),key:'rm'+row.id});}}
  else return;
  /* v111: apni Mentions setting — band ho to mention par bhi khabar nahi */
  if(mentioned){const mm=settings().privacy?.mentions||'sab';
@@ -7205,6 +7317,300 @@ function notifyNew(table,row){
   toast(' '+title+': '+body);
  }
 }
+/* ================= v116: Activity / Notifications inbox =================
+   TikTok jaisi activity list: video like/comment/reply/comment-like/
+   save/share/repost, follow, friend request/accept, status like,
+   mention, reaction, dost ka naya status — sab ek jagah, upar banner,
+   badge count, tap par seedha wohi video/comment/chat.
+   Data asal tables se aata hai (realtime INSERT + app khulne par
+   backfill query), is phone par list save rehti hai. Koi fake
+   notification nahi, koi fake count nahi. Band-app push server
+   (Supabase deploy/webhook) blocked hai — woh hissa yahan claim
+   nahi hota, supabase/notifications-v116.sql mein tayyar hai. */
+const ACT_SET={vlike:'videoLikes',vcomment:'comments',vreply:'comments',
+ clike:'commentLikes',vsave:'saves',vshare:'shares',vrepost:'reposts',
+ follow:'followers',request:'requests',accepted:'requests',
+ statuslike:'likes',mention:'mentions',reaction:'reactions',
+ statusnew:'statusNew'};
+const ACT_TXT={vlike:'ne tumhari video like ki',
+ vcomment:'ne tumhari video par comment kiya',
+ vreply:'ne tumhare comment ka jawab diya',
+ clike:'ne tumhara comment like kiya',
+ vsave:'ne tumhari video save ki',
+ vshare:'ne tumhari video share ki',
+ vrepost:'ne tumhari video repost ki',
+ follow:'ne tumhein follow kiya',
+ request:'ne tumhein friend request bheji hai',
+ accepted:'ne tumhari friend request accept kar li',
+ statuslike:'ne tumhara status like kiya',
+ mention:'ne tumhein mention kiya',
+ reaction:'ne tumhare message par reaction diya',
+ statusnew:'ne naya status lagaya'};
+const ACT_IC={vlike:'❤️',vcomment:'💬',vreply:'↩️',clike:'❤️',vsave:'🔖',
+ vshare:'↗️',vrepost:'🔁',follow:'👤',request:'👋',accepted:'🎉',
+ statuslike:'❤️',mention:'@',reaction:'😊',statusnew:'⭕'};
+function actStore(){try{return JSON.parse(localStorage.getItem('gupshup_activity_'+(me?.id||''))||'null')||{items:[],seenAt:0}}catch(e){return{items:[],seenAt:0}}}
+function actSave(s){try{localStorage.setItem('gupshup_activity_'+(me?.id||''),
+ JSON.stringify({items:s.items.slice(0,200),seenAt:s.seenAt||0}))}catch(e){}}
+function actUnread(){if(!me)return 0;const s=actStore();
+ return s.items.filter(i=>i.at>(s.seenAt||0)).length}
+function paintActBadges(){const n=actUnread();
+ document.querySelectorAll('[data-actbadge]').forEach(e=>{
+  e.textContent=n>99?'99+':String(n);e.style.display=n?'inline-grid':'none'});
+ const vb=document.querySelector('[data-tab="videos"] .nic .badge');
+ if(vb){vb.textContent=n>99?'99+':String(n);vb.style.display=n?'inline-grid':'none'}}
+function actAdd(kind,from,opts={}){
+ if(!me||!from||from===me.id)return false;
+ if(blocks.includes(from)||blockedBy.includes(from))return false;
+ const setKey=ACT_SET[kind];
+ if(setKey&&settings().notifications[setKey]===false)return false;
+ const at=opts.at||Date.now();
+ const id=kind+':'+from+':'+(opts.videoId||'')+':'+(opts.commentId||'')+':'+
+  (opts.key||'');
+ const s=actStore();
+ /* ek hi khabar dobara nahi (backfill + realtime dono se aa sakti hai);
+    ghante baad wohi amal dobara ho to nayi khabar ban sakti hai */
+ if(s.items.some(i=>i.id===id&&at-i.at<3600000))return false;
+ const item={id,kind,from,videoId:opts.videoId||'',commentId:opts.commentId||'',
+  roomId:opts.roomId||'',text:String(opts.text||'').slice(0,140),at};
+ s.items.unshift(item);
+ s.items.sort((a,b)=>b.at-a.at);
+ actSave(s);paintActBadges();
+ if(opts.banner&&!document.hidden){
+  const n=settings().notifications;
+  if(n.sound)playTone(n.tone);
+  if(n.vibration&&navigator.vibrate)navigator.vibrate(notifVibrate());
+  const nm=profiles[from]?.name||'Dost';
+  headsUp(av(profiles[from],'hu-av'),nm,
+   (ACT_IC[kind]||'')+' '+(ACT_TXT[kind]||'')+(item.text?': '+item.text:''),
+   ()=>actOpen(item));
+ }
+ if(view&&view.kind==='activity')renderActivity();
+ return true;
+}
+async function actOpen(item){
+ const s=actStore();s.seenAt=Math.max(s.seenAt||0,item.at);actSave(s);paintActBadges();
+ if(item.videoId){
+  tab='videos';view=null;feedMode='foryou';feedQ='';
+  if(!feedLoaded)await loadFeed();
+  if(!feedVideos.some(v=>v.id===item.videoId)){
+   try{const{data}=await sb.from('videos').select('*').eq('id',item.videoId).maybeSingle();
+    if(data&&canSeeVideo(data))feedVideos.unshift(data)}catch(e){}}
+  feedLoaded=true;feedFocusId=item.videoId;renderVideos();
+  if(item.kind==='vcomment'||item.kind==='vreply'||item.kind==='clike')
+   setTimeout(()=>videoCommentsSheet(item.videoId),450);
+  return;
+ }
+ if(item.kind==='request'){tab='chats';view=null;render();requestsSheet();return}
+ if(item.kind==='accepted'||item.kind==='reaction'){
+  tab='chats';view=null;render();openChat(item.from);return}
+ if(item.kind==='statuslike'||item.kind==='statusnew'){
+  tab='status';view=null;render();
+  if(item.kind==='statusnew'&&profiles[item.from])openStatus(item.from);
+  return}
+ if(item.kind==='mention'&&item.roomId){
+  tab='rooms';view={kind:'room',id:item.roomId,
+   title:item.roomId==='pakistan'?'Pakistan Room':item.roomId==='world'?'World Room':'City Room'};
+  renderView();return}
+ if(item.kind==='follow'){tab='videos';view=null;render();openCreatorProfile(item.from);return}
+ tab='videos';view=null;render();
+}
+let actBackfillDone=false;
+async function actBackfill(){
+ if(!me||actBackfillDone)return;actBackfillDone=true;
+ const s0=actStore();
+ const firstRun=!s0.items.length&&!s0.seenAt;
+ try{
+  const{data:myVids}=await sb.from('videos').select('id')
+   .eq('user_id',me.id).order('created_at',{ascending:false}).limit(80);
+  const myIds=(myVids||[]).map(v=>v.id);
+  const jobs=[];
+  const q=(p)=>jobs.push(p.then(r=>r).catch(()=>({data:[]})));
+  if(myIds.length){
+   q(sb.from('video_likes').select('*').in('video_id',myIds)
+     .order('created_at',{ascending:false}).limit(60));
+   q(sb.from('video_comments').select('*').in('video_id',myIds)
+     .order('created_at',{ascending:false}).limit(60));
+   q(sb.from('video_shares').select('*').in('video_id',myIds)
+     .order('created_at',{ascending:false}).limit(40));
+   q(sb.from('video_saves').select('*').in('video_id',myIds)
+     .order('created_at',{ascending:false}).limit(40));
+   q(sb.from('video_reposts').select('*').in('video_id',myIds)
+     .order('created_at',{ascending:false}).limit(40));
+  }else{[0,1,2,3,4].forEach(()=>jobs.push(Promise.resolve({data:[]})))}
+  q(sb.from('follows').select('*').eq('following_id',me.id)
+    .order('created_at',{ascending:false}).limit(40));
+  q(sb.from('friendships').select('*')
+    .or('addressee.eq.'+me.id+',requester.eq.'+me.id)
+    .order('created_at',{ascending:false}).limit(40));
+  const myStatusIds=statuses.filter(x=>x.user_id===me.id).map(x=>x.id);
+  if(myStatusIds.length)
+   q(sb.from('status_likes').select('*').in('status_id',myStatusIds)
+     .order('created_at',{ascending:false}).limit(40));
+  else jobs.push(Promise.resolve({data:[]}));
+  /* mere comments par reply + comment like */
+  q(sb.from('video_comments').select('id,video_id').eq('user_id',me.id)
+    .order('created_at',{ascending:false}).limit(80));
+  const r=await Promise.all(jobs);
+  const[likes,cmts,shares,saves,reposts,follows,frs,stLikes,myCmts]=
+   r.map(x=>(x&&!x.error&&x.data)||[]);
+  const ts=x=>x.created_at?new Date(x.created_at).getTime():Date.now();
+  likes.forEach(x=>actAdd('vlike',x.user_id,{videoId:x.video_id,at:ts(x)}));
+  cmts.forEach(x=>actAdd('vcomment',x.user_id,
+   {videoId:x.video_id,commentId:x.id,text:x.body,at:ts(x)}));
+  shares.forEach(x=>actAdd('vshare',x.user_id,{videoId:x.video_id,at:ts(x)}));
+  saves.forEach(x=>actAdd('vsave',x.user_id,{videoId:x.video_id,at:ts(x)}));
+  reposts.forEach(x=>actAdd('vrepost',x.user_id,{videoId:x.video_id,at:ts(x)}));
+  follows.forEach(x=>actAdd('follow',x.follower_id,{at:ts(x)}));
+  frs.forEach(x=>{
+   if(x.status==='pending'&&x.addressee===me.id)
+    actAdd('request',x.requester,{at:ts(x),key:'req'+x.id});
+   if(x.status==='accepted'&&x.requester===me.id)
+    actAdd('accepted',x.addressee,{at:ts(x),key:'acc'+x.id});});
+  stLikes.forEach(x=>actAdd('statuslike',x.user_id,{at:ts(x)}));
+  const myCmtIds=myCmts.map(c=>c.id);
+  if(myCmtIds.length){
+   const[rep,clk]=await Promise.all([
+    sb.from('video_comments').select('*').in('parent_id',myCmtIds)
+      .order('created_at',{ascending:false}).limit(40)
+      .then(x=>x).catch(()=>({data:[]})),
+    sb.from('video_comment_likes').select('*').in('comment_id',myCmtIds)
+      .order('created_at',{ascending:false}).limit(40)
+      .then(x=>x).catch(()=>({data:[]}))]);
+   ((rep&&rep.data)||[]).forEach(x=>actAdd('vreply',x.user_id,
+    {videoId:x.video_id,commentId:x.id,text:x.body,at:ts(x)}));
+   const vidOf={};myCmts.forEach(c=>vidOf[c.id]=c.video_id);
+   ((clk&&clk.data)||[]).forEach(x=>actAdd('clike',x.user_id,
+    {videoId:vidOf[x.comment_id]||'',commentId:x.comment_id,at:ts(x)}));
+  }
+ }catch(e){}
+ if(firstRun){const s=actStore();s.seenAt=Date.now();actSave(s)}
+ paintActBadges();
+}
+/* realtime: meri video/comment/status par jo ho, foran activity+banner */
+async function actRealtime(table,row){
+ if(!me||!row)return;
+ const mineVid=async vid=>{
+  if(!vid)return false;
+  const v=feedVideos.find(x=>x.id===vid);
+  if(v)return v.user_id===me.id;
+  try{const{data}=await sb.from('videos').select('user_id')
+    .eq('id',vid).maybeSingle();return data&&data.user_id===me.id}catch(e){return false}};
+ try{
+  if(table==='video_likes'&&row.user_id!==me.id&&await mineVid(row.video_id))
+   actAdd('vlike',row.user_id,{videoId:row.video_id,banner:true});
+  else if(table==='video_comments'&&row.user_id!==me.id){
+   if(row.parent_id){
+    const{data:par}=await sb.from('video_comments').select('user_id')
+     .eq('id',row.parent_id).maybeSingle().catch(()=>({data:null}));
+    if(par&&par.user_id===me.id){
+     actAdd('vreply',row.user_id,{videoId:row.video_id,commentId:row.id,
+      text:row.body,banner:true});return}}
+   if(await mineVid(row.video_id))
+    actAdd('vcomment',row.user_id,{videoId:row.video_id,commentId:row.id,
+     text:row.body,banner:true});
+   /* comment mein @mention */
+   if(me.username&&new RegExp('@'+me.username.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b','i')
+      .test(String(row.body||'')))
+    actAdd('mention',row.user_id,{videoId:row.video_id,commentId:row.id,
+     text:row.body,banner:true});
+  }
+  else if(table==='video_comment_likes'&&row.user_id!==me.id){
+   const{data:c}=await sb.from('video_comments').select('user_id,video_id')
+    .eq('id',row.comment_id).maybeSingle().catch(()=>({data:null}));
+   if(c&&c.user_id===me.id)
+    actAdd('clike',row.user_id,{videoId:c.video_id,commentId:row.comment_id,banner:true});
+  }
+  else if(table==='video_shares'&&row.user_id!==me.id&&await mineVid(row.video_id))
+   actAdd('vshare',row.user_id,{videoId:row.video_id,banner:true});
+  else if(table==='video_saves'&&row.user_id!==me.id&&await mineVid(row.video_id))
+   actAdd('vsave',row.user_id,{videoId:row.video_id,banner:true});
+  else if(table==='video_reposts'&&row.user_id!==me.id&&await mineVid(row.video_id))
+   actAdd('vrepost',row.user_id,{videoId:row.video_id,banner:true});
+  else if(table==='follows'&&row.following_id===me.id&&row.follower_id!==me.id){
+   if(!myFollowers.includes(row.follower_id))myFollowers.push(row.follower_id);
+   actAdd('follow',row.follower_id,{banner:true});
+  }
+  else if(table==='message_reactions'&&row.user_id!==me.id){
+   const tbl=row.scope==='group'?'group_messages':row.scope==='room'?'room_messages':'messages';
+   const{data:m}=await sb.from(tbl).select('sender').eq('id',row.message_id)
+    .maybeSingle().catch(()=>({data:null}));
+   if(m&&m.sender===me.id)
+    actAdd('reaction',row.user_id,{text:row.emoji||'',banner:true});
+  }
+  else if(table==='statuses'&&row.user_id!==me.id
+      &&friendIds().includes(row.user_id)){
+   actAdd('statusnew',row.user_id,{banner:true,
+    key:'st'+row.id});
+  }
+ }catch(e){}
+}
+/* roz ka streak — asal, is phone par gina jata hai */
+function streakInfo(){
+ const today=new Date();today.setHours(0,0,0,0);
+ const t=today.getTime(),day=864e5;
+ let s=lsGet('streak',{last:0,count:0,best:0});
+ if(s.last===t)return s;
+ if(s.last===t-day)s.count=(s.count||0)+1;
+ else s.count=1;
+ s.last=t;s.best=Math.max(s.best||0,s.count);
+ lsSet('streak',s);return s;
+}
+function renderActivity(){
+ view={kind:'activity'};
+ const s=actStore(),unread=actUnread(),st=streakInfo();
+ const mon=typeof monCachedStats==='function'?monCachedStats():null;
+ const rows=s.items.map(i=>{
+  const p=profiles[i.from]||{name:'User',username:''};
+  const isNew=i.at>(s.seenAt||0);
+  return `<button class="actrow ${isNew?'new':''}" data-act="${esc(i.id)}">
+   <span class="avwrap">${av(p)}</span>
+   <span class="grow"><span class="acttx"><b class="name">${esc(p.name||'User')}</b>
+   ${esc(ACT_TXT[i.kind]||'')}${i.text?' <span class="actq">“'+esc(i.text)+'”</span>':''}</span>
+   <span class="acttime">${ACT_IC[i.kind]||''} ${agoRoman(i.at)}</span></span>
+   ${isNew?'<span class="actdot"></span>':''}</button>`}).join('');
+ app.innerHTML=`<div class="chathead"><button class="iconbtn backbtn" id="actBack">${ic('back',26)}</button>
+  <div class="grow" style="padding-left:4px"><div class="nm">Activity</div>
+  <div class="sub">${unread?unread+' nayi khabrein':'Sab parh liya'}</div></div>
+  <button class="iconbtn" id="actReadAll" aria-label="Sab parha hua kar do">${ic('check',24)}</button></div>
+ <div class="main actmain">
+  <div class="actcards">
+   <div class="actcard"><div class="actbig">🔥 ${st.count}</div>
+    <div class="actsmall">Din ka streak${st.best>st.count?' · sab se lamba '+st.best:''}</div>
+    <div class="actsmall muted">Roz app kholo, streak barhta rahega</div></div>
+   <div class="actcard"><div class="actbig">${mon?fmtN(mon.followers||0):'·'} / 10,000</div>
+    <div class="actsmall">Followers · ${mon?fmtN(mon.likes||0):'·'} / 10 lakh likes</div>
+    <div class="actsmall muted">Monetize ki shartein</div></div>
+  </div>
+  ${rows||'<div class="empty"><div class="big">🔔</div>Abhi koi activity nahi hai.<br>Video lagao, dost banao — like, comment, follow sab yahan aayega.</div>'}
+ </div>`;
+ $('#actBack').onclick=()=>{view=null;render()};
+ $('#actReadAll').onclick=()=>{const x=actStore();x.seenAt=Date.now();actSave(x);
+  paintActBadges();renderActivity()};
+ document.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>{
+  const item=actStore().items.find(i=>i.id===b.dataset.act);
+  if(item)actOpen(item)});
+ if(typeof monetizeStats==='function'&&!renderActivity._monBusy){
+  renderActivity._monBusy=true;
+  monetizeStats().then(st=>{renderActivity._monBusy=false;
+   if(view&&view.kind==='activity'&&st&&((st.followers||0)!==(mon?.followers||0)
+     ||(st.likes||0)!==(mon?.likes||0)))renderActivity()})
+   .catch(()=>{renderActivity._monBusy=false})};
+}
+/* dost online aaye to ishara — har dost ke liye 30 minute mein ek dafa */
+const onlineToastAt={};
+function friendOnlinePing(id){
+ if(!me||id===me.id||!friendIds().includes(id))return;
+ if(settings().notifications.onlineFriends===false)return;
+ if(document.hidden)return;
+ const now=Date.now();
+ if(onlineToastAt[id]&&now-onlineToastAt[id]<30*60000)return;
+ onlineToastAt[id]=now;
+ const nm=profiles[id]?.name||'Dost';
+ headsUp(av(profiles[id],'hu-av'),nm,'🟢 Online aa gaya hai — chat karo',
+  ()=>{tab='chats';view=null;render();openChat(id)});
+}
+
 /* Settings -> Chhupayi chats: sahi emoji par chhupayi chats ki list.
    Tap = chat khule, lamba press = menu (sab se upar Chat wapas lao). */
 function hiddenItems(){
@@ -7323,6 +7729,12 @@ function settingsPage(k){
   +line('Mention notifications','Someone mentions you',sw('notifications.mentions',s.notifications.mentions!==false))
   +line('Reaction notifications','Someone reacts to your message',sw('notifications.reactions',s.notifications.reactions!==false))
   +line('New status notifications','A friend posts a new status',sw('notifications.statusNew',s.notifications.statusNew!==false))
+  +line('Video like notifications','Koi tumhari video like kare to khabar mile',sw('notifications.videoLikes',s.notifications.videoLikes!==false))
+  +line('Comment like notifications','Koi tumhara comment like kare to khabar mile',sw('notifications.commentLikes',s.notifications.commentLikes!==false))
+  +line('Save notifications','Koi tumhari video save kare to khabar mile',sw('notifications.saves',s.notifications.saves!==false))
+  +line('Share notifications','Koi tumhari video share kare to khabar mile',sw('notifications.shares',s.notifications.shares!==false))
+  +line('Repost notifications','Koi tumhari video repost kare to khabar mile',sw('notifications.reposts',s.notifications.reposts!==false))
+  +line('Dost online notification','Dost online aaye to ishara mile',sw('notifications.onlineFriends',s.notifications.onlineFriends!==false))
   +line('App band ho to bhi notification','Message aaye to phone par awaaz ke saath notification aaye, app band ho tab bhi. Pehli dafa ijazat mangega',sw('notifications.phone',s.notifications.phone))
   +`<div class="card"><b>Notification ki haalat</b><br><span id="pushStatus">Check ho raha hai…</span><br><br>
     <button class="btn ghost" id="pushTest"> Notification Test Karo</button></div>`
@@ -7990,6 +8402,7 @@ function renderView(){
  const v=view;
  if(v.kind==='chat'||v.kind==='group'||v.kind==='room')warmMicIfGranted();
  if(v.kind==='settings')return settingsPage(v.page);
+ if(v.kind==='activity')return renderActivity();
  if(v.kind==='addfriends')return addFriendsView();
  if(v.kind==='requests')return requestsPage();
  if(v.kind==='newchat')return newChatView();
