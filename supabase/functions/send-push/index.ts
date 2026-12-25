@@ -103,7 +103,7 @@ Deno.serve(async (req) => {
     bodyText = 'Liked your status';
     open = 'status';
     url = APP_URL + '?tab=status';
-    tag = 'status-like-' + rec.status_id;
+    tag = 'status-like-' + rec.status_id + '-' + actorId;
   } else if (['video_likes','video_comments','video_shares','video_saves','video_reposts'].includes(table)) {
     const { data: vid } = await sb.from('videos').select('user_id').eq('id', rec.video_id).maybeSingle();
     let target = vid?.user_id;
@@ -137,6 +137,8 @@ Deno.serve(async (req) => {
     bodyText = 'Started following you';
     url = APP_URL + '?tab=videos';
     tag = 'follow-' + actorId;
+  } else if (table === 'messages' && String(rec.body || '').startsWith('[call]')) {
+    return new Response('skip call record', { status: 200 });
   } else if (table === 'messages') {
     const { data: members } = await sb.from('conversation_members')
       .select('user_id').eq('conversation_id', rec.conversation_id);
@@ -168,7 +170,7 @@ Deno.serve(async (req) => {
     sb.from('blocks').select('blocker').eq('blocked', actorId).in('blocker', recipientIds),
   ]);
   const blockedBy = new Set((blk || []).map((b: any) => b.blocker));
-  const kind = table === 'messages' || table === 'call_invites' ? 'messages'
+  const kind = table === 'call_invites' ? 'calls' : table === 'messages' ? 'messages'
     : table === 'group_messages' ? 'groups'
     : table === 'friendships' ? 'requests'
     : table === 'video_likes' ? 'videoLikes'
@@ -216,7 +218,13 @@ Deno.serve(async (req) => {
       || (photoPriv === 'dost' && friendIds.has(recipientId));
     return JSON.stringify({
       title: hidePreview ? 'GupShup' : title,
-      body: hidePreview ? 'New message' : bodyText,
+      body: hidePreview
+        ? (table === 'friendships' ? 'Friend request update'
+          : table === 'status_likes' ? 'New status like'
+          : table === 'follows' ? 'New follower'
+          : table.startsWith('video_') ? 'New activity on your video'
+          : 'New message')
+        : bodyText,
       tag, url, chat, group, open, conv,
       icon: !hidePreview && canPhoto && /^https:\/\//.test(icon) ? icon : '',
     });
