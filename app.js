@@ -11,6 +11,11 @@ const langName=()=> (LANGS.find(x=>x[0]===LANG)||LANGS[0])[1];
 function setDocLang(){document.documentElement.lang=LANG;document.documentElement.dir=(LANG==='ar'||LANG==='ps')?'rtl':'ltr'}
 setDocLang();
 const TR=[
+['Tareeqa','How'],['Copy nahi hua','Copy failed'],['Photo hata di','Photo removed'],
+['Aisa lagega','Preview'],['Wapas aane do','Allow back'],
+['Tumhein yahan se nikala gaya hai','You were removed from here'],
+['Tumhein mute kiya gaya hai','You are muted here'],
+['Message bhejo','Send message'],['Jawab likho','Write a reply'],
 ['ne tumhari video like ki','liked your video'],
 ['ne tumhari video par comment kiya','commented on your video'],
 ['ne tumhare comment ka jawab diya','replied to your comment'],
@@ -41,6 +46,8 @@ const TR=[
 ['Share notifications','Share notifications'],
 ['Repost notifications','Repost notifications'],
 ['Dost online notification','Friend online notification'],
+['Call notifications','Call notifications'],
+['Koi call kare to khabar mile','Get notified when someone calls you'],
 ['Like khatam nahi hua','Could not remove like'],['Comment delete nahi hua','Comment could not be deleted'],
 ['Tumhein is room se ban kiya gaya hai','You are banned from this room'],
 ['thodi dair baad wapas aa sakte ho','you can come back after a while'],
@@ -1096,7 +1103,7 @@ function usernameError(u){u=(u||'').trim().toLowerCase();if(u.length<8)return 'U
 function suggestions(name,base){const b=(base||name||'user').toLowerCase().replace(/[^a-z]/g,'').slice(0,10)||'user';const out=[];for(const s of ['786pk','123pk','786khan','123','007pk','786','1234','pk786']){const u=(b+s).slice(0,30);if(!usernameError(u)&&!out.includes(u))out.push(u)}return out.slice(0,5)}
 const COLORS=['#f15c6d','#53bdeb','#25d366','#ffb02e','#b388ff','#ff8a65','#4dd0e1','#aed581'];
 function nameColor(id){let h=0;for(const c of String(id))h=(h*31+c.charCodeAt(0))%997;return COLORS[h%COLORS.length]}
-const APP_V='116';
+const APP_V='117';
 /* v58: "Naya version" banner BILKUL hata diya (Ali: "New version khatao").
    Koi banner nahi, koi toast nahi, app khud reload bhi nahi hogi.
    Update khamoshi se sirf agli dafa app khulne par lagega: naya service
@@ -1413,6 +1420,8 @@ if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('messag
  if(d.chat&&profiles[d.chat]){tab='chats';await openChat(d.chat)}
  else if(d.group){const g=groups.find(x=>x.id===d.group);
   if(g){tab='rooms';view={kind:'group',id:g.id,title:g.name};renderView()}}
+ else if(d.room){tab='rooms';view={kind:'room',id:d.room,
+   title:d.room==='pakistan'?'Pakistan Room':d.room==='world'?'World Room':'City Room'};renderView()}
  else if(d.open==='requests'){tab='chats';view=null;await loadAll();render();requestsSheet()}
  else if(d.open==='status'){tab='status';view=null;await loadAll();render()}
  else if(d.open==='queue'){await processNotifQueue()}
@@ -1585,6 +1594,10 @@ async function routeInner(){
  else if(qp.get('requests')||qp.get('tab')==='status'||qp.get('tab')==='videos'){history.replaceState(null,'',location.pathname);
   if(qp.get('requests')){tab='chats';view=null;render();requestsSheet()}
   else{tab=qp.get('tab')==='videos'?'videos':'status';view=null;render()}}
+ else if(qp.get('room')){history.replaceState(null,'',location.pathname);
+  const rid=qp.get('room');tab='rooms';
+  view={kind:'room',id:rid,title:rid==='pakistan'?'Pakistan Room':rid==='world'?'World Room':'City Room'};
+  renderView()}
  else if(chatId||groupId){history.replaceState(null,'',location.pathname);
   if(chatId&&profiles[chatId]){tab='chats';await openChat(chatId)}
   else if(groupId){const g=groups.find(x=>x.id===groupId);
@@ -2079,7 +2092,8 @@ function subscribe(){if(channel)sb.removeChannel(channel);
    }else if(payload.eventType==='UPDATE'&&fr.status==='accepted'&&fr.requester===me.id
      &&payload.old&&payload.old.status==='pending'){
     const nm=profiles[fr.addressee]?.name||'Dost';
-    toast(' '+nm+' ne tumhari friend request accept kar li');
+    if(settings().notifications.requests!==false)
+     toast(' '+nm+' ne tumhari friend request accept kar li');
     actAdd('accepted',fr.addressee,{key:'acc'+fr.id});}}
   if(payload.eventType==='INSERT')notifyNew(payload.table,payload.new);
   /* v36: khuli chat mein naya message (khaas voice) FORAN — loadAll ka intezaar nahi */
@@ -6490,7 +6504,7 @@ function renderRooms(){
    <div class="gbody"><span class="gav">${gav(g)}</span>
     <span class="gmeta"><span class="gname">${esc(g.name)}</span>
     <span class="gmemrow"><span class="gmem"> ${mem} Members</span>${last?`<span class="gtime">${listTime(last.created_at)}</span>`:''}</span>
-    <span class="glastrow"><span class="glast">${last?esc(sender+': ')+esc(mediaLabel(last.body)):'Abhi koi message nahi'}</span>${un?`<span class="gbadge">${un}</span>`:''}</span></span>
+    <span class="glastrow"><span class="glast">${last?esc(sender+': ')+esc(mediaLabel(last.body)):(LANG==='ur'?'Abhi koi message nahi':'No messages yet')}</span>${un?`<span class="gbadge">${un}</span>`:''}</span></span>
    </div></button>`};
  shell(`${topPills('rooms')}
  ${roomCard(cityRoomId(city),normCity(city),'Talk • Make Friends • Enjoy','city')}
@@ -6533,7 +6547,7 @@ function renderRooms(){
 /* ---------- settings tab (v10 GupShup style) ---------- */
 const DEFSET={
  privacy:{photo:'sab',about:'sab',online:'sab',status:'sab',statusSet:false,statusExclude:[],statusOnly:[],requests:'sab',groups:'dost',readReceipts:true,hideFollowing:false,privateAccount:false,closeFriends:[],comments:'sab',mentions:'sab',downloads:true,likedVideos:'koi',viewers:true,discoverable:true,silenceUnknown:false,restricted:false,commentFilter:false,defaultDisappear:0},
- notifications:{messages:true,groups:true,rooms:false,requests:true,likes:true,comments:true,followers:true,mentions:true,reactions:true,statusNew:true,videoLikes:true,commentLikes:true,saves:true,shares:true,reposts:true,onlineFriends:true,sound:true,tone:'tez',vibration:true,vibPattern:'tez',preview:true,phone:false},
+ notifications:{messages:true,groups:true,rooms:false,requests:true,likes:true,comments:true,followers:true,mentions:true,reactions:true,statusNew:true,videoLikes:true,commentLikes:true,saves:true,shares:true,reposts:true,onlineFriends:true,calls:true,sound:true,tone:'tez',vibration:true,vibPattern:'tez',preview:true,phone:false},
  chats:{theme:'dark',wallpaper:'doodle',wpDim:15,homeWallpaper:null,homeWpDim:null,chatWallpaper:null,chatWpDim:null,fontSize:'normal',enterToSend:true,mediaAuto:true,playbackAuto:true,playbackMute:false,dataSaver:false,reduceMotion:false,screenLimit:0,uploadHQ:true},
  roomsMuted:{city:false,pakistan:false,world:false}};
 function settings(){
@@ -7248,12 +7262,13 @@ function notifyNew(table,row){
   /* v78: @mention par room notification band ho tab bhi khabar aayegi
      + Rooms tab par badge (room mute ho to nahi) */
   mentioned=!!me?.username&&new RegExp('@'+me.username.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b','i').test(String(row.body||''));
-  if(mentioned){bumpMentionBadge(row.room_id);
-   actAdd('mention',row.sender,{roomId:row.room_id,text:mediaLabel(String(row.body||'')),key:'rm'+row.id});}}
+  if(mentioned)actAdd('mention',row.sender,{roomId:row.room_id,text:mediaLabel(String(row.body||'')),key:'rm'+row.id});}
  else return;
  /* v111: apni Mentions setting — band ho to mention par bhi khabar nahi */
  if(mentioned){const mm=settings().privacy?.mentions||'sab';
-  if(mm==='koi'||(mm==='dost'&&relState(row.sender)!=='friend'))mentioned=false}
+  if(mm==='koi'||(mm==='dost'&&relState(row.sender)!=='friend')
+    ||settings().notifications.mentions===false)mentioned=false}
+ if(mentioned&&kind==='rooms')bumpMentionBadge(row.room_id);
  if(!n[kind]&&!mentioned)return;
  if(kind==='rooms'&&mentioned&&!(groupMembers&&roomMembersList(row.room_id).some(p=>p.id===me.id)))return;
  const senderName=n.preview?(profiles[row.sender]?.name||(LANG==='ur'?'Dost':'Friend')):'GupShup';
@@ -7311,7 +7326,9 @@ function notifyNew(table,row){
    /* v70: notification par hi Reply + Mark as read (room par nahi) */
    actions:kind==='rooms'?[]:notifActions(kind),
    data:{chat:kind==='messages'?row.sender:'',group:kind==='groups'?row.group_id:'',
-    conv:kind==='messages'?row.conversation_id:'',open:''}
+    conv:kind==='messages'?row.conversation_id:'',open:'',
+    room:kind==='rooms'?row.room_id:'',
+    url:location.origin+location.pathname+(kind==='rooms'?'?room='+encodeURIComponent(row.room_id):'')}
   })).catch(()=>{if(!document.hidden)toast(' '+title+': '+body)});
  }else if(!document.hidden){
   toast(' '+title+': '+body);
@@ -7735,6 +7752,7 @@ function settingsPage(k){
   +line('Share notifications','Koi tumhari video share kare to khabar mile',sw('notifications.shares',s.notifications.shares!==false))
   +line('Repost notifications','Koi tumhari video repost kare to khabar mile',sw('notifications.reposts',s.notifications.reposts!==false))
   +line('Dost online notification','Dost online aaye to ishara mile',sw('notifications.onlineFriends',s.notifications.onlineFriends!==false))
+  +line('Call notifications','Koi call kare to khabar mile',sw('notifications.calls',s.notifications.calls!==false))
   +line('App band ho to bhi notification','Message aaye to phone par awaaz ke saath notification aaye, app band ho tab bhi. Pehli dafa ijazat mangega',sw('notifications.phone',s.notifications.phone))
   +`<div class="card"><b>Notification ki haalat</b><br><span id="pushStatus">Check ho raha hai…</span><br><br>
     <button class="btn ghost" id="pushTest"> Notification Test Karo</button></div>`
