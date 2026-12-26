@@ -1906,12 +1906,16 @@ async function uploadPhoto(f,prefix='',opts={}){
 }
 async function loadAll(){
  /* v119 speed: rooms + blockedBy bhi isi round mein, pehle baad mein alag thay */
- const [pr,fr,bl,cm,gr,gm,st,rm,bb]=await Promise.all([
+ const [pr,fr,bl,cm,gr,gm,st,rm,bb,fo,fe]=await Promise.all([
   sb.from('profiles').select('*'),sb.from('friendships').select('*').or(`requester.eq.${me.id},addressee.eq.${me.id}`),
   sb.from('blocks').select('*').eq('blocker',me.id),sb.from('conversation_members').select('*'),
   sb.from('groups').select('*').order('created_at',{ascending:false}),sb.from('group_members').select('*'),
   sb.from('statuses').select('*').gte('created_at',new Date(Date.now()-864e5).toISOString()).order('created_at',{ascending:false}),
-  sb.from('rooms').select('*'),sb.from('blocks').select('blocker').eq('blocked',me.id)]);
+  sb.from('rooms').select('*'),sb.from('blocks').select('blocker').eq('blocked',me.id),
+  sb.from('follows').select('following_id').eq('follower_id',me.id),
+  sb.from('follows').select('follower_id').eq('following_id',me.id)]);
+ if(fo&&!fo.error)myFollows=(fo.data||[]).map(x=>x.following_id);
+ if(fe&&!fe.error)myFollowers=(fe.data||[]).map(x=>x.follower_id);
  if(rm&&!rm.error)roomMeta=Object.fromEntries((rm.data||[]).map(r=>[r.id,r]));
  if(bb&&!bb.error)blockedBy=(bb.data||[]).map(b=>b.blocker);
  if(adminOk){try{const ab=await sb.from('admin_bans').select('*');if(ab.error)adminOk=false;else adminBans=ab.data||[]}catch(e){adminOk=false}}
@@ -4284,7 +4288,9 @@ function paintFollow(uid){
   if(b.classList.contains('cpfollow'))b.className='cpfollow'+(b.classList.contains('sm')?' sm':'')+(on?' on':'');
   b.textContent=on?'Following':(myFollowers.includes(uid)?'Follow back':'Follow')});
  document.querySelectorAll(`[data-followersof="${uid}"]`).forEach(e=>{
-  e.textContent=fmtN(Math.max(0,(+e.dataset.n||0)+(on?1:-1)))});
+  const prev=e.dataset.on==='1';
+  if(prev!==on){e.dataset.n=Math.max(0,(+e.dataset.n||0)+(on?1:-1));e.dataset.on=on?'1':'0'}
+  e.textContent=fmtN(+e.dataset.n||0)});
 }
 async function toggleFollow(uid){
  if(uid===me.id||_busyKeys.has('follow'+uid))return;_busyKeys.add('follow'+uid);
@@ -4301,7 +4307,7 @@ async function toggleFollowInner(uid){
   /* video dekh kar follow kiya = is creator ki pasand seekh lo */
   try{const aff=lsGet('creatorAffinity',{});
    aff[uid]=Math.min(20,(aff[uid]||0)+5);lsSet('creatorAffinity',aff)}catch(e){}
-  const{error}=await sb.from('follows').insert({follower_id:me.id,following_id:uid});
+  const{error}=await sb.from('follows').upsert({follower_id:me.id,following_id:uid},{onConflict:'follower_id,following_id',ignoreDuplicates:true});
   if(error){myFollows=myFollows.filter(x=>x!==uid);paintFollow(uid);return toast('Follow nahi hua, dobara try karo')}funConfetti(28);
   }
  if(feedMode==='following'&&tab==='videos'&&!document.querySelector('.cprofile')&&!document.querySelector('.vsearch'))renderVideos();
@@ -4397,6 +4403,12 @@ async function openCreatorProfile(uid,ctx){pauseFeedForOverlay();closeSheet();
  ov.querySelector('#cpMenu').onclick=()=>{if(mine0){ov.remove();tab='settings';view=null;render()}
   else profileMenuSheet(uid,ctx,ov)};
  const cpChatAction=async(btn)=>{
+  /* v130: cache purani ho sakti hai — server se taza dosti check karo,
+     warna dost ko bhi request dobara ja kar error aata tha */
+  try{const{data:fresh}=await sb.from('friendships').select('*')
+    .or(`and(requester.eq.${me.id},addressee.eq.${uid}),and(requester.eq.${uid},addressee.eq.${me.id})`);
+   if(fresh&&fresh.length){allFriendships=allFriendships.filter(f=>!(f.requester===uid||f.addressee===uid)).concat(fresh);
+    friends=allFriendships.filter(f=>f.status==='accepted')}}catch(e){}
   const rel=relState(uid),p=profiles[uid];
   if(rel==='friend'){ov.remove();openChat(uid);return}
   if(rel==='sent')return toast(LANG==='ur'?'Friend request pehle se bheji hui hai':'Friend request already sent');
