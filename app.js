@@ -4668,7 +4668,7 @@ async function openCreatorProfile(uid,ctx){pauseFeedForOverlay();closeSheet();
  body.innerHTML=cpTopHtml(uid,p,{
   fo:fmtN(foCount)+((!mine&&hideFollowingOf(p))?' ':''),
   fr:fmtN(frCount),likes:fmtN(totalLikes),listAttr:'data-cplist',
-  frAttr:` data-followersof="${uid}" data-n="${frCount}"`,
+  frAttr:` data-followersof="${uid}" data-n="${frCount}" data-on="${isF?1:0}"`,
   sub:`${p.city?esc(p.city):''}${mine?'':online(uid)?(p.city?' · ':'')+'<span class="cponline">● Online hai</span>':(p.last_seen&&canSee(p,'online'))?(p.city?' · ':'')+'Last seen '+listTime(p.last_seen)+' '+time(p.last_seen):''}`,
   actions:mine?`<button class="cpfollow on" id="cpEdit">Profile edit karo</button>
            <button class="cpmsg" id="cpShare">Profile share karo</button>`
@@ -4718,7 +4718,7 @@ async function openFollowPage(uid,startTab,pre){
    <div class="fptitle">@${esc(p.username||'')}</div><span style="width:40px"></span></div>
   <div class="fptabs">
    <button data-fptab="following">Following <b id="fpFoN">${fmtN(foCount)}</b></button>
-   <button data-fptab="followers">Followers <b id="fpFrN" data-followersof="${uid}" data-n="${frCount}">${fmtN(frCount)}</b></button>
+   <button data-fptab="followers">Followers <b id="fpFrN" data-followersof="${uid}" data-n="${frCount}" data-on="${myFollows.includes(uid)?1:0}">${fmtN(frCount)}</b></button>
   </div>
   <div class="fpsearch">${ic('search',18)}<input id="fpQ" placeholder="Naam ya @username dhundo"
     autocomplete="off" autocapitalize="none"></div>
