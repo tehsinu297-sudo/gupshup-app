@@ -888,6 +888,8 @@ const TR=[
 ['10,00,000 (10 lakh) likes','1,000,000 likes'],['Abhi',''],
 
 ['Nahi, rehne do','No, keep it'],['Nahi, Rehne Do','No, keep it'],['Haan, sab delete karo','Yes, delete all'],
+['Is waqt mein awaaz aur vibration band rahegi, khabar phir bhi aayegi','Sound and vibration stay off in these hours, alerts still arrive'],
+['Cover tayyar hai, Save Karo dabao','Cover is ready, tap Save'],
 
 ];
 /* v104: tarjuma sirf poore lafz/phrase par — 'ya' jaisa chhota lafz
@@ -1137,7 +1139,7 @@ function usernameError(u){u=(u||'').trim().toLowerCase();if(u.length<8)return 'U
 function suggestions(name,base){const b=(base||name||'user').toLowerCase().replace(/[^a-z]/g,'').slice(0,10)||'user';const out=[];for(const s of ['786pk','123pk','786khan','123','007pk','786','1234','pk786']){const u=(b+s).slice(0,30);if(!usernameError(u)&&!out.includes(u))out.push(u)}return out.slice(0,5)}
 const COLORS=['#f15c6d','#53bdeb','#25d366','#ffb02e','#b388ff','#ff8a65','#4dd0e1','#aed581'];
 function nameColor(id){let h=0;for(const c of String(id))h=(h*31+c.charCodeAt(0))%997;return COLORS[h%COLORS.length]}
-const APP_V='133';
+const APP_V='134';
 /* v58: "Naya version" banner BILKUL hata diya (Ali: "New version khatao").
    Koi banner nahi, koi toast nahi, app khud reload bhi nahi hogi.
    Update khamoshi se sirf agli dafa app khulne par lagega: naya service
