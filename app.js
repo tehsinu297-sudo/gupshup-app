@@ -3491,7 +3491,7 @@ async function loadFeed(){
   feedShares=sh.error?[]:(sh.data||[]);myFollowers=fl.error?[]:(fl.data||[]).map(x=>x.follower_id);
   try{const cl=ids.length?await sb.from('video_comment_likes').select('*').in('comment_id',feedComments.map(x=>x.id).slice(0,300)):{data:[]};
    feedCommentLikes=cl.error?[]:(cl.data||[])}catch(e){feedCommentLikes=[]}
- }catch(e){feedOk=false;feedVideos=[]}
+ }catch(e){feedOk=false;if(!feedVideos.length)hydrateFeedCache()}
  feedLoaded=true;feedFreshAt=Date.now();saveFeedCache();
 }
 async function loadMoreFeed(){
@@ -4047,7 +4047,7 @@ function renderVideos(){
   const _h=(v.video_url||'').split('#')[1]||'',_q=new URLSearchParams(_h);
   const _ts=parseFloat(_q.get('s'))||0,_te=parseFloat(_q.get('e'))||0;
   return `<section class="vslide" data-vid="${v.id}">
-   <video src="${esc((v.video_url||'').split('#')[0])}" data-ts="${_ts}" data-te="${_te}" data-speed="${vm.speed||1}"${v.cover_url?' poster="'+esc(v.cover_url)+'"':''}${vm.filter?' style="filter:'+vidFilterCss(vm.filter)+'"':''} loop playsinline preload="${vi<2?'auto':'none'}" disablepictureinpicture></video>
+   <video src="${esc((v.video_url||'').split('#')[0])}" data-ts="${_ts}" data-te="${_te}" data-speed="${vm.speed||1}"${v.cover_url?' poster="'+esc(v.cover_url)+'"':''}${vm.filter?' style="filter:'+vidFilterCss(vm.filter)+'"':''} loop playsinline preload="${vi<3?'auto':'metadata'}" disablepictureinpicture></video>
    ${vm.ovText?`<div class="vovtext">${esc(vm.ovText)}</div>`:''}${vm.ovSticker?`<div class="vovstk">${esc(vm.ovSticker)}</div>`:''}
    <div class="vgrad"></div><div id="heartFly" class="vheartfly"></div>
    ${(()=>{const r=repostOf(v);return r&&r.user_id!==v.user_id?`<div class="vrepost">${esc(profiles[r.user_id]?.name||'Dost')} ne repost kiya</div>`:''})()}
@@ -4120,7 +4120,7 @@ function renderVideos(){
  if(feedObs)feedObs.disconnect();
  feedObs=new IntersectionObserver(es=>{
   es.forEach(en=>{const vid=en.target.querySelector('video');if(!vid)return;
-   if(en.intersectionRatio>0.65){if(vid.preload==='none'){vid.preload='auto';vid.load()}const vidId=en.target.dataset.vid;vid._anT=Date.now();vid._anId=vidId;
+   if(en.intersectionRatio>0.5){if(vid.preload!=='auto'){vid.preload='auto';vid.load()}const vidId=en.target.dataset.vid;vid._anT=Date.now();vid._anId=vidId;
     const _pb=settings().chats;
     if(_pb.playbackMute)vid.muted=true;
     if(feedOverlayOpen||feedBgHold||_pb.playbackAuto===false||_pb.dataSaver){if(feedUserPausedId!==vidId)feedResumeVid=vid;vid.pause()}
@@ -4144,10 +4144,10 @@ function renderVideos(){
      if(vv2&&vv2.user_id!==me.id)recordFeedWatch(vid._anId,sec,vid.duration||0);
      if(sec>=1&&vv2&&vv2.user_id!==me.id)
       anTrack('video_watch_events',{video_id:vid._anId,viewer_id:me.id,seconds:Math.round(sec*10)/10})}}});
- },{root:$('#feedScroll'),threshold:[0.65]});
+ },{root:$('#feedScroll'),threshold:[0.5]});
  if(feedFocusId){const t=document.querySelector(`.vslide[data-vid="${feedFocusId}"]`);
   if(t)requestAnimationFrame(()=>t.scrollIntoView({behavior:'instant',block:'start'}));feedFocusId=null}
- slides.forEach(s=>{feedObs.observe(s);
+ slides.forEach(s=>{feedObs.observe(s);const _vv=s.querySelector('video');_vv.addEventListener('error',()=>{if(_vv.dataset.retried)return;_vv.dataset.retried='1';setTimeout(()=>{try{_vv.load()}catch(e){}},800)});
   const vid=s.querySelector('video');let lastTap=0;
   const ts=parseFloat(vid.dataset.ts)||0,te=parseFloat(vid.dataset.te)||0;
   vid.playbackRate=parseFloat(vid.dataset.speed)||1;

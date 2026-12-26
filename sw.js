@@ -1,7 +1,7 @@
 // GupShup service worker — v28
 // Har deploy par CACHE version aur index.html ke ?v= number barhao.
-const CACHE = 'gupshup-v121';
-const ASSETS = ['./', 'index.html', 'styles.css?v=121', 'app.js?v=121', 'config.js?v=121', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/badge-96.png', 'icons/badge-192.png', 'icons/icon-512.png', 'icons/icon-maskable-192.png', 'icons/icon-maskable-512.png', 'assets/room-city.jpg', 'assets/room-pakistan.jpg', 'assets/room-world.jpg'];
+const CACHE = 'gupshup-v122';
+const ASSETS = ['./', 'index.html', 'styles.css?v=122', 'app.js?v=122', 'config.js?v=122', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/badge-96.png', 'icons/badge-192.png', 'icons/icon-512.png', 'icons/icon-maskable-192.png', 'icons/icon-maskable-512.png', 'assets/room-city.jpg', 'assets/room-pakistan.jpg', 'assets/room-world.jpg'];
 
 self.addEventListener('install', e => {
   e.waitUntil(
@@ -28,7 +28,19 @@ self.addEventListener('fetch', e => {
   // Video streaming (range requests) kabhi cache se nahi — warna video rukti hai aur awaaz peeche reh jati hai
   if (req.headers.get('range') || /\.(mp4|webm|mov|m4v|mp3|ogg|m4a)$/i.test(url.pathname)) return;
   if (url.origin !== self.location.origin) return;
-  // Network-first: pehle internet se taaza file, cache sirf offline fallback.
+  // v122 speed: version wali files (?v=) cache-first — click karte hi
+  // foran khule, har dafa 1MB network se na aaye. Naya version naya
+  // ?v= number lata hai, is liye purani file kabhi nahi chipakti.
+  if (url.search.includes('v=') || /\.(png|jpg|jpeg|webp|svg|ico)$/i.test(url.pathname)) {
+    e.respondWith(
+      caches.match(req, { ignoreSearch: false }).then(hit => hit || fetch(req).then(res => {
+        if (res && res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); }
+        return res;
+      }))
+    );
+    return;
+  }
+  // Baaki (index waghera): network-first, cache offline fallback.
   e.respondWith(
     fetch(req, { cache: 'no-cache' })
       .then(res => {
