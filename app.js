@@ -1137,7 +1137,7 @@ function usernameError(u){u=(u||'').trim().toLowerCase();if(u.length<8)return 'U
 function suggestions(name,base){const b=(base||name||'user').toLowerCase().replace(/[^a-z]/g,'').slice(0,10)||'user';const out=[];for(const s of ['786pk','123pk','786khan','123','007pk','786','1234','pk786']){const u=(b+s).slice(0,30);if(!usernameError(u)&&!out.includes(u))out.push(u)}return out.slice(0,5)}
 const COLORS=['#f15c6d','#53bdeb','#25d366','#ffb02e','#b388ff','#ff8a65','#4dd0e1','#aed581'];
 function nameColor(id){let h=0;for(const c of String(id))h=(h*31+c.charCodeAt(0))%997;return COLORS[h%COLORS.length]}
-const APP_V='132';
+const APP_V='133';
 /* v58: "Naya version" banner BILKUL hata diya (Ali: "New version khatao").
    Koi banner nahi, koi toast nahi, app khud reload bhi nahi hogi.
    Update khamoshi se sirf agli dafa app khulne par lagega: naya service
@@ -7507,6 +7507,7 @@ function clearMentionBadge(roomId){const b=mentionBadges();if(!b[roomId])return;
  try{localStorage.setItem('gupshup_mentions_'+(me?.id||''),JSON.stringify(b))}catch(e){}}
 function notifyNew(table,row){
  if(!row||!me||row.sender===me.id)return;
+ if(/^GS2(POLL|QUIZ)\|/.test(String(row.body||'')))return; /* poll/quiz vote khabar nahi hai */
  if(blocks.includes(row.sender)||blockedBy.includes(row.sender))return;
  const n=settings().notifications;
  let kind=null,title='GupShup',mentioned=false;
@@ -11468,7 +11469,9 @@ gs2CaptureRef();
 const GS2_CITIES=['Peshawar','Karachi','Lahore','Islamabad','Quetta','Multan','Faisalabad'];
 const GS2_TOPICS=[['comedy','Comedy'],['gaming','Gaming'],['education','Education'],
  ['entertainment','Entertainment'],['technology','Technology']];
+let gs2TrendCache={at:0,vids:null};
 async function gs2TrendingData(){
+ if(gs2TrendCache.vids&&Date.now()-gs2TrendCache.at<300000)return gs2TrendCache.vids;
  let vids=[];
  try{
   const{data}=await sb.from('videos').select('*')
@@ -11491,6 +11494,7 @@ async function gs2TrendingData(){
  });
  vids.sort((a,b)=>b._score-a._score);
  vsMerge(vids,[],[]);
+ gs2TrendCache={at:Date.now(),vids};
  return vids;
 }
 function gs2TrendFilter(vids,cat){
@@ -11633,7 +11637,23 @@ async function gs2QuizBoard(el){
      'Is haftay abhi kisi ne nahi khela. Pehle tum khelo!')}</div>`);
  gs2WireVideoGrid(el);
 }
-function gs2RenderQuiz(box){
+async function gs2RenderQuiz(box){
+ const played=await gs2FetchMarks('GS2QUIZ|'+gs2DayKey()+'|');
+ const mine=played.filter(r=>r.sender===me.id)
+  .map(r=>+String(r.body).split('|')[2]||0);
+ if(mine.length){
+  const best=Math.max(...mine);
+  box.innerHTML=`<div class="gs2card" style="text-align:center">
+   <div style="font-size:52px">${best===5?'🏆':best>=3?'🎉':'💪'}</div>
+   <div class="gs2q big">${gs2T('Quiz done for today','Aaj ka quiz ho gaya')} · ${best} / 5</div>
+   <div class="gs2note">${gs2T('Five new questions tomorrow.','Kal paanch naye sawaal milenge.')}</div>
+   <div id="gs2QuizBoard3" style="margin-top:14px;text-align:left"></div>
+   <button class="gs2btn ghost" id="gs2QuizBack2" style="margin-top:12px">${gs2T('Back to Today','Today par wapas')}</button>
+  </div>`;
+  box.querySelector('#gs2QuizBack2').onclick=()=>settingsPage('today');
+  gs2QuizBoard(box.querySelector('#gs2QuizBoard3'));
+  return;
+ }
  const qs=gs2QuizToday();
  let idx=0,score=0,answered=false;
  const doneKey='gs2quiz_'+gs2DayKey();
