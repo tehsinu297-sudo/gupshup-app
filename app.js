@@ -3111,7 +3111,7 @@ function renderChats(){
    const ak=i.cid?actKey('chat',i.cid):'',aa=i.cid?actFor('chat',i.cid):null;
    if(ak)actOrig[ak]=i.last?previewText(i.last,i.last.sender===me.id):'@'+esc(p.username);
    return `<button class="row" data-chat="${i.id}" data-uid="${i.id}"><span class="avwrap">${av(p,'ring')}${online(i.id)?'<span class="ondot2"></span>':''}</span><div class="grow">
-    <div class="name">${esc(p.name)}${streakPill(i.id)}${cp.pinned.includes(itemKey(i))?' ':''}${cp.muted.includes(itemKey(i))?' ':''}</div>
+    <div class="name">${esc(p.name)}${streakPill(i.id,true)}${cp.pinned.includes(itemKey(i))?' ':''}${cp.muted.includes(itemKey(i))?' ':''}</div>
     <div class="preview${aa?' actprev':''}"${ak?` data-actkey="${ak}"`:''}>${aa?actHtml(aa,false):actOrig[ak]||'@'+esc(p.username)}</div></div>
     <div class="rowmeta">${i.last?`<span class="rtime ${i.unread?'unread':''}">${listTime(i.last.created_at)}</span>`:''}
     <span class="metarow">${i.last&&i.last.sender===me.id?`${tickHtml(i.last)}`:''}${i.unread?`<span class="badge blue">${i.unread}</span>`:''}</span></div></button>`}
@@ -4309,6 +4309,29 @@ function cpCacheGet(uid){try{return JSON.parse(localStorage.getItem('gupshup_cp_
 /* v83: profile picture walay layout mein — left naam/@username/counts/bio,
    right bari gol DP (+ gola sirf apne profile par), neeche icon tabs
    (videos / private / saved / liked) aur 3-column video grid. */
+function cpStreakHtml(uid){
+ const mine=uid===me.id,ur=LANG==='ur';
+ if(mine){const best=bestFriendStreak();
+  return `<div class="cpstreak"><span class="cpstreakfire">🔥</span><span class="grow"><b>${ur?'Dost streak':'Friend streak'} · ${best} ${ur?'din sab se lambi':'days longest'}</b><small>${ur?'Har dost ke saath roz dono baat karo, aag barhegi. Ek din miss ho to streak toot jayegi.':'Chat with a friend every day — both of you — and the flame grows. Miss a day and it ends.'}</small></span></div>`}
+ const st=streakOf(uid),rel=relState(uid);
+ const tier=st.count>=100?'💎':st.count>=30?'👑':'🔥';
+ const title=st.count?`${tier} ${st.count} ${ur?'din ki streak':'day streak'}${st.atRisk?' ⏳':''}`
+  :`🔥 ${ur?'Streak abhi shuru nahi hui':'Streak not started yet'}`;
+ const sub=rel!=='friend'?(ur?'Pehle dost banao, phir roz dono chat karo to streak shuru hogi. 7, 30 aur 100 din par khaas sticker khulenge.':'Become friends first, then chat every day — both of you — to start a streak. Special stickers unlock at 7, 30 and 100 days.')
+  :st.todayMine&&st.todayTheirs?(ur?'Aaj ki streak pakki ho gayi. Kal phir baat karna, warna toot jayegi.':'Today is done. Chat again tomorrow or it ends.')
+  :st.todayMine?(ur?'Tum ne aaj message kar diya, dost ke jawab ka intezar hai.':'You messaged today — waiting for their reply.')
+  :st.todayTheirs?(ur?'Dost ne aaj message kiya hai, jawab do to streak pakki hogi.':'They messaged today — reply to lock in the streak.')
+  :(ur?'Aaj dono chat karo to streak shuru/barhegi. Ek din miss ho to toot jayegi.':'Both chat today to start/grow the streak. Miss a day and it ends.');
+ const btn=rel==='friend'?(ur?'Chat karo':'Chat now'):rel==='sent'?(ur?'Request bheji hai':'Request sent'):rel==='incoming'?(ur?'Request qabool karo':'Accept request'):(ur?'Dost banao':'Add friend');
+ return `<div class="cpstreak"><span class="cpstreakfire${st.count?'':' dim'}">${st.count?tier:'🔥'}</span><span class="grow"><b>${title}</b><small>${sub}</small></span><button class="cpstreakbtn" id="cpStreakBtn">${btn}</button></div>`}
+async function shareProfileOf(uid){
+ const p=profiles[uid];if(!p)return;
+ const url=location.origin+location.pathname+'?user='+encodeURIComponent(p.username||'');
+ const text=(LANG==='ur'?'GupShup par is bande ko follow karo ':'Follow on GupShup ')+'@'+(p.username||'');
+ pauseFeedForOverlay();
+ try{if(navigator.share){await navigator.share({title:'GupShup',text,url});maybeResumeFeed();return}}catch(e){maybeResumeFeed();if(e.name==='AbortError')return}
+ try{await navigator.clipboard.writeText(text+'\n'+url);toast(LANG==='ur'?'Profile link copy ho gaya':'Profile link copied')}
+ catch(e){toast(url)}}
 function cpTabsHtml(active,attr,mine=true,uid){
  const likedOk=mine||privOf(profiles[uid]).likedVideos==='sab';
  const t=mine?[['videos','grid','Videos'],['private','lock','Private videos'],
@@ -4325,10 +4348,10 @@ function cpTopHtml(uid,p,o){
    <div class="cpstats">
     <button ${o.listAttr}="following"><b>${o.fo}</b><span>Following</span></button>
     <button ${o.listAttr}="followers"><b${o.frAttr||''}>${o.fr}</b><span>Followers</span></button>
-    <div><b>${o.likes}</b><span>Likes</span></div>
+    <button data-cplikes="1"><b>${o.likes}</b><span>Likes</span></button>
    </div>
   </div>
-  <div class="cpDpWrap">${av(p,'cpdp')}${mine?`<button class="cpPlus" id="cpPlus" aria-label="Profile edit karo">${ic('plus',22)}</button>`:''}</div>
+  <div class="cpDpWrap"><button class="cpdpbtn" id="cpDp" aria-label="${mine?'Edit profile photo':'View profile photo'}">${av(p,'cpdp')}</button>${mine?`<button class="cpPlus" id="cpPlus" aria-label="Profile edit karo">${ic('plus',22)}</button>`:''}</div>
  </div>
  ${aboutOf(p)||o.sub?`<div class="cpBioWrap">${aboutOf(p)?`<div class="cpbio">${richText(aboutOf(p))}</div>`:''}${o.sub?`<div class="cpsub">${o.sub}</div>`:''}</div>`:''}
  <div class="cpactions">${o.actions}</div>${o.extra||''}`}
@@ -4345,7 +4368,7 @@ function cpInstantHtml(uid,p){
            <button class="cpmsg" id="cpShare">Profile share karo</button>`
     :relState(uid)==='incoming'?cpReqActions(uid)
     :`<button class="cpfollow${isF?' on':''}" data-followbtn="${uid}">${isF?'Following':(myFollowers.includes(uid)?'Follow back':'Follow')}</button>
-      <button class="cpmsg" id="cpMsg">Chat Karo</button>`})
+      <button class="cpmsg" id="cpMsg">Chat Karo</button>`,extra:cpStreakHtml(uid)})
  +cpTabsHtml(cpTab,'data-cptab0',mine,uid)
  +`<div id="cpGrid">${cpTab==='videos'&&c&&c.grid?c.grid:'<div class="cpgrid">'+'<div class="vsskel"></div>'.repeat(6)+'</div>'}</div>`}
 async function openCreatorProfile(uid,ctx){pauseFeedForOverlay();closeSheet();
@@ -4358,7 +4381,7 @@ async function openCreatorProfile(uid,ctx){pauseFeedForOverlay();closeSheet();
  ov.innerHTML=`<div class="cphead">
   <button class="cpheadbtn" id="cpBack" aria-label="${mine0?'Profile edit karo':'Wapas'}">${ic(mine0?'compose':'back',27)}</button>
   <span class="cpheadright">
-   <button class="cpheadbtn" id="cpAdd" aria-label="Dost add karo">${ic('adduser',28)}</button>
+   <button class="cpheadbtn" id="cpAdd" aria-label="${mine0?'Add friends':'Share profile'}">${ic(mine0?'adduser':'share',27)}</button>
    <button class="cpheadbtn" id="cpMenu" aria-label="Menu">${ic('menu',28)}</button>
   </span></div>
   <div class="cpbody" id="cpBody">${cpInstantHtml(uid,p)}</div>`;
@@ -4367,14 +4390,42 @@ async function openCreatorProfile(uid,ctx){pauseFeedForOverlay();closeSheet();
  ov.querySelector('#cpBack').onclick=()=>mine0?goEdit():(ov.remove(),ctx?.fromRequests?requestsPage():maybeResumeFeed());
  ov.querySelector('#cpAdd').onclick=()=>{
   if(mine0){ov.remove();addQ='';addFriendsView();return}
-  const rel=relState(uid);
-  if(rel==='incoming'){ov.querySelector('[data-cpacc]')?.click();return}
-  const m=ov.querySelector('#cpMsg');
-  if(m)m.click();
-  else toast(rel==='friend'?'Dost hai':'Friend request bhejo');};
+  shareProfileOf(uid)};
  ov.querySelector('#cpMenu').onclick=()=>{if(mine0){ov.remove();tab='settings';view=null;render()}
   else profileMenuSheet(uid,ctx,ov)};
- {const b0=ov.querySelector('#cpBody');
+ const cpChatAction=async(btn)=>{
+  const rel=relState(uid),p=profiles[uid];
+  if(rel==='friend'){ov.remove();openChat(uid);return}
+  if(rel==='sent')return toast(LANG==='ur'?'Friend request pehle se bheji hui hai':'Friend request already sent');
+  if(rel==='incoming'){const f=allFriendships.find(x=>x.requester===uid&&x.addressee===me.id&&x.status==='pending');
+   if(f)await sb.from('friendships').update({status:'accepted'}).eq('id',f.id);
+   await loadAll();ov.remove();toast(LANG==='ur'?'Dost ban gaya':'You are now friends');openChat(uid);return}
+  const reqPriv=p?.settings?.privacy?.requests||'sab';
+  if(reqPriv==='koi')return toast(LANG==='ur'?'Ye banda friend request nahi leta':'This person does not accept friend requests');
+  if(reqPriv==='dost')return toast(LANG==='ur'?'Sirf doston ke liye hai':'Friends only');
+  if(btn)btn.disabled=true;
+  const old=allFriendships.find(x=>x.requester===me.id&&x.addressee===uid);
+  const{error}=old?await sb.from('friendships').update({status:'pending'}).eq('id',old.id)
+   :await sb.from('friendships').insert({requester:me.id,addressee:uid});
+  if(btn)btn.disabled=false;
+  if(error)return toast(LANG==='ur'?'Request nahi gayi, dobara try karo':'Request failed, try again');
+  await loadAll();
+  const m=ov.querySelector('#cpMsg');if(m)m.textContent=LANG==='ur'?'Request Bheji Hai':'Request sent';
+  const sb2=ov.querySelector('#cpStreakBtn');if(sb2)sb2.textContent=LANG==='ur'?'Request bheji hai':'Request sent';
+  toast(LANG==='ur'?'Friend request bhej di. Accept kare to chat khulegi':'Friend request sent. Chat opens when they accept')};
+ const wireCpExtras=root=>{
+  const dp=root.querySelector('#cpDp');
+  if(dp)dp.onclick=()=>{if(mine0){ov.remove();tab='settings';settingsPage('profile');return}
+   const pp=profiles[uid];
+   if(pp?.photo_url&&canSee(pp,'photo'))sheet(`<div class="cpdpbig"><img src="${esc(pp.photo_url)}" alt=""></div><h3 style="text-align:center;margin:12px 0 2px">${esc(pp.name||'')}</h3><div style="text-align:center;opacity:.7">@${esc(pp.username||'')}</div>`);
+   else toast(LANG==='ur'?'Is bande ki profile photo nahi hai':'No profile photo')};
+  const lk=root.querySelector('[data-cplikes]');
+  if(lk)lk.onclick=()=>{const likedOk=mine0||privOf(profiles[uid]).likedVideos==='sab';
+   if(likedOk){const t=ov.querySelector('[data-cptab="liked"],[data-cptab0="liked"]');if(t){t.click();return}}
+   toast(LANG==='ur'?'Ye kul likes hain jo is ki videos par aaye':'Total likes on their videos')};
+  const stb=root.querySelector('#cpStreakBtn');
+  if(stb)stb.onclick=()=>cpChatAction(stb)};
+ {const b0=ov.querySelector('#cpBody');wireCpExtras(b0);
   const wireReq=root=>{const a=root.querySelector('[data-cpacc]'),r=root.querySelector('[data-cprej]');
    if(a)a.onclick=async()=>{a.disabled=true;
     await sb.from('friendships').update({status:'accepted'}).eq('requester',uid).eq('addressee',me.id);
@@ -4393,7 +4444,7 @@ async function openCreatorProfile(uid,ctx){pauseFeedForOverlay();closeSheet();
    b0.querySelectorAll('[data-cptab0]').forEach(x=>x.classList.toggle('on',x===b))});
   b0.querySelectorAll('[data-cplist0]').forEach(b=>b.onclick=()=>openFollowPage(uid,b.dataset.cplist0));
   const ms0=b0.querySelector('#cpMsg');
-  if(ms0)ms0.onclick=()=>{if(relState(uid)==='friend'){ov.remove();openChat(uid)}};
+  if(ms0)ms0.onclick=()=>cpChatAction(ms0);
   const dc0=b0.querySelector('[data-cpdrafts]');if(dc0)dc0.onclick=()=>showDrafts();
   b0.querySelectorAll('[data-cpvid]').forEach(b=>b.onclick=()=>{
    ov.remove();closeSheet();tab='videos';view=null;feedMode='foryou';feedQ='';
@@ -4471,7 +4522,7 @@ async function openCreatorProfile(uid,ctx){pauseFeedForOverlay();closeSheet();
            <button class="cpmsg" id="cpShare">Profile share karo</button>`
     :relState(uid)==='incoming'?cpReqActions(uid)
     :`<button class="cpfollow${isF?' on':''}" data-followbtn="${uid}">${isF?'Following':(myFollowers.includes(uid)?'Follow back':'Follow')}</button>
-      <button class="cpmsg" id="cpMsg">${relState(uid)==='friend'?'Chat Karo':relState(uid)==='sent'?'Request Bheji Hai':'Chat Karo'}</button>`})
+      <button class="cpmsg" id="cpMsg">${relState(uid)==='friend'?'Chat Karo':relState(uid)==='sent'?'Request Bheji Hai':'Chat Karo'}</button>`,extra:cpStreakHtml(uid)})
   +cpTabsHtml(cpTab,'data-cptab',mine,uid)
   +`<div id="cpGrid">${grid(tabList())}</div>`;
  try{const gj=grid(publicVids);
@@ -4496,23 +4547,8 @@ async function openCreatorProfile(uid,ctx){pauseFeedForOverlay();closeSheet();
  const sh=body.querySelector('#cpShare');
  if(sh)sh.onclick=shareProfile;
  const msg=body.querySelector('#cpMsg');
- if(msg)msg.onclick=async()=>{const rel=relState(uid);
-  if(rel==='friend'){ov.remove();openChat(uid);return}
-  if(rel==='sent')return toast('Friend request pehle se bheji hui hai ⏳');
-  if(rel==='incoming'){const f=allFriendships.find(x=>x.requester===uid&&x.addressee===me.id&&x.status==='pending');
-   if(f)await sb.from('friendships').update({status:'accepted'}).eq('id',f.id);
-   await loadAll();ov.remove();toast('Dost ban gaya ');openChat(uid);return}
-  const reqPriv=p.settings?.privacy?.requests||'sab';
-  if(reqPriv==='koi')return toast(' Ye banda friend request nahi leta');
-  if(reqPriv==='dost')return toast(' Sirf doston ke liye hai');
-  msg.disabled=true;
-  const old=allFriendships.find(x=>x.requester===me.id&&x.addressee===uid);
-  const{error}=old?await sb.from('friendships').update({status:'pending'}).eq('id',old.id)
-   :await sb.from('friendships').insert({requester:me.id,addressee:uid});
-  msg.disabled=false;
-  if(error)return toast('Request nahi gayi, dobara try karo');
-  await loadAll();msg.textContent='Request Bheji Hai';
-  toast('Friend request bhej di  Accept kare to chat khulegi')};
+ if(msg)msg.onclick=()=>cpChatAction(msg);
+ wireCpExtras(body);
  body.querySelectorAll('[data-cplist]').forEach(b=>b.onclick=()=>
   openFollowPage(uid,b.dataset.cplist,{following,followers,foCount,frCount}));
 }
@@ -7734,8 +7770,9 @@ function computeFriendStreaks(rows){
 const streakOf=id=>friendStreaks[id]||{count:0,best:0,atRisk:false};
 const bestFriendStreak=()=>Object.values(friendStreaks).reduce((a,x)=>Math.max(a,x.best||0,x.count||0),0);
 const STREAK_REWARDS=[[7,'🔥🏆'],[30,'👑🔥'],[100,'💎🔥']];
-function streakPill(id){
- const st=streakOf(id);if(!st.count)return '';
+function streakPill(id,showZero){
+ const st=streakOf(id);
+ if(!st.count)return showZero?`<span class="streakpill zero" title="Streak">🔥 0</span>`:'';
  const tier=st.count>=100?'💎':st.count>=30?'👑':'🔥';
  return `<span class="streakpill" title="Streak">${tier} ${st.count}${st.atRisk?' ⏳':''}</span>`;
 }
@@ -8615,7 +8652,10 @@ async function openChat(otherId){
 function chatSubText(){
  const v=view;if(!v)return '';
  if(v.kind==='chat'){const p=profiles[v.other];
-  const stk=streakOf(v.other),sfx=stk.count?' · '+(stk.count>=100?'💎':stk.count>=30?'👑':'🔥')+' '+stk.count+' '+(LANG==='ur'?'din ki streak':'day streak')+(stk.atRisk?' ⏳':''):'';
+  const stk=streakOf(v.other),sfx=stk.count?' · '+(stk.count>=100?'💎':stk.count>=30?'👑':'🔥')+' '+stk.count+' '+(LANG==='ur'?'din ki streak':'day streak')+(stk.atRisk?' ⏳':'')
+   :' · 🔥 '+(stk.todayMine&&!stk.todayTheirs?(LANG==='ur'?'streak: dost ke jawab ka intezar':'streak: waiting for their reply')
+    :stk.todayTheirs&&!stk.todayMine?(LANG==='ur'?'streak: jawab do, pakki ho jayegi':'streak: reply to lock it in')
+    :(LANG==='ur'?'streak shuru karo — aaj dono baat karo':'start a streak — both chat today'));
   if(online(v.other))return 'Online ●'+sfx;
   if(p?.last_seen&&canSee(p,'online')){const d=new Date(p.last_seen);return 'last seen '+(d.toDateString()===new Date().toDateString()?(LANG==='ur'?'aaj ':'today ')+time(p.last_seen):listTime(p.last_seen)+' '+time(p.last_seen))+sfx}
   return '@'+(p?.username||'')+sfx}
