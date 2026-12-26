@@ -1300,6 +1300,7 @@ async function showNotifWithActions(reg,title,opts){
     par 3) — zyada hon to kuch phones par notification hi ruk jati hai.
     Vibration khaali ho to bhi halki vibration lazmi: bina awaaz/vibration
     ke phone notification ko screen par pop hi nahi karta. */
+ opts={icon:'icons/icon-192.png',...opts,badge:'icons/badge-96.png'}; /* v120 har notification par GupShup logo + badge */
  try{const max=(typeof Notification!=='undefined'&&Notification.maxActions)||3;
   if(opts.actions&&opts.actions.length>max)opts={...opts,actions:opts.actions.slice(0,max)};
   if(!opts.vibrate||!opts.vibrate.length)opts={...opts,vibrate:[200,100,200],silent:false};
@@ -1392,7 +1393,7 @@ async function testPush(){
   const reg=await navigator.serviceWorker.ready;
   /* v87 system awaaz hi bajegi, custom tone saath nahi warna double tung */
   await showNotifWithActions(reg,'GupShup',{body:'Test notification — asal message par neeche Reply likh kar wahin se jawab jayega',
-   icon:'icons/icon-192.png',badge:'icons/icon-192.png',vibrate:notifVibrate(),
+   icon:'icons/icon-192.png',badge:'icons/badge-96.png',vibrate:notifVibrate(),
    tag:'gupshup-test',renotify:true,silent:false,requireInteraction:false,timestamp:Date.now(),actions:notifActions(),data:{test:1}});
  }catch(e){}
  const el=$('#pushStatus');if(el)el.textContent=await pushStatusText();
@@ -1854,7 +1855,7 @@ async function shadeShow(job){
   const body=pct==null?trText('Tayyar ho raha hai…')
    :(job.total?fmtMB(job.loaded||0)+' / '+fmtMB(job.total)+' · ':'')+pct+'%'
     +(job.total&&pct<100?' · '+fmtMB(Math.max(0,job.total-(job.loaded||0)))+(LANG==='ur'?' baaki':' left'):'');
-  const opts={body,icon:'icons/icon-192.png',badge:'icons/icon-192.png',
+  const opts={body,icon:'icons/icon-192.png',badge:'icons/badge-96.png',
    tag:'gupshup-progress-'+job.id,renotify:false,silent:true,
    requireInteraction:false,timestamp:Date.now(),
    data:{url:'./',progressId:job.id}};
@@ -7374,7 +7375,7 @@ function notifyNew(table,row){
     ?groups.find(x=>x.id===row.group_id).icon
     :(profiles[row.sender]?.photo_url&&canSee(profiles[row.sender],'photo')?profiles[row.sender].photo_url:'icons/icon-192.png');
   navigator.serviceWorker.ready.then(reg=>showNotifWithActions(reg,title,{
-   body,icon:dpIcon,badge:'icons/icon-192.png',
+   body,icon:dpIcon,badge:'icons/badge-96.png',
    vibrate:n.vibration?notifVibrate():[],tag,renotify:true,
    silent:!n.sound,requireInteraction:false,timestamp:Date.now(),
    /* v70: notification par hi Reply + Mark as read (room par nahi) */
