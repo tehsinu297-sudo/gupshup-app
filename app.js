@@ -1085,7 +1085,7 @@ const I={
  composechat:'<path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5c-1.5 0-3-.4-4.2-1.1L3 20l1.1-5.3A8.5 8.5 0 1 1 21 11.5z"/><path d="m15.8 8.2-5.6 5.6-2.2.7.7-2.2 5.6-5.6a1.6 1.6 0 0 1 2.3 0l.2.2a1.6 1.6 0 0 1 0 2.3z"/>',
 };
 const ic=(n,s=24)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${I[n]||''}</svg>`;
-function toast(m){const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.append(t);setTimeout(()=>t.remove(),2800)}
+function toast(m,ms){const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.append(t);setTimeout(()=>t.remove(),ms||2800)}
 
 /* v73: GupShup jaisa heads-up banner — app khuli ho, kisi bhi tab par,
    message aaye to screen ke upar se slide karke photo+naam+message dikhe.
@@ -4218,7 +4218,7 @@ function renderVideos(){
     <button class="vact ${iSavedVideo(v.id)?'saved':''}" data-vsave="${v.id}" aria-label="Save"><span class="vic">${bookmarkSvg(iSavedVideo(v.id))}</span><small data-savecount="${v.id}">${fmtN(vSaves(v.id).length)}</small></button>
     ${mine||vm.reuse===false?'':`<button class="vact ${iRepostedVideo(v.id)?'saved':''}" data-vrepost="${v.id}" aria-label="Repost"><span class="vic">${ic('repost',30)}</span><small data-repostcount="${v.id}">${fmtN(feedReposts.filter(x=>x.video_id===v.id).length)}</small></button>`}
     <button class="vact" data-vshare="${v.id}" aria-label="Share"><span class="vic">${shareSvg}</span><small data-sharecount="${v.id}">${fmtN(vShares(v.id).length)}</small></button>
-    ${mine||iAmAdmin()?`<button class="vact" data-vdel="${v.id}"><span class="vic"></span><small>Delete</small></button>`:''}
+    ${mine||iAmAdmin()?`<button class="vact" data-vdel="${v.id}" aria-label="Delete video"><span class="vic">${ic('trash',27)}</span><small>Delete</small></button>`:''}
     <div class="vdisc">${av(p)}</div>
    </div>
    <div class="vmeta">
@@ -4498,7 +4498,7 @@ function cpReqActions(uid){
 function cpInstantHtml(uid,p){
  const c=cpCacheGet(uid),mine=uid===me.id,isF=myFollows.includes(uid);
  return cpTopHtml(uid,p,{
-  fo:c?fmtN(c.fo):'·',fr:c?fmtN(c.fr):'·',likes:c?fmtN(c.likes):'·',
+  fo:fmtN(Math.max(c?c.fo||0:0,mine?myFollows.length:(myFollowers.includes(uid)?1:0))),fr:fmtN(Math.max(c?c.fr||0:0,mine?myFollowers.length:(isF?1:0))),likes:c?fmtN(c.likes):'·',
   listAttr:'data-cplist0',
   sub:`${p.city?esc(p.city):''}${!mine&&online(uid)?(p.city?' · ':'')+'<span class="cponline">● Online hai</span>':''}`,
   actions:mine?`<button class="cpfollow on" id="cpEdit">Profile edit karo</button>
@@ -4538,14 +4538,7 @@ async function openCreatorProfile(uid,ctx){pauseFeedForOverlay();closeSheet();
   const oldTxt=btn?btn.textContent:'';
   if(btn){btn.disabled=true;btn.textContent=LANG==='ur'?'Khul raha hai…':'Opening…'}
   const done=()=>{if(btn&&document.contains(btn)){btn.disabled=false;btn.textContent=oldTxt}};
-  try{const{data:fresh,error:ferr}=await sb.from('friendships').select('*')
-    .or(`requester.eq.${me.id},addressee.eq.${me.id}`);
-   /* v141: server par is bande ke saath koi row na ho to purani cache
-      wali 'accepted' row bhi hata do — warna app dost samajhti rehti
-      thi, chat server par banti hi nahi thi aur button bekaar lagta tha */
-   if(!ferr&&fresh){const mine=fresh.filter(f=>f.requester===uid||f.addressee===uid);
-    allFriendships=allFriendships.filter(f=>!(f.requester===uid||f.addressee===uid)).concat(mine);
-    friends=allFriendships.filter(f=>f.status==='accepted')}}catch(e){}
+  /* v142: slow net par pehle query ka intezar button ko bekaar bana deta tha. Cached haalat par foran amal, server rokay to neeche saaf jawab */
   const rel=relState(uid),p=profiles[uid];
   if(rel==='friend'){ov.remove();tab='chats';
    const ok=await openChat(uid);
@@ -4639,10 +4632,10 @@ async function openCreatorProfile(uid,ctx){pauseFeedForOverlay();closeSheet();
    .select('video_id',{count:'exact',head:true}).eq('owner_id',uid);
   if(!error&&count!=null)totalLikes=count}catch(e){}
  const mine=uid===me.id,isF=myFollows.includes(uid);
- let foCount=following.length,frCount=followers.length;
+ let foCount=Math.max(following.length,mine?myFollows.length:(myFollowers.includes(uid)?1:0)),frCount=Math.max(followers.length,mine?myFollowers.length:(isF?1:0));
  try{const{data:fc,error:fe}=await sb.rpc('follow_counts',{uid});
   const row=Array.isArray(fc)?fc[0]:fc;
-  if(!fe&&row){foCount=+row.following_count||0;frCount=+row.followers_count||0}}catch(e){}
+  if(!fe&&row){foCount=Math.max(foCount,+(row.following_count??row.following)||0);frCount=Math.max(frCount,+(row.followers_count??row.followers)||0)}}catch(e){}
  const publicVids=vids.filter(v=>canSeeVideo(v)&&v.audience!=='onlyme');
  const privateVids=mine?vids.filter(v=>v.audience==='onlyme'):[];
  if(mine){try{const{data:sv}=await sb.from('video_saves').select('video_id,created_at')
@@ -4774,7 +4767,7 @@ async function openFollowPage(uid,startTab,pre){
    foCount=following.length;frCount=followers.length;
    try{const{data:fc,error:fe}=await sb.rpc('follow_counts',{uid});
     const row=Array.isArray(fc)?fc[0]:fc;
-    if(!fe&&row){foCount=+row.following_count||0;frCount=+row.followers_count||0}}catch(e){}
+    if(!fe&&row){foCount=Math.max(foCount,+(row.following_count??row.following)||0);frCount=Math.max(frCount,+(row.followers_count??row.followers)||0)}}catch(e){}
    const a=ov.querySelector('#fpFoN'),b=ov.querySelector('#fpFrN');
    if(a)a.textContent=fmtN(foCount);
    if(b){b.textContent=fmtN(frCount);b.dataset.n=frCount}
@@ -8171,7 +8164,7 @@ function settingsPage(k){
   <div class="field"><label>About</label><input id="sAbout" value="${esc(me.about||'')}" placeholder="Assalamualaikum!"></div>
   <div class="field"><label>Sheher (badloge to naye sheher ke room mein chale jaoge)</label>${cityFieldHtml('sCity',me.city)}</div>
   <div class="field"><label>Profile cover photo</label>
- <button type="button" class="btn ghost" id="sCoverBtn">Cover Photo Chuno</button>
+ <button type="button" class="btn ghost" id="sCoverBtn">Choose cover photo</button>
  <input id="sCover" type="file" accept="image/*" hidden></div>
   <div class="field"><label>Profile color</label>
   <div class="chips" id="sColors">${['#00a844','#0077ff','#7a2fd0','#e91e63','#ff8a00','#00bfa5','#c2185b','#3949ab'].map(c=>
