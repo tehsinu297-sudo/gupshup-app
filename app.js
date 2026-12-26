@@ -2862,15 +2862,35 @@ function videoFileName(v,url){
    native hissa video ko Movies/GupShup mein save karta hai, wahan se
    gallery lazmi dikhati hai. App pehchan: TWA ka referrer ya WebView
    bridge. Purani APK ho to intent nahi khulega, phir aam download chalega. */
-function inAndroidApp(){return (document.referrer||'').startsWith('android-app://pk.gupshup.app')||!!window.GupShupNative}
+function inAndroidApp(){
+ try{if((document.referrer||'').startsWith('android-app://pk.gupshup.app'))localStorage.setItem('gupshup_android_app','1')}catch(e){}
+ return !!window.GupShupNative||(()=>{try{return localStorage.getItem('gupshup_android_app')==='1'}catch(e){return false}})();
+}
+inAndroidApp();
+/* v123: download peeche chale, banda video dekhta rahe — neeche chhota
+   pill progress dikhata hai, koi screen nahi badalti. */
+function dlPill(pct,done){
+ let el=document.getElementById('dlPill');
+ if(done){if(el){el.querySelector('.dlptx').textContent=done;setTimeout(()=>el.remove(),2600)}return}
+ if(!el){el=document.createElement('div');el.id='dlPill';
+  el.innerHTML='<span class="dlptx"></span><span class="dlpbar"><i></i></span>';
+  document.body.append(el)}
+ el.querySelector('.dlptx').textContent='Downloading… '+(pct==null?'':pct+'%');
+ el.querySelector('.dlpbar i').style.width=(pct||0)+'%';
+}
 function saveVideoNative(url,name,onFail){
  if(window.GupShupNative&&window.GupShupNative.saveVideo){
-  try{window.GupShupNative.saveVideo(url,name);toast('Gallery mein save ho rahi hai');return true}catch(e){}}
- if((document.referrer||'').startsWith('android-app://pk.gupshup.app')){
-  toast('Gallery mein save ho rahi hai');
+  try{window.GupShupNative.saveVideo(url,name);dlPill(null);setTimeout(()=>dlPill(null,'Saving to gallery — check notification'),5000);return true}catch(e){}}
+ if(inAndroidApp()){
+  dlPill(null);
+  let took=false;
+  const onVis=()=>{if(document.hidden)took=true};
+  document.addEventListener('visibilitychange',onVis);
   location.href='intent://save-video?url='+encodeURIComponent(url)+'&name='+encodeURIComponent(name)
    +'#Intent;scheme=gupshup;package=pk.gupshup.app;end';
-  if(onFail)setTimeout(()=>{if(!document.hidden)onFail()},2000);
+  setTimeout(()=>{document.removeEventListener('visibilitychange',onVis);
+   if(!took&&onFail){dlPill(null,'');const el=document.getElementById('dlPill');if(el)el.remove();onFail()}
+   else setTimeout(()=>dlPill(null,'Saving to gallery — check notification'),5000)},1800);
   return true;
  }
  return false;
@@ -2882,7 +2902,7 @@ async function downloadVideoOffline(v){
 }
 async function downloadVideoWeb(v,url){
  const label='Video download ho rahi hai',id='vdl-'+v.id,ac=new AbortController();
- shadeProg(id,label,0,{loaded:0,total:0,cancel:()=>ac.abort()});
+ shadeProg(id,label,0,{loaded:0,total:0,cancel:()=>ac.abort()});dlPill(0);
  try{
   const res=await fetch(url,{signal:ac.signal});
   if(!res.ok||!res.body)throw new Error('bad');
@@ -2890,8 +2910,8 @@ async function downloadVideoWeb(v,url){
   const reader=res.body.getReader(),chunks=[];let got=0;
   for(;;){const{done,value}=await reader.read();if(done)break;
    chunks.push(value);got+=value.length;
-   shadeProg(id,label,total?Math.round(got/total*100):null,
-    {loaded:got,total,cancel:()=>ac.abort()})}
+   const pct=total?Math.round(got/total*100):null;
+   shadeProg(id,label,pct,{loaded:got,total,cancel:()=>ac.abort()});dlPill(pct)}
   const blob=new Blob(chunks,{type:videoMime(videoExt(url))});
   shadeProg(id,label,100,{loaded:got,total:total||got});
   const cache=await caches.open('gupshup-offline');
@@ -2901,10 +2921,10 @@ async function downloadVideoWeb(v,url){
    username:profiles[v.user_id]?.username||'',
    size:(blob.size/1048576).toFixed(1)+' MB',at:Date.now()});
   lsSet('offline',all.slice(0,50));
-  shadeDone(id);
+  shadeDone(id);dlPill(100,'Downloaded');
   saveBlobToPhone(blob,videoFileName(v,url));
   toast('Download ho gaya, phone mein save hai');
- }catch(e){shadeDone(id);
+ }catch(e){shadeDone(id);dlPill(null,'Download failed');
   if(e&&e.name==='AbortError')return;
   toast('Download nahi hua, dobara try karo')}
 }
@@ -4085,9 +4105,11 @@ function renderVideos(){
   <div class="feedtop">
    <button class="ftab ${feedMode==='following'?'on':''}" data-fmode="following">Following</button>
    <button class="ftab ${feedMode==='foryou'?'on':''}" data-fmode="foryou">For You</button>
-   <button class="fupload" id="feedUpload" aria-label="Video upload karo">${ic('plus',24)}</button>
+   <span class="feedacts">
    <button class="fsearch" id="feedBell" aria-label="Activity">${ic('bell',22)}<span class="badge feedbadge" data-actbadge style="display:none"></span></button>
    <button class="fsearch" id="feedSearch" aria-label="Search">${ic('search',22)}</button>
+   <button class="fupload" id="feedUpload" aria-label="Upload video">${ic('plus',24)}</button>
+   </span>
   </div>
   <div class="feedscroll" id="feedScroll">${list.length?list.map((v,i)=>slide(v,i)).join(''):empty}</div>
  </div>`);
@@ -8794,7 +8816,7 @@ function chatMediaItems(){
 async function mediaFileOf(item){
  const label=item.kind==='video'?'Video download ho rahi hai':'Photo download ho rahi hai';
  const id='dl-'+item.id,ac=new AbortController();
- shadeProg(id,label,0,{loaded:0,total:0,cancel:()=>ac.abort()});
+ shadeProg(id,label,0,{loaded:0,total:0,cancel:()=>ac.abort()});dlPill(0);
  let blob;
  try{
   const res=await fetch(item.url,{signal:ac.signal});
@@ -8803,10 +8825,10 @@ async function mediaFileOf(item){
   const reader=res.body.getReader(),chunks=[];let got=0;
   for(;;){const{done,value}=await reader.read();if(done)break;
    chunks.push(value);got+=value.length;
-   shadeProg(id,label,total?Math.round(got/total*100):null,
-    {loaded:got,total,cancel:()=>ac.abort()})}
+   const pct=total?Math.round(got/total*100):null;
+   shadeProg(id,label,pct,{loaded:got,total,cancel:()=>ac.abort()});dlPill(pct)}
   blob=new Blob(chunks,{type:res.headers.get('content-type')||''});
- }catch(e){shadeDone(id);throw e}
+ }catch(e){shadeDone(id);dlPill(null,'Download failed');throw e}
  shadeDone(id);
  const ext=(item.url.split('?')[0].match(/\.(\w{3,4})$/)||[])[1]
   ||(item.kind==='video'?'mp4':'jpg');

@@ -2588,3 +2588,13 @@ body.reduce-motion *{animation:none!important;transition:none!important}
 .actdot{width:10px;height:10px;border-radius:50%;background:#25d366;flex:none}
 .feedbadge{position:absolute;top:-4px;right:-6px}
 .fsearch{position:relative}
+
+/* v123: feed top — bell, search, plus alag alag saaf button, overlap nahi */
+.feedtop{justify-content:center}
+.feedacts{position:absolute;right:12px;top:calc(10px + env(safe-area-inset-top));display:flex;align-items:center;gap:14px}
+.feedacts .fsearch{position:relative;right:auto;width:38px;height:38px;display:grid;place-items:center}
+.feedacts .fupload{position:relative;right:auto;top:auto;width:40px;height:40px;flex:none}
+/* v123: download pill — video chalti rahe, neeche chhota progress */
+#dlPill{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom));z-index:9999;background:rgba(10,20,28,.92);color:#fff;border-radius:999px;padding:9px 16px;display:flex;align-items:center;gap:12px;font-size:13px;font-weight:600;box-shadow:0 8px 28px rgba(0,0,0,.5);pointer-events:none;max-width:92vw}
+#dlPill .dlpbar{width:90px;height:5px;border-radius:3px;background:rgba(255,255,255,.25);overflow:hidden}
+#dlPill .dlpbar i{display:block;height:100%;background:#2bff6a;border-radius:3px;transition:width .25s}
