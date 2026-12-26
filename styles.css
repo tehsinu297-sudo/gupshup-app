@@ -2830,3 +2830,22 @@ body.reduce-motion .cpstreakfire{animation:none}
 #upPill .uppbar i{display:block;height:100%;background:#2bff6a;border-radius:3px;transition:width .25s}
 #upPill .uppx{flex:none;width:34px;height:34px;border:0;border-radius:50%;
  background:rgba(255,255,255,.14);color:#fff;font-size:15px;font-weight:800;cursor:pointer}
+
+/* v139: comment panel TikTok jaisa — sheet ki poori unchai andar wala
+   hissa le, likhne ki jagah bilkul neeche chipki rahe, keyboard khule
+   to panel visualViewport ke saath upar uth jaye (khaali kaali jagah
+   neeche nahi bachegi jaisi Ali ke screenshot mein thi) */
+.modal:has(.vcsheet) .sheet{height:min(80dvh,calc(var(--vvh,100dvh) - 10px));max-height:min(80dvh,calc(var(--vvh,100dvh) - 10px))}
+.vcsheet{flex:1;min-height:0;width:100%}
+.vcsheet .vclist{flex:1;min-height:0;overscroll-behavior:contain}
+.vcsheet .vcemoji{flex:none;padding:10px 6px 4px}
+.vcsheet .vcemoji button{font-size:26px;padding:4px 2px;transition:transform .15s ease}
+.vcsheet .vcemoji button:active{transform:scale(1.3)}
+.vcsheet .vcform{flex:none;position:sticky;bottom:0;background:#0b1c30;padding-bottom:2px}
+.vcsheet .vcreplying{flex:none}
+.vcsheet .vchead{flex:none}
+.vcsheet .vcdrag{flex:none;padding:4px 0 8px}
+/* v139: repost ho jaye to nishan hara, saaf pata chale */
+.vact[data-vrepost].saved{color:#2bff6a}
+.vact[data-vrepost].saved .vic{filter:drop-shadow(0 0 8px rgba(43,255,106,.8))}
+.vact[data-vsave].saved small{color:#fac107}
