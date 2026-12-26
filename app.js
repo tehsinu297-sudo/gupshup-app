@@ -794,6 +794,9 @@ const TR=[
 ['Phone aur Offline videos mein save hogi','Saves to your phone and Offline videos'],
 ['Download ho gaya, phone mein save hai','Downloaded and saved to your phone'],
 ['Phone mein save karo','Save to phone'],
+['Gallery mein save ho rahi hai','Saving to gallery'],
+['Gallery mein save hogi','Will save to your gallery'],
+['Gallery mein save karo','Save to gallery'],
 ['Share karo','Share'],['Repost karo','Repost'],['Repost khatam karo','Remove repost'],
 ['Tumhare followers ko ye video dikhegi','Your followers will see this video'],
 ['Link copy karo','Copy link'],['Poori screen','Full screen'],
@@ -2805,7 +2808,7 @@ function offlineVideosView(){
   <div class="row"><div class="grow"><div class="name">${esc(x.caption||'Video')}</div>
   <div class="preview">@${esc(x.username||'')} · ${esc(x.size||'')}</div></div>
   <button class="btn sm" data-offplay="${i}">Play</button>
-  <button class="btn sm" data-offsave="${i}">Phone mein save karo</button>
+  <button class="btn sm" data-offsave="${i}">Gallery mein save karo</button>
   <button class="iconbtn" data-offdel="${i}" aria-label="Delete offline video">${ic('trash',20)}</button></div>`).join('')
   :'<div class="empty">No offline videos yet.<br>Video par Share dabao, phir Download video chuno.</div>',
   ()=>{view=null;tab='settings';render()});
@@ -2821,6 +2824,7 @@ function offlineVideosView(){
   }catch(e){toast('Video nahi chali')}});
  document.querySelectorAll('[data-offsave]').forEach(b=>b.onclick=async()=>{
   const x=lsGet('offline',[])[+b.dataset.offsave];if(!x)return;
+  if(saveVideoNative(x.url,'GupShup-'+(x.username||'video').replace(/[^\w.-]+/g,'_')+'.'+videoExt(x.url)))return;
   try{
    const cache=await caches.open('gupshup-offline');
    const res=await cache.match(x.url);
@@ -2844,13 +2848,39 @@ function saveBlobToPhone(blob,name){
  document.body.append(a);a.click();a.remove();
  setTimeout(()=>URL.revokeObjectURL(u),60000);
 }
+function videoExt(url){return ((url.split('?')[0].match(/\.(mp4|webm|mov|m4v)$/i)||[])[1]||'mp4').toLowerCase()}
+function videoMime(ext){return {mp4:'video/mp4',m4v:'video/mp4',webm:'video/webm',mov:'video/quicktime'}[ext]||'video/mp4'}
 function videoFileName(v,url){
- const ext=(url.split('?')[0].match(/\.(mp4|webm|mov|mkv)$/i)||[])[1]||'mp4';
  const who=(profiles[v.user_id]?.username||'video').replace(/[^\w.-]+/g,'_');
- return 'gupshup-'+who+'.'+ext.toLowerCase();
+ const d=new Date(),p=n=>String(n).padStart(2,'0');
+ const stamp=d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())+'-'+p(d.getHours())+p(d.getMinutes())+p(d.getSeconds());
+ return 'GupShup-'+who+'-'+stamp+'.'+videoExt(url);
+}
+/* v121 gallery save: website/PWA seedha gallery (Movies/DCIM) mein nahi
+   daal sakti, woh sirf Downloads mein .mp4 file deti hai (gallery aksar
+   wahan se bhi dikha deti hai). Android app ke andar asal rasta hai:
+   native hissa video ko Movies/GupShup mein save karta hai, wahan se
+   gallery lazmi dikhati hai. App pehchan: TWA ka referrer ya WebView
+   bridge. Purani APK ho to intent nahi khulega, phir aam download chalega. */
+function inAndroidApp(){return (document.referrer||'').startsWith('android-app://pk.gupshup.app')||!!window.GupShupNative}
+function saveVideoNative(url,name,onFail){
+ if(window.GupShupNative&&window.GupShupNative.saveVideo){
+  try{window.GupShupNative.saveVideo(url,name);toast('Gallery mein save ho rahi hai');return true}catch(e){}}
+ if((document.referrer||'').startsWith('android-app://pk.gupshup.app')){
+  toast('Gallery mein save ho rahi hai');
+  location.href='intent://save-video?url='+encodeURIComponent(url)+'&name='+encodeURIComponent(name)
+   +'#Intent;scheme=gupshup;package=pk.gupshup.app;end';
+  if(onFail)setTimeout(()=>{if(!document.hidden)onFail()},2000);
+  return true;
+ }
+ return false;
 }
 async function downloadVideoOffline(v){
  const url=(v.video_url||'').split('#')[0];if(!url)return;
+ if(saveVideoNative(url,videoFileName(v,url),()=>downloadVideoWeb(v,url)))return;
+ return downloadVideoWeb(v,url);
+}
+async function downloadVideoWeb(v,url){
  const label='Video download ho rahi hai',id='vdl-'+v.id,ac=new AbortController();
  shadeProg(id,label,0,{loaded:0,total:0,cancel:()=>ac.abort()});
  try{
@@ -2862,7 +2892,7 @@ async function downloadVideoOffline(v){
    chunks.push(value);got+=value.length;
    shadeProg(id,label,total?Math.round(got/total*100):null,
     {loaded:got,total,cancel:()=>ac.abort()})}
-  const blob=new Blob(chunks,{type:res.headers.get('content-type')||'video/mp4'});
+  const blob=new Blob(chunks,{type:videoMime(videoExt(url))});
   shadeProg(id,label,100,{loaded:got,total:total||got});
   const cache=await caches.open('gupshup-offline');
   await cache.put(url,new Response(blob,{headers:{'Content-Type':blob.type||'video/mp4'}}));
@@ -4542,7 +4572,7 @@ function shareVideo(id){
   <button class="setrow" id="shSend"><span class="grow"><div class="t">Share karo</div></span></button>
   <button class="setrow" id="shCopy"><span class="grow"><div class="t">Link copy karo</div></span></button>
   ${(v&&(v.user_id===me.id||(privOf(profiles[v.user_id]).downloads!==false&&vMeta(v).reuse!==false)))
-   ?'<button class="setrow" id="shDl"><span class="grow"><div class="t">Download video</div><div class="d">Phone aur Offline videos mein save hogi</div></span></button>':''}`,()=>{
+   ?'<button class="setrow" id="shDl"><span class="grow"><div class="t">Download video</div><div class="d">Gallery mein save hogi</div></span></button>':''}`,()=>{
   const dl=$('#shDl');if(dl)dl.onclick=()=>{closeSheet();downloadVideoOffline(v);maybeResumeFeed()};
   const rp=$('#shRepost');if(rp)rp.onclick=async()=>{closeSheet();await toggleVideoRepost(id);maybeResumeFeed()};
   let shareCounted=false;
