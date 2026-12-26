@@ -4175,7 +4175,7 @@ function renderVideos(){
    <video src="${esc((v.video_url||'').split('#')[0])}" data-ts="${_ts}" data-te="${_te}" data-speed="${vm.speed||1}"${v.cover_url?' poster="'+esc(v.cover_url)+'"':''}${vm.filter?' style="filter:'+vidFilterCss(vm.filter)+'"':''} loop playsinline preload="${vi<3?'auto':'metadata'}" disablepictureinpicture></video>
    ${vm.ovText?`<div class="vovtext">${esc(vm.ovText)}</div>`:''}${vm.ovSticker?`<div class="vovstk">${esc(vm.ovSticker)}</div>`:''}
    <div class="vgrad"></div><div id="heartFly" class="vheartfly"></div>
-   ${(()=>{const r=repostOf(v);return r&&r.user_id!==v.user_id?`<div class="vrepost">${esc(profiles[r.user_id]?.name||'Dost')} ne repost kiya</div>`:''})()}
+   ${(()=>{const r=repostOf(v);return r&&r.user_id!==v.user_id?`<div class="vrepost">${esc(profiles[r.user_id]?.name||'Dost')} ${LANG==='ur'?'ne repost kiya':'reposted'}</div>`:''})()}
    <div class="vplayic" style="display:none">▶</div>
    <div class="vrail">
     <div class="vavwrap"><button class="vav" data-vuser="${v.user_id}">${av(p)}</button>
@@ -4195,7 +4195,7 @@ function renderVideos(){
     ${vm.location?`<div class="vloc">${esc(vm.location)}</div>`:''}
     ${vm.link?`<div class="vlink">${richText(vm.link)}</div>`:''}
     ${(vm.disclosure||vm.adult)?`<div class="vlabels">${vm.disclosure==='ai'?'<span>AI-generated</span>':vm.disclosure==='paid'?'<span>Paid promotion</span>':''}${vm.adult?'<span>18+</span>':''}</div>`:''}
-    <div class="vmusic"> ${esc(p.name||'')} · asal awaaz${vm.language?' · '+esc(vidLangName(vm.language)):''} · ${agoRoman(v.created_at)}</div>
+    <div class="vmusic"> ${esc(p.name||'')} · ${LANG==='ur'?'asal awaaz':'original sound'}${vm.language?' · '+esc(vidLangName(vm.language)):''} · ${agoRoman(v.created_at)}</div>
    </div></section>`};
  const empty=`<div class="feedempty">
    <div class="fe-ic"></div>
@@ -4444,8 +4444,8 @@ function cpTopHtml(uid,p,o){
    <div class="cpname">${esc(p.name||'')}${badge?` <span class="gs2badgechip">${badge}</span>`:''}</div>
    <div class="cpuser">@${esc(p.username||'')}</div>
    <div class="cpstats">
-    <button ${o.listAttr}="following"><b>${o.fo}</b><span>Following</span></button>
     <button ${o.listAttr}="followers"><b${o.frAttr||''}>${o.fr}</b><span>Followers</span></button>
+    <button ${o.listAttr}="following"><b>${o.fo}</b><span>Following</span></button>
     <button data-cplikes="1"><b>${o.likes}</b><span>Likes</span></button>
    </div>
   </div>
@@ -7965,22 +7965,22 @@ function renderActivity(){
    ${isNew?'<span class="actdot"></span>':''}</button>`}).join('');
  app.innerHTML=`<div class="chathead"><button class="iconbtn backbtn" id="actBack">${ic('back',26)}</button>
   <div class="grow" style="padding-left:4px"><div class="nm">Activity</div>
-  <div class="sub">${unread?unread+' nayi khabrein':'Sab parh liya'}</div></div>
+  <div class="sub">${unread?unread+(LANG==='ur'?' nayi khabrein':' new updates'):(LANG==='ur'?'Sab parh liya':'All caught up')}</div></div>
   <button class="iconbtn" id="actReadAll" aria-label="Sab parha hua kar do">${ic('check',24)}</button></div>
  <div class="main actmain">
   <div class="actcards">
    <div class="actcard"><div class="actbig">🔥 ${st.count}</div>
-    <div class="actsmall">Din ka streak${st.best>st.count?' · sab se lamba '+st.best:''}</div>
-    <div class="actsmall muted">Roz app kholo, streak barhta rahega</div></div>
+    <div class="actsmall">${LANG==='ur'?'Din ka streak':'Day streak'}${st.best>st.count?(LANG==='ur'?' · sab se lamba ':' · longest ')+st.best:''}</div>
+    <div class="actsmall muted">${LANG==='ur'?'Roz app kholo, streak barhta rahega':'Open the app daily to grow your streak'}</div></div>
    <div class="actcard"><div class="actbig">🔥 ${bestFriendStreak()}</div>
     <div class="actsmall">${LANG==='ur'?'dost ke saath sab se lambi streak':'longest streak with a friend'}</div>
     <div class="actsmall muted">${LANG==='ur'?'7, 30 aur 100 din par khaas sticker khulenge':'Special stickers unlock at 7, 30 and 100 days'}</div></div>
    <div class="actcard"><div class="actbig">${mon?fmtN(mon.followers||0):'·'} / 10,000</div>
     <div class="actsmall">Followers · ${mon?fmtN(mon.likes||0):'·'} / 1,000,000 likes</div>
-    <div class="actsmall muted">Monetize ki shartein</div></div>
+    <div class="actsmall muted">${LANG==='ur'?'Monetize ki shartein':'Monetization conditions'}</div></div>
   </div>
   <div class="actchips">${ACT_CATS.map(([k,l])=>`<button class="fchip${actCat===k?' on':''}" data-actcat="${k}">${l}</button>`).join('')}</div>
-  ${rows||'<div class="empty"><div class="big">🔔</div>Abhi koi activity nahi hai.<br>Video lagao, dost banao — like, comment, follow sab yahan aayega.</div>'}
+  ${rows||`<div class="empty"><div class="big">🔔</div>${LANG==='ur'?'Abhi koi activity nahi hai.<br>Video lagao, dost banao — like, comment, follow sab yahan aayega.':'No activity yet.<br>Post a video and make friends — likes, comments and follows will show here.'}</div>`}
  </div>`;
  $('#actBack').onclick=()=>{view=null;render()};
  document.querySelectorAll('[data-actcat]').forEach(b=>b.onclick=()=>{actCat=b.dataset.actcat;renderActivity()});

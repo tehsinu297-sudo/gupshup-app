@@ -2798,3 +2798,95 @@ body.reduce-motion .cpstreakfire{animation:none}
 .gs2roomrow .grow small{color:var(--mut);font-size:12px}
 .gs2join{flex:0 0 auto;background:linear-gradient(135deg,#2bff6a,#00c853);color:#02140a;font-weight:900;
  font-size:13px;padding:8px 18px;border-radius:999px;box-shadow:0 5px 15px rgba(0,230,110,.45)}
+
+/* ===== v136 reference design: deep navy + neon green, tasveer jaisa ===== */
+:root{--bg:#020d1d;--bg2:#04182e;--panel:#071e38;--grn:#00e65c;--grn2:#2bff6a;--cyan:#00c8ff}
+#app{background:radial-gradient(520px 300px at 112% -70px,rgba(0,230,110,.30),transparent 62%),radial-gradient(480px 340px at -130px 10%,rgba(0,150,255,.24),transparent 62%),linear-gradient(180deg,#051c36 0%,#020d1d 36%,#010814 100%)}
+/* gol button: selected hara */
+.fchip{background:rgba(16,44,74,.92);border:1px solid rgba(120,200,255,.20);color:#d7e9ff;border-radius:999px;padding:8px 18px;font-weight:700}
+.fchip.on{background:linear-gradient(135deg,#3dff74,#00e65c);color:#02140a;border-color:transparent;box-shadow:0 5px 18px rgba(0,230,110,.5)}
+.seg{background:rgba(10,34,60,.92);border:1px solid rgba(120,200,255,.18);border-radius:999px;padding:4px}
+.seg button{border-radius:999px;padding:10px 4px;font-size:14px;font-weight:700;color:#c9e2ff}
+.seg button.on{background:linear-gradient(135deg,#3dff74,#00e65c);color:#02140a;box-shadow:0 5px 18px rgba(0,230,110,.5)}
+/* neeche 5 tab: selected hara */
+.nav{background:linear-gradient(180deg,rgba(7,26,48,.98),rgba(2,12,24,.99));border-top:1px solid rgba(43,255,106,.22)}
+.nav button{color:#a9bfd8;font-weight:700}
+.nav button.on{color:#2bff6a}
+.nav button.on .nic{color:#2bff6a;filter:drop-shadow(0 0 10px rgba(43,255,106,.8))}
+.nav button.on:after{background:linear-gradient(90deg,transparent,#2bff6a,transparent);box-shadow:0 0 12px rgba(43,255,106,.9)}
+/* chats rows */
+.row{background:linear-gradient(150deg,rgba(14,42,72,.88),rgba(5,22,42,.94));border:1px solid rgba(120,200,255,.14);border-radius:22px}
+.row .name{font-weight:800;color:#fff}
+.row .badge{background:linear-gradient(135deg,#3dff74,#00c853);color:#02140a;min-width:22px;height:22px;border-radius:50%;padding:0 5px}
+.whead .title{font-style:normal}
+.whead .title span{color:#2bff6a}
+/* rooms */
+.roomrow{background:linear-gradient(150deg,rgba(14,42,72,.9),rgba(5,22,42,.95));border:1px solid rgba(43,255,106,.22)}
+.joinpill{background:linear-gradient(135deg,#3dff74,#00e65c)}
+/* profile: safed se navy, cover + gol photo kinare par */
+.cprofile{background:linear-gradient(180deg,#051c36,#020d1d 42%)!important;color:#f2f7ff!important}
+.cphead{background:transparent!important}
+.cpheadbtn{color:#fff}
+.cpheadbtn:active{background:rgba(120,200,255,.14)}
+.gs2cover{height:150px;border-radius:0;margin:0}
+.cpTop{margin-top:-46px;position:relative;z-index:2}
+.cpDpWrap{margin-top:0}
+.cpDpWrap .av.cpdp{border:4px solid #04182e;box-shadow:0 0 0 2px rgba(43,255,106,.65),0 10px 26px rgba(0,0,0,.5)}
+.cpPlus{border-color:#04182e;background:linear-gradient(135deg,#2bff6a,#00c8ff);color:#02140a}
+.cpname{color:#fff;font-size:28px}
+.cpuser{color:#9db4cc}
+.cpstats button,.cpstats>div{color:#fff}
+.cpstats b{font-size:20px}
+.cpstats span{color:#9db4cc}
+.cpbio{color:#e8f3ff}
+.cpsub{color:#9db4cc}
+.cponline{color:#2bff6a}
+.cpactions .cpfollow{background:linear-gradient(135deg,#3dff74,#00e65c)!important;color:#02140a!important;border-radius:999px;font-weight:800}
+.cpactions .cpfollow.on{background:rgba(16,44,74,.95)!important;color:#d7e9ff!important}
+.cpactions .cpmsg{background:rgba(16,44,74,.95)!important;color:#fff!important;border:1px solid rgba(120,200,255,.25)!important;border-radius:999px;font-weight:800}
+.cprofile .monstrip{background:rgba(14,42,72,.9);color:#d7e9ff;border:1px solid rgba(43,255,106,.25);border-radius:16px}
+.cptabs{border-bottom:1px solid rgba(120,200,255,.16)}
+.cptabs button{color:#8fa9c4;font-weight:700}
+.cptabs button.on{color:#2bff6a!important}
+.cptabs button.on:after{background:#2bff6a;box-shadow:0 0 10px rgba(43,255,106,.8)}
+.cpcell{background:#071e38}
+.cpempty{color:#9db4cc}
+.cpstreak{background:rgba(14,42,72,.9)!important;color:#e8f3ff!important;border:1px solid rgba(255,140,40,.35)!important}
+/* notifications / activity */
+.actrow{background:linear-gradient(150deg,rgba(14,42,72,.82),rgba(5,22,42,.92));border:1px solid rgba(120,200,255,.13);border-radius:18px;padding:12px;margin:0 2px 9px;width:calc(100% - 4px)}
+.actrow.new{background:linear-gradient(150deg,rgba(10,60,44,.85),rgba(5,30,34,.92));border-color:rgba(43,255,106,.35)}
+.actrow .name{color:#fff;font-weight:800}
+.acttime{color:#8fa9c4}
+.actdot{background:#2bff6a;box-shadow:0 0 10px rgba(43,255,106,.8)}
+.actcard{background:linear-gradient(150deg,rgba(14,42,72,.9),rgba(5,22,42,.95));border:1px solid rgba(43,255,106,.22);border-radius:20px}
+/* creator studio: bare number card + gol tab */
+.antabs{gap:8px;border-bottom:0;padding-bottom:8px}
+.antabs button{border:1px solid rgba(120,200,255,.22);background:rgba(16,44,74,.9);color:#d7e9ff;opacity:1;border-radius:999px;padding:8px 18px;font-size:14px;font-weight:700}
+.antabs button.on{background:linear-gradient(135deg,#3dff74,#00e65c);color:#02140a;border-color:transparent;border-bottom-color:transparent;box-shadow:0 5px 18px rgba(0,230,110,.45)}
+.gs2stats{grid-template-columns:repeat(3,1fr);gap:11px}
+.gs2stats.six{grid-template-columns:repeat(3,1fr)}
+.gs2stats div{background:linear-gradient(160deg,rgba(16,48,82,.95),rgba(6,26,48,.96));border:1px solid rgba(43,255,106,.24);border-radius:20px;padding:16px 4px 13px;box-shadow:0 10px 24px rgba(0,0,0,.35)}
+.gs2stats b{font-size:24px;font-weight:900}
+.gs2stats span{font-size:12px;color:#bcd6f2}
+.gs2stats div:nth-child(1) b:before{content:"▶ ";color:#2bff6a;font-size:17px}
+.gs2stats div:nth-child(2) b:before{content:"👥 ";font-size:17px}
+.gs2stats div:nth-child(3) b:before{content:"❤️ ";font-size:16px}
+.ancard{background:linear-gradient(160deg,rgba(16,48,82,.9),rgba(6,26,48,.95));border:1px solid rgba(120,200,255,.18);border-radius:20px}
+.annum{color:#fff}
+.anvid{border-bottom:1px solid rgba(120,200,255,.12)}
+.anvid video{border-radius:14px;border:1px solid rgba(43,255,106,.3)}
+/* videos feed */
+.feedtop{gap:30px}
+.feedtop button{font-weight:800;text-shadow:0 2px 10px rgba(0,0,0,.8)}
+.feedtop button.on{color:#fff}
+.feedtop button.on:after{background:#2bff6a!important;box-shadow:0 0 12px rgba(43,255,106,.9)}
+.vrail{gap:20px;right:12px}
+.vav{border:2px solid #fff;border-radius:50%;box-shadow:0 4px 16px rgba(0,0,0,.55)}
+.vfollow{background:#ff2e63!important;color:#fff!important}
+.vfollow.on{background:#fff!important;color:#ff2e63!important}
+.vact{color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.85)}
+.vact small{font-weight:800;font-size:13px}
+.vact .vic{filter:drop-shadow(0 3px 8px rgba(0,0,0,.7))}
+.vuser{font-size:18px}
+.vtags .vtag{color:#bff5d2;font-weight:700}
+@media (prefers-reduced-motion:reduce){.row,.roomrow,.actrow{transition:none}}
