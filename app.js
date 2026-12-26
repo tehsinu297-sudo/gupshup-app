@@ -1139,7 +1139,7 @@ function usernameError(u){u=(u||'').trim().toLowerCase();if(u.length<8)return 'U
 function suggestions(name,base){const b=(base||name||'user').toLowerCase().replace(/[^a-z]/g,'').slice(0,10)||'user';const out=[];for(const s of ['786pk','123pk','786khan','123','007pk','786','1234','pk786']){const u=(b+s).slice(0,30);if(!usernameError(u)&&!out.includes(u))out.push(u)}return out.slice(0,5)}
 const COLORS=['#f15c6d','#53bdeb','#25d366','#ffb02e','#b388ff','#ff8a65','#4dd0e1','#aed581'];
 function nameColor(id){let h=0;for(const c of String(id))h=(h*31+c.charCodeAt(0))%997;return COLORS[h%COLORS.length]}
-const APP_V='134';
+const APP_V='135';
 /* v58: "Naya version" banner BILKUL hata diya (Ali: "New version khatao").
    Koi banner nahi, koi toast nahi, app khud reload bhi nahi hogi.
    Update khamoshi se sirf agli dafa app khulne par lagega: naya service
@@ -2280,7 +2280,7 @@ function shell(inner,fab='',opts={}){
  app.innerHTML=`<div class="whead"><svg class="logo2" viewBox="0 0 68 50" aria-hidden="true"><defs><linearGradient id="lg1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5cff7a"/><stop offset="1" stop-color="#00b33c"/></linearGradient><linearGradient id="lg2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#37c8ff"/><stop offset="1" stop-color="#0066e0"/></linearGradient></defs><path d="M46 4c10 0 18 6.6 18 15S56 34 46 34c-2.4 0-4.7-.4-6.8-1.2L32 37l1.6-6.6C29.4 27.4 28 23.4 28 19 28 10.6 36 4 46 4z" fill="url(#lg2)"/><circle cx="41" cy="19" r="2.6" fill="#dff4ff"/><circle cx="50" cy="19" r="2.6" fill="#dff4ff"/><path d="M24 6c12.2 0 22 8 22 18S36.2 42 24 42c-3 0-5.8-.5-8.4-1.5L6 46l2-8.4C4.4 34.2 2 29.4 2 24 2 14 11.8 6 24 6z" fill="url(#lg1)"/><circle cx="15" cy="24" r="3" fill="#eaffef"/><circle cx="24" cy="24" r="3" fill="#eaffef"/><circle cx="33" cy="24" r="3" fill="#eaffef"/></svg>
  <div class="titlewrap"><div class="title">Gup<span>Shup</span></div><div class="tagline">Chat • Share • Connect <span class="heart"></span></div></div>
  ${opts.gear?`<button class="iconbtn headgear" id="headGear" aria-label="Settings">${ic('gear',30)}</button>`:`${opts.noAdd?'':`<button class="iconbtn" id="headAdd" aria-label="Dost add karo">${ic('adduser',26)}${requests.length?`<span class="badge reqbadge">${requests.length}</span>`:''}</button>`}
- <button class="iconbtn" id="headToday" aria-label="Today" style="font-size:21px">✨</button>
+ <button class="iconbtn" id="headDiscover" aria-label="Discover" style="font-size:20px">🔥</button>
  <button class="iconbtn" id="headBell" aria-label="Activity">${ic('bell',25)}<span class="badge" data-actbadge style="display:none"></span></button>
  <button class="iconbtn" id="headSearch" aria-label="Search">${ic('search',25)}</button>
  <button class="iconbtn" id="headMenu" aria-label="Menu">${ic('dots',25)}</button>`}</div>
@@ -2290,7 +2290,7 @@ function shell(inner,fab='',opts={}){
  const ha=$('#headAdd');if(ha)ha.onclick=()=>{addQ='';addFriendsView()};
  const hb=$('#headBell');if(hb)hb.onclick=()=>renderActivity();paintActBadges();
  const hs=$('#headSearch');if(hs)hs.onclick=()=>openVideoSearch('');
- const ht=$('#headToday');if(ht)ht.onclick=()=>settingsPage('today');
+ const ht=$('#headDiscover');if(ht)ht.onclick=()=>settingsPage('discover');
  const hm=$('#headMenu');if(hm)hm.onclick=e=>{e.stopPropagation();mainMenu()};
  const hg=$('#headGear');if(hg)hg.onclick=()=>{tab='settings';view=null;render()};
 }
@@ -3148,6 +3148,7 @@ function renderChats(){
  const isRevealed=i=>!!(cp.secret&&cp.secret[itemKey(i)]);
  if(chatFilter==='unread')items=items.filter(i=>i.unread>0||isRevealed(i));
  if(chatFilter==='groups')items=items.filter(i=>i.type==='group'||isRevealed(i));
+ if(chatFilter==='friends')items=items.filter(i=>i.type==='chat'||isRevealed(i));
  if(chatFilter.startsWith('list:')){const ln=chatFilter.slice(5);
   const members=(chatLists()[ln]||[]);
   items=items.filter(i=>members.includes(itemKey(i))||isRevealed(i))}
@@ -3179,8 +3180,9 @@ function renderChats(){
   ${stripEntries.map(([uid,l])=>{const pp=profiles[uid];if(!pp)return '';
    return `<button class="stitem" data-strip="${uid}" data-uid="${uid}"><span class="stwrap">${segRing(pp,l,seenSt)}${online(uid)?'<span class="ondot2"></span>':''}</span><span class="nm">${esc(pp.name.split(' ')[0])}</span></button>`}).join('')}
  </div>`;
- shell(pushBannerHtml()+strip+(searchQ?'':gs2TodayCardHtml())+`<div class="searchrow"><div class="searchbar">${ic('search',20)}<input id="chatSearch" placeholder="Search chats..." value="${esc(searchQ)}"></div>
+ shell(pushBannerHtml()+strip+(searchQ?'':gs2DiscoverCardHtml())+`<div class="searchrow"><div class="searchbar">${ic('search',20)}<input id="chatSearch" placeholder="Search chats..." value="${esc(searchQ)}"></div>
  <button class="filterbtn ${chatFilter!=='all'?'on':''}" id="filterBtn" aria-label="Filter">${ic('sliders',22)}</button></div>
+ <div class="listchips chatfilterchips">${[['all','All'],['friends','Friends'],['groups','Groups']].map(([k,l])=>`<button class="fchip ${chatFilter===k?'on':''}" data-chatfilter="${k}">${l}</button>`).join('')}<button class="fchip" data-chatfilter="rooms">Rooms</button></div>
  ${Object.keys(chatLists()).length?`<div class="listchips">
   <button class="fchip ${chatFilter==='all'?'on':''}" data-listchip="all">All</button>
   ${Object.keys(chatLists()).map(n=>`<button class="fchip ${chatFilter==='list:'+n?'on':''}" data-listchip="${esc(n)}">${esc(n)}</button>`).join('')}
@@ -3221,7 +3223,8 @@ function renderChats(){
  const sm=$('#stripMine');if(sm)sm.onclick=()=>mineSt.length?openStatus(me.id):addStatusSheet();
  document.querySelectorAll('[data-strip]').forEach(b=>b.onclick=()=>openStatus(b.dataset.strip));
  bindPushBanner();
- const tc=$('#gs2TodayCard');if(tc)tc.onclick=()=>settingsPage('today');
+ const tc=$('#gs2DiscoverCard');if(tc)tc.onclick=()=>settingsPage('trending');
+ document.querySelectorAll('[data-chatfilter]').forEach(b=>b.onclick=()=>{if(b.dataset.chatfilter==='rooms'){tab='rooms';view=null;render()}else{chatFilter=b.dataset.chatfilter;renderChats()}});
 }
 /* ---------- add friends (Snapchat style) ---------- */
 function relState(id){
@@ -6736,18 +6739,14 @@ function renderRooms(){
  const own=ownerProfile();
  const roomCard=(id,name,tagline,kind)=>{
   const mem=membersOf(kind),on=mem.filter(p=>online(p.id)).length;
-  const faces=mem.slice(0,4).map(p=>`<span class="face">${av(p,'sm')}</span>`).join('');
   const meta=roomMeta[id]||{},img=meta.photo_url||(kind==='city'?'assets/room-city.jpg':kind==='pak'?'assets/room-pakistan.jpg':'assets/room-world.jpg');
-  const title=meta.title&&meta.title!==name+' Room'?meta.title:null;
-  return `<button class="bigroom" data-room="${esc(id)}" data-title="${esc(meta.title||name+' Room')}">
-   <div class="bigroom-art"><img class="roomphoto" src="${esc(img)}" alt="" onerror="this.remove()">${scenicArt(kind)}<div class="bigroom-shade"></div>
-    <div class="bigroom-txt"><div class="bigroom-name">${title?esc(title):esc(name)+'<span>Room</span>'}</div>
-    <div class="bigroom-tag">${esc(descClean(meta.description)||tagline)}</div></div>
-    <span class="joinroom">Join Room ›</span></div>
-   <div class="bigroom-foot"><span class="memcount">${ic('rooms',19)} ${mem.length} Members</span>
-    ${own?`<span class="roomowner"> Owner: ${esc(own.name)}</span>`:''}
-    <span class="faces">${faces}</span><span class="footdiv"></span>
-    <span class="onnow"><i></i>Online Now <b>${on}</b></span></div></button>`};
+  const title=meta.title||name+' Room';
+  return `<button class="roomrow" data-room="${esc(id)}" data-title="${esc(title)}">
+   <span class="roomthumb"><img src="${esc(img)}" alt="" onerror="this.remove()"><span>${kind==='city'?'🏙️':kind==='pak'?'🇵🇰':'🌍'}</span></span>
+   <span class="grow"><span class="roomname">${esc(title)}</span>
+   <span class="roommeta">${esc(descClean(meta.description)||tagline)}</span>
+   <span class="roommeta2">${mem.length} Members · <i class="ondot"></i> ${on} Online${own?' · Owner: '+esc(own.name):''}</span></span>
+   <span class="joinpill">Join</span></button>`};
  const chips=[['trending',' All'],['friends',' Friends'],['gaming',' Gaming'],['music',' Music'],['fun',' Fun']];
  const myG=groups.filter(g=>myGroups.includes(g.id));
  const kw={trending:'',friends:'friend dost',gaming:'gaming game cricket',music:'music gana',fun:'fun maza'};
@@ -7207,8 +7206,10 @@ function renderSettings(){
  ${iAmAdmin()?`<button class="setcard" id="reportsRow"><span class="tile ti-red2">${ic('block',25)}</span>
   <span class="grow"><span class="t">Reports</span><span class="d">Logon ki bheji hui reports</span></span><span class="chev">›</span></button>`:''}
  <div class="secttl" style="padding:14px 16px 4px">Discover</div>
- <button class="setcard" id="todayRow"><span class="tile ti-orange"><span style="font-size:22px">✨</span></span>
-  <span class="grow"><span class="t">Today on GupShup</span><span class="d">Daily question, poll, quiz, trending</span></span><span class="chev">›</span></button>
+ <button class="setcard" id="discoverRow"><span class="tile ti-orange"><span style="font-size:22px">✨</span></span>
+  <span class="grow"><span class="t">Discover</span><span class="d">Trending videos, rooms and creators</span></span><span class="chev">›</span></button>
+ <button class="setcard" id="aiDostRow"><span class="tile ti-blue2"><span style="font-size:22px">🤖</span></span>
+  <span class="grow"><span class="t">AI Dost</span><span class="d">${LANG==='ur'?'Jald aa raha hai':'Coming soon'}</span></span><span class="chev">›</span></button>
  <button class="setcard" id="trendRow"><span class="tile ti-red2"><span style="font-size:22px">🔥</span></span>
   <span class="grow"><span class="t">Trending Pakistan</span><span class="d">Top videos and creators by city</span></span><span class="chev">›</span></button>
  <button class="setcard" id="refRow"><span class="tile ti-green2"><span style="font-size:22px">🎁</span></span>
@@ -7271,7 +7272,12 @@ function renderSettings(){
  '',{gear:true});
  $('#profHead').onclick=()=>settingsPage('profile');
  const cr=$('#creatorRow');if(cr)cr.onclick=()=>settingsPage('creator');
- const tdr=$('#todayRow');if(tdr)tdr.onclick=()=>settingsPage('today');
+ const tdr=$('#discoverRow');if(tdr)tdr.onclick=()=>settingsPage('discover');
+ const adr2=$('#aiDostRow');if(adr2)adr2.onclick=()=>sheet(`<h3>🤖 AI Dost</h3>
+  <p class="small" style="line-height:1.8">${LANG==='ur'
+   ?'AI Dost abhi on nahi hai. Asal AI ke liye alag paid service chahiye, woh abhi shuru nahi hui. Fake AI chat hum nahi banayenge — jab asal AI lagegi to yahin khabar milegi.'
+   :'AI Dost is not on yet. A real AI needs a separate paid service, which has not started yet. We will not fake an AI chat — when real AI arrives, you will see it here.'}</p>
+  <button class="btn" onclick="closeSheet()">OK</button>`);
  const trr=$('#trendRow');if(trr)trr.onclick=()=>settingsPage('trending');
  const rfr=$('#refRow');if(rfr)rfr.onclick=()=>settingsPage('referral');
  const adr=$('#adminRow');if(adr)adr.onclick=()=>settingsPage('admin');
@@ -8184,16 +8190,15 @@ function settingsPage(k){
     <a class="setrow" href="terms.html" target="_blank" rel="noopener"><span class="grow"><div class="t">Terms of Service</div><div class="d">App ke usool</div></span><span class="chev">›</span></a>`
   +line('App version','GupShup Version '+APP_V,'');
  if(k==='creator')body='<div id="studioHead"></div><div id="creatorBox"></div>';
- if(k==='today')body='<div id="todayBox"></div>';
+ if(k==='discover')body='<div id="discoverBox"></div>';
  if(k==='trending')body='<div id="trendBox"></div>';
- if(k==='quiz')body='<div id="quizBox"></div>';
  if(k==='referral')body='<div id="refBox"></div>';
  if(k==='admin')body='<div id="adminBox"></div>';
- const titles={profile:'Profile',creator:'Creator Studio',today:'Today on GupShup',trending:'Trending Pakistan',quiz:'Daily Quiz',referral:'Invite Friends',admin:'Owner Dashboard',account:'Account',privacy:'Privacy',notif:'Notifications',chats:'Chats',storage:'Storage and data',block:'Blocked contacts',help:'Help',hidechats:'Chhupayi chats'};
+ const titles={profile:'Profile',creator:'Creator Studio',discover:'Discover',trending:'Trending Pakistan',referral:'Invite Friends',admin:'Owner Dashboard',account:'Account',privacy:'Privacy',notif:'Notifications',chats:'Chats',storage:'Storage and data',block:'Blocked contacts',help:'Help',hidechats:'Chhupayi chats'};
  app.innerHTML=`<div class="chathead"><button class="iconbtn" id="backBtn">${ic('back',23)}</button>
  <div class="grow" style="padding-left:4px"><div class="nm">${titles[k]||'Settings'}</div></div></div>
  <div class="main">${body}</div>`;
- $('#backBtn').onclick=()=>{if(k==='block'||k==='hidechats'){settingsPage('privacy')}else if(k==='quiz'){settingsPage('today')}else{view=null;tab='settings';render()}};
+ $('#backBtn').onclick=()=>{if(k==='block'||k==='hidechats'){settingsPage('privacy')}else{view=null;tab='settings';render()}};
  const setPath=async(path,val)=>{
   const[a,b]=path.split('.');const cur=settings();cur[a][b]=val;
   if(path==='privacy.status')cur.privacy.statusSet=true; /* user ne khud chuna hai */
@@ -8239,9 +8244,8 @@ function settingsPage(k){
  const vr=$('#vibRow');if(vr)vr.onclick=vibPickerSheet;
  if(k==='creator'){const sh=$('#studioHead');if(sh)gs2StudioHead(sh);
   const box=$('#creatorBox');if(box)renderAnalytics(box)}
- if(k==='today'){const box=$('#todayBox');if(box)gs2RenderToday(box)}
+ if(k==='discover'){const box=$('#discoverBox');if(box)gs2RenderDiscover(box)}
  if(k==='trending'){const box=$('#trendBox');if(box)gs2RenderTrending(box)}
- if(k==='quiz'){const box=$('#quizBox');if(box)gs2RenderQuiz(box)}
  if(k==='referral'){const box=$('#refBox');if(box)gs2RenderReferral(box)}
  if(k==='admin'){const box=$('#adminBox');if(box)gs2RenderAdmin(box)}
  const pt=$('#pushTest');if(pt){pushStatusText().then(t=>{const el=$('#pushStatus');if(el)el.textContent=t});pt.onclick=testPush}
@@ -10552,39 +10556,14 @@ function roomPin(){
  if(!view||view.kind!=='room')return null;
  try{const p=JSON.parse(roomMeta[view.id]?.pinned||'null');
   return p&&p.mid?p:null}catch(e){return null}}
-const ROOM_TOPICS=[
- ['Aaj tumhare sheher mein sab se achi baat kya hui?','What was the best thing in your city today?'],
- ['Chai ya coffee? Aur kyun?','Tea or coffee? And why?'],
- ['Apne sheher ki ek khaas jagah batao jo sab ko dekhni chahiye','Name one special place in your city everyone should see'],
- ['Aaj ka din ek lafz mein kaisa tha?','Describe your day in one word'],
- ['Bachpan ki sab se pyari yaad kya hai?','What is your sweetest childhood memory?'],
- ['Agar kal chhutti mil jaye to kya karo ge?','If you got a day off tomorrow, what would you do?'],
- ['Tumhari pasandeeda khana dish kaunsi hai?','What is your favourite dish?'],
- ['Ek achi film ya drama ka naam batao','Recommend a good film or drama'],
- ['Subah jaldi uthna ya raat der tak jagna?','Early mornings or late nights?'],
- ['Apne sheher mein kya behtar hona chahiye?','What should improve in your city?'],
- ['Aaj kis baat par hansi aayi?','What made you laugh today?'],
- ['Dost ke saath sab se mazay wala din kaunsa tha?','What was your most fun day with a friend?'],
- ['Barish pasand hai ya dhoop?','Rain or sunshine?'],
- ['Ek hunar jo tum seekhna chahte ho?','One skill you want to learn?']];
-function roomTopic(){
- const d=new Date();const n=Math.floor((d-new Date(d.getFullYear(),0,0))/864e5);
- const t=ROOM_TOPICS[n%ROOM_TOPICS.length];
- return LANG==='ur'?t[0]:t[1];}
 function paintPinBar(){
  const bar=$('#pinBar');if(!bar)return;
  const pin=roomPin();
- const topicHtml=view&&view.kind==='room'
-  ?`<div class="pinbar topicbar" id="topicBarIn"><span class="pinic">💬</span>
-   <span class="grow"><b>${LANG==='ur'?'Aaj ka topic':'Today\'s topic'}</b><small>${esc(roomTopic())}</small></span></div>`:'';
- if(!pin){bar.innerHTML=topicHtml;
-  const tb=$('#topicBarIn');if(tb)tb.onclick=()=>{$('#msgIn')?.focus()};
-  return}
- bar.innerHTML=topicHtml+`<div class="pinbar" id="pinBarIn"><span class="pinic"></span>
+ if(!pin){bar.innerHTML='';return}
+ bar.innerHTML=`<div class="pinbar" id="pinBarIn"><span class="pinic"></span>
   <span class="grow"><b>${esc(pin.name||'Pinned message')}</b><small>${richText(pin.snip||'')}</small></span>
   ${iAmAdmin()?'<button class="iconbtn pinx" id="pinX" aria-label="Pin hatao">'+ic('x',18)+'</button>':''}</div>`;
  $('#pinBarIn').onclick=()=>scrollToMsg(pin.mid);
- const tb2=$('#topicBarIn');if(tb2)tb2.onclick=()=>{$('#msgIn')?.focus()};
  const x=$('#pinX');if(x)x.onclick=async e=>{e.stopPropagation();await setRoomPin(null)}}
 async function setRoomPin(pin){
  const v=view;if(!v||v.kind!=='room')return false;
@@ -11308,152 +11287,12 @@ setInterval(()=>{
 },30000);
 
 
-/* ================= GupShup 2.0 Stage 1 (v132) =================
-   Daily experience, polls, quiz, trending, referral, creator studio,
-   admin dashboard. Sab ginti asal data se hai — fake count, fake
-   trending ya fake notification kahin nahi. Poll/quiz ke vote asal
-   server par save hote hain (room_messages mein marker ke saath),
-   is liye har phone par ek jaisi asal ginti dikhti hai. */
+/* ================= GupShup 2.0 (v132, focus v135) =================
+   Discover, trending, referral, creator studio, admin dashboard.
+   Sab ginti asal data se hai — fake count, fake trending ya fake
+   notification kahin nahi. Poll/quiz/daily question v135 mein
+   hata diye gaye hain: app ka focus chat, video, rooms hai. */
 const gs2T=(en,ur)=>LANG==='ur'?ur:en;
-const gs2DayKey=(d=new Date())=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
-const gs2DayIdx=()=>Math.floor((new Date().setHours(0,0,0,0))/864e5);
-const GS2_QUESTIONS=[
- ['What is one good thing that happened in your city today?','Aaj tumhare sheher mein ek achi baat kya hui?'],
- ['If you could teach everyone one skill, what would it be?','Agar tum sab ko ek hunar sikha sako to woh kya hoga?'],
- ['What is your favourite place in Pakistan and why?','Pakistan mein tumhari sab se pasandeeda jagah konsi hai aur kyun?'],
- ['Which song is stuck in your head today?','Aaj konsa gana zehen mein atka hua hai?'],
- ['What small habit changed your life?','Konsi chhoti si aadat ne tumhari zindagi badli?'],
- ['Tea or coffee — and how do you take it?','Chai ya coffee — aur kaisi peete ho?'],
- ['What is the best advice you ever received?','Sab se achi naseehat konsi mili thi?'],
- ['Which Pakistani city do you want to visit next?','Agla konsa sheher dekhna chahte ho?'],
- ['What made you smile today?','Aaj kis baat par muskurahat aayi?'],
- ['If money was no problem, what would you build for your city?','Paisay ki fikar na ho to apne sheher ke liye kya banaoge?'],
- ['What is one thing you are learning these days?','Aaj kal kya naya seekh rahe ho?'],
- ['Who is your favourite Pakistani creator right now?','Is waqt tumhara pasandeeda creator kaun hai?'],
- ['What is the tastiest food of your city?','Tumhare sheher ka sab se mazay ka khana kya hai?'],
- ['What would you tell your younger self?','Apne chhote wale khud ko kya kehte?']];
-const GS2_POLLS=[
- {q:['Best time for chai?','Chai ka best waqt?'],o:[['Morning','Subah'],['Evening','Shaam'],['Late night','Raat der'],['Any time','Har waqt']]},
- {q:['Which season do you like most?','Sab se pasandeeda mausam?'],o:[['Winter','Sardi'],['Summer','Garmi'],['Spring','Bahaar'],['Rainy','Baarish']]},
- {q:['Cricket or football?','Cricket ya football?'],o:[['Cricket','Cricket'],['Football','Football'],['Both','Dono'],['Neither','Koi nahi']]},
- {q:['How do you spend your free time?','Fursat mein kya karte ho?'],o:[['Videos','Videos'],['Friends','Dost'],['Games','Games'],['Sleep','Neend']]},
- {q:['Best Pakistani food?','Sab se best khana?'],o:[['Biryani','Biryani'],['Karahi','Karahi'],['Daal','Daal'],['BBQ','BBQ']]},
- {q:['Mountains or sea?','Pahaar ya samandar?'],o:[['Mountains','Pahaar'],['Sea','Samandar'],['Both','Dono']]},
- {q:['Early riser or night owl?','Jaldi uthne walay ya raat jagney walay?'],o:[['Early riser','Jaldi uthna'],['Night owl','Raat jagna']]},
- {q:['Which app do you open first in the morning?','Subah sab se pehle konsi app kholte ho?'],o:[['Chat','Chat'],['Videos','Videos'],['News','Khabrein'],['Games','Games']]},
- {q:['Study or business — better path today?','Aaj ke daur mein parhai ya karobar?'],o:[['Study','Parhai'],['Business','Karobar'],['Both','Dono']]},
- {q:['Favourite travel style?','Safar kaisa pasand hai?'],o:[['With family','Ghar walon ke saath'],['With friends','Doston ke saath'],['Solo','Akele']]}];
-const GS2_CITY_POLLS=[
- {q:['What does your city need most?','Tumhare sheher ko sab se zyada kya chahiye?'],o:[['Jobs','Rozgaar'],['Roads','Sarkein'],['Parks','Park'],['Internet','Internet']]},
- {q:['Best hangout spot in your city?','Sheher mein doston ke saath best jagah?'],o:[['Bazaar','Bazaar'],['Park','Park'],['Tea stall','Chai ka dhaba'],['Ground','Maidan']]},
- {q:['How is the weather in your city today?','Aaj sheher ka mausam kaisa hai?'],o:[['Hot','Garam'],['Pleasant','Khushgawar'],['Cold','Thanda'],['Rainy','Baarish wala']]},
- {q:['What is your city famous for?','Tumhara sheher kis cheez ke liye mashhoor hai?'],o:[['Food','Khana'],['People','Log'],['Nature','Qudrat'],['History','Tareekh']]}];
-const GS2_QUIZ=[
- ['What is the capital of Pakistan?',['Karachi','Islamabad','Lahore','Peshawar'],1],
- ['Which is the longest river of Pakistan?',['Jhelum','Chenab','Indus','Ravi'],2],
- ['In which year did Pakistan come into being?',['1940','1947','1956','1971'],1],
- ['What is the national flower of Pakistan?',['Rose','Jasmine','Tulip','Sunflower'],1],
- ['Which city is called the City of Lights?',['Lahore','Karachi','Multan','Quetta'],1],
- ['K2 is located in which mountain range?',['Himalayas','Hindu Kush','Karakoram','Salt Range'],2],
- ['Who wrote the national anthem of Pakistan?',['Allama Iqbal','Hafeez Jalandhari','Faiz Ahmad Faiz','Ahmed Faraz'],1],
- ['What is 15 + 27?',['32','42','52','41'],1],
- ['Which planet is known as the Red Planet?',['Venus','Jupiter','Mars','Saturn'],2],
- ['How many provinces does Pakistan have?',['3','4','5','6'],1],
- ['Which is the largest province by area?',['Punjab','Sindh','Balochistan','KPK'],2],
- ['What is the chemical symbol for water?',['CO2','H2O','O2','NaCl'],1],
- ['Which city is famous for the Badshahi Mosque?',['Delhi','Lahore','Agra','Multan'],1],
- ['How many days are there in a leap year?',['364','365','366','367'],2],
- ['Which animal is the national animal of Pakistan?',['Lion','Markhor','Tiger','Deer'],1],
- ['What is 9 x 8?',['64','72','81','69'],1],
- ['Which sea lies south of Pakistan?',['Red Sea','Arabian Sea','Caspian Sea','Black Sea'],1],
- ['Who was the first Governor-General of Pakistan?',['Liaquat Ali Khan','Quaid-e-Azam','Ayub Khan','Iskander Mirza'],1],
- ['Which is the smallest province by area?',['Sindh','KPK','Punjab','Balochistan'],1],
- ['What gas do plants absorb from the air?',['Oxygen','Nitrogen','Carbon dioxide','Helium'],2],
- ['Which city is known as the City of Gardens?',['Islamabad','Lahore','Peshawar','Faisalabad'],1],
- ['How many minutes are there in 2.5 hours?',['120','140','150','160'],2],
- ['Which is the national sport of Pakistan?',['Cricket','Hockey','Squash','Football'],1],
- ['The Indus River flows into which sea?',['Arabian Sea','Bay of Bengal','Red Sea','Mediterranean'],0],
- ['What is the square root of 144?',['11','12','13','14'],1],
- ['Which pass connects Pakistan with China?',['Khyber Pass','Bolan Pass','Khunjerab Pass','Lowari Pass'],2],
- ['Which language is the national language of Pakistan?',['Punjabi','Urdu','Pashto','Sindhi'],1],
- ['How many players are in a cricket team on the field?',['9','10','11','12'],2],
- ['Which fruit is called the king of fruits in Pakistan?',['Apple','Mango','Banana','Orange'],1],
- ['What is 100 divided by 4?',['20','25','30','40'],1]];
-const gs2DailyQ=()=>GS2_QUESTIONS[gs2DayIdx()%GS2_QUESTIONS.length];
-const gs2PollOf=(scope)=>scope==='city'
- ?GS2_CITY_POLLS[gs2DayIdx()%GS2_CITY_POLLS.length]
- :GS2_POLLS[gs2DayIdx()%GS2_POLLS.length];
-const gs2QuizToday=()=>{const s=gs2DayIdx()*5;return Array.from({length:5},(_,i)=>GS2_QUIZ[(s+i*7)%GS2_QUIZ.length])};
-
-/* ---- poll / quiz asal server data ---- */
-async function gs2FetchMarks(prefix){
- try{
-  const{data,error}=await sb.from('room_messages')
-   .select('sender,body,created_at').eq('room_id','gs2-polls')
-   .like('body',prefix+'%').order('created_at',{ascending:true}).limit(2000);
-  if(error)return[];
-  return data||[];
- }catch(e){return[]}
-}
-function gs2PollState(rows,scope){
- const day=gs2DayKey(),cityKey=normCity(me.city||'').toLowerCase();
- const latest={};
- (rows||[]).forEach(r=>{
-  const p=String(r.body||'').split('|');
-  if(p[0]!=='GS2POLL'||p[1]!==day||p[2]!==scope)return;
-  if(scope==='city'&&p[3]!==cityKey)return;
-  const opt=scope==='city'?+p[4]:+p[3];
-  if(Number.isFinite(opt))latest[r.sender]=opt;
- });
- const counts={};let mine=-1;
- Object.entries(latest).forEach(([uid,opt])=>{
-  counts[opt]=(counts[opt]||0)+1;
-  if(uid===me.id)mine=opt;
- });
- return{counts,total:Object.keys(latest).length,mine};
-}
-async function gs2Vote(scope,opt){
- const cityKey=normCity(me.city||'').toLowerCase();
- const body=scope==='city'
-  ?`GS2POLL|${gs2DayKey()}|city|${cityKey}|${opt}`
-  :`GS2POLL|${gs2DayKey()}|pak|${opt}`;
- const{error}=await sb.from('room_messages')
-  .insert({room_id:'gs2-polls',sender:me.id,body});
- return !error;
-}
-function gs2PollHtml(scope,state){
- const poll=gs2PollOf(scope);
- const q=gs2T(poll.q[0],poll.q[1]);
- return `<div class="gs2card">
-  <div class="gs2cardhead"><span>${scope==='city'?'🏙️':'🇵🇰'}</span>
-   <b>${scope==='city'?gs2T('City poll','Sheher ka poll'):gs2T('Pakistan poll','Pakistan poll')}</b>
-   <small>${state.total} ${gs2T(state.total===1?'vote':'votes','vote')}</small></div>
-  <div class="gs2q">${esc(q)}</div>
-  ${poll.o.map((o,i)=>{
-   const n=state.counts[i]||0;
-   const pct=state.total?Math.round(n/state.total*100):0;
-   const mine=state.mine===i;
-   return `<button class="gs2opt${mine?' mine':''}" data-gs2vote="${scope}:${i}">
-    <span class="gs2optfill" style="width:${state.mine>=0?pct:0}%"></span>
-    <span class="gs2opttx">${mine?'✓ ':''}${esc(gs2T(o[0],o[1]))}</span>
-    ${state.mine>=0?`<span class="gs2optpc">${pct}% · ${n}</span>`:''}
-   </button>`}).join('')}
-  <div class="gs2note">${state.mine>=0
-   ?gs2T('Tap another option to change your vote.','Doosra option dabao to vote badal jayega.')
-   :gs2T('Tap to vote. Results show after voting.','Vote karne ke liye dabao. Nateeja vote ke baad dikhega.')}</div>
- </div>`;
-}
-function gs2WirePolls(root,rerender){
- root.querySelectorAll('[data-gs2vote]').forEach(b=>b.onclick=async()=>{
-  const[scope,opt]=b.dataset.gs2vote.split(':');
-  b.disabled=true;
-  const ok=await gs2Vote(scope,+opt);
-  if(!ok){b.disabled=false;return toast(gs2T('Vote could not be saved. Try again.','Vote save nahi hua, dobara try karo.'))}
-  if(navigator.vibrate)navigator.vibrate(30);
-  rerender();
- });
-}
-
 /* ---- referral ---- */
 const gs2RefLink=()=>location.origin+location.pathname+'?ref='+encodeURIComponent(me.username||'');
 const gs2Referred=()=>Object.values(profiles).filter(p=>
@@ -11514,37 +11353,28 @@ function gs2WireVideoGrid(root){
  root.querySelectorAll('[data-followbtn]').forEach(b=>b.onclick=()=>toggleFollow(b.dataset.followbtn));
 }
 
-/* ---- Daily / Today page ---- */
-async function gs2RenderToday(box){
- const q=gs2DailyQ();
+/* ---- Discover page (chat, video, rooms par focus) ---- */
+async function gs2RenderDiscover(box){
  const hour=new Date().getHours();
  const greet=hour<12?gs2T('Good morning','Subah bakhair')
   :hour<17?gs2T('Good afternoon','Assalamualaikum')
   :gs2T('Good evening','Shaam bakhair');
+ const all=Object.values(profiles).filter(p=>p.name!=='Deleted User'
+  &&!(p.settings&&p.settings.deleted)&&!blocks.includes(p.id));
+ const roomRow=(id,name,kind)=>{
+  const mem=kind==='city'?all.filter(p=>normCity(p.city)===normCity(me.city)):all;
+  const on=mem.filter(p=>online(p.id)).length;
+  return `<button class="gs2roomrow" data-gs2room="${esc(id)}" data-gs2title="${esc(name)} Room">
+   <span class="gs2roomic">${kind==='city'?'🏙️':kind==='pak'?'🇵🇰':'🌍'}</span>
+   <span class="grow"><b>${esc(name)} Room</b>
+   <small>${mem.length} ${gs2T('members','members')} · ${on} ${gs2T('online','online')}</small></span>
+   <span class="gs2join">${gs2T('Join','Join')}</span></button>`};
  box.innerHTML=`
  <div class="gs2hero">
   <div class="gs2herotx"><b>${greet}, ${esc((me.name||'').split(' ')[0])} 👋</b>
-  <span>${gs2T('Your day on GupShup — question, poll, quiz and fresh videos.',
-    'GupShup par tumhara din — sawaal, poll, quiz aur nayi videos.')}</span></div>
+  <span>${gs2T('Chat with friends, watch fresh videos and join your city room.',
+    'Doston se chat karo, nayi videos dekho aur sheher room mein aao.')}</span></div>
   <div class="gs2heroic">✨</div>
- </div>
- <div class="gs2card">
-  <div class="gs2cardhead"><span>💬</span><b>${gs2T('Question of the day','Aaj ka sawaal')}</b></div>
-  <div class="gs2q big">${esc(gs2T(q[0],q[1]))}</div>
-  <div class="gs2btnrow">
-   <button class="gs2btn" id="gs2AnsCity">${gs2T('Answer in my city room','Sheher room mein jawab do')}</button>
-   <button class="gs2btn ghost" id="gs2AnsPak">${gs2T('Pakistan room','Pakistan room')}</button>
-  </div>
- </div>
- <div id="gs2Polls"></div>
- <div class="gs2card">
-  <div class="gs2cardhead"><span>🧠</span><b>${gs2T('Daily quiz','Roz ka quiz')}</b>
-   <small>5 ${gs2T('questions','sawaal')}</small></div>
-  <div class="gs2note" style="margin:2px 0 10px">${gs2T(
-   'Five general-knowledge questions. Your score joins the weekly leaderboard.',
-   'Paanch aam maloomat ke sawaal. Score haftay ki leaderboard mein jayega.')}</div>
-  <button class="gs2btn" id="gs2QuizGo">${gs2T('Play today\'s quiz','Aaj ka quiz khelo')}</button>
-  <div id="gs2QuizBoard" style="margin-top:12px"></div>
  </div>
  <div class="gs2card">
   <div class="gs2cardhead"><span>🔥</span><b>${gs2T('Trending in Pakistan','Pakistan mein trending')}</b>
@@ -11556,23 +11386,18 @@ async function gs2RenderToday(box){
   <div id="gs2FollowNew"></div>
  </div>
  <div class="gs2card">
+  <div class="gs2cardhead"><span>🏠</span><b>${gs2T('Rooms','Rooms')}</b></div>
+  ${roomRow(cityRoomId(me.city),normCity(me.city),'city')}
+  ${roomRow('pakistan','Pakistan','pak')}
+  ${roomRow('world','World','world')}
+ </div>
+ <div class="gs2card">
   <div class="gs2cardhead"><span>🏅</span><b>${gs2T('Your progress','Tumhari progress')}</b></div>
   <div id="gs2Progress"></div>
  </div>`;
- const openRoom=(id,title)=>{tab='rooms';view={kind:'room',id,title};renderView()};
- box.querySelector('#gs2AnsCity').onclick=()=>openRoom(cityRoomId(me.city),normCity(me.city)+' Room');
- box.querySelector('#gs2AnsPak').onclick=()=>openRoom('pakistan','Pakistan Room');
- box.querySelector('#gs2QuizGo').onclick=()=>settingsPage('quiz');
  box.querySelector('#gs2TrendGo').onclick=()=>settingsPage('trending');
- const paintPolls=async()=>{
-  const rows=await gs2FetchMarks('GS2POLL|'+gs2DayKey()+'|');
-  const el=box.querySelector('#gs2Polls');if(!el)return;
-  el.innerHTML=gs2PollHtml('pak',gs2PollState(rows,'pak'))
-   +gs2PollHtml('city',gs2PollState(rows,'city'));
-  gs2WirePolls(el,paintPolls);
- };
- paintPolls();
- gs2QuizBoard(box.querySelector('#gs2QuizBoard'));
+ box.querySelectorAll('[data-gs2room]').forEach(b=>b.onclick=()=>{
+  tab='rooms';view={kind:'room',id:b.dataset.gs2room,title:b.dataset.gs2title};renderView()});
  const vids=await gs2TrendingData();
  const tm=box.querySelector('#gs2TrendMini');
  if(tm){
@@ -11603,106 +11428,6 @@ async function gs2RenderToday(box){
   <button class="gs2btn ghost" id="gs2RefGo" style="margin-top:12px">🎁 ${gs2T('Invite friends, earn a badge','Dost bulao, badge kamao')}</button>`;
   pr.querySelector('#gs2RefGo').onclick=()=>settingsPage('referral');
  }
-}
-
-/* ---- Quiz ---- */
-async function gs2QuizBoard(el){
- if(!el)return;
- const rows=await gs2FetchMarks('GS2QUIZ|');
- const weekStart=Date.now()-7*864e5;
- const best={};
- (rows||[]).forEach(r=>{
-  const p=String(r.body||'').split('|');
-  if(p[0]!=='GS2QUIZ')return;
-  const day=new Date(p[1]+'T12:00:00').getTime();
-  if(!(day>=weekStart))return;
-  const score=+p[2]||0;
-  /* har din ka behtareen score, phir haftay ka kul */
-  const k=r.sender+'|'+p[1];
-  if(best[k]==null||score>best[k])best[k]=score;
- });
- const totals={};
- Object.entries(best).forEach(([k,score])=>{
-  const uid=k.split('|')[0];
-  totals[uid]=(totals[uid]||0)+score;
- });
- const board=Object.entries(totals).sort((a,b)=>b[1]-a[1]).slice(0,10);
- el.innerHTML=`<div class="gs2cardhead" style="margin-bottom:6px"><span>🏆</span>
-  <b>${gs2T('This week\'s quiz leaderboard','Is haftay ki quiz leaderboard')}</b></div>`
-  +(board.length?board.map(([uid,score],i)=>{
-    const p=profiles[uid]||{name:'User',username:''};
-    return `<button class="gs2boardrow" data-vsuser="${uid}">
-     <span class="gs2rank${i<3?' hot':''}">${i+1}</span>${av(p,'sm')}
-     <span class="grow"><b>${esc(p.name||'User')}</b><small>@${esc(p.username||'')}</small></span>
-     <b class="gs2score">${score}</b></button>`}).join('')
-   :`<div class="gs2note">${gs2T('Nobody has played this week yet. Be the first!',
-     'Is haftay abhi kisi ne nahi khela. Pehle tum khelo!')}</div>`);
- gs2WireVideoGrid(el);
-}
-async function gs2RenderQuiz(box){
- const played=await gs2FetchMarks('GS2QUIZ|'+gs2DayKey()+'|');
- const mine=played.filter(r=>r.sender===me.id)
-  .map(r=>+String(r.body).split('|')[2]||0);
- if(mine.length){
-  const best=Math.max(...mine);
-  box.innerHTML=`<div class="gs2card" style="text-align:center">
-   <div style="font-size:52px">${best===5?'🏆':best>=3?'🎉':'💪'}</div>
-   <div class="gs2q big">${gs2T('Quiz done for today','Aaj ka quiz ho gaya')} · ${best} / 5</div>
-   <div class="gs2note">${gs2T('Five new questions tomorrow.','Kal paanch naye sawaal milenge.')}</div>
-   <div id="gs2QuizBoard3" style="margin-top:14px;text-align:left"></div>
-   <button class="gs2btn ghost" id="gs2QuizBack2" style="margin-top:12px">${gs2T('Back to Today','Today par wapas')}</button>
-  </div>`;
-  box.querySelector('#gs2QuizBack2').onclick=()=>settingsPage('today');
-  gs2QuizBoard(box.querySelector('#gs2QuizBoard3'));
-  return;
- }
- const qs=gs2QuizToday();
- let idx=0,score=0,answered=false;
- const doneKey='gs2quiz_'+gs2DayKey();
- const paint=()=>{
-  if(idx>=qs.length){
-   const prev=+lsGet(doneKey,-1);
-   if(score>prev)lsSet(doneKey,score);
-   box.innerHTML=`<div class="gs2card" style="text-align:center">
-    <div style="font-size:52px">${score===5?'🏆':score>=3?'🎉':'💪'}</div>
-    <div class="gs2q big">${gs2T('You scored','Tumhara score')} ${score} / 5</div>
-    <div class="gs2note">${gs2T('Come back tomorrow for five new questions.',
-      'Kal phir aana, paanch naye sawaal milenge.')}</div>
-    <div id="gs2QuizBoard2" style="margin-top:14px;text-align:left"></div>
-    <button class="gs2btn ghost" id="gs2QuizBack" style="margin-top:12px">${gs2T('Back to Today','Today par wapas')}</button>
-   </div>`;
-   box.querySelector('#gs2QuizBack').onclick=()=>settingsPage('today');
-   gs2QuizBoard(box.querySelector('#gs2QuizBoard2'));
-   if(score>=3&&typeof funConfetti==='function')funConfetti(40);
-   return;
-  }
-  const[q,opts,ans]=qs[idx];
-  answered=false;
-  box.innerHTML=`<div class="gs2card">
-   <div class="gs2cardhead"><span>🧠</span><b>${gs2T('Question','Sawaal')} ${idx+1} / 5</b>
-    <small>${gs2T('Score','Score')} ${score}</small></div>
-   <div class="gs2quizbar"><i style="width:${idx/5*100}%"></i></div>
-   <div class="gs2q big">${esc(q)}</div>
-   ${opts.map((o,i)=>`<button class="gs2opt" data-gs2ans="${i}">
-     <span class="gs2opttx">${esc(o)}</span></button>`).join('')}
-  </div>`;
-  box.querySelectorAll('[data-gs2ans]').forEach(b=>b.onclick=async()=>{
-   if(answered)return;answered=true;
-   const pick=+b.dataset.gs2ans,good=pick===ans;
-   if(good)score++;
-   b.classList.add(good?'right':'wrong');
-   const right=box.querySelector(`[data-gs2ans="${ans}"]`);
-   if(right)right.classList.add('right');
-   if(navigator.vibrate)navigator.vibrate(good?30:80);
-   idx++;
-   if(idx>=qs.length){
-    try{await sb.from('room_messages').insert({room_id:'gs2-polls',
-     sender:me.id,body:`GS2QUIZ|${gs2DayKey()}|${score}`})}catch(e){}
-   }
-   setTimeout(paint,900);
-  });
- };
- paint();
 }
 
 /* ---- Trending page ---- */
@@ -11927,13 +11652,12 @@ function gs2QuietNow(){
  }catch(e){return false}
 }
 
-/* ---- chats screen par Today card ---- */
-function gs2TodayCardHtml(){
- const q=gs2DailyQ();
- return `<button class="gs2today" id="gs2TodayCard">
-  <span class="gs2todayic">✨</span>
-  <span class="grow"><b>${gs2T('Today on GupShup','Aaj GupShup par')}</b>
-  <small>${esc(gs2T(q[0],q[1]))}</small></span>
+/* ---- chats screen par Trending card ---- */
+function gs2DiscoverCardHtml(){
+ return `<button class="gs2today" id="gs2DiscoverCard">
+  <span class="gs2todayic">🔥</span>
+  <span class="grow"><b>${gs2T('Trending in Pakistan','Pakistan mein trending')}</b>
+  <small>${gs2T('Top videos and creators by city','Sheher ke hisaab se top videos aur creators')}</small></span>
   <span class="gs2todaygo">›</span></button>`;
 }
 
