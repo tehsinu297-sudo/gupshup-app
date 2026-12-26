@@ -27,6 +27,8 @@ const TR=[
 ['ne naya status lagaya','posted a new status'],
 ['ne tumhare message par reaction diya','reacted to your message'],
 ['nayi khabrein','new updates'],['Sab parh liya','All caught up'],
+['Apne sheher ke room mein jao','Go to your city room'],
+['Dost ko bulao','Invite a friend'],
 ['Din ka streak','Day streak'],['sab se lamba','longest'],
 ['Roz app kholo, streak barhta rahega','Open the app every day to grow your streak'],
 ['Monetize ki shartein','Monetize conditions'],
@@ -3996,6 +3998,8 @@ function renderVideos(){
    <h3>${feedMode==='following'?'Abhi kisi ko follow nahi kiya':'Abhi koi video nahi hai'}</h3>
    <p>${feedMode==='following'?'For You mein video dekho aur pasand aaye to + daba kar follow kar lo.':'Pehli video tum lagao! Upar + dabao, gallery se video chuno.'}</p>
    <button class="btn" id="feedUp" style="max-width:260px;margin:16px auto 0">+ Video Lagao</button>
+   <button class="btn ghost" id="feedRoom" style="max-width:260px;margin:10px auto 0">Apne sheher ke room mein jao</button>
+   <button class="btn ghost" id="feedInvite" style="max-width:260px;margin:10px auto 0">Dost ko bulao</button>
    ${feedQ?`<button class="btn ghost" id="feedClearQ" style="max-width:260px;margin:10px auto 0">Search saaf karo: ${esc(feedQ)}</button>`:''}
   </div>`;
  shell(`<div class="feedwrap">
@@ -4015,6 +4019,8 @@ function renderVideos(){
  const fb=$('#feedBell');if(fb)fb.onclick=()=>renderActivity();paintActBadges();
  const fup=$('#feedUpload');if(fup)fup.onclick=pickVideoDirect;
  const fu=$('#feedUp');if(fu)fu.onclick=pickVideoDirect;
+ const fr=$('#feedRoom');if(fr)fr.onclick=()=>{tab='rooms';view=null;render()};
+ const fi=$('#feedInvite');if(fi)fi.onclick=()=>shareAppInvite();
  const fc=$('#feedClearQ');if(fc)fc.onclick=()=>{feedQ='';renderVideos()};
  document.querySelectorAll('[data-tag]').forEach(b=>b.onclick=()=>openVideoSearch('#'+b.dataset.tag,true));
  document.querySelectorAll('[data-vuser]').forEach(b=>b.onclick=()=>openCreatorProfile(b.dataset.vuser));
@@ -10714,8 +10720,9 @@ function cleanBadWords(text){
   const i=out.indexOf('\n');if(i<0)return out;
   return out.slice(0,i+1)+cleanBadWords(out.slice(i+1));}
  for(const w of BADWORDS){
-  out=out.replace(new RegExp('(^|[^a-z])('+w+')(?=$|[^a-z])','gi'),
-   (m,p1,p2)=>p1+'*'.repeat(Math.max(3,p2.length)));}
+  const pat=w.split('').map(c=>c+'+').join('[\\s._*-]*');
+  out=out.replace(new RegExp('(^|[^a-z])('+pat+')(?=$|[^a-z])','gi'),
+   (m,p1,p2)=>p1+'*'.repeat(Math.max(3,p2.replace(/[^a-z]/gi,'').length)));}
  return out;
 }
 function skinRatio(cv){
@@ -10726,7 +10733,9 @@ function skinRatio(cv){
  for(let y=0;y<cv.height;y++)for(let x=0;x<cv.width;x++){
   const i=(y*cv.width+x)*4,r=d[i],g=d[i+1],b=d[i+2];
   const mx=Math.max(r,g,b),mn=Math.min(r,g,b);
-  const isSkin=r>95&&g>40&&b>20&&mx-mn>15&&Math.abs(r-g)>15&&r>g&&r>b&&r<255;
+  const cb=128-0.168736*r-0.331264*g+0.5*b,cr=128+0.5*r-0.418688*g-0.081312*b;
+  const isSkin=(r>95&&g>40&&b>20&&mx-mn>15&&Math.abs(r-g)>15&&r>g&&r>b&&r<255)
+   ||(cb>77&&cb<127&&cr>133&&cr<173&&r>80&&r>g&&g>b);
   total++;if(isSkin)skin++;
   if(x>x0&&x<x1&&y>y0&&y<y1){cTotal++;if(isSkin)cSkin++}}
  return{all:skin/total,center:cTotal?cSkin/cTotal:0};
@@ -10736,8 +10745,11 @@ function frameBlocked(src,w,h){
  const cv=document.createElement('canvas');cv.width=96;cv.height=96;
  try{cv.getContext('2d').drawImage(src,0,0,96,96)}catch(e){return false}
  const r=skinRatio(cv);
- return r.all>0.52||(r.all>0.42&&r.center>0.58);
+ return r.all>0.50||(r.all>0.40&&r.center>0.55)||r.center>0.72;
 }
+function shareAppInvite(){const url=location.origin+location.pathname;
+ if(navigator.share)return navigator.share({title:'GupShup',text:'Chat with me on GupShup',url}).catch(()=>{});
+ return navigator.clipboard?.writeText(url).then(()=>toast('Invite link copied')).catch(()=>toast(url))}
 async function mediaBlocked(file,isVideo){
  try{
   if(!isVideo){
@@ -10752,7 +10764,7 @@ async function mediaBlocked(file,isVideo){
    await new Promise((res,rej)=>{vid.onloadedmetadata=res;vid.onerror=rej;
     setTimeout(rej,6000)});
    const dur=isFinite(vid.duration)?vid.duration:0;
-   const points=dur>2?[0.15,0.5,0.85]:[0];
+   const points=dur>2?[0.08,0.28,0.5,0.72,0.92]:[0];
    for(const p of points){
     await new Promise(res=>{vid.onseeked=res;vid.currentTime=dur*p;
      setTimeout(res,2500)});
