@@ -1,7 +1,7 @@
 // GupShup service worker — v28
 // Har deploy par CACHE version aur index.html ke ?v= number barhao.
-const CACHE = 'gupshup-v127';
-const ASSETS = ['./', 'index.html', 'styles.css?v=127', 'app.js?v=127', 'config.js?v=127', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/badge-96.png', 'icons/badge-192.png', 'icons/icon-512.png'];
+const CACHE = 'gupshup-v128';
+const ASSETS = ['./', 'index.html', 'styles.css?v=128', 'app.js?v=128', 'config.js?v=128', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/badge-96.png', 'icons/badge-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(

@@ -2662,3 +2662,16 @@ body.reduce-motion .actbig,body.reduce-motion .ondot,body.reduce-motion .online-
 .cpdpbig img{width:min(72vw,300px);height:min(72vw,300px);object-fit:cover;border-radius:50%}
 .streakpill.zero{background:rgba(140,150,160,.18);color:#9aa7b4;animation:none}
 body.reduce-motion .cpstreakfire{animation:none}
+
+/* v128 smooth: filter/box-shadow wali infinite animation har frame
+   repaint karti thi (status ring hue-rotate, online chamak, topic
+   glow) — kamzor phone par yehi lag tha. Ab sirf transform/opacity,
+   rang waisa hi rahega. */
+.stitem .ringwrap{animation:none}
+.ondot,.online-dot{animation:onPulse2 1.8s ease-in-out infinite}
+@keyframes onPulse2{0%,100%{opacity:1}50%{opacity:.45}}
+.topicbar{animation:none}
+.streakpill,.actbig,.cpstreakfire{animation-duration:2.4s}
+/* chat list scroll halka: screen se bahar wali row paint nahi hoti */
+.row{content-visibility:auto;contain-intrinsic-size:auto 74px}
+.main,.msgs{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}

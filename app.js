@@ -2874,14 +2874,22 @@ function inAndroidApp(){
 inAndroidApp();
 /* v123: download peeche chale, banda video dekhta rahe — neeche chhota
    pill progress dikhata hai, koi screen nahi badalti. */
+let dlPillTimer=null;
 function dlPill(pct,done){
  let el=document.getElementById('dlPill');
- if(done){if(el){el.querySelector('.dlptx').textContent=done;setTimeout(()=>el.remove(),2600)}return}
+ clearTimeout(dlPillTimer);
+ if(done){if(el){el.querySelector('.dlptx').textContent=done;
+   el.querySelector('.dlpbar i').style.width='100%';
+   dlPillTimer=setTimeout(()=>{const e=document.getElementById('dlPill');if(e)e.remove()},2000)}return}
  if(!el){el=document.createElement('div');el.id='dlPill';
   el.innerHTML='<span class="dlptx"></span><span class="dlpbar"><i></i></span>';
   document.body.append(el)}
  el.querySelector('.dlptx').textContent='Downloading… '+(pct==null?'':pct+'%');
  el.querySelector('.dlpbar i').style.width=(pct||0)+'%';
+ /* v128 watchdog: pill kabhi atke nahi. 100% par 3s mein khud gayab,
+    beech mein ruke to 25s mein gayab (download peeche chalta rahe). */
+ dlPillTimer=setTimeout(()=>{const e=document.getElementById('dlPill');if(e)e.remove()},
+  pct!=null&&pct>=100?3000:25000);
 }
 function saveVideoNative(url,name,onFail){
  if(window.GupShupNative&&window.GupShupNative.saveVideo){
@@ -2918,17 +2926,23 @@ async function downloadVideoWeb(v,url){
    const pct=total?Math.round(got/total*100):null;
    shadeProg(id,label,pct,{loaded:got,total,cancel:()=>ac.abort()});dlPill(pct)}
   const blob=new Blob(chunks,{type:videoMime(videoExt(url))});
-  shadeProg(id,label,100,{loaded:got,total:total||got});
-  const cache=await caches.open('gupshup-offline');
-  await cache.put(url,new Response(blob,{headers:{'Content-Type':blob.type||'video/mp4'}}));
-  const all=lsGet('offline',[]).filter(x=>x.url!==url);
-  all.unshift({url,caption:v.caption||'Video',
-   username:profiles[v.user_id]?.username||'',
-   size:(blob.size/1048576).toFixed(1)+' MB',at:Date.now()});
-  lsSet('offline',all.slice(0,50));
+  /* v128: bytes aa gaye = download poora. Pill foran khatam karo,
+     cache mein rakhna peeche — pehle cache.put atke to pill 100%
+     par atka rehta tha (Ali screenshot). */
   shadeDone(id);dlPill(100,'Downloaded');
   saveBlobToPhone(blob,videoFileName(v,url));
   toast('Download ho gaya, phone mein save hai');
+  try{
+   const cache=await Promise.race([caches.open('gupshup-offline'),
+    new Promise((_,rj)=>setTimeout(()=>rj(new Error('cache slow')),4000))]);
+   await Promise.race([cache.put(url,new Response(blob,{headers:{'Content-Type':blob.type||'video/mp4'}})),
+    new Promise((_,rj)=>setTimeout(()=>rj(new Error('cache slow')),8000))]);
+   const all=lsGet('offline',[]).filter(x=>x.url!==url);
+   all.unshift({url,caption:v.caption||'Video',
+    username:profiles[v.user_id]?.username||'',
+    size:(blob.size/1048576).toFixed(1)+' MB',at:Date.now()});
+   lsSet('offline',all.slice(0,50));
+  }catch(e){}
  }catch(e){shadeDone(id);dlPill(null,'Download failed');
   if(e&&e.name==='AbortError')return;
   toast('Download nahi hua, dobara try karo')}
@@ -3165,8 +3179,9 @@ function renderChats(){
   dropdown([['fall','Sab chats'],['funread','Unread'],['fgroups','Groups']])};
  const cf=$('#clearFilter');if(cf)cf.onclick=()=>{chatFilter='all';renderChats()};
  const si=$('#chatSearch');
- si.oninput=()=>{searchQ=si.value;const pos=si.selectionStart;renderChats();
-  const n=$('#chatSearch');n.focus();n.setSelectionRange(pos,pos)};
+ si.oninput=()=>{searchQ=si.value;clearTimeout(window._chatSearchT);
+  window._chatSearchT=setTimeout(()=>{if(tab!=='chats'||view)return;renderChats();
+   const n=$('#chatSearch');if(n){n.focus();n.setSelectionRange(n.value.length,n.value.length)}},160)};
  const rr=$('#reqRow');if(rr)rr.onclick=requestsSheet;
  $('#fabNew').onclick=newChatView;
  const sm=$('#stripMine');if(sm)sm.onclick=()=>mineSt.length?openStatus(me.id):addStatusSheet();
@@ -8447,9 +8462,12 @@ function applyLook(){
  document.body.dataset.theme=c.theme||'dark';
  document.body.dataset.wallpaper=wpCfg('chat').id;
  document.body.dataset.homeWallpaper=wpCfg('home').id;
- document.documentElement.style.setProperty('--wpbg-home',wpBg('home'));
- document.documentElement.style.setProperty('--wpbg-chat',wpBg('chat'));
- document.documentElement.style.setProperty('--wpbg',wpBg('home'));
+ const _wh=wpBg('home'),_wc=wpBg('chat');
+ if(window._wpHome!==_wh){window._wpHome=_wh;
+  document.documentElement.style.setProperty('--wpbg-home',_wh);
+  document.documentElement.style.setProperty('--wpbg',_wh)}
+ if(window._wpChat!==_wc){window._wpChat=_wc;
+  document.documentElement.style.setProperty('--wpbg-chat',_wc)}
  syncWpScreen();
  document.body.classList.toggle('reduce-motion',!!c.reduceMotion);
  document.body.style.fontSize=c.fontSize==='small'?'14px':c.fontSize==='large'?'17px':'15px';
