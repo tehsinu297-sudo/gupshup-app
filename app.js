@@ -3254,10 +3254,13 @@ function renderChats(){
 }
 /* ---------- add friends (Snapchat style) ---------- */
 function relState(id){
- const f=allFriendships.find(x=>(x.requester===me.id&&x.addressee===id)||(x.requester===id&&x.addressee===me.id));
- if(!f)return 'none';
- if(f.status==='accepted')return 'friend';
- if(f.status==='pending')return f.requester===me.id?'sent':'incoming';
+ /* v139: dono taraf ki purani rows hon to accepted sab se pehle —
+    pehle pehli row milti thi, woh rejected/pending ho to dost bhi
+    dost nahi lagta tha aur profile Chat kaam nahi karta tha */
+ const rows=allFriendships.filter(x=>(x.requester===me.id&&x.addressee===id)||(x.requester===id&&x.addressee===me.id));
+ if(rows.some(x=>x.status==='accepted'))return 'friend';
+ if(rows.some(x=>x.status==='pending'&&x.addressee===me.id))return 'incoming';
+ if(rows.some(x=>x.status==='pending'&&x.requester===me.id))return 'sent';
  return 'none';
 }
 function addFriendsView(){
@@ -3669,6 +3672,10 @@ async function toggleVideoRepostInner(id){
   if(error){feedReposts=feedReposts.filter(x=>!(x.video_id===id&&x.user_id===me.id));toast('Repost nahi hua, dobara try karo')}}
  document.querySelectorAll(`[data-repostcount="${id}"]`).forEach(e=>e.textContent=fmtN(feedReposts.filter(x=>x.video_id===id).length));
  document.querySelectorAll(`[data-vrepost="${id}"]`).forEach(e=>e.classList.toggle('saved',iRepostedVideo(id)));
+ /* v139: kamyabi ka saaf ishara, warna lagta tha repost hua hi nahi */
+ if(iRepostedVideo(id)!==was)toast(iRepostedVideo(id)
+  ?(LANG==='ur'?'Repost ho gaya — tumhare followers ko dikhegi':'Reposted — your followers will see it')
+  :(LANG==='ur'?'Repost khatam kar diya':'Repost removed'));
 }
 const canSeeVideo=v=>{
  if(v.user_id===me.id)return true;
@@ -4519,26 +4526,34 @@ async function openCreatorProfile(uid,ctx){pauseFeedForOverlay();closeSheet();
  ov.querySelector('#cpMenu').onclick=()=>{if(mine0){ov.remove();tab='settings';view=null;render()}
   else profileMenuSheet(uid,ctx,ov)};
  const cpChatAction=async(btn)=>{
-  /* v130: cache purani ho sakti hai — server se taza dosti check karo,
-     warna dost ko bhi request dobara ja kar error aata tha */
+  /* v130/v139: cache purani ho sakti hai — server se taza dosti check karo.
+     Button par foran ishara do taake lage kaam ho raha hai, aur koi
+     error aaye to saaf batao, khamoshi se kuch na hona sab se bura tha */
+  if(btn&&btn.disabled)return;
+  const oldTxt=btn?btn.textContent:'';
+  if(btn){btn.disabled=true;btn.textContent=LANG==='ur'?'Khul raha hai…':'Opening…'}
+  const done=()=>{if(btn&&document.contains(btn)){btn.disabled=false;btn.textContent=oldTxt}};
   try{const{data:fresh}=await sb.from('friendships').select('*')
-    .or(`and(requester.eq.${me.id},addressee.eq.${uid}),and(requester.eq.${uid},addressee.eq.${me.id})`);
-   if(fresh&&fresh.length){allFriendships=allFriendships.filter(f=>!(f.requester===uid||f.addressee===uid)).concat(fresh);
-    friends=allFriendships.filter(f=>f.status==='accepted')}}catch(e){}
+    .or(`requester.eq.${me.id},addressee.eq.${me.id}`);
+   if(fresh&&fresh.length){const mine=fresh.filter(f=>f.requester===uid||f.addressee===uid);
+    if(mine.length){allFriendships=allFriendships.filter(f=>!(f.requester===uid||f.addressee===uid)).concat(mine);
+     friends=allFriendships.filter(f=>f.status==='accepted')}}}catch(e){}
   const rel=relState(uid),p=profiles[uid];
-  if(rel==='friend'){ov.remove();openChat(uid);return}
-  if(rel==='sent')return toast(LANG==='ur'?'Friend request pehle se bheji hui hai':'Friend request already sent');
+  if(rel==='friend'){ov.remove();tab='chats';
+   const ok=await openChat(uid);
+   if(!ok)toast(LANG==='ur'?'Chat nahi khuli, dobara try karo':'Chat did not open, try again');
+   return}
+  if(rel==='sent'){done();return toast(LANG==='ur'?'Friend request pehle se bheji hui hai':'Friend request already sent')}
   if(rel==='incoming'){const f=allFriendships.find(x=>x.requester===uid&&x.addressee===me.id&&x.status==='pending');
    if(f)await sb.from('friendships').update({status:'accepted'}).eq('id',f.id);
-   await loadAll();ov.remove();toast(LANG==='ur'?'Dost ban gaya':'You are now friends');openChat(uid);return}
+   await loadAll();ov.remove();tab='chats';toast(LANG==='ur'?'Dost ban gaya':'You are now friends');await openChat(uid);return}
   const reqPriv=p?.settings?.privacy?.requests||'sab';
-  if(reqPriv==='koi')return toast(LANG==='ur'?'Ye banda friend request nahi leta':'This person does not accept friend requests');
-  if(reqPriv==='dost')return toast(LANG==='ur'?'Sirf doston ke liye hai':'Friends only');
-  if(btn)btn.disabled=true;
-  const old=allFriendships.find(x=>x.requester===me.id&&x.addressee===uid);
+  if(reqPriv==='koi'){done();return toast(LANG==='ur'?'Ye banda friend request nahi leta':'This person does not accept friend requests')}
+  if(reqPriv==='dost'){done();return toast(LANG==='ur'?'Sirf doston ke liye hai':'Friends only')}
+  const old=allFriendships.find(x=>x.requester===me.id&&x.addressee===uid&&x.status!=='accepted');
   const{error}=old?await sb.from('friendships').update({status:'pending'}).eq('id',old.id)
    :await sb.from('friendships').insert({requester:me.id,addressee:uid});
-  if(btn)btn.disabled=false;
+  done();
   if(error)return toast(LANG==='ur'?'Request nahi gayi, dobara try karo':'Request failed, try again');
   await loadAll();
   const m=ov.querySelector('#cpMsg');if(m)m.textContent=LANG==='ur'?'Request Bheji Hai':'Request sent';
@@ -4849,8 +4864,25 @@ function videoCommentsSheet(id,replyTo){/* v96: TikTok jaisa — video peeche ch
   document.querySelectorAll('[data-vcreply]').forEach(b=>b.onclick=()=>
    videoCommentsSheet(id,{id:b.dataset.vcreply,name:b.dataset.vcname}));
   const rx=$('#vcReplyX');if(rx)rx.onclick=()=>videoCommentsSheet(id);
-  document.querySelectorAll('[data-vcemo]').forEach(b=>b.onclick=()=>{
-   const i=$('#vcIn');if(i){i.value+=b.dataset.vcemo;i.focus()}});
+  /* v139: emoji tap = direct comment, bhejna nahi parta (TikTok jaisa) */
+  document.querySelectorAll('[data-vcemo]').forEach(b=>b.onclick=async()=>{
+   if(b.disabled)return;
+   if(!canCommentOn(v))return toast(LANG==='ur'?'Is video par tum comment nahi kar sakte':'Comments are off for you');
+   b.disabled=true;b.style.transform='scale(1.35)';
+   const emo=b.dataset.vcemo;let ok=false;
+   if(replyTo){
+    const parentRow=feedComments.find(x=>x.id===replyTo.id);
+    const pid=parentRow&&parentRow.parent_id?parentRow.parent_id:replyTo.id;
+    let{data,error}=await sb.from('video_comments')
+     .insert({video_id:id,user_id:me.id,body:emo,parent_id:pid}).select().single();
+    if(error){const r=await sb.from('video_comments')
+      .insert({video_id:id,user_id:me.id,body:'@'+replyTo.name+' '+emo}).select().single();
+     data=r.data;error=r.error}
+    if(!error&&data){feedComments.push(data);ok=true;
+     document.querySelectorAll(`[data-commentcount="${id}"]`).forEach(e=>e.textContent=fmtN(vComments(id).length))}
+    else toast(LANG==='ur'?'Comment nahi gaya, dobara try karo':'Comment failed, try again');
+   }else ok=await postVideoComment(id,emo);
+   if(ok)videoCommentsSheet(id);else{b.disabled=false;b.style.transform=''}});
   document.querySelectorAll('[data-vclike]').forEach(b=>b.onclick=async()=>{
    const cid=b.dataset.vclike;
    if(_busyKeys.has('clike'+cid))return;_busyKeys.add('clike'+cid);
@@ -8875,13 +8907,28 @@ function requestsPage(){
 function requestsSheet(){requestsPage()}
 /* ---------- chat screens ---------- */
 async function openChat(otherId){
+ /* v139: cache mein chat na mile to server par bhi dekho (doosri
+    device se bani chat), warna har dafa nayi chat ban kar purani
+    baat ghayab lagti thi. Fail ho to false, bulane wala bata dega */
  let cid=Object.keys(convs).find(c=>convs[c].includes(me.id)&&convs[c].includes(otherId));
+ if(!cid){
+  try{const{data:mine}=await sb.from('conversation_members').select('conversation_id').eq('user_id',me.id);
+   const ids=(mine||[]).map(x=>x.conversation_id);
+   if(ids.length){const{data:theirs}=await sb.from('conversation_members')
+     .select('conversation_id').eq('user_id',otherId).in('conversation_id',ids);
+    if(theirs&&theirs.length)cid=theirs[0].conversation_id}}catch(e){}}
  if(!cid){cid=crypto.randomUUID();const{error}=await sb.from('conversations').insert({id:cid});
-  if(error)return toast(error.message);
-  const{error:memErr}=await sb.from('conversation_members').insert([{conversation_id:cid,user_id:me.id},{conversation_id:cid,user_id:otherId}]);
-  if(memErr)return toast('Chat nahi khuli, dobara try karo');
-  await loadAll()}
+  if(error){toast(LANG==='ur'?'Chat nahi khuli, dobara try karo':'Chat did not open, try again');return false}
+  let{error:memErr}=await sb.from('conversation_members').insert([{conversation_id:cid,user_id:me.id},{conversation_id:cid,user_id:otherId}]);
+  if(memErr){ /* ek ek karke dobara — aadhi bani chat atki na rahe */
+   await sb.from('conversation_members').insert({conversation_id:cid,user_id:me.id});
+   const r=await sb.from('conversation_members').insert({conversation_id:cid,user_id:otherId});
+   memErr=r.error}
+  if(memErr){toast(LANG==='ur'?'Chat nahi khuli, dobara try karo':'Chat did not open, try again');return false}
+  convs[cid]=[me.id,otherId];
+  loadAll().catch(()=>{})}
  view={kind:'chat',id:cid,other:otherId,title:profiles[otherId]?.name||'Chat'};renderView();
+ return true;
 }
 function chatSubText(){
  const v=view;if(!v)return '';
