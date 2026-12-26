@@ -4435,6 +4435,9 @@ function cpCacheGet(uid){try{return JSON.parse(localStorage.getItem('gupshup_cp_
 /* v83: profile picture walay layout mein — left naam/@username/counts/bio,
    right bari gol DP (+ gola sirf apne profile par), neeche icon tabs
    (videos / private / saved / liked) aur 3-column video grid. */
+function cpMsgLabel(uid){const rel=relState(uid),ur=LANG==='ur';
+ return rel==='friend'?(ur?'Chat karo':'Chat now'):rel==='sent'?(ur?'Request bheji hai':'Request sent')
+  :rel==='incoming'?(ur?'Request qabool karo':'Accept request'):(ur?'Dost banao':'Add friend')}
 function cpStreakHtml(uid){
  const mine=uid===me.id,ur=LANG==='ur';
  if(mine){const best=bestFriendStreak();
@@ -4502,7 +4505,7 @@ function cpInstantHtml(uid,p){
            <button class="cpmsg" id="cpShare">Profile share karo</button>`
     :relState(uid)==='incoming'?cpReqActions(uid)
     :`<button class="cpfollow${isF?' on':''}" data-followbtn="${uid}">${isF?'Following':(myFollowers.includes(uid)?'Follow back':'Follow')}</button>
-      <button class="cpmsg" id="cpMsg">Chat Karo</button>`,extra:cpStreakHtml(uid)})
+      <button class="cpmsg" id="cpMsg">${cpMsgLabel(uid)}</button>`,extra:cpStreakHtml(uid)})
  +cpTabsHtml(cpTab,'data-cptab0',mine,uid)
  +`<div id="cpGrid">${cpTab==='videos'&&c&&c.grid?c.grid:'<div class="cpgrid">'+'<div class="vsskel"></div>'.repeat(6)+'</div>'}</div>`}
 async function openCreatorProfile(uid,ctx){pauseFeedForOverlay();closeSheet();
@@ -4535,15 +4538,25 @@ async function openCreatorProfile(uid,ctx){pauseFeedForOverlay();closeSheet();
   const oldTxt=btn?btn.textContent:'';
   if(btn){btn.disabled=true;btn.textContent=LANG==='ur'?'Khul raha hai…':'Opening…'}
   const done=()=>{if(btn&&document.contains(btn)){btn.disabled=false;btn.textContent=oldTxt}};
-  try{const{data:fresh}=await sb.from('friendships').select('*')
+  try{const{data:fresh,error:ferr}=await sb.from('friendships').select('*')
     .or(`requester.eq.${me.id},addressee.eq.${me.id}`);
-   if(fresh&&fresh.length){const mine=fresh.filter(f=>f.requester===uid||f.addressee===uid);
-    if(mine.length){allFriendships=allFriendships.filter(f=>!(f.requester===uid||f.addressee===uid)).concat(mine);
-     friends=allFriendships.filter(f=>f.status==='accepted')}}}catch(e){}
+   /* v141: server par is bande ke saath koi row na ho to purani cache
+      wali 'accepted' row bhi hata do — warna app dost samajhti rehti
+      thi, chat server par banti hi nahi thi aur button bekaar lagta tha */
+   if(!ferr&&fresh){const mine=fresh.filter(f=>f.requester===uid||f.addressee===uid);
+    allFriendships=allFriendships.filter(f=>!(f.requester===uid||f.addressee===uid)).concat(mine);
+    friends=allFriendships.filter(f=>f.status==='accepted')}}catch(e){}
   const rel=relState(uid),p=profiles[uid];
   if(rel==='friend'){ov.remove();tab='chats';
    const ok=await openChat(uid);
-   if(!ok)toast(LANG==='ur'?'Chat nahi khuli, dobara try karo':'Chat did not open, try again');
+   if(!ok){/* server ne chat banane se roka = asal mein dosti pakki nahi.
+     Khamoshi nahi: request bhej kar saaf bata do */
+    const old=allFriendships.find(x=>x.requester===me.id&&x.addressee===uid&&x.status!=='accepted');
+    const{error:rerr}=old?await sb.from('friendships').update({status:'pending'}).eq('id',old.id)
+     :await sb.from('friendships').insert({requester:me.id,addressee:uid});
+    toast(rerr?(LANG==='ur'?'Chat nahi khuli. Pehle dost banna zaroori hai, request bhi nahi gayi — dobara try karo':'Chat did not open. You need to be friends first, and the request failed too — try again')
+     :(LANG==='ur'?'Chat ke liye pehle dost banna zaroori hai — friend request bhej di hai. Accept kare to chat khulegi':'You need to be friends to chat — friend request sent. Chat opens when they accept'));
+    loadAll().catch(()=>{})}
    return}
   if(rel==='sent'){done();return toast(LANG==='ur'?'Friend request pehle se bheji hui hai':'Friend request already sent')}
   if(rel==='incoming'){const f=allFriendships.find(x=>x.requester===uid&&x.addressee===me.id&&x.status==='pending');
@@ -4572,7 +4585,7 @@ async function openCreatorProfile(uid,ctx){pauseFeedForOverlay();closeSheet();
    if(likedOk){const t=ov.querySelector('[data-cptab="liked"],[data-cptab0="liked"]');if(t){t.click();return}}
    toast(LANG==='ur'?'Ye kul likes hain jo is ki videos par aaye':'Total likes on their videos')};
   const stb=root.querySelector('#cpStreakBtn');
-  if(stb)stb.onclick=()=>cpChatAction(stb)};
+  if(stb)stb.onclick=()=>cpChatAction(stb).catch(()=>toast(LANG==='ur'?'Kuch masla hua, dobara try karo':'Something went wrong, try again'))};
  {const b0=ov.querySelector('#cpBody');wireCpExtras(b0);
   const wireReq=root=>{const a=root.querySelector('[data-cpacc]'),r=root.querySelector('[data-cprej]');
    if(a)a.onclick=async()=>{a.disabled=true;
@@ -4592,7 +4605,7 @@ async function openCreatorProfile(uid,ctx){pauseFeedForOverlay();closeSheet();
    b0.querySelectorAll('[data-cptab0]').forEach(x=>x.classList.toggle('on',x===b))});
   b0.querySelectorAll('[data-cplist0]').forEach(b=>b.onclick=()=>openFollowPage(uid,b.dataset.cplist0));
   const ms0=b0.querySelector('#cpMsg');
-  if(ms0)ms0.onclick=()=>cpChatAction(ms0);
+  if(ms0)ms0.onclick=()=>cpChatAction(ms0).catch(()=>toast(LANG==='ur'?'Kuch masla hua, dobara try karo':'Something went wrong, try again'));
   const dc0=b0.querySelector('[data-cpdrafts]');if(dc0)dc0.onclick=()=>showDrafts();
   b0.querySelectorAll('[data-cpvid]').forEach(b=>b.onclick=()=>{
    ov.remove();closeSheet();tab='videos';view=null;feedMode='foryou';feedQ='';
@@ -4668,7 +4681,7 @@ async function openCreatorProfile(uid,ctx){pauseFeedForOverlay();closeSheet();
            <button class="cpmsg" id="cpShare">Profile share karo</button>`
     :relState(uid)==='incoming'?cpReqActions(uid)
     :`<button class="cpfollow${isF?' on':''}" data-followbtn="${uid}">${isF?'Following':(myFollowers.includes(uid)?'Follow back':'Follow')}</button>
-      <button class="cpmsg" id="cpMsg">${relState(uid)==='friend'?'Chat Karo':relState(uid)==='sent'?'Request Bheji Hai':'Chat Karo'}</button>`,extra:cpStreakHtml(uid)})
+      <button class="cpmsg" id="cpMsg">${cpMsgLabel(uid)}</button>`,extra:cpStreakHtml(uid)})
   +cpTabsHtml(cpTab,'data-cptab',mine,uid)
   +`<div id="cpGrid">${grid(tabList())}</div>`;
  try{const gj=grid(publicVids);
@@ -4693,7 +4706,7 @@ async function openCreatorProfile(uid,ctx){pauseFeedForOverlay();closeSheet();
  const sh=body.querySelector('#cpShare');
  if(sh)sh.onclick=shareProfile;
  const msg=body.querySelector('#cpMsg');
- if(msg)msg.onclick=()=>cpChatAction(msg);
+ if(msg)msg.onclick=()=>cpChatAction(msg).catch(()=>toast(LANG==='ur'?'Kuch masla hua, dobara try karo':'Something went wrong, try again'));
  wireCpExtras(body);
  body.querySelectorAll('[data-cplist]').forEach(b=>b.onclick=()=>
   openFollowPage(uid,b.dataset.cplist,{following,followers,foCount,frCount}));
