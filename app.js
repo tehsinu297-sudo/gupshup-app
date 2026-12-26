@@ -158,7 +158,7 @@ const TR=[
 ['Video bhej rahe hain','Sending video'],['Photo bhej rahe hain','Sending photo'],
 ['Voice bhej rahe hain','Sending voice'],['Video bheji hai','Video sent'],['Photo bheji hai','Photo sent'],
 ['Voice message bheja hai','Voice message sent'],['Sticker bheja hai','Sticker sent'],
-['Video upload ho rahi hai','Uploading video'],['Photo upload ho rahi hai','Uploading photo'],
+['Video upload ho rahi hai','Uploading video'],['Peeche chalao, app use karo','Keep browsing while it uploads'],['Video record karo','Record video'],['Camera se nayi video banao','Record a new video with your camera'],['Photo upload ho rahi hai','Uploading photo'],
 ['Status upload ho raha hai','Uploading status'],['Video download ho rahi hai','Downloading video'],
 ['Photo download ho rahi hai','Downloading photo'],
 ['Dobara bhejo','Send again'],['dobara try karo','try again'],['Dobara try karo','Try again'],
@@ -1139,7 +1139,7 @@ function usernameError(u){u=(u||'').trim().toLowerCase();if(u.length<8)return 'U
 function suggestions(name,base){const b=(base||name||'user').toLowerCase().replace(/[^a-z]/g,'').slice(0,10)||'user';const out=[];for(const s of ['786pk','123pk','786khan','123','007pk','786','1234','pk786']){const u=(b+s).slice(0,30);if(!usernameError(u)&&!out.includes(u))out.push(u)}return out.slice(0,5)}
 const COLORS=['#f15c6d','#53bdeb','#25d366','#ffb02e','#b388ff','#ff8a65','#4dd0e1','#aed581'];
 function nameColor(id){let h=0;for(const c of String(id))h=(h*31+c.charCodeAt(0))%997;return COLORS[h%COLORS.length]}
-const APP_V='135';
+const APP_V='138';
 /* v58: "Naya version" banner BILKUL hata diya (Ali: "New version khatao").
    Koi banner nahi, koi toast nahi, app khud reload bhi nahi hogi.
    Update khamoshi se sirf agli dafa app khulne par lagega: naya service
@@ -2925,6 +2925,32 @@ function dlPill(pct,done){
  dlPillTimer=setTimeout(()=>{const e=document.getElementById('dlPill');if(e)e.remove()},
   pct!=null&&pct>=100?3000:25000);
 }
+/* v138: upload peeche chale — neeche chhota pill asal % ke saath,
+   cover tasveer, tap par upload screen wapas, ✕ se cancel. */
+let upPillTimer=null;
+function upPill(pct,opts={}){
+ let el=document.getElementById('upPill');
+ clearTimeout(upPillTimer);
+ if(opts.done!=null){
+  if(el){el.querySelector('.upptx').textContent=opts.done;
+   const bar=el.querySelector('.uppbar i');if(bar)bar.style.width='100%';
+   const x=el.querySelector('.uppx');if(x)x.remove();
+   upPillTimer=setTimeout(()=>{const e=document.getElementById('upPill');if(e)e.remove()},2600)}
+  return}
+ if(!el){el=document.createElement('div');el.id='upPill';
+  el.innerHTML='<img class="uppcover" alt=""><span class="uppmid"><span class="upptx"></span><span class="uppbar"><i></i></span></span><button class="uppx" aria-label="Cancel upload">✕</button>';
+  document.body.append(el)}
+ const img=el.querySelector('.uppcover');
+ if(opts.cover&&img.getAttribute('src')!==opts.cover)img.src=opts.cover;
+ img.style.display=opts.cover?'':'none';
+ el.querySelector('.upptx').textContent='Uploading… '+Math.max(0,Math.min(100,Math.round(pct||0)))+'%';
+ el.querySelector('.uppbar i').style.width=Math.max(0,Math.min(100,pct||0))+'%';
+ el.onclick=e=>{if(e.target.closest('.uppx'))return;if(opts.onOpen)opts.onOpen()};
+ const x=el.querySelector('.uppx');
+ if(x)x.onclick=e=>{e.stopPropagation();if(opts.onCancel)opts.onCancel()};
+}
+function upPillHide(){clearTimeout(upPillTimer);
+ const e=document.getElementById('upPill');if(e)e.remove()}
 function saveVideoNative(url,name,onFail){
  if(window.GupShupNative&&window.GupShupNative.saveVideo){
   try{window.GupShupNative.saveVideo(url,name);dlPill(null);setTimeout(()=>dlPill(null,'Saving to gallery — check notification'),5000);return true}catch(e){}}
@@ -4976,22 +5002,25 @@ async function showDrafts(){
    Gallery band/cancel karo to app wahi rehta hai jahan thay. */
 async function pickVideoDirect(){pauseFeedForOverlay();
  const drafts=await draftAll();
- if(drafts.length){
-  sheet(`<h3>Create video</h3>
-   <button class="setrow" id="cvNew"><span class="grow"><div class="t">Upload video</div>
-    <div class="d">Choose a video from your gallery</div></span></button>
-   <button class="setrow" id="cvDrafts"><span class="grow"><div class="t">Drafts (${drafts.length})</div>
-    <div class="d">Your saved draft videos</div></span></button>`,()=>{
-   $('#cvNew').onclick=()=>{closeSheet();pickVideoFile()};
-   $('#cvDrafts').onclick=()=>showDrafts();
-  });
-  return;
- }
- pickVideoFile();
+ sheet(`<h3>Create video</h3>
+  <button class="setrow" id="cvRecord"><span class="grow"><div class="t">Video record karo</div>
+   <div class="d">Camera se nayi video banao</div></span></button>
+  <button class="setrow" id="cvNew"><span class="grow"><div class="t">Upload video</div>
+   <div class="d">Choose a video from your gallery</div></span></button>
+  ${drafts.length?`<button class="setrow" id="cvDrafts"><span class="grow"><div class="t">Drafts (${drafts.length})</div>
+   <div class="d">Your saved draft videos</div></span></button>`:''}`,()=>{
+  $('#cvRecord').onclick=()=>{closeSheet();pickVideoFile(true)};
+  $('#cvNew').onclick=()=>{closeSheet();pickVideoFile(false)};
+  const d=$('#cvDrafts');if(d)d.onclick=()=>showDrafts();
+ });
 }
-function pickVideoFile(){
+function pickVideoFile(camera){
  const inp=document.createElement('input');
  inp.type='file';inp.accept='video/*';
+ /* camera: phone ka asal camera khulta hai (web app ke andar
+    effects wala camera nahi ban sakta — record karke wapas yahin
+    editor mein aa jati hai, bilkul gallery wali video ki tarah) */
+ if(camera)inp.setAttribute('capture','environment');
  inp.style.display='none';document.body.append(inp);
  inp.onchange=()=>{const f=inp.files&&inp.files[0];inp.remove();
   if(f)uploadVideoSheet(f);else maybeResumeFeed()};
@@ -5438,18 +5467,49 @@ function uploadVideoSheet(picked,draft){pauseFeedForOverlay();
   const hashtags=(st.caption.match(/#[\w\u0600-\u06FF]+/g)||[]).join(' ');
   let caption=st.caption.replace(/#[\w\u0600-\u06FF]+/g,'').replace(/\s+/g,' ').trim();
   st.tagged.forEach(u=>{if(!caption.includes('@'+u))caption=(caption+' @'+u).trim()});
-  ov.innerHTML=`<div class="upbody upprogress">
-    <button class="upcancelx" id="upCancel" aria-label="Upload cancel karo">✕</button>
-    ${st.coverUrl?`<img class="upprogcover" src="${st.coverUrl}" alt="">`:''}
-    <div class="upring2" id="upRing" style="--p:0"><i id="upProgPct">0%</i></div></div>`;
+  /* v138: upload screen TikTok jaisi — video poori screen par bari
+     chalti hui, progress neeche chhoti patti + asal %, Cancel saaf,
+     aur peeche chalao to banda feed dekhta rahe, pill progress dikhaye */
+  let minimized=false,lastPct=0;
+  ov.style.display='';
+  ov.innerHTML=`<div class="upprev upfull">
+    <video id="upFullVid" src="${st.url}" loop playsinline autoplay muted${st.filter?' style="filter:'+vidFilterCss(st.filter)+'"':''}></video>
+    <div class="upprevgrad"></div>
+    ${st.ovText?`<div class="upovtext">${esc(st.ovText)}</div>`:''}
+    ${st.ovSticker?`<div class="upovstk">${esc(st.ovSticker)}</div>`:''}
+    <div class="upfulltop">
+     <button class="upfullmin" id="upMin" aria-label="Peeche chalao, app use karo">⌄</button>
+     <div class="upfulltitle">Video upload ho rahi hai</div>
+     <button class="upfullcancel" id="upCancel">Cancel karo</button>
+    </div>
+    <div class="upfullbot">
+     ${caption?`<div class="upfullcap">${esc(caption)}</div>`:''}
+     <div class="upfullrow"><span id="upProgTx">Uploading… 0%</span>
+      <button class="upfullbg" id="upBg">Peeche chalao, app use karo</button></div>
+     <div class="upfullbar"><i id="upProgFill"></i></div>
+    </div></div>`;
+  const fv=q('#upFullVid');if(fv)fv.play().catch(()=>{});
+  const showPill=()=>upPill(lastPct,{cover:st.coverUrl,
+   onCancel:()=>token.cancel(),
+   onOpen:()=>{minimized=false;ov.style.display='';upPillHide();
+    pauseFeedForOverlay();const v2=q('#upFullVid');if(v2)v2.play().catch(()=>{})}});
+  const minimize=()=>{minimized=true;ov.style.display='none';
+   const v2=q('#upFullVid');if(v2)v2.pause();
+   showPill();maybeResumeFeed()};
   q('#upCancel').onclick=()=>token.cancel();
-  const setProg=p=>{const r=q('#upRing'),pc=q('#upProgPct');
-   if(r)r.style.setProperty('--p',p);if(pc)pc.textContent=p+'%'};
+  q('#upMin').onclick=minimize;
+  q('#upBg').onclick=minimize;
+  const setProg=p=>{lastPct=Math.max(0,Math.min(100,Math.round(p)));
+   const fill=q('#upProgFill'),tx=q('#upProgTx');
+   if(fill)fill.style.width=lastPct+'%';
+   if(tx)tx.textContent='Uploading… '+lastPct+'%';
+   if(minimized)showPill()};
+  const backToPost=()=>{minimized=false;ov.style.display='';upPillHide();screenPost()};
   try{
    let f=st.file,converted=false; /* HQ on = asal file, jaisi hai waisi */
    if(!st.highQuality){
     const conv=await convertStandard(st,token,p=>setProg(Math.round(p*0.5)));
-    if(token.cancelled){st.busy=false;shadeDone('vidpost');screenPost();return}
+    if(token.cancelled){st.busy=false;shadeDone('vidpost');backToPost();return}
     if(conv){f=conv;converted=true}
     else toast('Standard quality is not supported on this phone, posting in high quality');
    }
@@ -5458,7 +5518,7 @@ function uploadVideoSheet(picked,draft){pauseFeedForOverlay();
     f=new File([f],'gupshup-video.'+ext,{type:f.type||'video/mp4'})}
    let url=await uploadWithProgress(f,'video-',
     p=>setProg(converted?50+Math.round(p*0.5):p),'Video upload ho rahi hai',{id:'vidpost',token});
-   if(token.cancelled){st.busy=false;shadeDone('vidpost');screenPost();return}
+   if(token.cancelled){st.busy=false;shadeDone('vidpost');backToPost();return}
    if(!url)throw new Error('upload');
    const trimmed=!converted&&st.dur>0&&(st.trimS>0.05||st.trimE<st.dur-0.05);
    if(trimmed)url+='#s='+st.trimS.toFixed(1)+'&e='+st.trimE.toFixed(1);
@@ -5468,7 +5528,7 @@ function uploadVideoSheet(picked,draft){pauseFeedForOverlay();
    if(token.cancelled){st.busy=false;
     const paths=[storagePathOf(url),storagePathOf(cover_url)].filter(Boolean);
     if(paths.length)try{await sb.storage.from('gupshup').remove(paths)}catch(e){}
-    screenPost();return}
+    backToPost();return}
    const meta={location:st.location,link:st.link,language:st.language,
     disclosure:st.disclosure,reuse:st.reuse,highQuality:st.highQuality,adult:st.adult,
    ovText:st.ovText,ovSticker:st.ovSticker,filter:st.filter,speed:st.speed||1};
@@ -5492,10 +5552,17 @@ function uploadVideoSheet(picked,draft){pauseFeedForOverlay();
     throw ins.error;
    }
    if(st.draftId)await draftDel(st.draftId);
-   st.busy=false;close();feedLoaded=false;feedMode='foryou';feedQ='';tab='videos';view=null;
-   toast('Video post ho gayi ');renderVideos();
+   st.busy=false;feedLoaded=false;
+   if(minimized){ /* peeche upload hua: banda jahan hai wahi rahe,
+      pill par ho gaya dikhe, feed agli dafa taza video ke saath */
+    upPill(100,{done:'Video post ho gayi'});
+    ov.remove();if(st.url)URL.revokeObjectURL(st.url);
+    toast('Video post ho gayi ');
+    if(tab==='videos'&&!view){feedMode='foryou';feedQ='';renderVideos()}
+   }else{upPillHide();close();feedMode='foryou';feedQ='';tab='videos';view=null;
+    toast('Video post ho gayi ');renderVideos()}
   }catch(e){st.busy=false;shadeDone('vidpost');
-   if(!token.cancelled)toast('Video post nahi hui, dobara try karo');screenPost()}
+   if(!token.cancelled)toast('Video post nahi hui, dobara try karo');backToPost()}
  }
  if(picked instanceof File)setFile(picked);
  else if(draft&&draft.file)setFile(draft.file);
