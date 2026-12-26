@@ -1,7 +1,7 @@
 // GupShup service worker — v28
 // Har deploy par CACHE version aur index.html ke ?v= number barhao.
-const CACHE = 'gupshup-v119';
-const ASSETS = ['./', 'index.html', 'styles.css?v=119', 'app.js?v=119', 'config.js?v=119', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-192.png', 'icons/icon-maskable-512.png', 'assets/room-city.jpg', 'assets/room-pakistan.jpg', 'assets/room-world.jpg'];
+const CACHE = 'gupshup-v120';
+const ASSETS = ['./', 'index.html', 'styles.css?v=120', 'app.js?v=120', 'config.js?v=120', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/badge-96.png', 'icons/badge-192.png', 'icons/icon-512.png', 'icons/icon-maskable-192.png', 'icons/icon-maskable-512.png', 'assets/room-city.jpg', 'assets/room-pakistan.jpg', 'assets/room-world.jpg'];
 
 self.addEventListener('install', e => {
   e.waitUntil(
@@ -249,7 +249,7 @@ self.addEventListener('push', e => {
   const opts = {
     body: d.body || 'New message',
     icon: (typeof d.icon === 'string' && /^https:\/\//.test(d.icon)) ? d.icon : 'icons/icon-192.png',
-    badge: 'icons/icon-192.png',
+    badge: 'icons/badge-96.png',
     vibrate: NOTIF_VIBRATE,
     tag: d.tag || 'gupshup',
     renotify: true,
@@ -296,7 +296,7 @@ self.addEventListener('push', e => {
       if (key && Array.isArray(secretKeys) && secretKeys.includes(key)) {
         await self.registration.showNotification('GupShup', {
           body: 'New message', icon: 'icons/icon-192.png',
-          badge: 'icons/icon-192.png', vibrate: NOTIF_VIBRATE,
+          badge: 'icons/badge-96.png', vibrate: NOTIF_VIBRATE,
           tag: 'gupshup', renotify: true, silent: false,
           timestamp: Date.now(), data: { url: './' },
         });
@@ -369,7 +369,7 @@ self.addEventListener('notificationclick', e => {
         try { lang2 = (await swKvGet('lang')) || 'en'; } catch (err) {}
         await self.registration.showNotification('GupShup', {
           body: (lang2 === 'ur' ? 'Jawab bhej diya: ' : 'Reply sent: ') + replyText.slice(0, 80),
-          icon: 'icons/icon-192.png', badge: 'icons/icon-192.png',
+          icon: 'icons/icon-192.png', badge: 'icons/badge-96.png',
           tag: 'gupshup-replied', silent: true,
         });
         const ns = await self.registration.getNotifications({ tag: 'gupshup-replied' });
