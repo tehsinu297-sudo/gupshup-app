@@ -55,7 +55,7 @@ const TR=[
 ['thodi dair baad wapas aa sakte ho','you can come back after a while'],
 ['Reports nahi khuli','Reports could not be opened'],['Report delete nahi hui','Report could not be deleted'],
 ['Report nahi gayi','Report could not be sent'],['Report nahi bani, internet check karke dobara kholo','Report could not be built. Check your internet and open again'],
-['Video 7 din baad khud hat jati hai, is liye report mein wohi videos hain jo abhi app mein hain.','Videos delete themselves after 7 days, so this report only shows videos still in the app.'],
+['Report mein wohi videos hain jo abhi app mein hain.','This report only shows videos still in the app.'],
 ['Apni saari private aur group chats ek file mein download kar lo, apne paas mehfooz rakhne ke liye.','Download all your private and group chats in one file to keep them safe.'],
 ['Dost ki private chat kholo, upar voice call aur video call ke button hain. App band ho to call ki notification aa sakti hai, lekin ring nahi bajegi — notification tap karke app kholo, phir call uthao. Mobile data par call na lage to WiFi par try karo.','Open a friend\u2019s private chat — the voice call and video call buttons are at the top. If the app is closed you may get a call notification, but it will not ring — tap the notification, open the app, then answer. If it does not connect on mobile data, try WiFi.'],
 ['Nikala hua','Removed'],['Cover badlo','Edit cover'],['Comments allow karo','Allow comments'],
@@ -500,7 +500,7 @@ const TR=[
 ['Meri Chats Download Karo','Download my chats'],['Hisab ho raha hai…','Calculating…'],['Cache saaf karo','Clear cache'],
 ['Phone mein save app ki purani files saaf ho jayengi. Chats aur account ko kuch nahi hoga.','Old app files saved on this phone will be cleared. Your chats and account are safe.'],
 ['Is Phone Ka Cache Saaf Karo','Clear cache on this phone'],
-['Chats aur photos server par save hote hain. Videos 7 din aur status 24 ghante baad khud hat jate hain, taake jagah bachi rahe.','Chats and photos are saved on the server (free plan): 500 MB database, 1 GB files.'],
+['Chats aur photos server par save hote hain. Status 24 ghante baad khud hat jata hai, videos rehti hain jab tak tum khud delete na karo.','Chats and photos are saved on the server (free plan): 500 MB database, 1 GB files.'],
 ['Photo khud load ho jaye. Band karo to photo tap karne par khulegi','Photos load automatically. Turn off to open photos only when tapped'],
 ['Ye HEIC photo is phone par nahi khulti. Gallery mein screenshot le kar woh photo lagao, ya JPG/PNG wali chuno','This HEIC photo does not open on this phone. Take a screenshot in the gallery and use that, or choose a JPG/PNG photo'],
 ['par aisi lagegi.','will look like this.'],['Theek hai to Save dabao, warna wapas crop karo','Tap Save if it looks right, or crop again'],
@@ -532,7 +532,7 @@ const TR=[
 ['Caption likho… #hashtag @dost','Write a caption… #hashtag @friend'],
 ['Dost tag karo','Tag friends'],['Tag hatao','Remove tag'],
 ['Kon dekh sakta hai','Who can watch'],['Log comment kar saken','People can comment'],
-['Post karne se video upload ho jayegi aur 7 din baad khud delete ho jayegi.','Posting will upload the video and it will delete itself after 7 days.'],
+['Post karne se video upload ho jayegi aur tumhari profile par rahegi.','Posting will upload the video and it will stay on your profile.'],
 ['Slider ghumao, jo frame pasand aaye wohi cover hoga','Move the slider, the frame you like will be the cover'],
 ['Ye cover rakho','Use this cover'],
 ['Kin logon ko chhupana hai?','Hide from whom?'],['Naam ya username likho...','Name or username...'],
@@ -3430,8 +3430,7 @@ function saveFeedCache(){try{
 function hydrateFeedCache(){try{
   const c=JSON.parse(localStorage.getItem('gupshup_feed_cache')||'null');
   if(!c||!c.v||!c.v.length||(c.uid&&me&&c.uid!==me.id))return false;
-  const cut=Date.now()-FEED_MS;
-  feedVideos=c.v.filter(x=>new Date(x.created_at).getTime()>cut&&!blocks.includes(x.user_id));
+  feedVideos=c.v.filter(x=>!blocks.includes(x.user_id));
   if(!feedVideos.length)return false;
   feedLikes=c.l||[];feedComments=c.c||[];myFollows=c.f||[];return true}catch(e){return false}}
 let feedCommentLikes=[],feedFocusId=null;const feedViewed=new Set();
@@ -3469,7 +3468,7 @@ const fmtN=n=>{n=+n||0;return n>=1e6?(n/1e6).toFixed(1).replace(/\.0$/,'')+'M':n
 const heartSvg=f=>`<svg viewBox="0 0 24 24" width="34" height="34" fill="${f?'#fe2c55':'none'}" stroke="${f?'#fe2c55':'#fff'}" stroke-width="1.9" stroke-linejoin="round"><path d="M12 20.7C6.4 17 3 13.6 3 9.9 3 7.2 5 5 7.6 5c1.7 0 3.4.9 4.4 2.4C13 5.9 14.7 5 16.4 5 19 5 21 7.2 21 9.9c0 3.7-3.4 7.1-9 10.8z"/></svg>`;
 const cmtSvg=`<svg viewBox="0 0 24 24" width="33" height="33" fill="#fff"><path d="M12 3C6.5 3 2 6.9 2 11.8c0 2.7 1.4 5.2 3.7 6.7-.2 1.2-.7 2.6-1.5 3.7 2-.2 4-1 5.4-2 .8.2 1.6.3 2.4.3 5.5 0 10-3.9 10-8.7S17.5 3 12 3z"/></svg>`;
 const shareSvg=`<svg viewBox="0 0 24 24" width="32" height="32" fill="#fff"><path d="M13 5.2V3l8 7-8 7v-2.2C7 14.8 4.3 16.6 2.5 20 2.7 13.5 5.6 8.6 13 5.2z"/></svg>`;
-const FEED_MS=7*864e5; /* video 7 din baad khud saaf — storage bache */
+/* v129: videos ka koi auto-delete nahi — jab tak banda khud delete na kare, video rehti hai */
 /* v112: Post options (location/link/language/disclosure/reuse/HQ/18+).
    Asal columns supabase/video-post-options-v112.sql mein hain; jab tak woh
    SQL nahi chalta, ye maloomat caption ke aakhir mein chhupi hui jaati hai
@@ -3506,16 +3505,10 @@ const VID_FILTERS={vivid:'saturate(1.5) contrast(1.08)',warm:'sepia(.35) saturat
 const vidFilterCss=f=>VID_FILTERS[f]||'';
 async function loadFeed(){
  try{
-  const cut=new Date(Date.now()-FEED_MS).toISOString();
-  if(!feedCleaned){feedCleaned=true;
-   (async()=>{try{const{data:old}=await sb.from('videos').select('id,video_url,cover_url').eq('user_id',me.id).lt('created_at',cut);
-    const paths=(old||[]).flatMap(x=>[storagePathOf(x.video_url),storagePathOf(x.cover_url)]).filter(Boolean);
-    if(paths.length)await sb.storage.from('gupshup').remove(paths);
-    if(old&&old.length)await sb.from('videos').delete().eq('user_id',me.id).lt('created_at',cut);
-   }catch(e){}})();}
+  /* v129: 7-day auto-delete khatam — videos khud delete nahi hoti,
+     purani videos profile aur feed mein rehti hain. */
   feedMoreDone=false;
-  const{data,error}=await sb.from('videos').select('*').gte('created_at',cut)
-   .order('created_at',{ascending:false}).limit(60);
+  const{data,error}=await sb.from('videos').select('*').order('created_at',{ascending:false}).limit(60);
   if(error)throw error;
   feedVideos=(data||[]).filter(v=>!blocks.includes(v.user_id));
   feedOk=true;
@@ -3541,10 +3534,8 @@ async function loadMoreFeed(){
  if(feedMoreBusy||feedMoreDone||!feedVideos.length)return;
  feedMoreBusy=true;
  try{
-  const cut=new Date(Date.now()-FEED_MS).toISOString();
   const oldest=[...feedVideos].sort((a,b)=>new Date(a.created_at)-new Date(b.created_at))[0];
-  const{data,error}=await sb.from('videos').select('*').gte('created_at',cut)
-   .lt('created_at',oldest.created_at)
+  const{data,error}=await sb.from('videos').select('*').lt('created_at',oldest.created_at)
    .order('created_at',{ascending:false}).limit(40);
   if(error)throw error;
   const fresh=(data||[]).filter(v=>!blocks.includes(v.user_id)&&canSeeVideo(v)
@@ -3839,9 +3830,8 @@ function vsTagStats(vids){
 async function vsFetchTrend(){
  if(vsTrend&&Date.now()-vsTrendAt<60000)return vsTrend;
  try{
-  const cut=new Date(Date.now()-FEED_MS).toISOString();
   const{data}=await sb.from('videos').select('hashtags,caption,views,audience,user_id')
-   .gte('created_at',cut).order('created_at',{ascending:false}).limit(200);
+   .order('created_at',{ascending:false}).limit(200);
   vsTrend=vsTagStats((data||[]).filter(v=>canSeeVideo(v)&&!blocks.includes(v.user_id)));vsTrendAt=Date.now();
  }catch(e){vsTrend=vsTagStats(feedVideos)}
  return vsTrend;}
@@ -3852,7 +3842,6 @@ function vsMerge(vids,likes,comments){
  (comments||[]).forEach(c=>{if(!feedComments.some(x=>x.id===c.id))feedComments.push(c)});}
 async function vsFetch(q){
  const clean=vsClean(q),isTag=q.trim().startsWith('#');
- const cut=new Date(Date.now()-FEED_MS).toISOString();
  const like='%'+vsLike(clean.replace(/[,()]/g,' '))+'%';
  let users=[];
  try{
@@ -3865,14 +3854,13 @@ async function vsFetch(q){
    ((p.name||'')+' '+(p.username||'')).toLowerCase().includes(clean.toLowerCase()));}
  let vids=[];
  try{
-  let query=sb.from('videos').select('*').gte('created_at',cut)
-   .or(`caption.ilike.${like},hashtags.ilike.${like}`)
+  let query=sb.from('videos').select('*').or(`caption.ilike.${like},hashtags.ilike.${like}`)
    .order('created_at',{ascending:false}).limit(60);
   const{data}=await query;vids=data||[];
   const uids=users.map(u=>u.id).filter(id=>id!==me.id);
   if(uids.length&&!isTag){
    const{data:uv}=await sb.from('videos').select('*').in('user_id',uids)
-    .gte('created_at',cut).order('created_at',{ascending:false}).limit(40);
+    .order('created_at',{ascending:false}).limit(40);
    (uv||[]).forEach(v=>{if(!vids.some(x=>x.id===v.id))vids.push(v)});}
  }catch(e){vids=feedVideos.filter(v=>((v.caption||'')+' '+(v.hashtags||''))
    .toLowerCase().includes(clean.toLowerCase()))}
@@ -4466,11 +4454,10 @@ async function openCreatorProfile(uid,ctx){pauseFeedForOverlay();closeSheet();
    feedFocusId=b.dataset.cpvid;feedLoaded=true;renderVideos()});}
  let following=[],followers=[],vids=[],likes=[],likedVids=[],savedVids=[];
  try{
-  const cut=new Date(Date.now()-FEED_MS).toISOString();
   const[fg,fr,vd]=await Promise.all([
    sb.from('follows').select('following_id').eq('follower_id',uid),
    sb.from('follows').select('follower_id').eq('following_id',uid),
-   sb.from('videos').select('*').eq('user_id',uid).gte('created_at',cut).order('created_at',{ascending:false}).limit(60)]);
+   sb.from('videos').select('*').eq('user_id',uid).order('created_at',{ascending:false}).limit(60)]);
   following=(fg.data||[]).map(x=>x.following_id);followers=(fr.data||[]).map(x=>x.follower_id);
   vids=(vd.data||[]).filter(v=>!blocks.includes(v.user_id));
   const ids=vids.map(v=>v.id);
@@ -4479,8 +4466,7 @@ async function openCreatorProfile(uid,ctx){pauseFeedForOverlay();closeSheet();
    sb.from('video_likes').select('video_id').eq('user_id',uid).limit(60)]);
   likes=lk.data||[];
   const myIds=(my.data||[]).map(x=>x.video_id);
-  if(myIds.length){const{data}=await sb.from('videos').select('*').in('id',myIds).gte('created_at',cut)
-   .order('created_at',{ascending:false});
+  if(myIds.length){const{data}=await sb.from('videos').select('*').in('id',myIds).order('created_at',{ascending:false});
    likedVids=(data||[]).filter(v=>!blocks.includes(v.user_id)&&canSeeVideo(v));
    const lids=likedVids.map(v=>v.id).filter(id=>!ids.includes(id));
    if(lids.length){const{data:ll}=await sb.from('video_likes').select('*').in('video_id',lids);
@@ -4505,7 +4491,7 @@ async function openCreatorProfile(uid,ctx){pauseFeedForOverlay();closeSheet();
     .eq('user_id',uid).order('created_at',{ascending:false}).limit(60);
    const sids=(sv||[]).map(x=>x.video_id);
    if(sids.length){const{data:svv}=await sb.from('videos').select('*').in('id',sids)
-     .gte('created_at',cut);
+     ;
     savedVids=sids.map(id=>(svv||[]).find(v=>v.id===id)).filter(Boolean);
     savedVids.forEach(v=>{if(!feedVideos.some(x=>x.id===v.id))feedVideos.push(v)})}
   }catch(e){}}
