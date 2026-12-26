@@ -2602,3 +2602,49 @@ body.reduce-motion *{animation:none!important;transition:none!important}
 /* v125 dost streak + room topic */
 .streakpill{display:inline-flex;align-items:center;gap:2px;margin-left:7px;padding:1px 8px;border-radius:999px;background:rgba(255,122,24,.16);color:#ffb26b;font-size:12px;font-weight:700;vertical-align:2px}
 .topicbar{background:rgba(37,211,102,.12)}
+
+/* ===== v126 FUN redesign — rang, zindagi, mazay wali harkat (halki) ===== */
+:root{--fun1:#ffcf00;--fun2:#ff3d7f;--fun3:#00d4ff;--fun4:#2bff6a;--fun5:#a55bff}
+.confettibox{position:fixed;inset:0;pointer-events:none;z-index:99999;overflow:hidden}
+.confettibox i{position:absolute;top:-14px;width:9px;height:14px;border-radius:2px;animation:confFall linear forwards}
+@keyframes confFall{to{transform:translateY(108vh) rotate(720deg);opacity:.9}}
+/* streak aag bharke */
+.streakpill{background:linear-gradient(90deg,rgba(255,122,24,.28),rgba(255,61,127,.22));color:#ffc46b;animation:flamePulse 1.6s ease-in-out infinite}
+@keyframes flamePulse{0%,100%{transform:scale(1)}50%{transform:scale(1.09)}}
+/* status ring ghume + rang biranga */
+.stitem .ringwrap{background:conic-gradient(from 0deg,var(--fun1),var(--fun2),var(--fun5),var(--fun3),var(--fun4),var(--fun1));animation:ringSpin 5s linear infinite;box-shadow:0 0 16px rgba(255,61,127,.5)}
+.stitem .ringwrap.seen{background:conic-gradient(from 0deg,#374248,#5a6b73,#374248);animation:none;box-shadow:none}
+@keyframes ringSpin{to{filter:hue-rotate(360deg)}}
+.av.ring{border-color:transparent;background:linear-gradient(#0b141a,#0b141a) padding-box,conic-gradient(from 210deg,var(--fun1),var(--fun2),var(--fun3),var(--fun4),var(--fun1)) border-box;border:3px solid transparent;box-shadow:0 0 14px rgba(255,207,0,.45)}
+/* online dost chamke */
+.ondot,.online-dot{animation:onPulse 1.8s ease-in-out infinite}
+@keyframes onPulse{0%,100%{box-shadow:0 0 0 0 rgba(43,255,106,.55)}50%{box-shadow:0 0 0 6px rgba(43,255,106,0)}}
+/* room topic mazay wala card */
+.topicbar{background:linear-gradient(90deg,rgba(255,207,0,.20),rgba(255,61,127,.16),rgba(0,212,255,.16));border-radius:14px;margin:6px 10px;animation:topicGlow 3s ease-in-out infinite}
+@keyframes topicGlow{0%,100%{filter:brightness(1)}50%{filter:brightness(1.18)}}
+/* nav active mazay se uchle, badge pop */
+.navbtn.on svg,.tabbtn.on svg{animation:navBounce .45s ease}
+@keyframes navBounce{0%{transform:translateY(0) scale(1)}40%{transform:translateY(-4px) scale(1.18)}100%{transform:translateY(0) scale(1)}}
+.badge,.feedbadge{animation:badgePop .4s ease}
+@keyframes badgePop{0%{transform:scale(.4)}60%{transform:scale(1.25)}100%{transform:scale(1)}}
+/* like/follow button dabne par spring */
+[data-vlike]:active,.cpfollow:active{transform:scale(1.22)}
+.cpfollow{transition:transform .18s ease}
+.cpfollow:not(.on){background:linear-gradient(90deg,var(--fun2),#ff7a18);color:#fff;border:0}
+/* chat list row naye message par halki chamak */
+.row.unread .name{color:#fff}
+.row:active{transform:scale(.99)}
+/* notification banner mazay wala */
+.pushbanner{border-radius:18px;box-shadow:0 10px 32px rgba(255,61,127,.35);animation:bannerDrop .45s cubic-bezier(.2,1.4,.4,1)}
+@keyframes bannerDrop{from{transform:translateY(-70px) scale(.95);opacity:0}to{transform:translateY(0) scale(1);opacity:1}}
+/* activity card rang biranga */
+.actcard{background:linear-gradient(135deg,rgba(255,207,0,.16),rgba(255,61,127,.12),rgba(0,212,255,.12))}
+.actbig{animation:flamePulse 2s ease-in-out infinite}
+/* editor sticker/filter button mazay walay */
+.upstkbtn{transition:transform .15s ease}.upstkbtn:active{transform:scale(1.35) rotate(-8deg)}
+.upfiltbtn span{border-radius:12px}
+.upfiltbtn.on{outline:2px solid var(--fun1);transform:scale(1.06)}
+/* Reduce motion ehtaram */
+body.reduce-motion .streakpill,body.reduce-motion .stitem .ringwrap,body.reduce-motion .topicbar,
+body.reduce-motion .actbig,body.reduce-motion .ondot,body.reduce-motion .online-dot{animation:none}
+@media (prefers-reduced-motion:reduce){.streakpill,.stitem .ringwrap,.topicbar,.actbig{animation:none}}

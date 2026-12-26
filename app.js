@@ -3484,7 +3484,10 @@ function vMetaToken(m){
   reuse:m.reuse!==false,hq:m.highQuality!==false,adult:!!m.adult,
   txt:m.ovText||'',stk:m.ovSticker||'',filt:m.filter||'',spd:m.speed||1}))}
 const VID_FILTERS={vivid:'saturate(1.5) contrast(1.08)',warm:'sepia(.35) saturate(1.25)',
- cool:'hue-rotate(12deg) saturate(1.15)',bw:'grayscale(1) contrast(1.05)'};
+ cool:'hue-rotate(12deg) saturate(1.15)',bw:'grayscale(1) contrast(1.05)',
+ candy:'saturate(1.9) hue-rotate(-12deg) brightness(1.08)',sunset:'sepia(.5) hue-rotate(-18deg) saturate(1.6)',
+ neon:'saturate(2.2) contrast(1.25) hue-rotate(28deg)',dream:'brightness(1.15) saturate(1.3) contrast(.92)',
+ retro:'sepia(.65) contrast(1.1) brightness(.95)'};
 const vidFilterCss=f=>VID_FILTERS[f]||'';
 async function loadFeed(){
  try{
@@ -4296,7 +4299,7 @@ async function toggleFollowInner(uid){
   try{const aff=lsGet('creatorAffinity',{});
    aff[uid]=Math.min(20,(aff[uid]||0)+5);lsSet('creatorAffinity',aff)}catch(e){}
   const{error}=await sb.from('follows').insert({follower_id:me.id,following_id:uid});
-  if(error){myFollows=myFollows.filter(x=>x!==uid);paintFollow(uid);return toast('Follow nahi hua, dobara try karo')}
+  if(error){myFollows=myFollows.filter(x=>x!==uid);paintFollow(uid);return toast('Follow nahi hua, dobara try karo')}funConfetti(28);
   }
  if(feedMode==='following'&&tab==='videos'&&!document.querySelector('.cprofile')&&!document.querySelector('.vsearch'))renderVideos();
 }
@@ -5010,13 +5013,13 @@ function uploadVideoSheet(picked,draft){pauseFeedForOverlay();
    const inp=q('#upOvIn');inp.focus();
    inp.oninput=()=>{st.ovText=inp.value.trim();paintOv()};
    q('#upOvDone').onclick=()=>{panel.innerHTML='';v.play().catch(()=>{})}};
-  q('#upToolStk').onclick=()=>{const ems=['😀','😂','😍','🔥','❤️','👍','😮','🎉','⭐','💯','🙏','😎'];
+  q('#upToolStk').onclick=()=>{const ems=['😀','😂','😍','🔥','❤️','👍','😮','🎉','⭐','💯','🙏','😎','🥳','🤪','👑','💎','🌈','🦋','🍕','⚡','💥','🫶','🤩','😜'];
    panel.innerHTML=`<div class="uppanel stk">${ems.map(e=>
     `<button class="upstkbtn ${st.ovSticker===e?'on':''}" data-stk="${e}">${e}</button>`).join('')}
     ${st.ovSticker?'<button class="uppaneldone" id="upStkOff">Remove</button>':''}</div>`;
    qa('[data-stk]').forEach(b=>b.onclick=()=>{st.ovSticker=b.dataset.stk;paintOv();panel.innerHTML=''});
    const off=q('#upStkOff');if(off)off.onclick=()=>{st.ovSticker='';paintOv();panel.innerHTML=''}};
-  q('#upToolFilt').onclick=()=>{const fs=[['','Normal'],['vivid','Vivid'],['warm','Warm'],['cool','Cool'],['bw','B&W']];
+  q('#upToolFilt').onclick=()=>{const fs=[['','Normal'],['vivid','Vivid'],['candy','Candy'],['sunset','Sunset'],['neon','Neon'],['dream','Dream'],['warm','Warm'],['cool','Cool'],['retro','Retro'],['bw','B&W']];
    panel.innerHTML=`<div class="uppanel filt">${fs.map(([k,n])=>
     `<button class="upfiltbtn ${st.filter===k?'on':''}" data-filt="${k}">
      <span style="filter:${vidFilterCss(k)||'none'}"></span>${n}</button>`).join('')}</div>`;
@@ -7755,6 +7758,21 @@ async function streakReminders(){
   if(changed)lsSet('streakReminded',sent);
  }catch(e){}
 }
+
+/* v126 fun: confetti — halki, canvas-free, Reduce motion ka ehtaram */
+function funConfetti(n){
+ try{
+  if(document.body.classList.contains('reduce-motion'))return;
+  const cols=['#ffcf00','#ff3d7f','#00d4ff','#2bff6a','#ff7a18','#a55bff'];
+  const box=document.createElement('div');box.className='confettibox';
+  for(let i=0;i<(n||36);i++){const p=document.createElement('i');
+   p.style.left=(Math.random()*100)+'vw';p.style.background=cols[i%cols.length];
+   p.style.animationDelay=(Math.random()*.35)+'s';p.style.animationDuration=(1.1+Math.random()*.9)+'s';
+   p.style.transform='rotate('+(Math.random()*360)+'deg)';
+   if(i%3===0)p.style.borderRadius='50%';box.appendChild(p);}
+  document.body.appendChild(box);setTimeout(()=>box.remove(),2600);
+ }catch(e){}
+}
 function streakMilestoneCheck(){
  try{
   const done=lsGet('streakCelebrated',{});
@@ -7763,7 +7781,7 @@ function streakMilestoneCheck(){
     if(st.count>=days&&!done[id+'-'+days]){
      done[id+'-'+days]=1;lsSet('streakCelebrated',done);
      const nm=profiles[id]?.name||'';
-     toast('🎉 '+days+' '+(LANG==='ur'?'din ki streak! Khaas sticker khul gaya':'day streak! Special sticker unlocked')+(nm?' · '+nm:''));}}}
+     funConfetti(60);toast('🎉 '+days+' '+(LANG==='ur'?'din ki streak! Khaas sticker khul gaya':'day streak! Special sticker unlocked')+(nm?' · '+nm:''));}}}
  }catch(e){}
 }
 function renderActivity(){
