@@ -1137,7 +1137,7 @@ function usernameError(u){u=(u||'').trim().toLowerCase();if(u.length<8)return 'U
 function suggestions(name,base){const b=(base||name||'user').toLowerCase().replace(/[^a-z]/g,'').slice(0,10)||'user';const out=[];for(const s of ['786pk','123pk','786khan','123','007pk','786','1234','pk786']){const u=(b+s).slice(0,30);if(!usernameError(u)&&!out.includes(u))out.push(u)}return out.slice(0,5)}
 const COLORS=['#f15c6d','#53bdeb','#25d366','#ffb02e','#b388ff','#ff8a65','#4dd0e1','#aed581'];
 function nameColor(id){let h=0;for(const c of String(id))h=(h*31+c.charCodeAt(0))%997;return COLORS[h%COLORS.length]}
-const APP_V='117';
+const APP_V='132';
 /* v58: "Naya version" banner BILKUL hata diya (Ali: "New version khatao").
    Koi banner nahi, koi toast nahi, app khud reload bhi nahi hogi.
    Update khamoshi se sirf agli dafa app khulne par lagega: naya service
@@ -1709,7 +1709,7 @@ function profileSetup(){
   if(pBlob){photo_url=await uploadPhoto(pBlob);if(!photo_url)return}
   const city=cityFieldValue('pCity');
   if(!city)return toast('Apne sheher ka naam likho');
-  const{error}=await sb.from('profiles').upsert({id:user.id,name:$('#pName').value.trim(),username:$('#pUser').value.trim().toLowerCase(),city,photo_url,about:'',settings:DEFSET});
+  const{error}=await sb.from('profiles').upsert({id:user.id,name:$('#pName').value.trim(),username:$('#pUser').value.trim().toLowerCase(),city,photo_url,about:'',settings:{...DEFSET,privacy:{...DEFSET.privacy,referredBy:(localStorage.getItem('gupshup_ref')||'')}}});
   if(error)return toast(error.message);
   await sb.from('rooms').upsert({id:cityRoomId(city),title:city+' Room',kind:'city'},{onConflict:'id',ignoreDuplicates:true});
   toast('Khush amdeed GupShup mein!');await route()};
@@ -2278,6 +2278,7 @@ function shell(inner,fab='',opts={}){
  app.innerHTML=`<div class="whead"><svg class="logo2" viewBox="0 0 68 50" aria-hidden="true"><defs><linearGradient id="lg1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5cff7a"/><stop offset="1" stop-color="#00b33c"/></linearGradient><linearGradient id="lg2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#37c8ff"/><stop offset="1" stop-color="#0066e0"/></linearGradient></defs><path d="M46 4c10 0 18 6.6 18 15S56 34 46 34c-2.4 0-4.7-.4-6.8-1.2L32 37l1.6-6.6C29.4 27.4 28 23.4 28 19 28 10.6 36 4 46 4z" fill="url(#lg2)"/><circle cx="41" cy="19" r="2.6" fill="#dff4ff"/><circle cx="50" cy="19" r="2.6" fill="#dff4ff"/><path d="M24 6c12.2 0 22 8 22 18S36.2 42 24 42c-3 0-5.8-.5-8.4-1.5L6 46l2-8.4C4.4 34.2 2 29.4 2 24 2 14 11.8 6 24 6z" fill="url(#lg1)"/><circle cx="15" cy="24" r="3" fill="#eaffef"/><circle cx="24" cy="24" r="3" fill="#eaffef"/><circle cx="33" cy="24" r="3" fill="#eaffef"/></svg>
  <div class="titlewrap"><div class="title">Gup<span>Shup</span></div><div class="tagline">Chat • Share • Connect <span class="heart"></span></div></div>
  ${opts.gear?`<button class="iconbtn headgear" id="headGear" aria-label="Settings">${ic('gear',30)}</button>`:`${opts.noAdd?'':`<button class="iconbtn" id="headAdd" aria-label="Dost add karo">${ic('adduser',26)}${requests.length?`<span class="badge reqbadge">${requests.length}</span>`:''}</button>`}
+ <button class="iconbtn" id="headToday" aria-label="Today" style="font-size:21px">✨</button>
  <button class="iconbtn" id="headBell" aria-label="Activity">${ic('bell',25)}<span class="badge" data-actbadge style="display:none"></span></button>
  <button class="iconbtn" id="headSearch" aria-label="Search">${ic('search',25)}</button>
  <button class="iconbtn" id="headMenu" aria-label="Menu">${ic('dots',25)}</button>`}</div>
@@ -2286,7 +2287,8 @@ function shell(inner,fab='',opts={}){
  document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;view=null;searchQ='';render()});
  const ha=$('#headAdd');if(ha)ha.onclick=()=>{addQ='';addFriendsView()};
  const hb=$('#headBell');if(hb)hb.onclick=()=>renderActivity();paintActBadges();
- const hs=$('#headSearch');if(hs)hs.onclick=()=>{if(tab!=='chats'){tab='chats';render()}setTimeout(()=>$('#chatSearch')?.focus(),60)};
+ const hs=$('#headSearch');if(hs)hs.onclick=()=>openVideoSearch('');
+ const ht=$('#headToday');if(ht)ht.onclick=()=>settingsPage('today');
  const hm=$('#headMenu');if(hm)hm.onclick=e=>{e.stopPropagation();mainMenu()};
  const hg=$('#headGear');if(hg)hg.onclick=()=>{tab='settings';view=null;render()};
 }
@@ -3175,7 +3177,7 @@ function renderChats(){
   ${stripEntries.map(([uid,l])=>{const pp=profiles[uid];if(!pp)return '';
    return `<button class="stitem" data-strip="${uid}" data-uid="${uid}"><span class="stwrap">${segRing(pp,l,seenSt)}${online(uid)?'<span class="ondot2"></span>':''}</span><span class="nm">${esc(pp.name.split(' ')[0])}</span></button>`}).join('')}
  </div>`;
- shell(pushBannerHtml()+strip+`<div class="searchrow"><div class="searchbar">${ic('search',20)}<input id="chatSearch" placeholder="Search chats..." value="${esc(searchQ)}"></div>
+ shell(pushBannerHtml()+strip+(searchQ?'':gs2TodayCardHtml())+`<div class="searchrow"><div class="searchbar">${ic('search',20)}<input id="chatSearch" placeholder="Search chats..." value="${esc(searchQ)}"></div>
  <button class="filterbtn ${chatFilter!=='all'?'on':''}" id="filterBtn" aria-label="Filter">${ic('sliders',22)}</button></div>
  ${Object.keys(chatLists()).length?`<div class="listchips">
   <button class="fchip ${chatFilter==='all'?'on':''}" data-listchip="all">All</button>
@@ -3217,6 +3219,7 @@ function renderChats(){
  const sm=$('#stripMine');if(sm)sm.onclick=()=>mineSt.length?openStatus(me.id):addStatusSheet();
  document.querySelectorAll('[data-strip]').forEach(b=>b.onclick=()=>openStatus(b.dataset.strip));
  bindPushBanner();
+ const tc=$('#gs2TodayCard');if(tc)tc.onclick=()=>settingsPage('today');
 }
 /* ---------- add friends (Snapchat style) ---------- */
 function relState(id){
@@ -3920,7 +3923,20 @@ async function vsFetch(q){
   const ex=p=>(p.username||'').toLowerCase()===clean.toLowerCase()?1:0;
   return ex(b)-ex(a)||(foll[b.id]||0)-(foll[a.id]||0)});
  const tags=vsTagStats(vids).filter(t=>t.tag.toLowerCase().includes(clean.toLowerCase()));
- return{videos:vids,users,tags,foll};}
+ const lc=clean.toLowerCase();
+ const sgroups=groups.filter(g=>((g.name||'')+' '+(g.description||'')).toLowerCase().includes(lc)).slice(0,20);
+ const srooms=[{id:cityRoomId(me.city),title:normCity(me.city)+' Room',kind:'city'},
+   {id:'pakistan',title:'Pakistan Room',kind:'country'},
+   {id:'world',title:'World Room',kind:'world'},
+   ...Object.values(roomMeta).map(r=>({id:r.id,title:r.title||r.id,kind:r.kind||'city'}))]
+  .filter((r,i,a)=>a.findIndex(x=>x.id===r.id)===i)
+  .filter(r=>(r.title||'').toLowerCase().includes(lc)).slice(0,20);
+ const cityMap={};
+ Object.values(profiles).forEach(pr=>{const c=normCity(pr.city||'');
+  if(c&&c.toLowerCase().includes(lc))cityMap[c]=(cityMap[c]||0)+1});
+ const scities=Object.entries(cityMap).sort((a,b)=>b[1]-a[1]).slice(0,20)
+  .map(([name,n])=>({name,n}));
+ return{videos:vids,users,tags,foll,groups:sgroups,rooms:srooms,cities:scities};}
 function vsGrid(vids){
  if(!vids.length)return `<div class="vsempty"><div class="vsemptyic"></div>
   <b>Koi video nahi mili</b><p>Dusra lafz likh kar dekho, ya trending hashtag dabao.</p></div>`;
@@ -3964,7 +3980,7 @@ function openVideoSearch(initialQ,submitNow){
  ov.innerHTML=`<div class="vshead">
    <button class="vsback" id="vsBack" aria-label="Wapas">${ic('back',24)}</button>
    <div class="vspill">${ic('search',19)}
-    <input id="vsIn" placeholder="Video, banda ya #hashtag dhundo" value="${esc(vsQ)}"
+    <input id="vsIn" placeholder="Search people, videos, #hashtags, groups, cities" value="${esc(vsQ)}"
      autocomplete="off" autocapitalize="none" enterkeyhint="search">
     <button id="vsClear" aria-label="Saaf karo" style="display:${vsQ?'grid':'none'}">×</button></div>
    <button class="vsgo" id="vsGo">Search</button></div>
@@ -3989,6 +4005,22 @@ function openVideoSearch(initialQ,submitNow){
   if(ca)ca.onclick=()=>{try{localStorage.removeItem(vsRecentKey())}catch(e){}renderHome()};
   body.querySelectorAll('[data-vstab]').forEach(b=>b.onclick=()=>{vsTab=b.dataset.vstab;renderResults()});
   body.querySelectorAll('[data-vssug]').forEach(b=>b.onclick=()=>submit(b.dataset.vssug));
+  body.querySelectorAll('[data-vsgroup]').forEach(b=>b.onclick=async()=>{
+   const g=groups.find(x=>x.id===b.dataset.vsgroup);if(!g)return;
+   if(!myGroups.includes(g.id)){
+    const{error}=await sb.from('group_members').insert({group_id:g.id,user_id:me.id});
+    if(error)return toast(gs2T('Could not join this group.','Group join nahi hua.'));
+    myGroups.push(g.id);
+    (groupMembers[g.id]??=[]).push({group_id:g.id,user_id:me.id});
+    toast(gs2T('Joined group','Group join ho gaya'));
+   }
+   ov.remove();tab='rooms';view={kind:'group',id:g.id,title:g.name};renderView()});
+  body.querySelectorAll('[data-vsroom]').forEach(b=>b.onclick=()=>{
+   ov.remove();tab='rooms';view={kind:'room',id:b.dataset.vsroom,title:b.dataset.vstitle};renderView()});
+  body.querySelectorAll('[data-vscity]').forEach(b=>b.onclick=()=>{
+   ov.remove();tab='rooms';
+   view={kind:'room',id:cityRoomId(b.dataset.vscity),title:normCity(b.dataset.vscity)+' Room'};
+   renderView()});
  };
  const renderHome=()=>{
   vsMode='home';
@@ -4049,14 +4081,33 @@ function openVideoSearch(initialQ,submitNow){
     </div><div class="vsgrid">${'<div class="vsskel"></div>'.repeat(9)}</div>`;
    wire();return}
   const{videos,users,tags,foll}=vsRes;
+  const sgroups=vsRes.groups||[],srooms=vsRes.rooms||[],scities=vsRes.cities||[];
+  const moreN=sgroups.length+srooms.length+scities.length;
   body.innerHTML=`<div class="vstabs">
     <button class="${vsTab==='videos'?'on':''}" data-vstab="videos">Videos <small>${fmtN(videos.length)}</small></button>
     <button class="${vsTab==='users'?'on':''}" data-vstab="users">Users <small>${fmtN(users.length)}</small></button>
     <button class="${vsTab==='tags'?'on':''}" data-vstab="tags">Hashtags <small>${fmtN(tags.length)}</small></button>
+    <button class="${vsTab==='more'?'on':''}" data-vstab="more">Groups & Rooms <small>${fmtN(moreN)}</small></button>
    </div>
    ${vsTab==='videos'?vsGrid(videos)
      :vsTab==='users'?`<div class="vslist">${vsUserRows(users,foll)}</div>`
-     :`<div class="vslist">${vsTagRows(tags,false)}</div>`}`;
+     :vsTab==='tags'?`<div class="vslist">${vsTagRows(tags,false)}</div>`
+     :`<div class="vslist">
+       ${sgroups.length?`<div class="secttl">Groups</div>`+sgroups.map(g=>`
+        <button class="vsuser" data-vsgroup="${g.id}">${gav(g)}
+         <span class="grow"><b>${esc(g.name||'')}</b>
+         <small>${(groupMembers[g.id]||[]).length} members${myGroups.includes(g.id)?' · Joined':''}</small></span></button>`).join(''):''}
+       ${srooms.length?`<div class="secttl">Rooms</div>`+srooms.map(r=>`
+        <button class="vsuser" data-vsroom="${esc(r.id)}" data-vstitle="${esc(r.title)}">
+         <span class="av grp">🏙️</span>
+         <span class="grow"><b>${esc(r.title)}</b><small>Room</small></span></button>`).join(''):''}
+       ${scities.length?`<div class="secttl">Cities</div>`+scities.map(c=>`
+        <button class="vsuser" data-vscity="${esc(c.name)}">
+         <span class="av grp">📍</span>
+         <span class="grow"><b>${esc(c.name)}</b>
+         <small>${c.n} ${c.n===1?'person':'people'} on GupShup</small></span></button>`).join(''):''}
+       ${moreN?'':'<div class="vsempty"><b>Nothing found</b><p>Try a group, room or city name.</p></div>'}
+      </div>`}`;
   wire();
  };
  async function submit(q){
@@ -4377,8 +4428,15 @@ function cpTabsHtml(active,attr,mine=true,uid){
   `<button class="${active===k?'on':''}" ${attr}="${k}" aria-label="${l}">${ic(i,27)}</button>`).join('')}</div>`}
 function cpTopHtml(uid,p,o){
  const mine=uid===me.id;
- return `<div class="cpTop"><div class="cpLeft">
-   <div class="cpname">${esc(p.name||'')}</div>
+ const priv=privOf(p);
+ const cover=priv.coverUrl?`background-image:url('${esc(priv.coverUrl)}')`
+  :`background:linear-gradient(140deg,${esc(priv.profileColor||'#00a844')},#06203c 70%)`;
+ const hl=statuses.filter(x=>x.user_id===uid&&statusFresh(x));
+ const refN=Object.values(profiles).filter(x=>x.settings?.privacy?.referredBy===p.username).length;
+ const badge=isAdminP(p)?'👑 Owner':refN>=10?'👑 Inviter':refN>=5?'🏆 Inviter':refN>=1?'🌱 Inviter':'';
+ return `<div class="gs2cover" style="${cover}"></div><div class="cpTop">
+  <div class="cpLeft" style="display:none"></div><div class="cpLeft">
+   <div class="cpname">${esc(p.name||'')}${badge?` <span class="gs2badgechip">${badge}</span>`:''}</div>
    <div class="cpuser">@${esc(p.username||'')}</div>
    <div class="cpstats">
     <button ${o.listAttr}="following"><b>${o.fo}</b><span>Following</span></button>
@@ -4388,6 +4446,7 @@ function cpTopHtml(uid,p,o){
   </div>
   <div class="cpDpWrap"><button class="cpdpbtn" id="cpDp" aria-label="${mine?'Edit profile photo':'View profile photo'}">${av(p,'cpdp')}</button>${mine?`<button class="cpPlus" id="cpPlus" aria-label="Profile edit karo">${ic('plus',22)}</button>`:''}</div>
  </div>
+ ${hl.length?`<div class="gs2hl"><button onclick="openStatus('${uid}')"><span class="ringwrap">${av(p)}</span><span>Status</span></button></div>`:''}
  ${aboutOf(p)||o.sub?`<div class="cpBioWrap">${aboutOf(p)?`<div class="cpbio">${richText(aboutOf(p))}</div>`:''}${o.sub?`<div class="cpsub">${o.sub}</div>`:''}</div>`:''}
  <div class="cpactions">${o.actions}</div>${o.extra||''}`}
 function cpReqActions(uid){
@@ -6745,7 +6804,7 @@ function renderRooms(){
 /* ---------- settings tab (v10 GupShup style) ---------- */
 const DEFSET={
  privacy:{photo:'sab',about:'sab',online:'sab',status:'sab',statusSet:false,statusExclude:[],statusOnly:[],requests:'sab',groups:'dost',readReceipts:true,hideFollowing:false,privateAccount:false,closeFriends:[],comments:'sab',mentions:'sab',downloads:true,likedVideos:'koi',viewers:true,discoverable:true,silenceUnknown:false,restricted:false,commentFilter:false,defaultDisappear:0},
- notifications:{messages:true,groups:true,rooms:false,requests:true,likes:true,comments:true,followers:true,mentions:true,reactions:true,statusNew:true,videoLikes:true,commentLikes:true,saves:true,shares:true,reposts:true,onlineFriends:true,calls:true,sound:true,tone:'tez',vibration:true,vibPattern:'tez',preview:true,phone:false},
+ notifications:{messages:true,groups:true,rooms:false,requests:true,likes:true,comments:true,followers:true,mentions:true,reactions:true,statusNew:true,videoLikes:true,commentLikes:true,saves:true,shares:true,reposts:true,onlineFriends:true,calls:true,quietOn:false,quietFrom:'23',quietTo:'7',sound:true,tone:'tez',vibration:true,vibPattern:'tez',preview:true,phone:false},
  chats:{theme:'dark',wallpaper:'doodle',wpDim:15,homeWallpaper:null,homeWpDim:null,chatWallpaper:null,chatWpDim:null,fontSize:'normal',enterToSend:true,mediaAuto:true,playbackAuto:true,playbackMute:false,dataSaver:false,reduceMotion:false,screenLimit:0,uploadHQ:true},
  roomsMuted:{city:false,pakistan:false,world:false}};
 function settings(){
@@ -7145,9 +7204,18 @@ function renderSettings(){
  ${installRowHtml()}
  ${iAmAdmin()?`<button class="setcard" id="reportsRow"><span class="tile ti-red2">${ic('block',25)}</span>
   <span class="grow"><span class="t">Reports</span><span class="d">Logon ki bheji hui reports</span></span><span class="chev">›</span></button>`:''}
+ <div class="secttl" style="padding:14px 16px 4px">Discover</div>
+ <button class="setcard" id="todayRow"><span class="tile ti-orange"><span style="font-size:22px">✨</span></span>
+  <span class="grow"><span class="t">Today on GupShup</span><span class="d">Daily question, poll, quiz, trending</span></span><span class="chev">›</span></button>
+ <button class="setcard" id="trendRow"><span class="tile ti-red2"><span style="font-size:22px">🔥</span></span>
+  <span class="grow"><span class="t">Trending Pakistan</span><span class="d">Top videos and creators by city</span></span><span class="chev">›</span></button>
+ <button class="setcard" id="refRow"><span class="tile ti-green2"><span style="font-size:22px">🎁</span></span>
+  <span class="grow"><span class="t">Invite friends</span><span class="d">Your link, your badge</span></span><span class="chev">›</span></button>
+ ${iAmAdmin()?`<button class="setcard" id="adminRow"><span class="tile ti-purple2"><span style="font-size:22px">👑</span></span>
+  <span class="grow"><span class="t">Owner dashboard</span><span class="d">Users, videos, reports, cities</span></span><span class="chev">›</span></button>`:''}
  <div class="secttl" style="padding:14px 16px 4px">Creator tools</div>
  <button class="setcard" id="creatorRow"><span class="tile ti-orange">${ic('video',25)}</span>
-  <span class="grow"><span class="t">Analytics</span><span class="d">Video views, likes, followers</span></span><span class="chev">›</span></button>
+  <span class="grow"><span class="t">Creator Studio</span><span class="d">Views, followers, likes, rewards</span></span><span class="chev">›</span></button>
  <button class="setcard" id="draftsRow"><span class="tile ti-purple2">${ic('video',25)}</span>
   <span class="grow"><span class="t">Video drafts</span><span class="d">Your saved draft videos</span></span><span class="chev">›</span></button>
  <button class="moncard" id="monetize">${monetizeHtml(monCachedStats())}</button>
@@ -7201,6 +7269,10 @@ function renderSettings(){
  '',{gear:true});
  $('#profHead').onclick=()=>settingsPage('profile');
  const cr=$('#creatorRow');if(cr)cr.onclick=()=>settingsPage('creator');
+ const tdr=$('#todayRow');if(tdr)tdr.onclick=()=>settingsPage('today');
+ const trr=$('#trendRow');if(trr)trr.onclick=()=>settingsPage('trending');
+ const rfr=$('#refRow');if(rfr)rfr.onclick=()=>settingsPage('referral');
+ const adr=$('#adminRow');if(adr)adr.onclick=()=>settingsPage('admin');
  const dr=$('#draftsRow');if(dr)dr.onclick=()=>showDrafts();
  const rr=$('#reportsRow');if(rr)rr.onclick=()=>showReports();
  /* v81: DP/profile par click = apna POORA profile (videos, views,
@@ -7477,7 +7549,7 @@ function notifyNew(table,row){
  const body=(mentioned?(LANG==='ur'?'Tumhein mention kiya: ':'Mentioned you: '):'')+(kind==='messages'?msg:senderName+': '+msg);
  /* v87: app screen par ho to apni tone ek dafa; peeche ho to system
     notification ki awaaz hi kaafi hai — dono saath bajne se tung-tung hota tha */
- if(!document.hidden){
+ if(!document.hidden&&!gs2QuietNow()){
   if(n.sound)playTone(n.tone);
   if(n.vibration&&navigator.vibrate)navigator.vibrate(notifVibrate());
  }
@@ -7595,8 +7667,10 @@ function actAdd(kind,from,opts={}){
  actSave(s);paintActBadges();
  if(opts.banner&&!document.hidden){
   const n=settings().notifications;
-  if(n.sound)playTone(n.tone);
-  if(n.vibration&&navigator.vibrate)navigator.vibrate(notifVibrate());
+  if(!gs2QuietNow()){
+   if(n.sound)playTone(n.tone);
+   if(n.vibration&&navigator.vibrate)navigator.vibrate(notifVibrate());
+  }
   const nm=profiles[from]?.name||'Dost';
   headsUp(av(profiles[from],'hu-av'),nm,
    (ACT_IC[kind]||'')+' '+actTxt(kind)+(item.text?': '+item.text:''),
@@ -7860,11 +7934,18 @@ function streakMilestoneCheck(){
      funConfetti(60);toast('🎉 '+days+' '+(LANG==='ur'?'din ki streak! Khaas sticker khul gaya':'day streak! Special sticker unlocked')+(nm?' · '+nm:''));}}}
  }catch(e){}
 }
+let actCat='all';
 function renderActivity(){
  view={kind:'activity'};
  const s=actStore(),unread=actUnread(),st=streakInfo();
+ const ACT_CATS=[['all','All'],['videos','Videos'],['follows','Follows'],
+  ['friends','Friends'],['status','Status'],['mentions','Mentions']];
+ const catOf=k=>['vlike','vcomment','vreply','clike','vsave','vshare','vrepost'].includes(k)?'videos'
+  :k==='follow'?'follows':['request','accepted'].includes(k)?'friends'
+  :['statuslike','statusnew'].includes(k)?'status':k==='mention'?'mentions':'other';
+ const shownItems=actCat==='all'?s.items:s.items.filter(i=>catOf(i.kind)===actCat);
  const mon=typeof monCachedStats==='function'?monCachedStats():null;
- const rows=s.items.map(i=>{
+ const rows=shownItems.map(i=>{
   const p=profiles[i.from]||{name:'User',username:''};
   const isNew=i.at>(s.seenAt||0);
   return `<button class="actrow ${isNew?'new':''}" data-act="${esc(i.id)}">
@@ -7889,9 +7970,11 @@ function renderActivity(){
     <div class="actsmall">Followers · ${mon?fmtN(mon.likes||0):'·'} / 1,000,000 likes</div>
     <div class="actsmall muted">Monetize ki shartein</div></div>
   </div>
+  <div class="actchips">${ACT_CATS.map(([k,l])=>`<button class="fchip${actCat===k?' on':''}" data-actcat="${k}">${l}</button>`).join('')}</div>
   ${rows||'<div class="empty"><div class="big">🔔</div>Abhi koi activity nahi hai.<br>Video lagao, dost banao — like, comment, follow sab yahan aayega.</div>'}
  </div>`;
  $('#actBack').onclick=()=>{view=null;render()};
+ document.querySelectorAll('[data-actcat]').forEach(b=>b.onclick=()=>{actCat=b.dataset.actcat;renderActivity()});
  $('#actReadAll').onclick=()=>{const x=actStore();x.seenAt=Date.now();actSave(x);
   paintActBadges();renderActivity()};
  document.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>{
@@ -7909,6 +7992,7 @@ const onlineToastAt={};
 function friendOnlinePing(id){
  if(!me||id===me.id||!friendIds().includes(id))return;
  if(settings().notifications.onlineFriends===false)return;
+ if(gs2QuietNow())return;
  if(document.hidden)return;
  const now=Date.now();
  if(onlineToastAt[id]&&now-onlineToastAt[id]<30*60000)return;
@@ -7963,6 +8047,12 @@ function settingsPage(k){
   <div class="field"><label>Username (8+ harf, abc + 123)</label><input id="sUser" value="${esc(me.username)}" autocapitalize="none"><div class="err" id="sUErr"></div><div class="chips" id="sUSug"></div></div>
   <div class="field"><label>About</label><input id="sAbout" value="${esc(me.about||'')}" placeholder="Assalamualaikum!"></div>
   <div class="field"><label>Sheher (badloge to naye sheher ke room mein chale jaoge)</label>${cityFieldHtml('sCity',me.city)}</div>
+  <div class="field"><label>Profile cover photo</label>
+ <button type="button" class="btn ghost" id="sCoverBtn">Cover Photo Chuno</button>
+ <input id="sCover" type="file" accept="image/*" hidden></div>
+  <div class="field"><label>Profile color</label>
+  <div class="chips" id="sColors">${['#00a844','#0077ff','#7a2fd0','#e91e63','#ff8a00','#00bfa5','#c2185b','#3949ab'].map(c=>
+   `<button type="button" class="chip" data-pcolor="${c}" style="background:${c};color:#fff;border-color:transparent;width:44px;height:34px;border-radius:12px">${(privOf(me).profileColor||'#00a844')===c?'✓':''}</button>`).join('')}</div></div>
   <div class="field"><label>Photo badlo</label>
  <button type="button" class="btn ghost" id="sPhotoBtn"> Photo Chuno aur Crop Karo</button>
  <input id="sPhoto" type="file" accept="image/*" hidden></div>
@@ -8043,6 +8133,10 @@ function settingsPage(k){
   +line('Repost notifications','Koi tumhari video repost kare to khabar mile',sw('notifications.reposts',s.notifications.reposts!==false))
   +line('Dost online notification','Dost online aaye to ishara mile',sw('notifications.onlineFriends',s.notifications.onlineFriends!==false))
   +line('Call notifications','Koi call kare to khabar mile',sw('notifications.calls',s.notifications.calls!==false))
+  +sect('Quiet hours')
+  +line('Quiet hours','Is waqt mein awaaz aur vibration band rahegi, khabar phir bhi aayegi',sw('notifications.quietOn',!!s.notifications.quietOn))
+  +choice('notifications.quietFrom','Quiet hours start','',Array.from({length:24},(_,h)=>[String(h),(h%12||12)+':00 '+(h<12?'AM':'PM')]),String(s.notifications.quietFrom??'23'))
+  +choice('notifications.quietTo','Quiet hours end','',Array.from({length:24},(_,h)=>[String(h),(h%12||12)+':00 '+(h<12?'AM':'PM')]),String(s.notifications.quietTo??'7'))
   +line('App band ho to bhi notification','Message aaye to phone par awaaz ke saath notification aaye, app band ho tab bhi. Pehli dafa ijazat mangega',sw('notifications.phone',s.notifications.phone))
   +`<div class="card"><b>Notification ki haalat</b><br><span id="pushStatus">Check ho raha hai…</span><br><br>
     <button class="btn ghost" id="pushTest"> Notification Test Karo</button></div>`
@@ -8086,12 +8180,17 @@ function settingsPage(k){
     <a class="setrow" href="privacy.html" target="_blank" rel="noopener"><span class="grow"><div class="t">Privacy Policy</div><div class="d">Tumhara data kaise istemal hota hai</div></span><span class="chev">›</span></a>
     <a class="setrow" href="terms.html" target="_blank" rel="noopener"><span class="grow"><div class="t">Terms of Service</div><div class="d">App ke usool</div></span><span class="chev">›</span></a>`
   +line('App version','GupShup Version '+APP_V,'');
- if(k==='creator')body='<div id="creatorBox"></div>';
- const titles={profile:'Profile',creator:'Analytics',account:'Account',privacy:'Privacy',notif:'Notifications',chats:'Chats',storage:'Storage and data',block:'Blocked contacts',help:'Help',hidechats:'Chhupayi chats'};
+ if(k==='creator')body='<div id="studioHead"></div><div id="creatorBox"></div>';
+ if(k==='today')body='<div id="todayBox"></div>';
+ if(k==='trending')body='<div id="trendBox"></div>';
+ if(k==='quiz')body='<div id="quizBox"></div>';
+ if(k==='referral')body='<div id="refBox"></div>';
+ if(k==='admin')body='<div id="adminBox"></div>';
+ const titles={profile:'Profile',creator:'Creator Studio',today:'Today on GupShup',trending:'Trending Pakistan',quiz:'Daily Quiz',referral:'Invite Friends',admin:'Owner Dashboard',account:'Account',privacy:'Privacy',notif:'Notifications',chats:'Chats',storage:'Storage and data',block:'Blocked contacts',help:'Help',hidechats:'Chhupayi chats'};
  app.innerHTML=`<div class="chathead"><button class="iconbtn" id="backBtn">${ic('back',23)}</button>
  <div class="grow" style="padding-left:4px"><div class="nm">${titles[k]||'Settings'}</div></div></div>
  <div class="main">${body}</div>`;
- $('#backBtn').onclick=()=>{if(k==='block'||k==='hidechats'){settingsPage('privacy')}else{view=null;tab='settings';render()}};
+ $('#backBtn').onclick=()=>{if(k==='block'||k==='hidechats'){settingsPage('privacy')}else if(k==='quiz'){settingsPage('today')}else{view=null;tab='settings';render()}};
  const setPath=async(path,val)=>{
   const[a,b]=path.split('.');const cur=settings();cur[a][b]=val;
   if(path==='privacy.status')cur.privacy.statusSet=true; /* user ne khud chuna hai */
@@ -8135,7 +8234,13 @@ function settingsPage(k){
   <button class="btn" id="lockTest">Abhi Test Karo</button>`,()=>{
    const lt=$('#lockTest');if(lt)lt.onclick=()=>{closeSheet();testPush()};});
  const vr=$('#vibRow');if(vr)vr.onclick=vibPickerSheet;
- if(k==='creator'){const box=$('#creatorBox');if(box)renderAnalytics(box)}
+ if(k==='creator'){const sh=$('#studioHead');if(sh)gs2StudioHead(sh);
+  const box=$('#creatorBox');if(box)renderAnalytics(box)}
+ if(k==='today'){const box=$('#todayBox');if(box)gs2RenderToday(box)}
+ if(k==='trending'){const box=$('#trendBox');if(box)gs2RenderTrending(box)}
+ if(k==='quiz'){const box=$('#quizBox');if(box)gs2RenderQuiz(box)}
+ if(k==='referral'){const box=$('#refBox');if(box)gs2RenderReferral(box)}
+ if(k==='admin'){const box=$('#adminBox');if(box)gs2RenderAdmin(box)}
  const pt=$('#pushTest');if(pt){pushStatusText().then(t=>{const el=$('#pushStatus');if(el)el.textContent=t});pt.onclick=testPush}
  const spr=$('#statusPrivRow');if(spr)spr.onclick=()=>statusAudienceSheet(()=>settingsPage('privacy'));
  const wph=$('#wpHomeRow');if(wph)wph.onclick=()=>wallpaperSheet('home');
@@ -8335,6 +8440,13 @@ function settingsPage(k){
   bindCityField('sCity');
   let sBlob=null;
   $('#sPhotoBtn').onclick=()=>$('#sPhoto').click();
+  let sCoverBlob=null,sColor=privOf(me).profileColor||'#00a844';
+  const scb=$('#sCoverBtn');if(scb)scb.onclick=()=>$('#sCover').click();
+  const sci=$('#sCover');if(sci)sci.onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+   const b=await cropPhoto(f);if(!b)return;sCoverBlob=b;toast('Cover tayyar hai, Save Karo dabao')};
+  document.querySelectorAll('[data-pcolor]').forEach(b=>b.onclick=()=>{
+   sColor=b.dataset.pcolor;
+   document.querySelectorAll('[data-pcolor]').forEach(x=>x.textContent=x===b?'✓':'')});
   $('#sPhoto').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
    const b=await cropPhoto(f);if(!b)return;sBlob=b;
    $('#sPrev').innerHTML=`<span class="cropprev big" style="background-image:url(${URL.createObjectURL(b)})"></span>`;
@@ -8351,6 +8463,12 @@ function settingsPage(k){
     username:$('#sUser').value.trim().toLowerCase(),about:$('#sAbout').value.trim(),
     city,photo_url}).eq('id',me.id);
    if(error)return toast(error.message);
+   if(sCoverBlob||sColor!==(privOf(me).profileColor||'#00a844')){
+    let coverUrl=privOf(me).coverUrl||'';
+    if(sCoverBlob){const u=await uploadPhoto(sCoverBlob,'cover-');if(u)coverUrl=u}
+    const cur=settings();cur.privacy.coverUrl=coverUrl;cur.privacy.profileColor=sColor;
+    await saveSettings(cur);
+   }
    await sb.from('rooms').upsert({id:cityRoomId(city),title:city+' Room',kind:'city'});
    await loadAll();toast(cityChanged?` Ab tum ${city} Room mein ho`:'Profile save ho gayi');
    view=null;tab='settings';render()}}
@@ -11185,5 +11303,617 @@ setInterval(()=>{
   lsSet('screenTime',cur);
  }catch(e){}
 },30000);
+
+
+/* ================= GupShup 2.0 Stage 1 (v132) =================
+   Daily experience, polls, quiz, trending, referral, creator studio,
+   admin dashboard. Sab ginti asal data se hai — fake count, fake
+   trending ya fake notification kahin nahi. Poll/quiz ke vote asal
+   server par save hote hain (room_messages mein marker ke saath),
+   is liye har phone par ek jaisi asal ginti dikhti hai. */
+const gs2T=(en,ur)=>LANG==='ur'?ur:en;
+const gs2DayKey=(d=new Date())=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const gs2DayIdx=()=>Math.floor((new Date().setHours(0,0,0,0))/864e5);
+const GS2_QUESTIONS=[
+ ['What is one good thing that happened in your city today?','Aaj tumhare sheher mein ek achi baat kya hui?'],
+ ['If you could teach everyone one skill, what would it be?','Agar tum sab ko ek hunar sikha sako to woh kya hoga?'],
+ ['What is your favourite place in Pakistan and why?','Pakistan mein tumhari sab se pasandeeda jagah konsi hai aur kyun?'],
+ ['Which song is stuck in your head today?','Aaj konsa gana zehen mein atka hua hai?'],
+ ['What small habit changed your life?','Konsi chhoti si aadat ne tumhari zindagi badli?'],
+ ['Tea or coffee — and how do you take it?','Chai ya coffee — aur kaisi peete ho?'],
+ ['What is the best advice you ever received?','Sab se achi naseehat konsi mili thi?'],
+ ['Which Pakistani city do you want to visit next?','Agla konsa sheher dekhna chahte ho?'],
+ ['What made you smile today?','Aaj kis baat par muskurahat aayi?'],
+ ['If money was no problem, what would you build for your city?','Paisay ki fikar na ho to apne sheher ke liye kya banaoge?'],
+ ['What is one thing you are learning these days?','Aaj kal kya naya seekh rahe ho?'],
+ ['Who is your favourite Pakistani creator right now?','Is waqt tumhara pasandeeda creator kaun hai?'],
+ ['What is the tastiest food of your city?','Tumhare sheher ka sab se mazay ka khana kya hai?'],
+ ['What would you tell your younger self?','Apne chhote wale khud ko kya kehte?']];
+const GS2_POLLS=[
+ {q:['Best time for chai?','Chai ka best waqt?'],o:[['Morning','Subah'],['Evening','Shaam'],['Late night','Raat der'],['Any time','Har waqt']]},
+ {q:['Which season do you like most?','Sab se pasandeeda mausam?'],o:[['Winter','Sardi'],['Summer','Garmi'],['Spring','Bahaar'],['Rainy','Baarish']]},
+ {q:['Cricket or football?','Cricket ya football?'],o:[['Cricket','Cricket'],['Football','Football'],['Both','Dono'],['Neither','Koi nahi']]},
+ {q:['How do you spend your free time?','Fursat mein kya karte ho?'],o:[['Videos','Videos'],['Friends','Dost'],['Games','Games'],['Sleep','Neend']]},
+ {q:['Best Pakistani food?','Sab se best khana?'],o:[['Biryani','Biryani'],['Karahi','Karahi'],['Daal','Daal'],['BBQ','BBQ']]},
+ {q:['Mountains or sea?','Pahaar ya samandar?'],o:[['Mountains','Pahaar'],['Sea','Samandar'],['Both','Dono']]},
+ {q:['Early riser or night owl?','Jaldi uthne walay ya raat jagney walay?'],o:[['Early riser','Jaldi uthna'],['Night owl','Raat jagna']]},
+ {q:['Which app do you open first in the morning?','Subah sab se pehle konsi app kholte ho?'],o:[['Chat','Chat'],['Videos','Videos'],['News','Khabrein'],['Games','Games']]},
+ {q:['Study or business — better path today?','Aaj ke daur mein parhai ya karobar?'],o:[['Study','Parhai'],['Business','Karobar'],['Both','Dono']]},
+ {q:['Favourite travel style?','Safar kaisa pasand hai?'],o:[['With family','Ghar walon ke saath'],['With friends','Doston ke saath'],['Solo','Akele']]}];
+const GS2_CITY_POLLS=[
+ {q:['What does your city need most?','Tumhare sheher ko sab se zyada kya chahiye?'],o:[['Jobs','Rozgaar'],['Roads','Sarkein'],['Parks','Park'],['Internet','Internet']]},
+ {q:['Best hangout spot in your city?','Sheher mein doston ke saath best jagah?'],o:[['Bazaar','Bazaar'],['Park','Park'],['Tea stall','Chai ka dhaba'],['Ground','Maidan']]},
+ {q:['How is the weather in your city today?','Aaj sheher ka mausam kaisa hai?'],o:[['Hot','Garam'],['Pleasant','Khushgawar'],['Cold','Thanda'],['Rainy','Baarish wala']]},
+ {q:['What is your city famous for?','Tumhara sheher kis cheez ke liye mashhoor hai?'],o:[['Food','Khana'],['People','Log'],['Nature','Qudrat'],['History','Tareekh']]}];
+const GS2_QUIZ=[
+ ['What is the capital of Pakistan?',['Karachi','Islamabad','Lahore','Peshawar'],1],
+ ['Which is the longest river of Pakistan?',['Jhelum','Chenab','Indus','Ravi'],2],
+ ['In which year did Pakistan come into being?',['1940','1947','1956','1971'],1],
+ ['What is the national flower of Pakistan?',['Rose','Jasmine','Tulip','Sunflower'],1],
+ ['Which city is called the City of Lights?',['Lahore','Karachi','Multan','Quetta'],1],
+ ['K2 is located in which mountain range?',['Himalayas','Hindu Kush','Karakoram','Salt Range'],2],
+ ['Who wrote the national anthem of Pakistan?',['Allama Iqbal','Hafeez Jalandhari','Faiz Ahmad Faiz','Ahmed Faraz'],1],
+ ['What is 15 + 27?',['32','42','52','41'],1],
+ ['Which planet is known as the Red Planet?',['Venus','Jupiter','Mars','Saturn'],2],
+ ['How many provinces does Pakistan have?',['3','4','5','6'],1],
+ ['Which is the largest province by area?',['Punjab','Sindh','Balochistan','KPK'],2],
+ ['What is the chemical symbol for water?',['CO2','H2O','O2','NaCl'],1],
+ ['Which city is famous for the Badshahi Mosque?',['Delhi','Lahore','Agra','Multan'],1],
+ ['How many days are there in a leap year?',['364','365','366','367'],2],
+ ['Which animal is the national animal of Pakistan?',['Lion','Markhor','Tiger','Deer'],1],
+ ['What is 9 x 8?',['64','72','81','69'],1],
+ ['Which sea lies south of Pakistan?',['Red Sea','Arabian Sea','Caspian Sea','Black Sea'],1],
+ ['Who was the first Governor-General of Pakistan?',['Liaquat Ali Khan','Quaid-e-Azam','Ayub Khan','Iskander Mirza'],1],
+ ['Which is the smallest province by area?',['Sindh','KPK','Punjab','Balochistan'],1],
+ ['What gas do plants absorb from the air?',['Oxygen','Nitrogen','Carbon dioxide','Helium'],2],
+ ['Which city is known as the City of Gardens?',['Islamabad','Lahore','Peshawar','Faisalabad'],1],
+ ['How many minutes are there in 2.5 hours?',['120','140','150','160'],2],
+ ['Which is the national sport of Pakistan?',['Cricket','Hockey','Squash','Football'],1],
+ ['The Indus River flows into which sea?',['Arabian Sea','Bay of Bengal','Red Sea','Mediterranean'],0],
+ ['What is the square root of 144?',['11','12','13','14'],1],
+ ['Which pass connects Pakistan with China?',['Khyber Pass','Bolan Pass','Khunjerab Pass','Lowari Pass'],2],
+ ['Which language is the national language of Pakistan?',['Punjabi','Urdu','Pashto','Sindhi'],1],
+ ['How many players are in a cricket team on the field?',['9','10','11','12'],2],
+ ['Which fruit is called the king of fruits in Pakistan?',['Apple','Mango','Banana','Orange'],1],
+ ['What is 100 divided by 4?',['20','25','30','40'],1]];
+const gs2DailyQ=()=>GS2_QUESTIONS[gs2DayIdx()%GS2_QUESTIONS.length];
+const gs2PollOf=(scope)=>scope==='city'
+ ?GS2_CITY_POLLS[gs2DayIdx()%GS2_CITY_POLLS.length]
+ :GS2_POLLS[gs2DayIdx()%GS2_POLLS.length];
+const gs2QuizToday=()=>{const s=gs2DayIdx()*5;return Array.from({length:5},(_,i)=>GS2_QUIZ[(s+i*7)%GS2_QUIZ.length])};
+
+/* ---- poll / quiz asal server data ---- */
+async function gs2FetchMarks(prefix){
+ try{
+  const{data,error}=await sb.from('room_messages')
+   .select('sender,body,created_at').eq('room_id','gs2-polls')
+   .like('body',prefix+'%').order('created_at',{ascending:true}).limit(2000);
+  if(error)return[];
+  return data||[];
+ }catch(e){return[]}
+}
+function gs2PollState(rows,scope){
+ const day=gs2DayKey(),cityKey=normCity(me.city||'').toLowerCase();
+ const latest={};
+ (rows||[]).forEach(r=>{
+  const p=String(r.body||'').split('|');
+  if(p[0]!=='GS2POLL'||p[1]!==day||p[2]!==scope)return;
+  if(scope==='city'&&p[3]!==cityKey)return;
+  const opt=scope==='city'?+p[4]:+p[3];
+  if(Number.isFinite(opt))latest[r.sender]=opt;
+ });
+ const counts={};let mine=-1;
+ Object.entries(latest).forEach(([uid,opt])=>{
+  counts[opt]=(counts[opt]||0)+1;
+  if(uid===me.id)mine=opt;
+ });
+ return{counts,total:Object.keys(latest).length,mine};
+}
+async function gs2Vote(scope,opt){
+ const cityKey=normCity(me.city||'').toLowerCase();
+ const body=scope==='city'
+  ?`GS2POLL|${gs2DayKey()}|city|${cityKey}|${opt}`
+  :`GS2POLL|${gs2DayKey()}|pak|${opt}`;
+ const{error}=await sb.from('room_messages')
+  .insert({room_id:'gs2-polls',sender:me.id,body});
+ return !error;
+}
+function gs2PollHtml(scope,state){
+ const poll=gs2PollOf(scope);
+ const q=gs2T(poll.q[0],poll.q[1]);
+ return `<div class="gs2card">
+  <div class="gs2cardhead"><span>${scope==='city'?'🏙️':'🇵🇰'}</span>
+   <b>${scope==='city'?gs2T('City poll','Sheher ka poll'):gs2T('Pakistan poll','Pakistan poll')}</b>
+   <small>${state.total} ${gs2T(state.total===1?'vote':'votes','vote')}</small></div>
+  <div class="gs2q">${esc(q)}</div>
+  ${poll.o.map((o,i)=>{
+   const n=state.counts[i]||0;
+   const pct=state.total?Math.round(n/state.total*100):0;
+   const mine=state.mine===i;
+   return `<button class="gs2opt${mine?' mine':''}" data-gs2vote="${scope}:${i}">
+    <span class="gs2optfill" style="width:${state.mine>=0?pct:0}%"></span>
+    <span class="gs2opttx">${mine?'✓ ':''}${esc(gs2T(o[0],o[1]))}</span>
+    ${state.mine>=0?`<span class="gs2optpc">${pct}% · ${n}</span>`:''}
+   </button>`}).join('')}
+  <div class="gs2note">${state.mine>=0
+   ?gs2T('Tap another option to change your vote.','Doosra option dabao to vote badal jayega.')
+   :gs2T('Tap to vote. Results show after voting.','Vote karne ke liye dabao. Nateeja vote ke baad dikhega.')}</div>
+ </div>`;
+}
+function gs2WirePolls(root,rerender){
+ root.querySelectorAll('[data-gs2vote]').forEach(b=>b.onclick=async()=>{
+  const[scope,opt]=b.dataset.gs2vote.split(':');
+  b.disabled=true;
+  const ok=await gs2Vote(scope,+opt);
+  if(!ok){b.disabled=false;return toast(gs2T('Vote could not be saved. Try again.','Vote save nahi hua, dobara try karo.'))}
+  if(navigator.vibrate)navigator.vibrate(30);
+  rerender();
+ });
+}
+
+/* ---- referral ---- */
+const gs2RefLink=()=>location.origin+location.pathname+'?ref='+encodeURIComponent(me.username||'');
+const gs2Referred=()=>Object.values(profiles).filter(p=>
+ p.id!==me.id&&p.settings&&p.settings.privacy&&p.settings.privacy.referredBy===me.username);
+const gs2RefBadge=n=>n>=25?'💎':n>=10?'👑':n>=5?'🏆':n>=1?'🌱':'';
+function gs2CaptureRef(){
+ try{
+  const ref=new URLSearchParams(location.search).get('ref');
+  if(ref&&/^[a-z0-9_]{8,30}$/.test(ref))localStorage.setItem('gupshup_ref',ref);
+ }catch(e){}
+}
+gs2CaptureRef();
+
+/* ---- trending asal engagement se ---- */
+const GS2_CITIES=['Peshawar','Karachi','Lahore','Islamabad','Quetta','Multan','Faisalabad'];
+const GS2_TOPICS=[['comedy','Comedy'],['gaming','Gaming'],['education','Education'],
+ ['entertainment','Entertainment'],['technology','Technology']];
+async function gs2TrendingData(){
+ let vids=[];
+ try{
+  const{data}=await sb.from('videos').select('*')
+   .order('created_at',{ascending:false}).limit(150);
+  vids=(data||[]).filter(v=>canSeeVideo(v)&&!blocks.includes(v.user_id));
+ }catch(e){vids=feedVideos.filter(v=>canSeeVideo(v))}
+ const ids=vids.map(v=>v.id);
+ const cnt=async(t)=>{const m={};if(!ids.length)return m;
+  try{const{data}=await sb.from(t).select('video_id').in('video_id',ids).limit(5000);
+   (data||[]).forEach(r=>m[r.video_id]=(m[r.video_id]||0)+1)}catch(e){}
+  return m};
+ const[likes,coms,shares,saves]=await Promise.all([
+  cnt('video_likes'),cnt('video_comments'),cnt('video_shares'),cnt('video_saves')]);
+ vids.forEach(v=>{
+  v._likes=likes[v.id]||0;v._coms=coms[v.id]||0;
+  v._shares=shares[v.id]||0;v._saves=saves[v.id]||0;
+  const ageH=Math.max(1,(Date.now()-new Date(v.created_at).getTime())/36e5);
+  v._score=((+v.views||0)+v._likes*10+v._coms*15+v._shares*20+v._saves*12)
+   /Math.pow(ageH,0.35);
+ });
+ vids.sort((a,b)=>b._score-a._score);
+ vsMerge(vids,[],[]);
+ return vids;
+}
+function gs2TrendFilter(vids,cat){
+ if(!cat||cat==='pakistan')return vids;
+ if(GS2_CITIES.includes(cat))
+  return vids.filter(v=>normCity(profiles[v.user_id]?.city||'')===cat);
+ return vids.filter(v=>vsTagsOf(v).some(t=>t.toLowerCase()===cat)
+  ||(capOf(v)+' '+(v.hashtags||'')).toLowerCase().includes(cat));
+}
+function gs2WireVideoGrid(root){
+ root.querySelectorAll('[data-vsvid]').forEach(b=>b.onclick=()=>{
+  tab='videos';view=null;feedMode='foryou';feedQ='';
+  feedFocusId=b.dataset.vsvid;feedLoaded=true;renderVideos()});
+ root.querySelectorAll('[data-vsuser]').forEach(b=>b.onclick=()=>openCreatorProfile(b.dataset.vsuser));
+ root.querySelectorAll('[data-followbtn]').forEach(b=>b.onclick=()=>toggleFollow(b.dataset.followbtn));
+}
+
+/* ---- Daily / Today page ---- */
+async function gs2RenderToday(box){
+ const q=gs2DailyQ();
+ const hour=new Date().getHours();
+ const greet=hour<12?gs2T('Good morning','Subah bakhair')
+  :hour<17?gs2T('Good afternoon','Assalamualaikum')
+  :gs2T('Good evening','Shaam bakhair');
+ box.innerHTML=`
+ <div class="gs2hero">
+  <div class="gs2herotx"><b>${greet}, ${esc((me.name||'').split(' ')[0])} 👋</b>
+  <span>${gs2T('Your day on GupShup — question, poll, quiz and fresh videos.',
+    'GupShup par tumhara din — sawaal, poll, quiz aur nayi videos.')}</span></div>
+  <div class="gs2heroic">✨</div>
+ </div>
+ <div class="gs2card">
+  <div class="gs2cardhead"><span>💬</span><b>${gs2T('Question of the day','Aaj ka sawaal')}</b></div>
+  <div class="gs2q big">${esc(gs2T(q[0],q[1]))}</div>
+  <div class="gs2btnrow">
+   <button class="gs2btn" id="gs2AnsCity">${gs2T('Answer in my city room','Sheher room mein jawab do')}</button>
+   <button class="gs2btn ghost" id="gs2AnsPak">${gs2T('Pakistan room','Pakistan room')}</button>
+  </div>
+ </div>
+ <div id="gs2Polls"></div>
+ <div class="gs2card">
+  <div class="gs2cardhead"><span>🧠</span><b>${gs2T('Daily quiz','Roz ka quiz')}</b>
+   <small>5 ${gs2T('questions','sawaal')}</small></div>
+  <div class="gs2note" style="margin:2px 0 10px">${gs2T(
+   'Five general-knowledge questions. Your score joins the weekly leaderboard.',
+   'Paanch aam maloomat ke sawaal. Score haftay ki leaderboard mein jayega.')}</div>
+  <button class="gs2btn" id="gs2QuizGo">${gs2T('Play today\'s quiz','Aaj ka quiz khelo')}</button>
+  <div id="gs2QuizBoard" style="margin-top:12px"></div>
+ </div>
+ <div class="gs2card">
+  <div class="gs2cardhead"><span>🔥</span><b>${gs2T('Trending in Pakistan','Pakistan mein trending')}</b>
+   <button class="gs2mini" id="gs2TrendGo">${gs2T('See all','Sab dekho')} ›</button></div>
+  <div id="gs2TrendMini"></div>
+ </div>
+ <div class="gs2card">
+  <div class="gs2cardhead"><span>👥</span><b>${gs2T('From people you follow','Jinhein follow karte ho')}</b></div>
+  <div id="gs2FollowNew"></div>
+ </div>
+ <div class="gs2card">
+  <div class="gs2cardhead"><span>🏅</span><b>${gs2T('Your progress','Tumhari progress')}</b></div>
+  <div id="gs2Progress"></div>
+ </div>`;
+ const openRoom=(id,title)=>{tab='rooms';view={kind:'room',id,title};renderView()};
+ box.querySelector('#gs2AnsCity').onclick=()=>openRoom(cityRoomId(me.city),normCity(me.city)+' Room');
+ box.querySelector('#gs2AnsPak').onclick=()=>openRoom('pakistan','Pakistan Room');
+ box.querySelector('#gs2QuizGo').onclick=()=>settingsPage('quiz');
+ box.querySelector('#gs2TrendGo').onclick=()=>settingsPage('trending');
+ const paintPolls=async()=>{
+  const rows=await gs2FetchMarks('GS2POLL|'+gs2DayKey()+'|');
+  const el=box.querySelector('#gs2Polls');if(!el)return;
+  el.innerHTML=gs2PollHtml('pak',gs2PollState(rows,'pak'))
+   +gs2PollHtml('city',gs2PollState(rows,'city'));
+  gs2WirePolls(el,paintPolls);
+ };
+ paintPolls();
+ gs2QuizBoard(box.querySelector('#gs2QuizBoard'));
+ const vids=await gs2TrendingData();
+ const tm=box.querySelector('#gs2TrendMini');
+ if(tm){
+  const top=vids.slice(0,6);
+  tm.innerHTML=top.length?vsGrid(top)
+   :`<div class="gs2note">${gs2T('No videos yet. Post the first one and it will appear here.',
+     'Abhi koi video nahi. Pehli video lagao, yahan dikhegi.')}</div>`;
+  gs2WireVideoGrid(tm);
+ }
+ const fn=box.querySelector('#gs2FollowNew');
+ if(fn){
+  const fresh=vids.filter(v=>myFollows.includes(v.user_id)).slice(0,6);
+  fn.innerHTML=fresh.length?vsGrid(fresh)
+   :`<div class="gs2note">${myFollows.length
+     ?gs2T('No new videos from people you follow yet.','Jinhein follow karte ho unki nayi video abhi nahi.')
+     :gs2T('Follow creators and their new videos will show here.','Creators ko follow karo, unki nayi videos yahan aayengi.')}</div>`;
+  gs2WireVideoGrid(fn);
+ }
+ const pr=box.querySelector('#gs2Progress');
+ if(pr){
+  const st=streakInfo(),ref=gs2Referred().length,mon=monCachedStats();
+  pr.innerHTML=`<div class="gs2stats">
+   <div><b>🔥 ${st.count}</b><span>${gs2T('Day streak','Din ka streak')}</span></div>
+   <div><b>🔥 ${bestFriendStreak()}</b><span>${gs2T('Friend streak','Dost streak')}</span></div>
+   <div><b>${gs2RefBadge(ref)} ${ref}</b><span>${gs2T('Friends invited','Dost bulaye')}</span></div>
+   <div><b>${fmtN(mon.followers||0)}</b><span>Followers</span></div>
+  </div>
+  <button class="gs2btn ghost" id="gs2RefGo" style="margin-top:12px">🎁 ${gs2T('Invite friends, earn a badge','Dost bulao, badge kamao')}</button>`;
+  pr.querySelector('#gs2RefGo').onclick=()=>settingsPage('referral');
+ }
+}
+
+/* ---- Quiz ---- */
+async function gs2QuizBoard(el){
+ if(!el)return;
+ const rows=await gs2FetchMarks('GS2QUIZ|');
+ const weekStart=Date.now()-7*864e5;
+ const best={};
+ (rows||[]).forEach(r=>{
+  const p=String(r.body||'').split('|');
+  if(p[0]!=='GS2QUIZ')return;
+  const day=new Date(p[1]+'T12:00:00').getTime();
+  if(!(day>=weekStart))return;
+  const score=+p[2]||0;
+  /* har din ka behtareen score, phir haftay ka kul */
+  const k=r.sender+'|'+p[1];
+  if(best[k]==null||score>best[k])best[k]=score;
+ });
+ const totals={};
+ Object.entries(best).forEach(([k,score])=>{
+  const uid=k.split('|')[0];
+  totals[uid]=(totals[uid]||0)+score;
+ });
+ const board=Object.entries(totals).sort((a,b)=>b[1]-a[1]).slice(0,10);
+ el.innerHTML=`<div class="gs2cardhead" style="margin-bottom:6px"><span>🏆</span>
+  <b>${gs2T('This week\'s quiz leaderboard','Is haftay ki quiz leaderboard')}</b></div>`
+  +(board.length?board.map(([uid,score],i)=>{
+    const p=profiles[uid]||{name:'User',username:''};
+    return `<button class="gs2boardrow" data-vsuser="${uid}">
+     <span class="gs2rank${i<3?' hot':''}">${i+1}</span>${av(p,'sm')}
+     <span class="grow"><b>${esc(p.name||'User')}</b><small>@${esc(p.username||'')}</small></span>
+     <b class="gs2score">${score}</b></button>`}).join('')
+   :`<div class="gs2note">${gs2T('Nobody has played this week yet. Be the first!',
+     'Is haftay abhi kisi ne nahi khela. Pehle tum khelo!')}</div>`);
+ gs2WireVideoGrid(el);
+}
+function gs2RenderQuiz(box){
+ const qs=gs2QuizToday();
+ let idx=0,score=0,answered=false;
+ const doneKey='gs2quiz_'+gs2DayKey();
+ const paint=()=>{
+  if(idx>=qs.length){
+   const prev=+lsGet(doneKey,-1);
+   if(score>prev)lsSet(doneKey,score);
+   box.innerHTML=`<div class="gs2card" style="text-align:center">
+    <div style="font-size:52px">${score===5?'🏆':score>=3?'🎉':'💪'}</div>
+    <div class="gs2q big">${gs2T('You scored','Tumhara score')} ${score} / 5</div>
+    <div class="gs2note">${gs2T('Come back tomorrow for five new questions.',
+      'Kal phir aana, paanch naye sawaal milenge.')}</div>
+    <div id="gs2QuizBoard2" style="margin-top:14px;text-align:left"></div>
+    <button class="gs2btn ghost" id="gs2QuizBack" style="margin-top:12px">${gs2T('Back to Today','Today par wapas')}</button>
+   </div>`;
+   box.querySelector('#gs2QuizBack').onclick=()=>settingsPage('today');
+   gs2QuizBoard(box.querySelector('#gs2QuizBoard2'));
+   if(score>=3&&typeof funConfetti==='function')funConfetti(40);
+   return;
+  }
+  const[q,opts,ans]=qs[idx];
+  answered=false;
+  box.innerHTML=`<div class="gs2card">
+   <div class="gs2cardhead"><span>🧠</span><b>${gs2T('Question','Sawaal')} ${idx+1} / 5</b>
+    <small>${gs2T('Score','Score')} ${score}</small></div>
+   <div class="gs2quizbar"><i style="width:${idx/5*100}%"></i></div>
+   <div class="gs2q big">${esc(q)}</div>
+   ${opts.map((o,i)=>`<button class="gs2opt" data-gs2ans="${i}">
+     <span class="gs2opttx">${esc(o)}</span></button>`).join('')}
+  </div>`;
+  box.querySelectorAll('[data-gs2ans]').forEach(b=>b.onclick=async()=>{
+   if(answered)return;answered=true;
+   const pick=+b.dataset.gs2ans,good=pick===ans;
+   if(good)score++;
+   b.classList.add(good?'right':'wrong');
+   const right=box.querySelector(`[data-gs2ans="${ans}"]`);
+   if(right)right.classList.add('right');
+   if(navigator.vibrate)navigator.vibrate(good?30:80);
+   idx++;
+   if(idx>=qs.length){
+    try{await sb.from('room_messages').insert({room_id:'gs2-polls',
+     sender:me.id,body:`GS2QUIZ|${gs2DayKey()}|${score}`})}catch(e){}
+   }
+   setTimeout(paint,900);
+  });
+ };
+ paint();
+}
+
+/* ---- Trending page ---- */
+let gs2TrendCat='pakistan';
+async function gs2RenderTrending(box){
+ const cats=[['pakistan','🇵🇰 Pakistan'],
+  ...GS2_CITIES.map(c=>[c,c]),
+  ...GS2_TOPICS.map(([k,l])=>[k,l])];
+ box.innerHTML=`<div class="gs2chips">${cats.map(([k,l])=>
+   `<button class="fchip${gs2TrendCat===k?' on':''}" data-gs2cat="${k}">${l}</button>`).join('')}</div>
+  <div class="gs2note" style="padding:0 16px 8px">${gs2T(
+   'Ranked by real views, likes, comments, shares and saves. No fake counts.',
+   'Asal views, likes, comments, shares aur saves se tartib hai. Fake ginti nahi.')}</div>
+  <div id="gs2TrendBody"></div>`;
+ const vids=await gs2TrendingData();
+ const paint=()=>{
+  const body=box.querySelector('#gs2TrendBody');if(!body)return;
+  const list=gs2TrendFilter(vids,gs2TrendCat).slice(0,30);
+  const creators={};
+  list.forEach(v=>{creators[v.user_id]=(creators[v.user_id]||0)+v._score});
+  const topCreators=Object.entries(creators).sort((a,b)=>b[1]-a[1]).slice(0,8);
+  body.innerHTML=
+   (topCreators.length?`<div class="secttl">${gs2T('Top creators','Top creators')}</div>
+    <div class="gs2creators">${topCreators.map(([uid])=>{
+     const p=profiles[uid];if(!p)return '';
+     return `<button class="gs2creator" data-vsuser="${uid}">${av(p)}
+      <b>${esc((p.name||'').split(' ')[0])}</b><small>@${esc(p.username||'')}</small>
+      ${uid!==me.id?`<span class="gs2follow${myFollows.includes(uid)?' on':''}" data-followbtn="${uid}">${myFollows.includes(uid)?'Following':'Follow'}</span>`:''}
+     </button>`}).join('')}</div>`:'')
+   +`<div class="secttl">${gs2T('Trending videos','Trending videos')}</div>`
+   +(list.length?vsGrid(list)
+     :`<div class="gs2note" style="padding:0 16px">${gs2T(
+       'No videos in this category yet. Post one with a hashtag and it can trend here.',
+       'Is category mein abhi video nahi. Hashtag ke saath video lagao, yahan aa sakti hai.')}</div>`);
+  gs2WireVideoGrid(body);
+  body.querySelectorAll('.gs2follow').forEach(s=>s.onclick=e=>{
+   e.stopPropagation();toggleFollow(s.dataset.followbtn).then(paint)});
+ };
+ box.querySelectorAll('[data-gs2cat]').forEach(b=>b.onclick=()=>{
+  gs2TrendCat=b.dataset.gs2cat;
+  box.querySelectorAll('[data-gs2cat]').forEach(x=>x.classList.toggle('on',x===b));
+  paint();
+ });
+ paint();
+}
+
+/* ---- Referral page ---- */
+function gs2RenderReferral(box){
+ const ref=gs2Referred(),n=ref.length;
+ const tiers=[[1,'🌱'],[5,'🏆'],[10,'👑'],[25,'💎']];
+ const next=tiers.find(([t])=>n<t);
+ box.innerHTML=`<div class="gs2hero">
+   <div class="gs2herotx"><b>🎁 ${gs2T('Invite friends','Dost bulao')}</b>
+   <span>${gs2T('Share your link. When a friend joins with it, your count grows and badges unlock.',
+     'Apna link bhejo. Dost us se join kare to ginti barhegi aur badge khulenge.')}</span></div>
+   <div class="gs2heroic">${gs2RefBadge(n)||'🎁'}</div>
+  </div>
+  <div class="gs2card">
+   <div class="gs2stats">
+    <div><b>${n}</b><span>${gs2T('Friends joined','Dost join hue')}</span></div>
+    <div><b>${gs2RefBadge(n)||'—'}</b><span>${gs2T('Your badge','Tumhara badge')}</span></div>
+    <div><b>${next?next[0]-n:0}</b><span>${next?gs2T('To next badge','Agla badge'):gs2T('All badges unlocked','Saare badge khul gaye')}</span></div>
+   </div>
+   <div class="gs2reflink">${esc(gs2RefLink())}</div>
+   <div class="gs2note">${gs2T('Your invite code','Tumhara invite code')}: <b>@${esc(me.username)}</b></div>
+   <div class="gs2btnrow" style="margin-top:12px">
+    <button class="gs2btn" id="gs2RefShare">${gs2T('Share invite','Invite bhejo')}</button>
+    <button class="gs2btn ghost" id="gs2RefCopy">${gs2T('Copy link','Link copy karo')}</button>
+   </div>
+   <div class="gs2tiers">${tiers.map(([t,e])=>
+     `<span class="${n>=t?'on':''}">${e} ${t}</span>`).join('')}</div>
+  </div>
+  <div class="gs2card">
+   <div class="gs2cardhead"><span>👥</span><b>${gs2T('Friends who joined with your link','Tumhare link se join honay walay')}</b></div>
+   ${ref.length?ref.map(p=>`<button class="gs2boardrow" data-vsuser="${p.id}">${av(p,'sm')}
+     <span class="grow"><b>${esc(p.name||'User')}</b><small>@${esc(p.username||'')} · ${esc(p.city||'')}</small></span>
+    </button>`).join('')
+    :`<div class="gs2note">${gs2T('Nobody yet. Share your link with friends to start.',
+      'Abhi koi nahi. Link doston ko bhejo, shuruaat karo.')}</div>`}
+  </div>`;
+ gs2WireVideoGrid(box);
+ box.querySelector('#gs2RefCopy').onclick=async()=>{
+  try{await navigator.clipboard.writeText(gs2RefLink());
+   toast(gs2T('Invite link copied','Invite link copy ho gaya'))}
+  catch(e){toast(gs2RefLink())}};
+ box.querySelector('#gs2RefShare').onclick=async()=>{
+  const text=gs2T('Chat with me on GupShup — rooms for your city, status, videos and streaks!',
+   'GupShup par mere saath chat karo — sheher ke rooms, status, videos aur streaks!');
+  try{
+   if(navigator.share){await navigator.share({title:'GupShup',text,url:gs2RefLink()});return}
+   throw 0;
+  }catch(e){
+   try{await navigator.clipboard.writeText(text+'\n'+gs2RefLink());
+    toast(gs2T('Invite copied — paste it anywhere','Invite copy ho gaya — kahin bhi paste kar do'))}
+   catch(err){toast(gs2RefLink())}
+  }};
+}
+
+/* ---- Creator Studio header (analytics ke upar) ---- */
+async function gs2StudioHead(box){
+ const[mon,vd]=await Promise.all([monetizeStats(),
+  sb.from('videos').select('id,views').eq('user_id',me.id).limit(500)
+   .then(r=>r.data||[],()=>[])]);
+ const views=vd.reduce((s,v)=>s+(+v.views||0),0);
+ const ids=vd.map(v=>v.id);
+ const cnt=async(t)=>{if(!ids.length)return 0;
+  try{const{count}=await sb.from(t).select('video_id',{count:'exact',head:true})
+   .in('video_id',ids);return count||0}catch(e){return 0}};
+ const[coms,shares,saves,reposts]=await Promise.all([
+  cnt('video_comments'),cnt('video_shares'),cnt('video_saves'),cnt('video_reposts')]);
+ const badges=[];
+ if(vd.length>=1)badges.push('🎬 '+gs2T('First video','Pehli video'));
+ if(vd.length>=10)badges.push('🎥 10 '+gs2T('videos','videos'));
+ if(mon.followers>=100)badges.push('⭐ 100 followers');
+ if(mon.followers>=1000)badges.push('🌟 1,000 followers');
+ if(mon.likes>=1000)badges.push('❤️ 1,000 likes');
+ if(bestFriendStreak()>=7)badges.push('🔥 7-'+gs2T('day streak','din streak'));
+ const rb=gs2RefBadge(gs2Referred().length);
+ if(rb)badges.push(rb+' '+gs2T('Inviter','Dost bulanay wala'));
+ const fp=Math.min(100,mon.followers/MON_FOLLOWERS*100);
+ const lp=Math.min(100,mon.likes/MON_LIKES*100);
+ const unlocked=mon.followers>=MON_FOLLOWERS&&mon.likes>=MON_LIKES;
+ box.innerHTML=`<div class="gs2hero">
+   <div class="gs2herotx"><b>🎬 Creator Studio</b>
+   <span>${gs2T('Your real numbers, all in one place.','Tumhari asal ginti, ek jagah.')}</span></div>
+   <div class="gs2heroic">📈</div>
+  </div>
+  <div class="gs2card"><div class="gs2stats six">
+   <div><b>${fmtN(views)}</b><span>Views</span></div>
+   <div><b>${fmtN(mon.followers)}</b><span>Followers</span></div>
+   <div><b>${fmtN(mon.likes)}</b><span>Likes</span></div>
+   <div><b>${fmtN(coms)}</b><span>Comments</span></div>
+   <div><b>${fmtN(shares)}</b><span>Shares</span></div>
+   <div><b>${fmtN(reposts)}</b><span>Reposts</span></div>
+   <div><b>${fmtN(saves)}</b><span>Saves</span></div>
+   <div><b>${fmtN(vd.length)}</b><span>Videos</span></div>
+  </div>
+  ${badges.length?`<div class="gs2badges">${badges.map(b=>`<span>${b}</span>`).join('')}</div>`:''}
+  </div>
+  <div class="gs2card">
+   <div class="gs2cardhead"><span>💰</span><b>${gs2T('Creator rewards','Creator inaam')}</b>
+    <small>${unlocked?gs2T('Conditions met','Shartein poori'):gs2T('Locked','Band')}</small></div>
+   <div class="monrow"><div class="monlab"><span>Followers</span>
+    <b>${fmtN(mon.followers)} / ${fmtN(MON_FOLLOWERS)}</b></div>
+    <div class="monbar"><i style="width:${fp.toFixed(1)}%"></i></div></div>
+   <div class="monrow"><div class="monlab"><span>Likes</span>
+    <b>${fmtN(mon.likes)} / ${fmtN(MON_LIKES)}</b></div>
+    <div class="monbar"><i style="width:${lp.toFixed(1)}%"></i></div></div>
+   <div class="gs2note">${unlocked
+     ?gs2T('You met both conditions. Payout is not on yet — you will be told here when it opens. No earnings are promised before that.',
+       'Dono shartein poori ho gayi hain. Payout abhi on nahi hai — on honay par yahin khabar milegi. Us se pehle kamai ka waada nahi.')
+     :gs2T('Reach 10,000 followers and 10 lakh likes to unlock monetization. Payout is not on yet, so no earnings are promised.',
+       '10,000 followers aur 10 lakh likes par monetize khulega. Payout abhi on nahi hai, is liye kamai ka waada nahi.')}</div>
+  </div>`;
+}
+
+/* ---- Admin dashboard (sirf Owner) ---- */
+async function gs2RenderAdmin(box){
+ if(!iAmAdmin()){box.innerHTML=`<div class="gs2card">${gs2T('Owner only.','Sirf Owner ke liye.')}</div>`;return}
+ const all=Object.values(profiles).filter(p=>p.name!=='Deleted User'
+  &&!(p.settings&&p.settings.deleted));
+ const now=Date.now();
+ const active24=all.filter(p=>p.last_seen&&now-new Date(p.last_seen).getTime()<864e5).length;
+ const active7=all.filter(p=>p.last_seen&&now-new Date(p.last_seen).getTime()<7*864e5).length;
+ const new7=all.filter(p=>p.created_at&&now-new Date(p.created_at).getTime()<7*864e5).length;
+ const cities={};all.forEach(p=>{const c=normCity(p.city||'');if(c)cities[c]=(cities[c]||0)+1});
+ const topCities=Object.entries(cities).sort((a,b)=>b[1]-a[1]).slice(0,8);
+ const count=async(t,fn)=>{try{let q=sb.from(t).select('id',{count:'exact',head:true});
+   if(fn)q=fn(q);const{count:c,error}=await q;return error?null:(c||0)}catch(e){return null}};
+ const[videos,groupsN,roomsN,reportsN,statusN,refN]=await Promise.all([
+  count('videos'),count('groups'),count('rooms'),count('reports'),
+  count('statuses'),Promise.resolve(all.filter(p=>p.settings?.privacy?.referredBy).length)]);
+ let storageTxt='—';
+ try{
+  const{data}=await sb.storage.from('gupshup').list('',{limit:1000});
+  if(data)storageTxt=data.length+' '+gs2T('folders','folders');
+ }catch(e){}
+ const stat=(v,l)=>`<div><b>${v==null?'—':fmtN(v)}</b><span>${l}</span></div>`;
+ box.innerHTML=`<div class="gs2hero">
+   <div class="gs2herotx"><b>👑 ${gs2T('Owner dashboard','Owner dashboard')}</b>
+   <span>${gs2T('Real numbers only — exactly as they are.','Sirf asal ginti — jaisi hai waisi.')}</span></div>
+   <div class="gs2heroic">📊</div>
+  </div>
+  <div class="gs2card"><div class="gs2stats">
+   ${stat(all.length,gs2T('Total users','Kul users'))}
+   ${stat(active24,gs2T('Active 24h','24 ghante active'))}
+   ${stat(active7,gs2T('Active 7 days','7 din active'))}
+   ${stat(new7,gs2T('New this week','Is haftay naye'))}
+   ${stat(videos,'Videos')}
+   ${stat(statusN,'Status (24h)')}
+   ${stat(groupsN,'Groups')}
+   ${stat(roomsN,'Rooms')}
+   ${stat(reportsN,'Reports')}
+   ${stat(refN,gs2T('Joined by invite','Invite se aaye'))}
+  </div>
+  <div class="gs2note" style="margin-top:10px">${gs2T('Storage folders','Storage folders')}: ${esc(storageTxt)} · ${gs2T('Free storage is 1 GB total.','Free storage kul 1 GB hai.')}</div>
+  </div>
+  <div class="gs2card">
+   <div class="gs2cardhead"><span>🏙️</span><b>${gs2T('Users by city','Sheher ke hisaab se users')}</b></div>
+   ${topCities.length?topCities.map(([c,n])=>`<div class="gs2boardrow" style="cursor:default">
+     <span class="grow"><b>${esc(c)}</b></span><b class="gs2score">${n}</b></div>`).join('')
+    :`<div class="gs2note">${gs2T('No users yet.','Abhi koi user nahi.')}</div>`}
+  </div>
+  <div class="gs2card">
+   <div class="gs2cardhead"><span>🛡️</span><b>${gs2T('Moderation','Nigrani')}</b></div>
+   <div class="gs2note">${gs2T(
+     'Dirty photo/video check runs before sending and is not 100%. Reports and Owner delete/ban are the fallback.',
+     'Gandi photo/video bhejne se pehle rukti hai, lekin check 100% nahi. Reports aur Owner delete/ban peeche ka rasta hai.')}</div>
+   <button class="gs2btn" id="gs2AdminReports" style="margin-top:10px">${gs2T('Open reports','Reports kholo')}</button>
+  </div>`;
+ box.querySelector('#gs2AdminReports').onclick=()=>showReports();
+}
+
+/* ---- quiet hours ---- */
+function gs2QuietNow(){
+ try{
+  const n=settings().notifications;
+  if(!n.quietOn)return false;
+  const from=parseInt(n.quietFrom??23,10),to=parseInt(n.quietTo??7,10);
+  const h=new Date().getHours();
+  return from===to?false:from<to?(h>=from&&h<to):(h>=from||h<to);
+ }catch(e){return false}
+}
+
+/* ---- chats screen par Today card ---- */
+function gs2TodayCardHtml(){
+ const q=gs2DailyQ();
+ return `<button class="gs2today" id="gs2TodayCard">
+  <span class="gs2todayic">✨</span>
+  <span class="grow"><b>${gs2T('Today on GupShup','Aaj GupShup par')}</b>
+  <small>${esc(gs2T(q[0],q[1]))}</small></span>
+  <span class="gs2todaygo">›</span></button>`;
+}
+
 
 boot().then(()=>showAppLock()).catch(e=>{app.innerHTML=`<div class="welcome"><img src="icons/icon-512.png"><h1>Gup<span>Shup</span></h1><p class="err">${esc(e.message)}</p><button class="btn" onclick="localStorage.removeItem('gupshup_cfg');location.reload()">Keys Dobara Lagao</button></div>`});
