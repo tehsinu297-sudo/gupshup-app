@@ -791,6 +791,9 @@ const TR=[
 ['Download nahi hua, dobara try karo','Download failed, try again'],
 ['Requests band hain','Requests are off'],
 ['Offline videos mein save hogi','Will save to Offline videos'],
+['Phone aur Offline videos mein save hogi','Saves to your phone and Offline videos'],
+['Download ho gaya, phone mein save hai','Downloaded and saved to your phone'],
+['Phone mein save karo','Save to phone'],
 ['Share karo','Share'],['Repost karo','Repost'],['Repost khatam karo','Remove repost'],
 ['Tumhare followers ko ye video dikhegi','Your followers will see this video'],
 ['Link copy karo','Copy link'],['Poori screen','Full screen'],
@@ -1086,9 +1089,9 @@ function headsUp(iconHtml,title,body,onTap,actions){
 const AVGRADS=['#008069','#0277bd','#8e6e00','#6a4c93','#ad1457','#00796b','#795548','#455a64'];
 function avGrad(id){let h=0;for(const c of String(id||''))h=(h*31+c.charCodeAt(0))%997;return AVGRADS[h%AVGRADS.length]}
 function av(p,cls=''){if(!p)return `<div class="av ${cls}">?</div>`;const ini=esc((p.name||'?')[0].toUpperCase());
- return `<div class="av ${cls}" style="background:${avGrad(p.id||p.name)}"><span>${ini}</span>${p.photo_url&&canSee(p,'photo')?`<img src="${esc(p.photo_url)}" alt="" onerror="this.remove()">`:''}</div>`}
+ return `<div class="av ${cls}" style="background:${avGrad(p.id||p.name)}"><span>${ini}</span>${p.photo_url&&canSee(p,'photo')?`<img src="${esc(p.photo_url)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">`:''}</div>`}
 function gav(g,cls=''){const icn=g?.icon||'';
- if(/^https?:\/\//.test(icn))return `<div class="av grp ${cls}"><img src="${esc(icn)}" alt="" onerror="this.remove()"></div>`;
+ if(/^https?:\/\//.test(icn))return `<div class="av grp ${cls}"><img src="${esc(icn)}" alt="" loading="lazy" decoding="async" onerror="this.remove()"></div>`;
  return `<div class="av grp ${cls}" style="background:${esc(g?.color||'#2a3942')}">${esc(icn)}</div>`}
 function time(ts){return new Date(ts).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}
 function listTime(ts){const d=new Date(ts),now=new Date(),day=864e5;
@@ -1495,7 +1498,7 @@ function restoreLastNav(){
  }catch(e){}
  return false;
 }
-let routedUserId=null,routing=false;
+let routedUserId=null,routing=false,instantShown=false;
 /* v63: koi loading screen nahi — app cache se foran khulti hai,
    asal data peeche chup chaap refresh hota hai (GupShup ki tarah). */
 let lastCacheSave=0;
@@ -1537,6 +1540,12 @@ async function boot(){
  sb=createClient(CFG.SUPABASE_URL,CFG.SUPABASE_ANON_KEY,{auth:{
   persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,
   storage:window.localStorage}});
+ /* v119: pehli screen cache se FORAN — session check aur data peeche.
+    WhatsApp ki tarah click karte hi chats dikhen, loading nahi. */
+ try{const snap=JSON.parse(localStorage.getItem('gupshup_cache')||'null');
+  if(snap&&snap.me&&restoreAppCache(snap.me.id)){
+   instantShown=true;applyLook();render();restoreLastNav();navInit();showAppLock();
+  }}catch(e){}
  // Google se wapas aane par agar error aaya ho to saaf batao, URL saaf karo.
  const hp=new URLSearchParams(location.hash.replace(/^#/,''));
  const qp=new URLSearchParams(location.search);
@@ -1568,8 +1577,8 @@ async function routeInner(){
  if(!user){routedUserId=null;return welcome()}
  routedUserId=user.id;
  /* cache hai to app FORAN kholo, data peeche refresh hoga */
- const cached=restoreAppCache(user.id);
- if(cached){applyLook();render();restoreLastNav();navInit()}
+ const cached=instantShown&&me&&me.id===user.id?true:restoreAppCache(user.id);
+ if(cached&&!instantShown){applyLook();render();restoreLastNav();navInit()}
  const {data}=await sb.from('profiles').select('*').eq('id',user.id).maybeSingle();me=data;
  if(!me||(me.settings&&me.settings.deleted)){
   try{localStorage.removeItem('gupshup_cache')}catch(e){}
@@ -1892,18 +1901,19 @@ async function uploadPhoto(f,prefix='',opts={}){
  return url;
 }
 async function loadAll(){
- const [pr,fr,bl,cm,gr,gm,st]=await Promise.all([
+ /* v119 speed: rooms + blockedBy bhi isi round mein, pehle baad mein alag thay */
+ const [pr,fr,bl,cm,gr,gm,st,rm,bb]=await Promise.all([
   sb.from('profiles').select('*'),sb.from('friendships').select('*').or(`requester.eq.${me.id},addressee.eq.${me.id}`),
   sb.from('blocks').select('*').eq('blocker',me.id),sb.from('conversation_members').select('*'),
   sb.from('groups').select('*').order('created_at',{ascending:false}),sb.from('group_members').select('*'),
-  sb.from('statuses').select('*').gte('created_at',new Date(Date.now()-864e5).toISOString()).order('created_at',{ascending:false})]);
- try{const rm=await sb.from('rooms').select('*');if(!rm.error)roomMeta=Object.fromEntries((rm.data||[]).map(r=>[r.id,r]))}catch(e){}
+  sb.from('statuses').select('*').gte('created_at',new Date(Date.now()-864e5).toISOString()).order('created_at',{ascending:false}),
+  sb.from('rooms').select('*'),sb.from('blocks').select('blocker').eq('blocked',me.id)]);
+ if(rm&&!rm.error)roomMeta=Object.fromEntries((rm.data||[]).map(r=>[r.id,r]));
+ if(bb&&!bb.error)blockedBy=(bb.data||[]).map(b=>b.blocker);
  if(adminOk){try{const ab=await sb.from('admin_bans').select('*');if(ab.error)adminOk=false;else adminBans=ab.data||[]}catch(e){adminOk=false}}
  profiles=Object.fromEntries((pr.data||[]).map(p=>[p.id,p]));me=profiles[me.id]||me;
  const all=fr.data||[];allFriendships=all;friends=all.filter(f=>f.status==='accepted');requests=all.filter(f=>f.status==='pending'&&f.addressee===me.id);
  blocks=(bl.data||[]).map(b=>b.blocked);groups=gr.data||[];
- try{const bb=await sb.from('blocks').select('blocker').eq('blocked',me.id);
-  if(!bb.error)blockedBy=(bb.data||[]).map(b=>b.blocker)}catch(e){}
  statuses=(st.data||[]).filter(s=>Date.now()-new Date(s.created_at).getTime()<864e5);
  /* Apne 24 ghante purane status server se bhi saaf karo (ghante mein ek dafa koshish) */
  if(Date.now()-statusCleanedAt>36e5){statusCleanedAt=Date.now();
@@ -1920,14 +1930,14 @@ async function loadAll(){
   }catch(e){}})();}
  /* Dekhne walon ki list (status_views table SQL ke baad; pehle khamoshi se band) */
  {const myIds=statuses.filter(s=>s.user_id===me.id).map(s=>s.id);
-  if(myIds.length){try{const vr=await sb.from('status_views').select('*').in('status_id',myIds);
-    if(vr.error){if(/status_views|does not exist|schema cache/i.test(vr.error.message||''))viewsOk=false}else{statusViews=vr.data||[];viewsOk=true;}}catch(e){}}
-  else statusViews=[];}
- /* Heart likes (status_likes table SQL ke baad; pehle khamoshi se band, like par toast) */
- if(likesOk){const allIds=statuses.map(s=>s.id);
-  if(allIds.length){try{const lr=await sb.from('status_likes').select('*').in('status_id',allIds);
-    if(lr.error){if(/status_likes|does not exist|schema cache/i.test(lr.error.message||''))likesOk=false}else{statusLikes=lr.data||[];likesOk=true;}}catch(e){}}
-  else statusLikes=[];}
+  const allIds=statuses.map(s=>s.id);
+  const[vr,lr]=await Promise.all([
+   myIds.length?sb.from('status_views').select('*').in('status_id',myIds):Promise.resolve(null),
+   likesOk&&allIds.length?sb.from('status_likes').select('*').in('status_id',allIds):Promise.resolve(null)]);
+  if(vr){if(vr.error){if(/status_views|does not exist|schema cache/i.test(vr.error.message||''))viewsOk=false}else{statusViews=vr.data||[];viewsOk=true}}
+  else statusViews=[];
+  if(lr){if(lr.error){if(/status_likes|does not exist|schema cache/i.test(lr.error.message||''))likesOk=false}else{statusLikes=lr.data||[];likesOk=true}}
+  else if(likesOk)statusLikes=[];}
  groupMembers={};(gm.data||[]).forEach(m=>{(groupMembers[m.group_id]??=[]).push(m)});
  myGroups=Object.keys(groupMembers).filter(g=>groupMembers[g].some(m=>m.user_id===me.id));
  convs={};(cm.data||[]).forEach(m=>{(convs[m.conversation_id]??=[]).push(m.user_id)});
@@ -2794,6 +2804,7 @@ function offlineVideosView(){
   <div class="row"><div class="grow"><div class="name">${esc(x.caption||'Video')}</div>
   <div class="preview">@${esc(x.username||'')} · ${esc(x.size||'')}</div></div>
   <button class="btn sm" data-offplay="${i}">Play</button>
+  <button class="btn sm" data-offsave="${i}">Phone mein save karo</button>
   <button class="iconbtn" data-offdel="${i}" aria-label="Delete offline video">${ic('trash',20)}</button></div>`).join('')
   :'<div class="empty">No offline videos yet.<br>Video par Share dabao, phir Download video chuno.</div>',
   ()=>{view=null;tab='settings';render()});
@@ -2807,17 +2818,51 @@ function offlineVideosView(){
    sheet(`<div class="vidplayer"><video src="${url}" controls playsinline autoplay
     style="width:100%;max-height:70vh;border-radius:14px;background:#000"></video></div>`);
   }catch(e){toast('Video nahi chali')}});
+ document.querySelectorAll('[data-offsave]').forEach(b=>b.onclick=async()=>{
+  const x=lsGet('offline',[])[+b.dataset.offsave];if(!x)return;
+  try{
+   const cache=await caches.open('gupshup-offline');
+   const res=await cache.match(x.url);
+   if(!res)return toast('Video phone mein nahi mili, dobara download karo');
+   const blob=await res.blob();
+   const ext=(x.url.split('?')[0].match(/\.(mp4|webm|mov|mkv)$/i)||[])[1]||'mp4';
+   saveBlobToPhone(blob,'gupshup-'+(x.username||'video').replace(/[^\w.-]+/g,'_')+'.'+ext.toLowerCase());
+   toast('Download ho gaya, phone mein save hai');
+  }catch(e){toast('Download nahi hua, dobara try karo')}});
  document.querySelectorAll('[data-offdel]').forEach(b=>b.onclick=async()=>{
   const all=lsGet('offline',[]);const x=all[+b.dataset.offdel];
   try{const cache=await caches.open('gupshup-offline');await cache.delete(x.url)}catch(e){}
   all.splice(+b.dataset.offdel,1);lsSet('offline',all);offlineVideosView()});
 }
+/* v119: download asal bytes ke saath shade mein dikhta hai (percent + MB,
+   Cancel bhi wahin), phir video phone mein file save hoti hai aur
+   Offline videos cache mein bhi rehti hai. */
+function saveBlobToPhone(blob,name){
+ const u=URL.createObjectURL(blob);
+ const a=document.createElement('a');a.href=u;a.download=name;
+ document.body.append(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(u),60000);
+}
+function videoFileName(v,url){
+ const ext=(url.split('?')[0].match(/\.(mp4|webm|mov|mkv)$/i)||[])[1]||'mp4';
+ const who=(profiles[v.user_id]?.username||'video').replace(/[^\w.-]+/g,'_');
+ return 'gupshup-'+who+'.'+ext.toLowerCase();
+}
 async function downloadVideoOffline(v){
  const url=(v.video_url||'').split('#')[0];if(!url)return;
- toast('Downloading video...');
+ const label='Video download ho rahi hai',id='vdl-'+v.id,ac=new AbortController();
+ shadeProg(id,label,0,{loaded:0,total:0,cancel:()=>ac.abort()});
  try{
-  const res=await fetch(url);if(!res.ok)throw new Error('bad');
-  const blob=await res.clone().blob();
+  const res=await fetch(url,{signal:ac.signal});
+  if(!res.ok||!res.body)throw new Error('bad');
+  const total=parseInt(res.headers.get('content-length')||'0',10);
+  const reader=res.body.getReader(),chunks=[];let got=0;
+  for(;;){const{done,value}=await reader.read();if(done)break;
+   chunks.push(value);got+=value.length;
+   shadeProg(id,label,total?Math.round(got/total*100):null,
+    {loaded:got,total,cancel:()=>ac.abort()})}
+  const blob=new Blob(chunks,{type:res.headers.get('content-type')||'video/mp4'});
+  shadeProg(id,label,100,{loaded:got,total:total||got});
   const cache=await caches.open('gupshup-offline');
   await cache.put(url,new Response(blob,{headers:{'Content-Type':blob.type||'video/mp4'}}));
   const all=lsGet('offline',[]).filter(x=>x.url!==url);
@@ -2825,8 +2870,12 @@ async function downloadVideoOffline(v){
    username:profiles[v.user_id]?.username||'',
    size:(blob.size/1048576).toFixed(1)+' MB',at:Date.now()});
   lsSet('offline',all.slice(0,50));
-  toast('Saved to Offline videos');
- }catch(e){toast('Download nahi hua, dobara try karo')}
+  shadeDone(id);
+  saveBlobToPhone(blob,videoFileName(v,url));
+  toast('Download ho gaya, phone mein save hai');
+ }catch(e){shadeDone(id);
+  if(e&&e.name==='AbortError')return;
+  toast('Download nahi hua, dobara try karo')}
 }
 function canCommentOn(v){
  if(!v||v.user_id===me.id)return true;
@@ -3397,19 +3446,18 @@ async function loadFeed(){
   feedVideos=(data||[]).filter(v=>!blocks.includes(v.user_id));
   feedOk=true;
   const ids=feedVideos.map(v=>v.id);
-  const[l,c,f]=await Promise.all([
+  /* v119 speed: saari feed queries ek hi round mein, pehle 3 round thay */
+  const[l,c,f,sv,rp,sh,fl]=await Promise.all([
    ids.length?sb.from('video_likes').select('*').in('video_id',ids):{data:[]},
    ids.length?sb.from('video_comments').select('*').in('video_id',ids).order('created_at',{ascending:true}):{data:[]},
-   sb.from('follows').select('*').eq('follower_id',me.id)]);
-  feedLikes=l.data||[];feedComments=c.data||[];myFollows=(f.data||[]).map(x=>x.following_id);
-  try{const[sv,rp,sh,fl]=await Promise.all([
+   sb.from('follows').select('*').eq('follower_id',me.id),
    ids.length?sb.from('video_saves').select('*').in('video_id',ids):{data:[]},
-   sb.from('video_reposts').select('*').in('video_id',ids).order('created_at',{ascending:false}).limit(300),
+   ids.length?sb.from('video_reposts').select('*').in('video_id',ids).order('created_at',{ascending:false}).limit(300):{data:[]},
    ids.length?sb.from('video_shares').select('id,video_id,user_id').in('video_id',ids):{data:[]},
    sb.from('follows').select('follower_id').eq('following_id',me.id)]);
-   feedSaves=sv.error?[]:(sv.data||[]);feedReposts=rp.error?[]:(rp.data||[]);
-   feedShares=sh.error?[]:(sh.data||[]);myFollowers=fl.error?[]:(fl.data||[]).map(x=>x.follower_id);
-  }catch(e){}
+  feedLikes=l.data||[];feedComments=c.data||[];myFollows=(f.data||[]).map(x=>x.following_id);
+  feedSaves=sv.error?[]:(sv.data||[]);feedReposts=rp.error?[]:(rp.data||[]);
+  feedShares=sh.error?[]:(sh.data||[]);myFollowers=fl.error?[]:(fl.data||[]).map(x=>x.follower_id);
   try{const cl=ids.length?await sb.from('video_comment_likes').select('*').in('comment_id',feedComments.map(x=>x.id).slice(0,300)):{data:[]};
    feedCommentLikes=cl.error?[]:(cl.data||[])}catch(e){feedCommentLikes=[]}
  }catch(e){feedOk=false;feedVideos=[]}
@@ -3960,7 +4008,7 @@ function renderVideos(){
   loadFeed().then(()=>{if(tab==='videos'&&!view&&!document.querySelector('.modal,.cprofile,.upflow,.vsearch')
     &&($('#feedScroll')?.scrollTop||0)<50)renderVideos()});}
  const list=feedList();
- const slide=v=>{const p=profiles[v.user_id]||{name:'User',username:''};
+ const slide=(v,vi)=>{const p=profiles[v.user_id]||{name:'User',username:''};
   const liked=iLikedVideo(v.id),following=myFollows.includes(v.user_id),mine=v.user_id===me.id;
   const vm=vMeta(v),vcap=capOf(v);
   const tags=(v.hashtags||'').split(/\s+/).filter(Boolean)
@@ -3968,7 +4016,7 @@ function renderVideos(){
   const _h=(v.video_url||'').split('#')[1]||'',_q=new URLSearchParams(_h);
   const _ts=parseFloat(_q.get('s'))||0,_te=parseFloat(_q.get('e'))||0;
   return `<section class="vslide" data-vid="${v.id}">
-   <video src="${esc((v.video_url||'').split('#')[0])}" data-ts="${_ts}" data-te="${_te}" data-speed="${vm.speed||1}"${v.cover_url?' poster="'+esc(v.cover_url)+'"':''}${vm.filter?' style="filter:'+vidFilterCss(vm.filter)+'"':''} loop playsinline preload="metadata" disablepictureinpicture></video>
+   <video src="${esc((v.video_url||'').split('#')[0])}" data-ts="${_ts}" data-te="${_te}" data-speed="${vm.speed||1}"${v.cover_url?' poster="'+esc(v.cover_url)+'"':''}${vm.filter?' style="filter:'+vidFilterCss(vm.filter)+'"':''} loop playsinline preload="${vi<2?'auto':'none'}" disablepictureinpicture></video>
    ${vm.ovText?`<div class="vovtext">${esc(vm.ovText)}</div>`:''}${vm.ovSticker?`<div class="vovstk">${esc(vm.ovSticker)}</div>`:''}
    <div class="vgrad"></div><div id="heartFly" class="vheartfly"></div>
    ${(()=>{const r=repostOf(v);return r&&r.user_id!==v.user_id?`<div class="vrepost">${esc(profiles[r.user_id]?.name||'Dost')} ne repost kiya</div>`:''})()}
@@ -4010,7 +4058,7 @@ function renderVideos(){
    <button class="fsearch" id="feedBell" aria-label="Activity">${ic('bell',22)}<span class="badge feedbadge" data-actbadge style="display:none"></span></button>
    <button class="fsearch" id="feedSearch" aria-label="Search">${ic('search',22)}</button>
   </div>
-  <div class="feedscroll" id="feedScroll">${list.length?list.map(slide).join(''):empty}</div>
+  <div class="feedscroll" id="feedScroll">${list.length?list.map((v,i)=>slide(v,i)).join(''):empty}</div>
  </div>`);
  const h=document.querySelector('.whead');if(h)h.style.display='none';
  document.querySelectorAll('[data-fmode]').forEach(b=>b.onclick=()=>{
@@ -4041,7 +4089,7 @@ function renderVideos(){
  if(feedObs)feedObs.disconnect();
  feedObs=new IntersectionObserver(es=>{
   es.forEach(en=>{const vid=en.target.querySelector('video');if(!vid)return;
-   if(en.intersectionRatio>0.65){const vidId=en.target.dataset.vid;vid._anT=Date.now();vid._anId=vidId;
+   if(en.intersectionRatio>0.65){if(vid.preload==='none'){vid.preload='auto';vid.load()}const vidId=en.target.dataset.vid;vid._anT=Date.now();vid._anId=vidId;
     const _pb=settings().chats;
     if(_pb.playbackMute)vid.muted=true;
     if(feedOverlayOpen||feedBgHold||_pb.playbackAuto===false||_pb.dataSaver){if(feedUserPausedId!==vidId)feedResumeVid=vid;vid.pause()}
@@ -4493,7 +4541,7 @@ function shareVideo(id){
   <button class="setrow" id="shSend"><span class="grow"><div class="t">Share karo</div></span></button>
   <button class="setrow" id="shCopy"><span class="grow"><div class="t">Link copy karo</div></span></button>
   ${(v&&(v.user_id===me.id||(privOf(profiles[v.user_id]).downloads!==false&&vMeta(v).reuse!==false)))
-   ?'<button class="setrow" id="shDl"><span class="grow"><div class="t">Download video</div><div class="d">Offline videos mein save hogi</div></span></button>':''}`,()=>{
+   ?'<button class="setrow" id="shDl"><span class="grow"><div class="t">Download video</div><div class="d">Phone aur Offline videos mein save hogi</div></span></button>':''}`,()=>{
   const dl=$('#shDl');if(dl)dl.onclick=()=>{closeSheet();downloadVideoOffline(v);maybeResumeFeed()};
   const rp=$('#shRepost');if(rp)rp.onclick=async()=>{closeSheet();await toggleVideoRepost(id);maybeResumeFeed()};
   let shareCounted=false;
@@ -9899,7 +9947,7 @@ async function loadMessagesInner(){
  const scope=v.kind==='chat'?'private':v.kind==='room'?'room':'group';
  msgReactions=[];
  const realMsgs=msgs.filter(m=>!m.pending);
- if(reactionsOk&&realMsgs.length){try{const rr=await sb.from('message_reactions').select('*').eq('scope',scope).in('message_id',realMsgs.map(m=>m.id));
+ if(reactionsOk&&realMsgs.length){try{const rr=await sb.from('message_reactions').select('*').eq('scope',scope).in('message_id',realMsgs.slice(-150).map(m=>m.id));
    if(rr.error)reactionsOk=false;else msgReactions=rr.data||[];}catch(e){reactionsOk=false}}
  if(!$('#msgs')||view!==v)return;
  const grew=lastMsgsKey===v.kind+':'+v.id&&msgs.length>lastMsgCount;
