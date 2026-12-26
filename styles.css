@@ -2598,3 +2598,7 @@ body.reduce-motion *{animation:none!important;transition:none!important}
 #dlPill{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom));z-index:9999;background:rgba(10,20,28,.92);color:#fff;border-radius:999px;padding:9px 16px;display:flex;align-items:center;gap:12px;font-size:13px;font-weight:600;box-shadow:0 8px 28px rgba(0,0,0,.5);pointer-events:none;max-width:92vw}
 #dlPill .dlpbar{width:90px;height:5px;border-radius:3px;background:rgba(255,255,255,.25);overflow:hidden}
 #dlPill .dlpbar i{display:block;height:100%;background:#2bff6a;border-radius:3px;transition:width .25s}
+
+/* v125 dost streak + room topic */
+.streakpill{display:inline-flex;align-items:center;gap:2px;margin-left:7px;padding:1px 8px;border-radius:999px;background:rgba(255,122,24,.16);color:#ffb26b;font-size:12px;font-weight:700;vertical-align:2px}
+.topicbar{background:rgba(37,211,102,.12)}

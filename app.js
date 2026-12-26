@@ -29,7 +29,7 @@ const TR=[
 ['nayi khabrein','new updates'],['Sab parh liya','All caught up'],
 ['Apne sheher ke room mein jao','Go to your city room'],
 ['Dost ko bulao','Invite a friend'],
-['Din ka streak','Day streak'],['sab se lamba','longest'],
+['Din ka streak','Day streak'],['din ki streak','day streak'],['Aaj ka topic','Today\'s topic'],['Jawab likho, mehfil garam karo','Write your answer and join in'],['Streak inaam','Streak rewards'],['dost ke saath sab se lambi streak','longest streak with a friend'],['7, 30 aur 100 din par khaas sticker khulenge','Special stickers unlock at 7, 30 and 100 days'],['sab se lamba','longest'],
 ['Roz app kholo, streak barhta rahega','Open the app every day to grow your streak'],
 ['Monetize ki shartein','Monetize conditions'],
 ['Abhi koi activity nahi hai','No activity yet'],
@@ -1510,7 +1510,7 @@ function saveAppCache(){
  if(!me||Date.now()-lastCacheSave<4000)return;lastCacheSave=Date.now();
  try{const snap={me,profiles,friends,requests,allFriendships,blocks,convs,
    groups,myGroups,groupMembers,statuses,statusViews,statusLikes,roomMeta,
-   adminBans,lastByConv,lastByGroup,unreadByConv,unreadByGroup};
+   adminBans,lastByConv,lastByGroup,unreadByConv,unreadByGroup,friendStreaks};
   const j=JSON.stringify(snap);
   if(j.length<1500000)localStorage.setItem('gupshup_cache',j)}catch(e){}}
 function restoreAppCache(uid){
@@ -1524,7 +1524,7 @@ function restoreAppCache(uid){
   statusViews=snap.statusViews||[];statusLikes=snap.statusLikes||[];
   roomMeta=snap.roomMeta||{};adminBans=snap.adminBans||[];
   lastByConv=snap.lastByConv||{};lastByGroup=snap.lastByGroup||{};
-  unreadByConv=snap.unreadByConv||{};unreadByGroup=snap.unreadByGroup||{};
+  unreadByConv=snap.unreadByConv||{};unreadByGroup=snap.unreadByGroup||{};friendStreaks=snap.friendStreaks||{};
   return true}catch(e){return false}}
 function silentRefreshRender(){
  /* peeche refresh ho gaya — screen tabhi badlo jab banda kuch kar na raha ho */
@@ -1953,6 +1953,11 @@ async function loadAll(){
    if(new Date(m.created_at).getTime()<=(+localStorage.getItem('gupshup_clear_chat_'+m.conversation_id)||0))return;
    if(!lastByConv[m.conversation_id])lastByConv[m.conversation_id]=m;
    if(m.sender!==me.id&&!m.read_at)unreadByConv[m.conversation_id]=(unreadByConv[m.conversation_id]||0)+1})}));
+ if(myConvIds.length)jobs.push(sb.from('messages').select('conversation_id,sender,created_at')
+  .in('conversation_id',myConvIds).gte('created_at',new Date(Date.now()-400*864e5).toISOString())
+  .order('created_at',{ascending:false}).limit(8000)
+  .then(({data,error})=>{if(!error&&data){friendStreaks=computeFriendStreaks(data);
+   streakMilestoneCheck();streakReminders()}}).catch(()=>{}));
  if(myGroups.length)jobs.push(sb.from('group_messages').select('*').in('group_id',myGroups).order('created_at',{ascending:false}).limit(400)
   .then(({data})=>{const dm=delMeSet();(data||[]).forEach(m=>{if(dm.has(m.id))return;
    if(new Date(m.created_at).getTime()<=(+localStorage.getItem('gupshup_clear_group_'+m.group_id)||0))return;
@@ -3106,7 +3111,7 @@ function renderChats(){
    const ak=i.cid?actKey('chat',i.cid):'',aa=i.cid?actFor('chat',i.cid):null;
    if(ak)actOrig[ak]=i.last?previewText(i.last,i.last.sender===me.id):'@'+esc(p.username);
    return `<button class="row" data-chat="${i.id}" data-uid="${i.id}"><span class="avwrap">${av(p,'ring')}${online(i.id)?'<span class="ondot2"></span>':''}</span><div class="grow">
-    <div class="name">${esc(p.name)}${cp.pinned.includes(itemKey(i))?' ':''}${cp.muted.includes(itemKey(i))?' ':''}</div>
+    <div class="name">${esc(p.name)}${streakPill(i.id)}${cp.pinned.includes(itemKey(i))?' ':''}${cp.muted.includes(itemKey(i))?' ':''}</div>
     <div class="preview${aa?' actprev':''}"${ak?` data-actkey="${ak}"`:''}>${aa?actHtml(aa,false):actOrig[ak]||'@'+esc(p.username)}</div></div>
     <div class="rowmeta">${i.last?`<span class="rtime ${i.unread?'unread':''}">${listTime(i.last.created_at)}</span>`:''}
     <span class="metarow">${i.last&&i.last.sender===me.id?`${tickHtml(i.last)}`:''}${i.unread?`<span class="badge blue">${i.unread}</span>`:''}</span></div></button>`}
@@ -3649,6 +3654,9 @@ function fyScore(v,now,watch,interest,creatorVidCount){
  if(me.city&&p.city&&String(p.city).trim().toLowerCase()===String(me.city).trim().toLowerCase())s+=12;
  /* naye creator ko pehla mauqa: kam videos + taaza video = boost */
  if(v.user_id!==me.id&&(creatorVidCount[v.user_id]||0)<=2&&ageH<48)s+=10;
+ /* v125: naye bande ki PEHLI video ko khaas dhyaan — pehle 3 din,
+    kam views par bara boost, taake like/comment mile aur woh wapas aaye */
+ if(v.user_id!==me.id&&v._firstVid&&ageH<72&&views<100)s+=35;
  /* seekhi hui pasand / na-pasand */
  if(interest&&v.user_id!==me.id){
   s+=Math.max(-20,Math.min(30,(interest.creators[v.user_id]||0)*2));
@@ -3671,6 +3679,10 @@ function fyOrder(list){
  const now=Date.now(),watch=lsGet('feedWatch',{}),interest=fyInterest();
  const creatorVidCount={};
  list.forEach(v=>creatorVidCount[v.user_id]=(creatorVidCount[v.user_id]||0)+1);
+ const firstByCreator={};
+ list.forEach(v=>{const t=feedTime(v);
+  if(!firstByCreator[v.user_id]||t<firstByCreator[v.user_id].t)firstByCreator[v.user_id]={id:v.id,t}});
+ list.forEach(v=>{v._firstVid=firstByCreator[v.user_id]?.id===v.id&&(creatorVidCount[v.user_id]||0)<=3});
  const scored=list.map(v=>({v,s:fyScore(v,now,watch,interest,creatorVidCount)}))
   .sort((a,b)=>b.s-a.s||feedTime(b.v)-feedTime(a.v)).map(x=>x.v);
  /* diversity: ek hi creator lagataar na aaye (doosra maujood ho to) */
@@ -3688,9 +3700,10 @@ function fyOrder(list){
  /* exploration: har ~7vi jagah ek taaza kam-views video ko mauqa,
     taake naye creators bhi test hon (asal views par, fake nahi) */
  const fresh=scored.filter(v=>v.user_id!==me.id&&(+v.views||0)<20
-  &&now-feedTime(v)<24*3600000&&!watch[v.id]);
+  &&now-feedTime(v)<24*3600000&&!watch[v.id])
+  .sort((a,b)=>(b._firstVid?1:0)-(a._firstVid?1:0));
  let fi=0;
- for(let i=6;i<scored.length&&fi<fresh.length;i+=7){
+ for(let i=3;i<scored.length&&fi<fresh.length;i+=7){
   const cand=fresh[fi++];
   const at=scored.indexOf(cand);
   if(at>i){scored.splice(at,1);scored.splice(i,0,cand)}}
@@ -7682,6 +7695,77 @@ function streakInfo(){
  s.last=t;s.best=Math.max(s.best||0,s.count);
  lsSet('streak',s);return s;
 }
+
+/* v125 dost streak: har dost ke saath alag. Dono us din private chat mein
+   message karein to din gina jata hai. Hisaab asal messages se hota hai,
+   is liye dono doston ko ek jaisi streak dikhti hai. Ek din dono ki baat
+   na ho to streak toot jati hai. */
+let friendStreaks={};
+const dayKeyOf=t=>{const d=new Date(t);return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
+function computeFriendStreaks(rows){
+ const byConv={};
+ for(const cid of Object.keys(convs)){
+  const other=(convs[cid]||[]).find(x=>x!==me.id);
+  if(other)byConv[cid]=other;}
+ const days={};
+ for(const m of rows||[]){
+  const other=byConv[m.conversation_id];if(!other)continue;
+  const d=days[other]??(days[other]={mine:new Set(),theirs:new Set()});
+  (m.sender===me.id?d.mine:d.theirs).add(dayKeyOf(m.created_at));}
+ const out={},today=new Date();today.setHours(0,0,0,0);
+ for(const[other,d]of Object.entries(days)){
+  const both=[...d.mine].filter(k=>d.theirs.has(k));
+  const bothSet=new Set(both);
+  let count=0;const cur=new Date(today);
+  if(!bothSet.has(dayKeyOf(cur)))cur.setDate(cur.getDate()-1);
+  while(bothSet.has(dayKeyOf(cur))){count++;cur.setDate(cur.getDate()-1)}
+  /* sab se lambi streak (inaam ke liye) */
+  const sorted=both.map(k=>{const[a,b,c]=k.split('-').map(Number);return new Date(a,b-1,c).getTime()}).sort((a,b)=>a-b);
+  let best=0,run=0,prev=0;
+  for(const t of sorted){run=(t-prev===864e5)?run+1:1;prev=t;best=Math.max(best,run)}
+  out[other]={count,best,
+   todayMine:d.mine.has(dayKeyOf(today)),todayTheirs:d.theirs.has(dayKeyOf(today)),
+   atRisk:count>0&&!bothSet.has(dayKeyOf(today))};}
+ return out;
+}
+const streakOf=id=>friendStreaks[id]||{count:0,best:0,atRisk:false};
+const bestFriendStreak=()=>Object.values(friendStreaks).reduce((a,x)=>Math.max(a,x.best||0,x.count||0),0);
+const STREAK_REWARDS=[[7,'🔥🏆'],[30,'👑🔥'],[100,'💎🔥']];
+function streakPill(id){
+ const st=streakOf(id);if(!st.count)return '';
+ const tier=st.count>=100?'💎':st.count>=30?'👑':'🔥';
+ return `<span class="streakpill" title="Streak">${tier} ${st.count}${st.atRisk?' ⏳':''}</span>`;
+}
+async function streakReminders(){
+ try{
+  if(!me||new Date().getHours()<17)return;
+  if(!('serviceWorker' in navigator)||!('Notification' in window))return;
+  if(Notification.permission!=='granted'||settings().notifications.phone===false)return;
+  const sent=lsGet('streakReminded',{});
+  const today=dayKeyOf(Date.now());let changed=false;
+  const reg=await navigator.serviceWorker.ready;
+  for(const[id,st]of Object.entries(friendStreaks)){
+   if(!st.atRisk||st.count<1||sent[id]===today)continue;
+   const nm=profiles[id]?.name||'Dost';
+   await reg.showNotification('🔥 '+st.count+' '+(LANG==='ur'?'din ki streak khatre mein hai':'day streak is at risk'),{
+    body:LANG==='ur'?nm+' ke saath aaj baat karo, warna streak toot jayegi':'Chat with '+nm+' today or your streak will end',
+    icon:'icons/icon-192.png',badge:'icons/badge-96.png',
+    tag:'gupshup-streak-'+id,data:{chat:id}});
+   sent[id]=today;changed=true;}
+  if(changed)lsSet('streakReminded',sent);
+ }catch(e){}
+}
+function streakMilestoneCheck(){
+ try{
+  const done=lsGet('streakCelebrated',{});
+  for(const[id,st]of Object.entries(friendStreaks)){
+   for(const[days]of STREAK_REWARDS){
+    if(st.count>=days&&!done[id+'-'+days]){
+     done[id+'-'+days]=1;lsSet('streakCelebrated',done);
+     const nm=profiles[id]?.name||'';
+     toast('🎉 '+days+' '+(LANG==='ur'?'din ki streak! Khaas sticker khul gaya':'day streak! Special sticker unlocked')+(nm?' · '+nm:''));}}}
+ }catch(e){}
+}
 function renderActivity(){
  view={kind:'activity'};
  const s=actStore(),unread=actUnread(),st=streakInfo();
@@ -7704,6 +7788,9 @@ function renderActivity(){
    <div class="actcard"><div class="actbig">🔥 ${st.count}</div>
     <div class="actsmall">Din ka streak${st.best>st.count?' · sab se lamba '+st.best:''}</div>
     <div class="actsmall muted">Roz app kholo, streak barhta rahega</div></div>
+   <div class="actcard"><div class="actbig">🔥 ${bestFriendStreak()}</div>
+    <div class="actsmall">${LANG==='ur'?'dost ke saath sab se lambi streak':'longest streak with a friend'}</div>
+    <div class="actsmall muted">${LANG==='ur'?'7, 30 aur 100 din par khaas sticker khulenge':'Special stickers unlock at 7, 30 and 100 days'}</div></div>
    <div class="actcard"><div class="actbig">${mon?fmtN(mon.followers||0):'·'} / 10,000</div>
     <div class="actsmall">Followers · ${mon?fmtN(mon.likes||0):'·'} / 1,000,000 likes</div>
     <div class="actsmall muted">Monetize ki shartein</div></div>
@@ -8510,9 +8597,10 @@ async function openChat(otherId){
 function chatSubText(){
  const v=view;if(!v)return '';
  if(v.kind==='chat'){const p=profiles[v.other];
-  if(online(v.other))return 'Online ●';
-  if(p?.last_seen&&canSee(p,'online')){const d=new Date(p.last_seen);return 'last seen '+(d.toDateString()===new Date().toDateString()?(LANG==='ur'?'aaj ':'today ')+time(p.last_seen):listTime(p.last_seen)+' '+time(p.last_seen))}
-  return '@'+(p?.username||'')}
+  const stk=streakOf(v.other),sfx=stk.count?' · '+(stk.count>=100?'💎':stk.count>=30?'👑':'🔥')+' '+stk.count+' '+(LANG==='ur'?'din ki streak':'day streak')+(stk.atRisk?' ⏳':''):'';
+  if(online(v.other))return 'Online ●'+sfx;
+  if(p?.last_seen&&canSee(p,'online')){const d=new Date(p.last_seen);return 'last seen '+(d.toDateString()===new Date().toDateString()?(LANG==='ur'?'aaj ':'today ')+time(p.last_seen):listTime(p.last_seen)+' '+time(p.last_seen))+sfx}
+  return '@'+(p?.username||'')+sfx}
  if(v.kind==='group'){const mem=(groupMembers[v.id]||[]).map(m=>profiles[m.user_id]?.name.split(' ')[0]).filter(Boolean);
   return mem.slice(0,4).join(', ')+(mem.length>4?' +'+(mem.length-4):'')}
  const own=ownerProfile(),mem=roomMembersList(v.id).length;
@@ -8603,8 +8691,14 @@ function renderView(){
   if(box.innerHTML){box.innerHTML='';return}
   const em=['😀','😂','😍','😊','😎','🤔','😢','😡','👍','👏','🙏','🔥','❤️','💚','🎉','😴','🤝','👋','🌙','⭐','🍔','☕','🏏','🇵🇰'];
   const stickers=['😂','❤️','🔥','👍','🎉','😍','🙏','💚','🏏','🇵🇰','⭐','🤝'];
+  const bestSt=bestFriendStreak();
+  const rewardRow=STREAK_REWARDS.map(([days,emo])=>bestSt>=days
+   ?`<button data-sticker="${emo}" title="${days}">${emo}</button>`
+   :`<button data-locked="${days}" title="${days}" style="opacity:.45">🔒${days}</button>`).join('');
   box.innerHTML=`<div class="emojipick">${em.map(e=>`<button data-emo>${e}</button>`).join('')}</div>
-   <div class="stickerrow"><span>Stickers</span>${stickers.map(e=>`<button data-sticker="${e}">${e}</button>`).join('')}</div>`;
+   <div class="stickerrow"><span>Stickers</span>${stickers.map(e=>`<button data-sticker="${e}">${e}</button>`).join('')}</div>
+   <div class="stickerrow"><span>${LANG==='ur'?'Streak inaam':'Streak rewards'}</span>${rewardRow}</div>`;
+  box.querySelectorAll('[data-locked]').forEach(b=>b.onclick=()=>toast('🔒 '+b.dataset.locked+' '+(LANG==='ur'?'din ki streak par khulega':'day streak unlocks this')));
   box.querySelectorAll('[data-emo]').forEach(b=>b.onclick=()=>{inp.value+=b.textContent;syncBtn();grow();sendActivity('typing');inp.focus()});
   box.querySelectorAll('[data-sticker]').forEach(b=>b.onclick=()=>{box.innerHTML='';sendOptimistic('[sticker]'+encodeURIComponent(b.dataset.sticker))})};
  const pickPhoto=()=>$('#photoIn').click();
@@ -10235,14 +10329,39 @@ function roomPin(){
  if(!view||view.kind!=='room')return null;
  try{const p=JSON.parse(roomMeta[view.id]?.pinned||'null');
   return p&&p.mid?p:null}catch(e){return null}}
+const ROOM_TOPICS=[
+ ['Aaj tumhare sheher mein sab se achi baat kya hui?','What was the best thing in your city today?'],
+ ['Chai ya coffee? Aur kyun?','Tea or coffee? And why?'],
+ ['Apne sheher ki ek khaas jagah batao jo sab ko dekhni chahiye','Name one special place in your city everyone should see'],
+ ['Aaj ka din ek lafz mein kaisa tha?','Describe your day in one word'],
+ ['Bachpan ki sab se pyari yaad kya hai?','What is your sweetest childhood memory?'],
+ ['Agar kal chhutti mil jaye to kya karo ge?','If you got a day off tomorrow, what would you do?'],
+ ['Tumhari pasandeeda khana dish kaunsi hai?','What is your favourite dish?'],
+ ['Ek achi film ya drama ka naam batao','Recommend a good film or drama'],
+ ['Subah jaldi uthna ya raat der tak jagna?','Early mornings or late nights?'],
+ ['Apne sheher mein kya behtar hona chahiye?','What should improve in your city?'],
+ ['Aaj kis baat par hansi aayi?','What made you laugh today?'],
+ ['Dost ke saath sab se mazay wala din kaunsa tha?','What was your most fun day with a friend?'],
+ ['Barish pasand hai ya dhoop?','Rain or sunshine?'],
+ ['Ek hunar jo tum seekhna chahte ho?','One skill you want to learn?']];
+function roomTopic(){
+ const d=new Date();const n=Math.floor((d-new Date(d.getFullYear(),0,0))/864e5);
+ const t=ROOM_TOPICS[n%ROOM_TOPICS.length];
+ return LANG==='ur'?t[0]:t[1];}
 function paintPinBar(){
  const bar=$('#pinBar');if(!bar)return;
  const pin=roomPin();
- if(!pin){bar.innerHTML='';return}
- bar.innerHTML=`<div class="pinbar" id="pinBarIn"><span class="pinic"></span>
+ const topicHtml=view&&view.kind==='room'
+  ?`<div class="pinbar topicbar" id="topicBarIn"><span class="pinic">💬</span>
+   <span class="grow"><b>${LANG==='ur'?'Aaj ka topic':'Today\'s topic'}</b><small>${esc(roomTopic())}</small></span></div>`:'';
+ if(!pin){bar.innerHTML=topicHtml;
+  const tb=$('#topicBarIn');if(tb)tb.onclick=()=>{$('#msgIn')?.focus()};
+  return}
+ bar.innerHTML=topicHtml+`<div class="pinbar" id="pinBarIn"><span class="pinic"></span>
   <span class="grow"><b>${esc(pin.name||'Pinned message')}</b><small>${richText(pin.snip||'')}</small></span>
   ${iAmAdmin()?'<button class="iconbtn pinx" id="pinX" aria-label="Pin hatao">'+ic('x',18)+'</button>':''}</div>`;
  $('#pinBarIn').onclick=()=>scrollToMsg(pin.mid);
+ const tb2=$('#topicBarIn');if(tb2)tb2.onclick=()=>{$('#msgIn')?.focus()};
  const x=$('#pinX');if(x)x.onclick=async e=>{e.stopPropagation();await setRoomPin(null)}}
 async function setRoomPin(pin){
  const v=view;if(!v||v.kind!=='room')return false;
