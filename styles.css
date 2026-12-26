@@ -2849,3 +2849,29 @@ body.reduce-motion .cpstreakfire{animation:none}
 .vact[data-vrepost].saved{color:#2bff6a}
 .vact[data-vrepost].saved .vic{filter:drop-shadow(0 0 8px rgba(43,255,106,.8))}
 .vact[data-vsave].saved small{color:#fac107}
+
+/* v140: Videos upar wali patti — ghanti left, Following/For You beech mein,
+   search aur plus right par. Koi button kisi ke upar nahi chadhta. */
+.feedtop{justify-content:space-between;gap:8px;padding-left:10px;padding-right:10px}
+.feedbell{position:relative;right:auto;width:38px;height:42px;display:grid;place-items:center;flex:none;z-index:2}
+.feedtabs{position:absolute;top:calc(14px + env(safe-area-inset-top));height:42px;left:calc(50% - 24px);transform:translateX(-50%);display:flex;align-items:center;gap:22px;white-space:nowrap}
+.feedacts{position:static;display:flex;align-items:center;gap:10px;flex:none;z-index:2}
+.feedacts .fsearch{width:38px;height:42px}
+.feedacts .fupload{width:40px;height:40px}
+@media (max-width:430px){
+ .feedtop{padding-left:8px;padding-right:8px}
+ .feedbell{width:34px}
+ .feedtabs{left:calc(50% - 21px);gap:18px}
+ .ftab{font-size:16px}
+ .feedacts{gap:6px}
+ .feedacts .fsearch{width:34px}
+ .feedacts .fupload{width:36px;height:36px;border-radius:12px}
+}
+@media (max-width:340px){
+ .feedtop{padding-left:6px;padding-right:6px}
+ .feedbell{width:32px}
+ .feedtabs{left:calc(50% - 20px);gap:12px}
+ .ftab{font-size:15px}
+ .feedacts .fsearch{width:32px}
+ .feedacts .fupload{width:34px;height:34px}
+}

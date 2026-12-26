@@ -4241,10 +4241,12 @@ function renderVideos(){
   </div>`;
  shell(`<div class="feedwrap">
   <div class="feedtop">
+   <button class="fsearch feedbell" id="feedBell" aria-label="Activity">${ic('bell',22)}<span class="badge feedbadge" data-actbadge style="display:none"></span></button>
+   <span class="feedtabs">
    <button class="ftab ${feedMode==='following'?'on':''}" data-fmode="following">Following</button>
    <button class="ftab ${feedMode==='foryou'?'on':''}" data-fmode="foryou">For You</button>
+   </span>
    <span class="feedacts">
-   <button class="fsearch" id="feedBell" aria-label="Activity">${ic('bell',22)}<span class="badge feedbadge" data-actbadge style="display:none"></span></button>
    <button class="fsearch" id="feedSearch" aria-label="Search">${ic('search',22)}</button>
    <button class="fupload" id="feedUpload" aria-label="Upload video">${ic('plus',24)}</button>
    </span>
