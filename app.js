@@ -1450,7 +1450,7 @@ function navInit(){
  try{history.replaceState({gup:1},'',location.pathname+location.search)}catch(e){}
  navStack=[navSnap()];
  try{history.pushState({gup:1},'',location.pathname)}catch(e){}
- setInterval(navWatch,250);
+ setInterval(navWatch,500);
 }
 function navWatch(){
  if(!me||navSuppress)return;
@@ -4609,7 +4609,7 @@ function shareVideo(id){
      catch(_){toast(url)}}}
    maybeResumeFeed()};
   $('#shCopy').onclick=async()=>{closeSheet();
-   try{await navigator.clipboard.writeText(text+'\n'+url);countOnce();toast('Link copy ho gaya')}
+   try{await navigator.clipboard.writeText(text+'\n'+url);toast('Link copy ho gaya')}
    catch(e){toast(url)}maybeResumeFeed()};
  });
 }
@@ -6596,7 +6596,7 @@ function renderRooms(){
     ${own?`<span class="roomowner"> Owner: ${esc(own.name)}</span>`:''}
     <span class="faces">${faces}</span><span class="footdiv"></span>
     <span class="onnow"><i></i>Online Now <b>${on}</b></span></div></button>`};
- const chips=[['trending',' Trending'],['friends',' Friends'],['gaming',' Gaming'],['music',' Music'],['fun',' Fun']];
+ const chips=[['trending',' All'],['friends',' Friends'],['gaming',' Gaming'],['music',' Music'],['fun',' Fun']];
  const myG=groups.filter(g=>myGroups.includes(g.id));
  const kw={trending:'',friends:'friend dost',gaming:'gaming game cricket',music:'music gana',fun:'fun maza'};
  const shown=(!groupChip||groupChip==='trending')?myG:myG.filter(g=>{const hay=(g.name+' '+(g.description||'')).toLowerCase();
@@ -6604,7 +6604,7 @@ function renderRooms(){
  const coverGrads=['linear-gradient(140deg,#0a7a4a,#063a5c)','linear-gradient(140deg,#7a2e8a,#1a0b3a)','linear-gradient(140deg,#0b4a9a,#041a3a)','linear-gradient(140deg,#b35c0a,#3a1604)','linear-gradient(140deg,#0a6d6d,#042a2a)','linear-gradient(140deg,#8a1a3a,#2a0412)'];
  const gcard=g=>{const last=lastByGroup[g.id],mem=(groupMembers[g.id]||[]).length,un=unreadByGroup[g.id]||0;
   let h=0;for(const c of g.id)h=(h*31+c.charCodeAt(0))%997;
-  const sender=last?(last.sender===me.id?'Tum':(profiles[last.sender]?.name||'').split(' ')[0]):'';
+  const sender=last?(last.sender===me.id?(LANG==='ur'?'Tum':'You'):(profiles[last.sender]?.name||'').split(' ')[0]):'';
   return `<button class="gcard" data-gopen="${g.id}" data-gtitle="${esc(g.name)}">
    <div class="gcover" style="background:${g.color?`linear-gradient(140deg,${esc(g.color)},#04101f)`:coverGrads[h%coverGrads.length]}">
     ${/^https?:\/\//.test(g.icon||'')?`<img class="gcover-img" src="${esc(g.icon)}" alt="">`:`<span class="gcover-ic">${esc(g.icon||'')}</span>`}<span class="gcover-dots"></span></div>
@@ -6617,7 +6617,7 @@ function renderRooms(){
  ${roomCard(cityRoomId(city),normCity(city),'Talk • Make Friends • Enjoy','city')}
  ${roomCard('pakistan','Pakistan','Unity • Friendship • Fun','pak')}
  ${roomCard('world','World','Global Friends • Real Talk • Fun','world')}
- <div class="pophead"><span> Popular Rooms</span><button id="seeAll">See All ›</button></div>
+ <div class="pophead"><span> My Groups</span><button id="seeAll">See All ›</button></div>
  <div class="popchips">${chips.map(([k,l])=>`<button data-chip="${k}" class="${groupChip===k?'on':''}">${l}</button>`).join('')}</div>
  <button class="newgroupbanner" id="createGroup"><span class="ngic">${ic('rooms',30)}<i>+</i></span>
   <span class="grow"><b>Create New Group</b><span>Start a new group with friends</span></span>
@@ -7470,6 +7470,8 @@ const ACT_TXT={vlike:'ne tumhari video like ki',
  mention:'ne tumhein mention kiya',
  reaction:'ne tumhare message par reaction diya',
  statusnew:'ne naya status lagaya'};
+const ACT_TXT_EN={vlike:'liked your video',vcomment:'commented on your video',vreply:'replied to your comment',clike:'liked your comment',vsave:'saved your video',vshare:'shared your video',vrepost:'reposted your video',follow:'followed you',request:'sent you a friend request',accepted:'accepted your friend request',statuslike:'liked your status',mention:'mentioned you',reaction:'reacted to your message',statusnew:'posted a new status'};
+const actTxt=k=>(typeof LANG!=='undefined'&&LANG==='ur'?ACT_TXT[k]:ACT_TXT_EN[k])||'';
 const ACT_IC={vlike:'❤️',vcomment:'💬',vreply:'↩️',clike:'❤️',vsave:'🔖',
  vshare:'↗️',vrepost:'🔁',follow:'👤',request:'👋',accepted:'🎉',
  statuslike:'❤️',mention:'@',reaction:'😊',statusnew:'⭕'};
@@ -7506,7 +7508,7 @@ function actAdd(kind,from,opts={}){
   if(n.vibration&&navigator.vibrate)navigator.vibrate(notifVibrate());
   const nm=profiles[from]?.name||'Dost';
   headsUp(av(profiles[from],'hu-av'),nm,
-   (ACT_IC[kind]||'')+' '+(ACT_TXT[kind]||'')+(item.text?': '+item.text:''),
+   (ACT_IC[kind]||'')+' '+actTxt(kind)+(item.text?': '+item.text:''),
    ()=>actOpen(item));
  }
  if(view&&view.kind==='activity')renderActivity();
@@ -7690,7 +7692,7 @@ function renderActivity(){
   return `<button class="actrow ${isNew?'new':''}" data-act="${esc(i.id)}">
    <span class="avwrap">${av(p)}</span>
    <span class="grow"><span class="acttx"><b class="name">${esc(p.name||'User')}</b>
-   ${esc(ACT_TXT[i.kind]||'')}${i.text?' <span class="actq">“'+esc(i.text)+'”</span>':''}</span>
+   ${esc(actTxt(i.kind))}${i.text?' <span class="actq">“'+esc(i.text)+'”</span>':''}</span>
    <span class="acttime">${ACT_IC[i.kind]||''} ${agoRoman(i.at)}</span></span>
    ${isNew?'<span class="actdot"></span>':''}</button>`}).join('');
  app.innerHTML=`<div class="chathead"><button class="iconbtn backbtn" id="actBack">${ic('back',26)}</button>
@@ -7703,7 +7705,7 @@ function renderActivity(){
     <div class="actsmall">Din ka streak${st.best>st.count?' · sab se lamba '+st.best:''}</div>
     <div class="actsmall muted">Roz app kholo, streak barhta rahega</div></div>
    <div class="actcard"><div class="actbig">${mon?fmtN(mon.followers||0):'·'} / 10,000</div>
-    <div class="actsmall">Followers · ${mon?fmtN(mon.likes||0):'·'} / 10 lakh likes</div>
+    <div class="actsmall">Followers · ${mon?fmtN(mon.likes||0):'·'} / 1,000,000 likes</div>
     <div class="actsmall muted">Monetize ki shartein</div></div>
   </div>
   ${rows||'<div class="empty"><div class="big">🔔</div>Abhi koi activity nahi hai.<br>Video lagao, dost banao — like, comment, follow sab yahan aayega.</div>'}
@@ -7731,7 +7733,7 @@ function friendOnlinePing(id){
  if(onlineToastAt[id]&&now-onlineToastAt[id]<30*60000)return;
  onlineToastAt[id]=now;
  const nm=profiles[id]?.name||'Dost';
- headsUp(av(profiles[id],'hu-av'),nm,'🟢 Online aa gaya hai — chat karo',
+ headsUp(av(profiles[id],'hu-av'),nm,(LANG==='ur'?'🟢 Online aa gaya hai — chat karo':'🟢 is online now — say hi'),
   ()=>{tab='chats';view=null;render();openChat(id)});
 }
 
