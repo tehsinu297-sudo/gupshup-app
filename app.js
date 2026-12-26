@@ -970,6 +970,32 @@ const ownerBadge=p=>isAdminP(p)?' <span class="ownerbadge"> Owner</span>':'';
 const banOf=(scope,sid,uid,kinds)=>adminBans.find(b=>b.scope===scope&&String(b.scope_id)===String(sid)&&b.user_id===uid&&(!kinds||kinds.includes(b.kind)));
 const iAmBanned=(scope,sid)=>!!banOf(scope,sid,me?.id,['ban','kick']);
 const iAmMuted=(scope,sid)=>!!banOf(scope,sid,me?.id,['mute']);
+/* v131: sirf-admin chat setting. Asal column admins_only hai (SQL
+   supabase/group-admins-only-v131.sql); SQL lagne se pehle setting
+   description ke aakhir mein chhupe nishan se chalti hai, jo screen
+   par kabhi nahi dikhta. Dono jagah likha jata hai. */
+const AO_MARK='[gupshup:admins-only]';
+const descClean=d=>String(d||'').replace(AO_MARK,'').trim();
+const adminsOnlyOf=o=>!!o&&(o.admins_only===true||String(o.description||'').includes(AO_MARK));
+const descWithAO=(d,on)=>{const c=descClean(d);return on?(c?c+'\n':'')+AO_MARK:c};
+function chatLocked(v){
+ if(!v||(v.kind!=='group'&&v.kind!=='room'))return false;
+ if(iAmAdmin())return false;
+ if(v.kind==='group'){const g=groups.find(x=>x.id===v.id);
+  return adminsOnlyOf(g)&&g?.owner!==me?.id}
+ return adminsOnlyOf(roomMeta[v.id])}
+async function setAdminsOnly(kind,id,on){
+ const table=kind==='group'?'groups':'rooms';
+ const cur=kind==='group'?groups.find(x=>x.id===id):roomMeta[id];
+ const description=descWithAO(cur?.description,on);
+ let r=await sb.from(table).update({admins_only:on,description}).eq('id',id);
+ if(r.error)r=await sb.from(table).update({description}).eq('id',id);
+ if(r.error&&kind==='room'){ /* city room ki row abhi bani hi na ho */
+  const title=cur?.title||id.replace('city:','')+' Room';
+  const k=id==='pakistan'?'country':id==='world'?'world':'city';
+  r=await sb.from('rooms').upsert({id,title,kind:k,description});
+  if(!r.error)await sb.from('rooms').update({admins_only:on}).eq('id',id);}
+ return !r.error}
 let chatFilter='all',searchQ='',addQ='',allFriendships=[],lastByConv={},unreadByConv={},lastByGroup={},unreadByGroup={},groupMembers={},groupChip='';
 const CITIES=['Peshawar','Hangu','Kohat','Bannu','Dera Ismail Khan','Mardan','Swabi','Nowshera','Charsadda','Abbottabad','Mansehra','Mingora','Swat','Dir','Chitral','Karak','Lakki Marwat','Tank','Haripur','Buner','Shangla','Battagram','Malakand','Bajaur','Mohmand','Khyber','Kurram','Orakzai','North Waziristan','South Waziristan','Karachi','Hyderabad','Sukkur','Larkana','Mirpurkhas','Nawabshah','Jacobabad','Shikarpur','Khairpur','Thatta','Badin','Dadu','Lahore','Islamabad','Rawalpindi','Faisalabad','Multan','Gujranwala','Sialkot','Bahawalpur','Sargodha','Sheikhupura','Jhang','Rahim Yar Khan','Gujrat','Kasur','Okara','Sahiwal','Wah Cantt','Dera Ghazi Khan','Muzaffargarh','Khanewal','Vehari','Pakpattan','Attock','Chakwal','Jhelum','Khushab','Mianwali','Bhakkar','Layyah','Rajanpur','Toba Tek Singh','Hafizabad','Mandi Bahauddin','Narowal','Lodhran','Bahawalnagar','Quetta','Gwadar','Turbat','Khuzdar','Chaman','Zhob','Loralai','Sibi','Mastung','Pishin','Muzaffarabad','Mirpur','Kotli','Rawalakot','Bagh','Gilgit','Skardu','Hunza','Chilas','Astore','Ghizer'];
 /* v77: chhote sheher bhi list mein + apna sheher khud likhne ka option.
@@ -2397,7 +2423,7 @@ function newCommunityView(){
   </div>
   ${mine.length?`<div class="secttl">Your communities</div>`+mine.map(g=>
    `<button class="row" data-cmopen="${g.id}">${gav(g)}<div class="grow"><div class="name">${esc(g.name)}</div>
-    <div class="preview">${esc(String(g.description||'').replace(/^Community ·? ?/,''))}</div></div></button>`).join(''):''}`);
+    <div class="preview">${esc(descClean(g.description).replace(/^Community ·? ?/,''))}</div></div></button>`).join(''):''}`);
  document.querySelectorAll('[data-cmopen]').forEach(b=>b.onclick=()=>{
   const g=groups.find(x=>x.id===b.dataset.cmopen);
   view={kind:'group',id:g.id,title:g.name};renderView()});
@@ -3135,7 +3161,7 @@ function renderChats(){
     <span class="metarow">${i.last&&i.last.sender===me.id?`${tickHtml(i.last)}`:''}${i.unread?`<span class="badge blue">${i.unread}</span>`:''}</span></div></button>`}
   const g=i.g,last=i.last;
   const ak=actKey('group',g.id),aa=actFor('group',g.id);
-  actOrig[ak]=last?previewText(last,last.sender===me.id):esc(g.description||'Group');
+  actOrig[ak]=last?previewText(last,last.sender===me.id):esc(descClean(g.description)||'Group');
   return `<button class="row" data-group="${g.id}"><span class="avwrap">${gav(g,'ring')}</span><div class="grow">
    <div class="name">${esc(g.name)}${cp.pinned.includes(itemKey(i))?' ':''}${cp.muted.includes(itemKey(i))?' ':''}</div>
    <div class="preview${aa?' actprev':''}" data-actkey="${ak}">${aa?actHtml(aa,true):actOrig[ak]}</div></div>
@@ -6655,7 +6681,7 @@ function renderRooms(){
   return `<button class="bigroom" data-room="${esc(id)}" data-title="${esc(meta.title||name+' Room')}">
    <div class="bigroom-art"><img class="roomphoto" src="${esc(img)}" alt="" onerror="this.remove()">${scenicArt(kind)}<div class="bigroom-shade"></div>
     <div class="bigroom-txt"><div class="bigroom-name">${title?esc(title):esc(name)+'<span>Room</span>'}</div>
-    <div class="bigroom-tag">${esc(meta.description||tagline)}</div></div>
+    <div class="bigroom-tag">${esc(descClean(meta.description)||tagline)}</div></div>
     <span class="joinroom">Join Room ›</span></div>
    <div class="bigroom-foot"><span class="memcount">${ic('rooms',19)} ${mem.length} Members</span>
     ${own?`<span class="roomowner"> Owner: ${esc(own.name)}</span>`:''}
@@ -8718,7 +8744,8 @@ function renderView(){
  <div id="replyBar"></div>
  <div id="mentionBox"></div>
  <div id="emojiBox"></div>
- <div class="composer"><div class="inputpill">
+ ${chatLocked(v)?`<div class="composer" style="justify-content:center;padding:14px"><span class="small muted">🔒 ${LANG==='ur'?'Sirf admin message kar sakte hain':'Only admins can send messages'}</span></div>`:''}
+ <div class="composer" ${chatLocked(v)?'style="display:none"':''}><div class="inputpill">
   <button class="iconbtn emojibtn" id="emojiBtn">${ic('emoji',27)}</button>
   <textarea id="msgIn" maxlength="1900" placeholder="Message likho..." rows="1" autocomplete="off"></textarea>
   <button class="cambtn" id="attachBtn" aria-label="Attach">${ic('clip',23)}</button>
@@ -10121,6 +10148,7 @@ async function sendOptimistic(body){
 }
 async function insertMsg(body,v0,quiet,pend){
  const v=v0||view;if(!v)return false;
+ if(chatLocked(v)){if(!quiet)toast(LANG==='ur'?'Sirf admin message kar sakte hain':'Only admins can send messages');return false}
  if(v.kind==='room'||v.kind==='group')body=cleanBadWords(body);
  const table=v.kind==='chat'?'messages':v.kind==='room'?'room_messages':'group_messages';
  const row=v.kind==='chat'?{conversation_id:v.id,sender:me.id,body}
@@ -10676,16 +10704,22 @@ function groupInfoView(){
  <div style="text-align:center;padding:20px 16px 8px">${gav(g,'lg')}
  <div style="font-size:22px;font-weight:600;margin-top:10px">${esc(g.name)}</div>
  <div class="muted small">Group · ${mem.length} members</div>
- ${g.description?`<p style="margin:10px 0 0">${esc(g.description)}</p>`:''}</div>
+ ${descClean(g.description)?`<p style="margin:10px 0 0">${esc(descClean(g.description))}</p>`:''}</div>
  <h4 style="padding-left:14px">${mem.length} members</h4>
  <button class="row" id="addMem"><div class="av grp" style="background:var(--grn);color:#fff">${ic('adduser',24)}</div>
  <div class="grow"><div class="name">Add member</div></div></button>
  ${mem.map(m=>{const p=profiles[m.user_id];if(!p)return '';
-  return `<button class="row" data-user="${p.id}">${av(p)}<div class="grow">
+  const canRemove=(iAmAdmin()||g.owner===me.id)&&p.id!==me.id&&p.id!==g.owner&&!isAdminP(p);
+  return `<div class="row" data-user="${p.id}" style="cursor:pointer">${av(p)}<div class="grow">
   <div class="name">${p.id===me.id?'Tum':esc(p.name)}</div>
   <div class="preview">${esc(aboutOf(p)||'@'+p.username)}</div></div>
-  ${isAdminP(p)?'<span class="ownerbadge"> Owner</span>':g.owner===p.id?'<span class="small" style="color:var(--grn)">Admin</span>':''}</button>`}).join('')}
+  ${isAdminP(p)?'<span class="ownerbadge"> Owner</span>':g.owner===p.id?'<span class="small" style="color:var(--grn)">Admin</span>':''}
+  ${canRemove?`<button class="btn sm danger" data-remove="${p.id}">${LANG==='ur'?'Remove karo':'Remove'}</button>`:''}</div>`}).join('')}
  <div class="divider" style="margin:10px 14px"></div>
+ <button class="setrow" id="gAdminsOnly" ${(iAmAdmin()||g.owner===me.id)?'':'disabled style="opacity:.75"'}><span class="ic">${ic('lock',21)}</span>
+ <span class="grow"><div class="t">${LANG==='ur'?'Sirf admin message kare':'Only admins can send messages'}</div>
+ <div class="d">${adminsOnlyOf(g)?(LANG==='ur'?'Abhi sirf admin bhej sakta hai':'Only admins can send now'):(LANG==='ur'?'Abhi sab message kar sakte hain':'Everyone can send now')}</div></span>
+ <span class="switch ${adminsOnlyOf(g)?'on':''}"></span></button>
  <button class="setrow" id="gMute"><span class="ic">${ic('bell',23)}</span>
  <span class="grow"><div class="t">Mute notifications</div></span>
  <span class="switch ${myMem?.muted?'on':''}"></span></button>
@@ -10695,7 +10729,20 @@ function groupInfoView(){
  <span class="grow"><div class="t" style="color:#f15c6d">Exit group</div></span></button>
  </div>`;
  $('#backBtn').onclick=()=>{view={kind:'group',id:g.id,title:g.name};renderView()};
- document.querySelectorAll('[data-user]').forEach(b=>b.onclick=()=>userSheet(b.dataset.user,{scope:'group',id:g.id}));
+ document.querySelectorAll('[data-user]').forEach(b=>b.onclick=e=>{if(e.target.closest('[data-remove]'))return;userSheet(b.dataset.user,{scope:'group',id:g.id})});
+ document.querySelectorAll('[data-remove]').forEach(b=>b.onclick=e=>{e.stopPropagation();
+  const p=profiles[b.dataset.remove];
+  confirmSheet(LANG==='ur'?'Member remove karo?':'Remove member?',
+   esc(p?.name||'')+(LANG==='ur'?' ko group se nikal diya jayega. Woh group nahi dekh sakega aur message nahi kar sakega.':' will be removed from the group. They will not see the group or send messages.'),
+   LANG==='ur'?'Haan, remove karo':'Yes, remove',async()=>{
+    const{error}=await sb.from('group_members').delete().eq('group_id',g.id).eq('user_id',b.dataset.remove);
+    if(error)return toast(error.message);
+    await loadAll();groupInfoView();toast(LANG==='ur'?'Member remove ho gaya':'Member removed')})});
+ const gao=$('#gAdminsOnly');if(gao&&(iAmAdmin()||g.owner===me.id))gao.onclick=async()=>{
+  const on=!adminsOnlyOf(g);
+  if(!await setAdminsOnly('group',g.id,on))return toast(LANG==='ur'?'Setting save nahi hui':'Setting not saved');
+  await loadAll();groupInfoView();
+  toast(on?(LANG==='ur'?'Ab sirf admin message karega':'Now only admins can send'):(LANG==='ur'?'Ab sab message kar sakte hain':'Now everyone can send'))};
  const ge=$('#gEdit');if(ge)ge.onclick=()=>groupEditSheet(g.id);
  const gc=$('#gClearAll');if(gc)gc.onclick=()=>{view={kind:'group',id:g.id,title:g.name};adminClearChat()};
  $('#addMem').onclick=()=>{
@@ -10876,12 +10923,16 @@ function roomInfoView(){
  <div class="roominfobanner"><img src="${esc(img)}" alt="" onerror="this.remove()">
   <div class="bigroom-shade"></div><div class="roominfotxt">
   <div class="bigroom-name" style="font-size:28px">${esc(meta.title||v.title)}</div>
-  <div class="bigroom-tag">${esc(meta.description||'Sab log baat kar sakte hain')}</div></div></div>
+  <div class="bigroom-tag">${esc(descClean(meta.description)||'Sab log baat kar sakte hain')}</div></div></div>
  <div class="small muted" style="text-align:center;padding:10px"> ${mem.length} Members · <span class="green">● ${mem.filter(p=>online(p.id)).length} Online</span>
  ${own?`<div style="margin-top:6px"><span class="ownerbadge"> Owner</span> <b>${esc(own.name)}</b> <span class="muted">@${esc(own.username)}</span></div>`:''}</div>
  ${iAmAdmin()?`<button class="setrow" id="rAdd"><span class="ic">${ic('plus',20)}</span><span class="grow"><div class="t">Log add karo</div><div class="d">Kisi ko is room mein shamil karo</div></span><span class="chev">›</span></button>
  <button class="setrow" id="rEdit"><span class="ic">${ic('compose',20)}</span><span class="grow"><div class="t">Room badlo — naam, photo, tafseel</div></span><span class="chev">›</span></button>
  <button class="setrow" id="rClear"><span class="ic">${ic('trash',20)}</span><span class="grow"><div class="t">Saari chat delete karo (sab ke liye)</div></span></button>`:''}
+ <button class="setrow" id="rAdminsOnly" ${iAmAdmin()?'':'disabled style="opacity:.75"'}><span class="ic">${ic('lock',21)}</span>
+ <span class="grow"><div class="t">${LANG==='ur'?'Sirf admin message kare':'Only admins can send messages'}</div>
+ <div class="d">${adminsOnlyOf(meta)?(LANG==='ur'?'Abhi sirf admin bhej sakta hai':'Only admins can send now'):(LANG==='ur'?'Abhi sab message kar sakte hain':'Everyone can send now')}</div></span>
+ <span class="switch ${adminsOnlyOf(meta)?'on':''}"></span></button>
  <h4 style="padding-left:14px">Log (${mem.length})</h4>
  ${mem.map(p=>{const b=banOf('room',v.id,p.id,['ban','kick']),mu=banOf('room',v.id,p.id,['mute']);
   return `<button class="row" data-user="${p.id}">${av(p)}<div class="grow">
@@ -10899,6 +10950,11 @@ function roomInfoView(){
  document.querySelectorAll('[data-unban]').forEach(b=>b.onclick=async()=>{
   await adminUnban('room',v.id,b.dataset.unban,['ban','kick']);
   view={kind:'room',id:v.id,title:v.title};roomInfoView()});
+ const rao=$('#rAdminsOnly');if(rao&&iAmAdmin())rao.onclick=async()=>{
+  const on=!adminsOnlyOf(roomMeta[v.id]);
+  if(!await setAdminsOnly('room',v.id,on))return toast(LANG==='ur'?'Setting save nahi hui':'Setting not saved');
+  await loadAll();view={kind:'room',id:v.id,title:v.title};roomInfoView();
+  toast(on?(LANG==='ur'?'Ab sirf admin message karega':'Now only admins can send'):(LANG==='ur'?'Ab sab message kar sakte hain':'Now everyone can send'))};
  const ra=$('#rAdd');if(ra)ra.onclick=()=>roomAddSheet(v.id,v.title);
  const re=$('#rEdit');if(re)re.onclick=()=>roomEditSheet(v.id);
  const rc=$('#rClear');if(rc)rc.onclick=()=>{view={kind:'room',id:v.id,title:v.title};adminClearChat()};
@@ -10946,7 +11002,7 @@ function roomEditSheet(roomId){
   <label class="flabel">Room ka naam</label>
   <input id="reTitle" class="finput" maxlength="60" value="${esc(meta.title||view.title||'')}">
   <label class="flabel">Tafseel (naam ke neeche wali line)</label>
-  <input id="reDesc" class="finput" maxlength="80" value="${esc(meta.description||'')}" placeholder="Talk • Make Friends • Enjoy">
+  <input id="reDesc" class="finput" maxlength="80" value="${esc(descClean(meta.description))}" placeholder="Talk • Make Friends • Enjoy">
   <label class="flabel">Room ki photo</label>
   <button class="btn ghost" id="rePhotoBtn"> Gallery se photo chuno</button>
   <input type="file" id="rePhoto" accept="image/*" hidden>
@@ -10962,7 +11018,7 @@ function roomEditSheet(roomId){
    const title=$('#reTitle').value.trim();if(!title)return toast('Naam likho');
    const kind=id==='pakistan'?'country':id==='world'?'world':'city';
    const{error}=await sb.from('rooms').upsert(
-    {id,title,kind,description:$('#reDesc').value.trim(),photo_url:photoUrl||null});
+    {id,title,kind,description:descWithAO($('#reDesc').value.trim(),adminsOnlyOf(meta)),photo_url:photoUrl||null});
    if(error)return adminFail(error);
    closeSheet();await loadAll();toast(' Room badal gaya');
    view={kind:'room',id,title};renderView();};});
@@ -10974,7 +11030,7 @@ function groupEditSheet(groupId){
   <label class="flabel">Group ka naam</label>
   <input id="geName" class="finput" maxlength="60" value="${esc(g.name)}">
   <label class="flabel">Tafseel</label>
-  <input id="geDesc" class="finput" maxlength="120" value="${esc(g.description||'')}">
+  <input id="geDesc" class="finput" maxlength="120" value="${esc(descClean(g.description))}">
   <label class="flabel">Group ki photo</label>
   <button class="btn ghost" id="gePhotoBtn"> Gallery se photo chuno</button>
   <input type="file" id="gePhoto" accept="image/*" hidden>
@@ -10988,7 +11044,7 @@ function groupEditSheet(groupId){
   $('#geCancel').onclick=closeSheet;
   $('#geSave').onclick=async()=>{
    const name=$('#geName').value.trim();if(!name)return toast('Naam likho');
-   const patch={name,description:$('#geDesc').value.trim()};
+   const patch={name,description:descWithAO($('#geDesc').value.trim(),adminsOnlyOf(g))};
    if(photoUrl)patch.icon=photoUrl;
    const{error}=await sb.from('groups').update(patch).eq('id',g.id);
    if(error)return adminFail(error);
