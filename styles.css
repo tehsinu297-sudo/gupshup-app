@@ -2875,3 +2875,28 @@ body.reduce-motion .cpstreakfire{animation:none}
  .feedacts .fsearch{width:32px}
  .feedacts .fupload{width:34px;height:34px}
 }
+
+/* ===== v142: wallpaper sirf chat ke andar, baaki screens saaf; profile/feed real look ===== */
+body::before{background:#0b141a!important}
+#app{background:#0b141a}
+body[data-screen="chat"] #app{background:transparent}
+.cprofile{background:#0b141a!important;color:#e9edef!important}
+.cphead{background:#0b141a!important}
+.cpheadbtn{color:#e9edef}
+.cpheadbtn:active{background:#1f2c34}
+.cpname,.cpbio{color:#e9edef}
+.cpuser,.cpsub,.cpstats span,.cpempty{color:#8696a0}
+.cpstats button,.cpstats>div{color:#e9edef}
+.cpactions .cpfollow.on{background:#1f2c34!important;color:#e9edef!important}
+.cpactions .cpmsg{background:#1f2c34!important;color:#e9edef!important}
+.cpPlus{border-color:#0b141a}
+.cptabs{border-bottom-color:#222d34}
+.cptabs button{color:#8696a0}
+.cptabs button.on{color:#e9edef!important}
+.cptabs button.on:after{background:#00a884}
+.cpcell{background:#111b21}
+.cpstreak{margin:12px 18px 0;padding:10px 12px;border-radius:14px}
+.cpstreak small{font-size:12px}
+.vmeta{bottom:96px}
+.vrail{bottom:104px;gap:14px}
+.vact small{font-size:11px}
