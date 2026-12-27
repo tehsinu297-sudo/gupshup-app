@@ -4404,6 +4404,7 @@ function paintFollow(uid){
  document.querySelectorAll(`[data-followbtn="${uid}"]`).forEach(b=>{
   if(b.classList.contains('cpfollow'))b.className='cpfollow'+(b.classList.contains('sm')?' sm':'')+(on?' on':'');
   b.textContent=on?'Following':(myFollowers.includes(uid)?'Follow back':'Follow')});
+ document.querySelectorAll('[data-myfollowing]').forEach(e=>{e.textContent=fmtN(myFollows.length)});
  document.querySelectorAll(`[data-followersof="${uid}"]`).forEach(e=>{
   const prev=e.dataset.on==='1';
   if(prev!==on){e.dataset.n=Math.max(0,(+e.dataset.n||0)+(on?1:-1));e.dataset.on=on?'1':'0'}
@@ -4482,7 +4483,7 @@ function cpTopHtml(uid,p,o){
    <div class="cpname">${esc(p.name||'')}${badge?` <span class="gs2badgechip">${badge}</span>`:''}</div>
    <div class="cpuser">@${esc(p.username||'')}</div>
    <div class="cpstats">
-    <button ${o.listAttr}="following"><b>${o.fo}</b><span>Following</span></button>
+    <button ${o.listAttr}="following"><b${mine?' data-myfollowing="1"':''}>${o.fo}</b><span>Following</span></button>
     <button ${o.listAttr}="followers"><b${o.frAttr||''}>${o.fr}</b><span>Followers</span></button>
     <button data-cplikes="1"><b>${o.likes}</b><span>Likes</span></button>
    </div>
@@ -4499,7 +4500,7 @@ function cpInstantHtml(uid,p){
  const c=cpCacheGet(uid),mine=uid===me.id,isF=myFollows.includes(uid);
  return cpTopHtml(uid,p,{
   fo:fmtN(Math.max(c?c.fo||0:0,mine?myFollows.length:(myFollowers.includes(uid)?1:0))),fr:fmtN(Math.max(c?c.fr||0:0,mine?myFollowers.length:(isF?1:0))),likes:c?fmtN(c.likes):'·',
-  listAttr:'data-cplist0',
+  listAttr:'data-cplist0',frAttr:` data-followersof="${uid}" data-n="${Math.max(c?c.fr||0:0,mine?myFollowers.length:(isF?1:0))}" data-on="${isF?1:0}"`,
   sub:`${p.city?esc(p.city):''}${!mine&&online(uid)?(p.city?' · ':'')+'<span class="cponline">● Online hai</span>':''}`,
   actions:mine?`<button class="cpfollow on" id="cpEdit">Profile edit karo</button>
            <button class="cpmsg" id="cpShare">Profile share karo</button>`
@@ -4717,7 +4718,7 @@ async function openFollowPage(uid,startTab,pre){
  ov.innerHTML=`<div class="fphead"><button class="cpback" id="fpBack" aria-label="Wapas">${ic('back',24)}</button>
    <div class="fptitle">@${esc(p.username||'')}</div><span style="width:40px"></span></div>
   <div class="fptabs">
-   <button data-fptab="following">Following <b id="fpFoN">${fmtN(foCount)}</b></button>
+   <button data-fptab="following">Following <b id="fpFoN"${mine?' data-myfollowing="1"':''}>${fmtN(foCount)}</b></button>
    <button data-fptab="followers">Followers <b id="fpFrN" data-followersof="${uid}" data-n="${frCount}" data-on="${myFollows.includes(uid)?1:0}">${fmtN(frCount)}</b></button>
   </div>
   <div class="fpsearch">${ic('search',18)}<input id="fpQ" placeholder="Naam ya @username dhundo"
