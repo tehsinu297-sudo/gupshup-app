@@ -3444,11 +3444,12 @@ function newGroupView(selected=[]){
  const ids=friendIds().filter(id=>!blocks.includes(id)&&privOf(profiles[id]).groups!=='koi');
  app.innerHTML=`<div class="chathead"><button class="iconbtn" id="backBtn">${ic('back',23)}</button>
  <div class="grow" style="padding-left:4px"><div class="nm">New group</div>
- <div class="sub">${selected.length?selected.length+(LANG==='ur'?' dost chune':' selected'):(LANG==='ur'?'Dost chuno':'Choose friends')}</div></div></div>
- ${selected.length?`<div class="selchips">${selected.map(id=>`<span class="selchip">${av(profiles[id])}${esc(profiles[id]?.name.split(' ')[0]||'')}</span>`).join('')}</div>`:''}
- <div class="main">
+ <div class="sub">${selected.length?selected.length+(LANG==='ur'?' dost chune':' selected'):(LANG==='ur'?'Dost chuno':'Add participants')}</div></div></div>
+ ${selected.length?`<div class="selchips">${selected.map(id=>`<button class="selchip" data-unchip="${id}">${av(profiles[id])}${esc(profiles[id]?.name.split(' ')[0]||'')}<span aria-hidden="true">×</span></button>`).join('')}</div>`:''}
+ <div style="padding:8px 14px 2px"><div class="searchbar">${ic('search',19)}<input id="ngSearch" placeholder="${LANG==='ur'?'Dost dhundo':'Search friends'}"></div></div>
+ <div class="main" id="ngList">
  ${ids.map(id=>{const p=profiles[id];if(!p)return '';const on=selected.includes(id);
-  return `<button class="row" data-mem="${id}"><div style="position:relative">${av(p)}
+  return `<button class="row" data-mem="${id}" data-nm="${esc((p.name+' @'+p.username).toLowerCase())}"><div style="position:relative">${av(p)}
   ${on?`<span class="check on" style="position:absolute;bottom:-2px;right:-2px;width:20px;height:20px;font-size:12px"></span>`:''}</div>
   <div class="grow"><div class="name">${esc(p.name)}</div><div class="preview">${esc(aboutOf(p)||'@'+p.username)}</div></div></button>`}).join('')
   ||'<div class="empty"><div class="big"></div>Group ke liye pehle dost banao.<br>Username se dost dhoondh kar request bhejo.</div>'}
@@ -3459,21 +3460,24 @@ function newGroupView(selected=[]){
  document.querySelectorAll('[data-mem]').forEach(b=>b.onclick=()=>{
   const id=b.dataset.mem;selected=selected.includes(id)?selected.filter(x=>x!==id):[...selected,id];
   newGroupView(selected)});
+ document.querySelectorAll('[data-unchip]').forEach(b=>b.onclick=()=>{
+  selected=selected.filter(x=>x!==b.dataset.unchip);newGroupView(selected)});
+ const ngs=$('#ngSearch');if(ngs)ngs.oninput=()=>{const q=ngs.value.trim().toLowerCase();
+  document.querySelectorAll('[data-mem]').forEach(b=>b.style.display=!q||b.dataset.nm.includes(q)?'':'none')};
 }
 function groupSubjectView(selected){
  view={kind:'groupsubject'};
  app.innerHTML=`<div class="chathead"><button class="iconbtn" id="backBtn">${ic('back',23)}</button>
- <div class="grow" style="padding-left:4px"><div class="nm">New group</div><div class="sub">Group ka naam rakho</div></div></div>
+ <div class="grow" style="padding-left:4px"><div class="nm">New group</div><div class="sub">${LANG==='ur'?'Group ka naam rakho':'Add group name'}</div></div></div>
  <div class="main" style="padding:18px 20px">
  <div style="display:flex;align-items:center;gap:16px">
   <button type="button" class="av grp lg" id="gAv" style="width:64px;height:64px;font-size:30px" aria-label="Group photo lagao">${ic('group',28)}</button>
   <input id="gPhoto" type="file" accept="image/*" hidden>
-  <div class="field" style="flex:1;margin:0"><label>Group ka naam</label><input id="gName" placeholder="Cricket Dost"></div></div>
- <div class="field"><label>Description (chaaho to)</label><input id="gDesc" placeholder="Kal match hai kya?"></div>
- <div class="field"><label>Icon (emoji)</label><input id="gIcon" value="👥" maxlength="4"></div>
- <div class="field"><label>Rang</label><input id="gColor" type="color" value="#00a884" style="height:44px;padding:2px"></div>
- <p class="small muted">${selected.length} dost add honge: ${selected.map(id=>esc(profiles[id]?.name||'')).join(', ')}</p>
- <button class="btn" id="gGo" style="margin-top:12px">Group Banao</button></div>`;
+  <div class="field" style="flex:1;margin:0"><label>${LANG==='ur'?'Group ka naam':'Group name'}</label><input id="gName" maxlength="60" placeholder="${LANG==='ur'?'Maslan: Cricket Dost':'e.g. Cricket Friends'}"></div></div>
+ <div class="field"><label>${LANG==='ur'?'Tafseel (chaaho to)':'Description (optional)'}</label><input id="gDesc" maxlength="120" placeholder="${LANG==='ur'?'Group kis liye hai?':'What is this group for?'}"></div>
+ <h4 style="margin:18px 0 4px">${selected.length} ${LANG==='ur'?'dost':'participants'}</h4>
+ ${selected.map(id=>{const p=profiles[id];return p?`<div class="row" style="padding-left:0;padding-right:0">${av(p)}<div class="grow"><div class="name">${esc(p.name)}</div><div class="preview">@${esc(p.username)}</div></div></div>`:''}).join('')}
+ <button class="btn" id="gGo" style="margin-top:16px">${LANG==='ur'?'Group banao':'Create group'}</button></div>`;
  $('#backBtn').onclick=()=>newGroupView(selected);
  let gBlob=null;
  $('#gAv').onclick=()=>$('#gPhoto').click();
@@ -3481,14 +3485,13 @@ function groupSubjectView(selected){
   const b=await cropPhoto(f,'Group Photo Crop Karo');if(!b)return;gBlob=b;
   $('#gAv').innerHTML=`<img src="${URL.createObjectURL(b)}" alt="">`;
   toast('Group photo tayyar hai')};
- $('#gIcon').oninput=e=>{if(!gBlob)$('#gAv').textContent=e.target.value||''};
- $('#gColor').oninput=e=>{$('#gAv').style.background=e.target.value};
  $('#gGo').onclick=async()=>{const goBtn=$('#gGo');if(goBtn.disabled)return;goBtn.disabled=true;
-  const name=$('#gName').value.trim();if(!name){goBtn.disabled=false;return toast('Group ka naam likho')}
-  let gIcon=$('#gIcon').value||'';
-  if(gBlob){const u=await uploadPhoto(gBlob,'group-');if(!u)return;gIcon=u}
+  const name=$('#gName').value.trim();if(!name){goBtn.disabled=false;return toast(LANG==='ur'?'Group ka naam likho':'Write a group name')}
+  goBtn.textContent=LANG==='ur'?'Ban raha hai…':'Creating…';
+  let gIcon='👥';
+  if(gBlob){const u=await uploadPhoto(gBlob,'group-');if(!u){goBtn.disabled=false;goBtn.textContent=LANG==='ur'?'Group banao':'Create group';return}gIcon=u}
   const{data,error}=await sb.from('groups').insert({name,description:$('#gDesc').value.trim(),
-   icon:gIcon,color:$('#gColor').value,owner:me.id}).select().single();
+   icon:gIcon,color:'#00a884',owner:me.id}).select().single();
   if(error){goBtn.disabled=false;return toast(error.message)}
   const{error:memErr}=await sb.from('group_members').insert([me.id,...selected].map(user_id=>({group_id:data.id,user_id})));
   if(memErr){goBtn.disabled=false;return toast('Group bana lekin dost add nahi hue, dobara try karo')}
@@ -10970,7 +10973,7 @@ function groupInfoView(){
  <div class="main">
  <div style="text-align:center;padding:20px 16px 8px">${gav(g,'lg')}
  <div style="font-size:22px;font-weight:600;margin-top:10px">${esc(g.name)}</div>
- <div class="muted small">Group · ${mem.length} members</div>
+ <div class="muted small">Group · ${mem.length} ${LANG==='ur'?'members':'members'}</div>
  ${descClean(g.description)?`<p style="margin:10px 0 0">${esc(descClean(g.description))}</p>`:''}</div>
  <h4 style="padding-left:14px">${mem.length} members</h4>
  <button class="row" id="addMem"><div class="av grp" style="background:var(--grn);color:#fff">${ic('adduser',24)}</div>
@@ -10978,22 +10981,24 @@ function groupInfoView(){
  ${mem.map(m=>{const p=profiles[m.user_id];if(!p)return '';
   const canRemove=(iAmAdmin()||g.owner===me.id)&&p.id!==me.id&&p.id!==g.owner&&!isAdminP(p);
   return `<div class="row" data-user="${p.id}" style="cursor:pointer">${av(p)}<div class="grow">
-  <div class="name">${p.id===me.id?'Tum':esc(p.name)}</div>
+  <div class="name">${p.id===me.id?(LANG==='ur'?'Tum':'You'):esc(p.name)}</div>
   <div class="preview">${esc(aboutOf(p)||'@'+p.username)}</div></div>
   ${isAdminP(p)?'<span class="ownerbadge"> Owner</span>':g.owner===p.id?'<span class="small" style="color:var(--grn)">Admin</span>':''}
   ${canRemove?`<button class="btn sm danger" data-remove="${p.id}">${LANG==='ur'?'Remove karo':'Remove'}</button>`:''}</div>`}).join('')}
  <div class="divider" style="margin:10px 14px"></div>
  <button class="setrow" id="gAdminsOnly" ${(iAmAdmin()||g.owner===me.id)?'':'disabled style="opacity:.75"'}><span class="ic">${ic('lock',21)}</span>
- <span class="grow"><div class="t">${LANG==='ur'?'Sirf admin message kare':'Only admins can send messages'}</div>
+ <span class="grow"><div class="t">${LANG==='ur'?'Group permissions — sirf admin message kare':'Group permissions'}</div>
  <div class="d">${adminsOnlyOf(g)?(LANG==='ur'?'Abhi sirf admin bhej sakta hai':'Only admins can send now'):(LANG==='ur'?'Abhi sab message kar sakte hain':'Everyone can send now')}</div></span>
  <span class="switch ${adminsOnlyOf(g)?'on':''}"></span></button>
  <button class="setrow" id="gMute"><span class="ic">${ic('bell',23)}</span>
  <span class="grow"><div class="t">Mute notifications</div></span>
  <span class="switch ${myMem?.muted?'on':''}"></span></button>
- ${(iAmAdmin()||g.owner===me.id)?`<button class="setrow" id="gEdit"><span class="ic">${ic('compose',20)}</span><span class="grow"><div class="t">Group badlo — naam, photo, tafseel</div></span><span class="chev">›</span></button>
- <button class="setrow" id="gClearAll"><span class="ic">${ic('trash',20)}</span><span class="grow"><div class="t">Saari chat delete karo (sab ke liye)</div></span></button>`:''}
+ ${(iAmAdmin()||g.owner===me.id)?`<button class="setrow" id="gEdit"><span class="ic">${ic('compose',20)}</span><span class="grow"><div class="t">${LANG==='ur'?'Group badlo — naam, photo, tafseel':'Edit group info'}</div></span><span class="chev">›</span></button>
+ <button class="setrow" id="gClearAll"><span class="ic">${ic('trash',20)}</span><span class="grow"><div class="t">${LANG==='ur'?'Saari chat delete karo (sab ke liye)':'Delete all messages'}</div></span></button>`:''}
  <button class="setrow" id="gLeave"><span class="ic" style="color:#f15c6d">${ic('back',23)}</span>
  <span class="grow"><div class="t" style="color:#f15c6d">Exit group</div></span></button>
+ ${g.owner!==me.id?`<button class="setrow" id="gReport"><span class="ic" style="color:#f15c6d">${ic('bell',21)}</span>
+ <span class="grow"><div class="t" style="color:#f15c6d">${LANG==='ur'?'Group report karo':'Report group'}</div></span></button>`:''}
  </div>`;
  $('#backBtn').onclick=()=>{view={kind:'group',id:g.id,title:g.name};renderView()};
  document.querySelectorAll('[data-user]').forEach(b=>b.onclick=e=>{if(e.target.closest('[data-remove]'))return;userSheet(b.dataset.user,{scope:'group',id:g.id})});
@@ -11019,21 +11024,32 @@ function groupInfoView(){
     &&privOf(pr).groups!=='koi'
     &&(privOf(pr).groups==='sab'||friendIds().includes(pr.id)))
    .map(pr=>pr.id);
-  sheet(`<h3>Member Add Karo</h3>${cand.length?cand.map(id=>{const p=profiles[id];
+  sheet(`<h3>${LANG==='ur'?'Member add karo':'Add member'}</h3>${cand.length?cand.map(id=>{const p=profiles[id];
    return `<div class="row" style="padding-left:0;padding-right:0">${av(p)}
    <div class="grow"><div class="name">${esc(p?.name||'')}</div><div class="preview">@${esc(p?.username||'')}</div></div>
    <button class="btn sm" data-add="${id}">Add</button></div>`}).join('')
-   :'<div class="empty" style="padding:24px">Add karne ke liye koi dost baqi nahi hai</div>'}`,()=>{
+   :'<div class="empty" style="padding:24px">'+(LANG==='ur'?'Add karne ke liye koi dost baqi nahi hai':'No more friends to add')+'</div>'}`,()=>{
    document.querySelectorAll('[data-add]').forEach(b=>b.onclick=async()=>{
     const{error}=await sb.from('group_members').insert({group_id:g.id,user_id:b.dataset.add});
      if(error)return toast(error.message);
-    closeSheet();await loadAll();groupInfoView();toast('Member add ho gaya')})})};
+    closeSheet();await loadAll();groupInfoView();toast(LANG==='ur'?'Member add ho gaya':'Member added')})})};
  $('#gMute').onclick=async()=>{
-  await sb.from('group_members').update({muted:!myMem?.muted}).eq('group_id',g.id).eq('user_id',me.id);
-  await loadAll();groupInfoView();toast(myMem?.muted?'Unmute ho gaya':'Mute ho gaya')};
- $('#gLeave').onclick=async()=>{
-  await sb.from('group_members').delete().eq('group_id',g.id).eq('user_id',me.id);
-  view=null;await loadAll();tab='chats';render();toast('Group chhor diya')};
+  const{error}=await sb.from('group_members').update({muted:!myMem?.muted}).eq('group_id',g.id).eq('user_id',me.id);
+  if(error)return toast(LANG==='ur'?'Mute nahi hua, dobara try karo':'Could not mute, try again');
+  await loadAll();groupInfoView();toast(myMem?.muted?(LANG==='ur'?'Unmute ho gaya':'Unmuted'):(LANG==='ur'?'Mute ho gaya':'Muted'))};
+ $('#gLeave').onclick=()=>confirmSheet(LANG==='ur'?'Group chhor do?':'Exit group?',
+  esc(g.name)+(LANG==='ur'?' se nikal jao ge. Dobara aane ke liye kisi ko add karna hoga.':' — you will need someone to add you back.'),
+  LANG==='ur'?'Haan, chhor do':'Yes, exit',async()=>{
+   const{error}=await sb.from('group_members').delete().eq('group_id',g.id).eq('user_id',me.id);
+   if(error)return toast(LANG==='ur'?'Group nahi chhuta, dobara try karo':'Could not exit, try again');
+   view=null;await loadAll();tab='chats';render();toast(LANG==='ur'?'Group chhor diya':'You left the group')});
+ const gr=$('#gReport');if(gr)gr.onclick=()=>confirmSheet(LANG==='ur'?'Group report karo?':'Report group?',
+  LANG==='ur'?'Report Owner ko jayegi, woh check karega.':'The report goes to the Owner for review.',
+  LANG==='ur'?'Haan, report karo':'Yes, report',async()=>{
+   const{error}=await sb.from('reports').insert({reporter:me.id,reported:g.owner,
+    reason:'Group report: '+g.id+' '+g.name});
+   toast(error?(LANG==='ur'?'Report nahi gayi, dobara try karo':'Report not sent, try again')
+    :(LANG==='ur'?'Report bhej di, shukriya':'Report sent, thank you'))});
 }
 /* ---------- user sheet / block / report ---------- */
 async function blockUser(id){
@@ -11293,16 +11309,16 @@ function roomEditSheet(roomId){
 function groupEditSheet(groupId){
  const g=groups.find(x=>x.id===(groupId||view.id));if(!g)return;
  let photoUrl=/^https?:\/\//.test(g.icon||'')?g.icon:'';
- sheet(`<h3> Group Badlo</h3>
-  <label class="flabel">Group ka naam</label>
+ sheet(`<h3>${LANG==='ur'?'Group badlo':'Edit group info'}</h3>
+  <label class="flabel">${LANG==='ur'?'Group ka naam':'Group name'}</label>
   <input id="geName" class="finput" maxlength="60" value="${esc(g.name)}">
-  <label class="flabel">Tafseel</label>
+  <label class="flabel">${LANG==='ur'?'Tafseel':'Description'}</label>
   <input id="geDesc" class="finput" maxlength="120" value="${esc(descClean(g.description))}">
-  <label class="flabel">Group ki photo</label>
-  <button class="btn ghost" id="gePhotoBtn"> Gallery se photo chuno</button>
+  <label class="flabel">${LANG==='ur'?'Group ki photo':'Group photo'}</label>
+  <button class="btn ghost" id="gePhotoBtn">${LANG==='ur'?'Gallery se photo chuno':'Choose photo from gallery'}</button>
   <input type="file" id="gePhoto" accept="image/*" hidden>
   <div id="gePrev">${photoUrl?`<img class="editprev" src="${esc(photoUrl)}" alt="">`:''}</div>
-  <button class="btn" id="geSave" style="margin-top:14px">Save Karo</button>
+  <button class="btn" id="geSave" style="margin-top:14px">${LANG==='ur'?'Save karo':'Save'}</button>
   <button class="btn ghost" id="geCancel" style="margin-top:9px">Cancel</button>`,()=>{
   $('#gePhotoBtn').onclick=()=>$('#gePhoto').click();
   $('#gePhoto').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
