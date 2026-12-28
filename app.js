@@ -1139,7 +1139,7 @@ function usernameError(u){u=(u||'').trim().toLowerCase();if(u.length<8)return 'U
 function suggestions(name,base){const b=(base||name||'user').toLowerCase().replace(/[^a-z]/g,'').slice(0,10)||'user';const out=[];for(const s of ['786pk','123pk','786khan','123','007pk','786','1234','pk786']){const u=(b+s).slice(0,30);if(!usernameError(u)&&!out.includes(u))out.push(u)}return out.slice(0,5)}
 const COLORS=['#f15c6d','#53bdeb','#25d366','#ffb02e','#b388ff','#ff8a65','#4dd0e1','#aed581'];
 function nameColor(id){let h=0;for(const c of String(id))h=(h*31+c.charCodeAt(0))%997;return COLORS[h%COLORS.length]}
-const APP_V='150';
+const APP_V='152';
 /* v58: "Naya version" banner BILKUL hata diya (Ali: "New version khatao").
    Koi banner nahi, koi toast nahi, app khud reload bhi nahi hogi.
    Update khamoshi se sirf agli dafa app khulne par lagega: naya service
@@ -8226,22 +8226,14 @@ function settingsPage(k){
   <span class="grow"><div class="t">${t}</div><div class="d">${d?esc(d)+' · ':''}<span class="green">${esc((opts.find(o=>o[0]===val)||[])[1]||val)}</span></div></span><span class="chev">›</span></button>`;
  const sect=t=>`<div class="secttl" style="padding-top:16px">${t}</div>`;
  const privOpts=[['sab',PRIVLBL.sab],['dost',PRIVLBL.dost],['koi',PRIVLBL.koi]];
- if(k==='profile')body=`<div style="text-align:center;padding:14px"><span id="sPrev">${av(me,'lg')}</span>
-  <div class="small muted" style="margin-top:6px">@${esc(me.username)}</div></div>
+ if(k==='profile')body=`<div class="editphoto-wrap"><button type="button" class="editphoto" id="sPhotoBtn" aria-label="Change photo"><span id="sPrev">${av(me,'lg')}</span><span class="editphoto-cam">${ic('camera',18)}</span></button>
+  <div class="small muted" style="margin-top:8px">@${esc(me.username)}</div>
+  <input id="sPhoto" type="file" accept="image/*" hidden></div>
   <div style="padding:0 20px"><div class="field"><label>Naam</label><input id="sName" value="${esc(me.name)}"></div>
   <div class="field"><label>Username (8+ harf, abc + 123)</label><input id="sUser" value="${esc(me.username)}" autocapitalize="none"><div class="err" id="sUErr"></div><div class="chips" id="sUSug"></div></div>
   <div class="field"><label>About</label><input id="sAbout" value="${esc(me.about||'')}" placeholder="Assalamualaikum!"></div>
   <div class="field"><label>Sheher (badloge to naye sheher ke room mein chale jaoge)</label>${cityFieldHtml('sCity',me.city)}</div>
-  <div class="field"><label>Profile cover photo</label>
- <button type="button" class="btn ghost" id="sCoverBtn">Choose cover photo</button>
- <input id="sCover" type="file" accept="image/*" hidden></div>
-  <div class="field"><label>Profile color</label>
-  <div class="chips" id="sColors">${['#00a844','#0077ff','#7a2fd0','#e91e63','#ff8a00','#00bfa5','#c2185b','#3949ab'].map(c=>
-   `<button type="button" class="chip" data-pcolor="${c}" style="background:${c};color:#fff;border-color:transparent;width:44px;height:34px;border-radius:12px">${(privOf(me).profileColor||'#00a844')===c?'✓':''}</button>`).join('')}</div></div>
-  <div class="field"><label>Photo badlo</label>
- <button type="button" class="btn ghost" id="sPhotoBtn"> Photo Chuno aur Crop Karo</button>
- <input id="sPhoto" type="file" accept="image/*" hidden></div>
-  <button class="btn" id="sSave" style="margin:14px 0">Save Karo</button></div>`;
+  <button class="btn edit-save" id="sSave">Save Karo</button><div class="edit-save-space"></div></div>`;
  else if(k==='account'){
   const providers=(user&&user.app_metadata&&user.app_metadata.providers)||[];
   const isGoogle=providers.includes('google');
@@ -8623,38 +8615,29 @@ function settingsPage(k){
   bindCityField('sCity');
   let sBlob=null;
   $('#sPhotoBtn').onclick=()=>$('#sPhoto').click();
-  let sCoverBlob=null,sColor=privOf(me).profileColor||'#00a844';
-  const scb=$('#sCoverBtn');if(scb)scb.onclick=()=>$('#sCover').click();
-  const sci=$('#sCover');if(sci)sci.onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
-   const b=await cropPhoto(f);if(!b)return;sCoverBlob=b;toast('Cover tayyar hai, Save Karo dabao')};
-  document.querySelectorAll('[data-pcolor]').forEach(b=>b.onclick=()=>{
-   sColor=b.dataset.pcolor;
-   document.querySelectorAll('[data-pcolor]').forEach(x=>x.textContent=x===b?'✓':'')});
   $('#sPhoto').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
    const b=await cropPhoto(f);if(!b)return;sBlob=b;
    $('#sPrev').innerHTML=`<span class="cropprev big" style="background-image:url(${URL.createObjectURL(b)})"></span>`;
    toast('Photo tayyar hai, Save Karo dabao')};
   ss.onclick=async()=>{
+   if(ss.disabled)return;
    if(!$('#sName').value.trim())return toast('Naam likho');
-   if(!await check())return toast('Username theek karo');
+   ss.disabled=true;const ssTxt=ss.textContent;ss.textContent='Save ho raha hai…';
+   const ssDone=()=>{ss.disabled=false;ss.textContent=ssTxt};
+   try{
+   if(!await check()){ssDone();return toast('Username theek karo')}
    let photo_url=me.photo_url;
-   if(sBlob){photo_url=await uploadPhoto(sBlob);if(!photo_url)return}
+   if(sBlob){photo_url=await uploadPhoto(sBlob);if(!photo_url){ssDone();return}}
    const city=cityFieldValue('sCity');
-   if(!city)return toast('Apne sheher ka naam likho');
+   if(!city){ssDone();return toast('Apne sheher ka naam likho')}
    const cityChanged=normCity(me.city)!==city;
    const{error}=await sb.from('profiles').update({name:$('#sName').value.trim(),
     username:$('#sUser').value.trim().toLowerCase(),about:$('#sAbout').value.trim(),
     city,photo_url}).eq('id',me.id);
-   if(error)return toast(error.message);
-   if(sCoverBlob||sColor!==(privOf(me).profileColor||'#00a844')){
-    let coverUrl=privOf(me).coverUrl||'';
-    if(sCoverBlob){const u=await uploadPhoto(sCoverBlob,'cover-');if(u)coverUrl=u}
-    const cur=settings();cur.privacy.coverUrl=coverUrl;cur.privacy.profileColor=sColor;
-    await saveSettings(cur);
-   }
+   if(error){ssDone();return toast('Profile save nahi hui: '+error.message)}
    await sb.from('rooms').upsert({id:cityRoomId(city),title:city+' Room',kind:'city'});
    await loadAll();toast(cityChanged?` Ab tum ${city} Room mein ho`:'Profile save ho gayi');
-   view=null;tab='settings';render()}}
+   view=null;tab='chats';render()}catch(err){ssDone();toast('Profile save nahi hui, dobara try karo')}}}
 }
 /* v67 wallpaper: poori photo FIXED (scroll par upar-neeche nahi jati),
    crop screen drag/pinch ke saath, aur mazay walay scene/pattern designs.
@@ -11019,7 +11002,7 @@ function groupInfoView(){
    esc(p?.name||'')+(LANG==='ur'?' ko group se nikal diya jayega. Woh group nahi dekh sakega aur message nahi kar sakega.':' will be removed from the group. They will not see the group or send messages.'),
    LANG==='ur'?'Haan, remove karo':'Yes, remove',async()=>{
     const{error}=await sb.from('group_members').delete().eq('group_id',g.id).eq('user_id',b.dataset.remove);
-    if(error)return toast(error.message);
+     if(error)return toast(error.message);
     await loadAll();groupInfoView();toast(LANG==='ur'?'Member remove ho gaya':'Member removed')})});
  const gao=$('#gAdminsOnly');if(gao&&(iAmAdmin()||g.owner===me.id))gao.onclick=async()=>{
   const on=!adminsOnlyOf(g);
@@ -11042,7 +11025,7 @@ function groupInfoView(){
    :'<div class="empty" style="padding:24px">Add karne ke liye koi dost baqi nahi hai</div>'}`,()=>{
    document.querySelectorAll('[data-add]').forEach(b=>b.onclick=async()=>{
     const{error}=await sb.from('group_members').insert({group_id:g.id,user_id:b.dataset.add});
-    if(error)return toast(error.message);
+     if(error)return toast(error.message);
     closeSheet();await loadAll();groupInfoView();toast('Member add ho gaya')})})};
  $('#gMute').onclick=async()=>{
   await sb.from('group_members').update({muted:!myMem?.muted}).eq('group_id',g.id).eq('user_id',me.id);
