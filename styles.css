@@ -3018,3 +3018,14 @@ body[data-theme="light"] .gs2hl .av{border-color:#ffffff}
 
 /* v151: sirf 3 tabs — Chats, Status, Rooms */
 .nav3{grid-template-columns:repeat(3,1fr)}
+
+/* v152: Edit Profile saaf — badi gol photo, camera nishan, Save poora dikhe */
+.editphoto-wrap{text-align:center;padding:18px 14px 4px}
+.editphoto{position:relative;display:inline-block;background:none;border:0;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.editphoto .av.lg{width:112px;height:112px;font-size:44px}
+.editphoto .cropprev.big{width:112px;height:112px}
+.editphoto-cam{position:absolute;right:2px;bottom:2px;width:36px;height:36px;border-radius:50%;background:#00a884;color:#fff;display:grid;place-items:center;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+body:not([data-theme="light"]) .editphoto-cam{border-color:#111b21}
+.edit-save{position:sticky;bottom:12px;margin:18px 0 0;z-index:5}
+.edit-save:disabled{opacity:.65}
+.edit-save-space{height:26px}
