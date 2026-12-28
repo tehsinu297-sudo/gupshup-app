@@ -3029,3 +3029,7 @@ body:not([data-theme="light"]) .editphoto-cam{border-color:#111b21}
 .edit-save{position:sticky;bottom:12px;margin:18px 0 0;z-index:5}
 .edit-save:disabled{opacity:.65}
 .edit-save-space{height:26px}
+
+/* v153: Chats menu saaf card — sahi jagah, text kata na ho */
+.menu.wamenu{top:62px;right:12px;width:min(240px,calc(100vw - 24px));min-width:0;max-height:calc(100dvh - 84px);overflow-y:auto;background:#fff;color:#111;border-radius:14px;box-shadow:0 10px 34px rgba(0,0,0,.28);padding:6px 0}
+.menu.wamenu button{white-space:normal;overflow-wrap:break-word;line-height:1.35}
