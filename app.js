@@ -2332,7 +2332,7 @@ function chatHeadMenu(v){
    v.kind==='chat'?'View contact':v.kind==='group'?'Group info':'Room info'],
   ['chatsearch','Search'],['medialinks','Media, links and docs'],
   ['mutenotif',muted?'Unmute notifications':'Mute notifications'],
-  ['disappear','Disappearing messages'],['wallpaper','Chat theme'],['div'],
+  ['disappear','Disappearing messages'],['wallpaper','Wallpaper'],['div'],
   ['more','More',1]]);
  window._chatMore=more;
 }
@@ -8686,57 +8686,44 @@ function wpCfg(t){
 async function setWallpaper(id,t){
  const cur=settings();
  if(t==='home')cur.chats.homeWallpaper=id;else cur.chats.chatWallpaper=id;
- const _wpOk=await saveSettings(cur);applyLook();
+ const _wpOk=await saveSettings(cur);applyLook();return _wpOk;
 }
 function syncWpScreen(){
  const chat=view&&['chat','group','room'].includes(view.kind);
  document.body.dataset.screen=chat?'chat':'home';
 }
 function wallpaperSheet(target){
- const t=target==='home'?'home':'chat';
+ /* v154: sirf chat wallpaper (home saaf white rehta hai, v142).
+    Photo/design chunte hi sheet band, chat mein pic foran dikhti hai. */
+ const t='chat';
  const cfg=wpCfg(t),photo=wpPhoto(t),dim=cfg.dim;
- const lbl=t==='home'?' Home screen wallpaper':' Chat wallpaper';
- sheet(`<h3> Wallpaper</h3>
- <div class="wptabs">
-  <button class="${t==='home'?'on':''}" id="wpTabHome"> Home screen</button>
-  <button class="${t==='chat'?'on':''}" id="wpTabChat"> Chat screen</button>
- </div>
- <p class="small muted" style="margin:0 0 12px"><b>${lbl}</b> alag set hoga, dusri screen wala nahi badlega. Photo poori screen par fixed lagegi, scroll par nahi hilegi. Apni photo sirf is phone par rehti hai — dusre phone par design lagega.</p>
+ const ur=LANG==='ur';
+ sheet(`<h3>Wallpaper</h3>
+ <p class="small muted" style="margin:0 0 12px">${ur?'Ye photo har chat ke peeche lagegi. Photo sirf is phone par rehti hai.':'This shows behind every chat. Your photo stays on this phone only.'}</p>
  <button class="wpphotobtn ${cfg.id==='photo'?'on':''}" id="wpMine" style="${photo?`background-image:linear-gradient(rgba(0,0,0,.35),rgba(0,0,0,.35)),url(${photo})`:''}">
   <span class="wpphotobtn-ic">${ic('camera',24)}</span>
-  <span class="wpphotobtn-tx"><b>${photo?'Meri photo lagi hui hai':'Apni photo lagao'}</b>
-  <small>${photo?'Photo badalne ke liye dabao, phir crop karke Done aur Save karo':'Gallery se koi bhi photo chuno, crop karo, Done phir Save dabao'}</small></span>
-  ${cfg.id==='photo'?'<span class="wpphotobtn-tick"></span>':''}</button>
+  <span class="wpphotobtn-tx"><b>${photo?(ur?'Meri photo lagi hui hai':'My photo is set'):(ur?'Gallery se photo lagao':'Choose a photo')}</b>
+  <small>${photo?(ur?'Badalne ke liye dabao':'Tap to change it'):(ur?'Photo chuno, crop karo, Done phir Save':'Pick a photo, crop it, tap Done, then Save')}</small></span>
+  ${cfg.id==='photo'?'<span class="wpphotobtn-tick">✓</span>':''}</button>
  <div class="wpgrid">
-  ${WALLPAPERS.map(([id,l,bg])=>`<button class="wptile ${cfg.id===id?'on':''}" data-wp="${id}" style="background:${bg}"><span>${l}</span></button>`).join('')}
+  ${WALLPAPERS.map(([id,l,bg])=>`<button class="wptile ${cfg.id===id?'on':''}" data-wp="${id}" style="background:${bg}"><span>${l.trim()}</span></button>`).join('')}
  </div>
  <input type="file" id="wpFile" accept="image/*,.heic,.heif" hidden>
- <div class="field" style="margin-top:14px"><label> Kitna gehra (dim) ho — kam rakho ge to design roshan aur mazay wala lagega</label>
+ <div class="field" style="margin-top:14px"><label>${ur?'Photo kitni gehri ho':'Darken wallpaper'}</label>
  <input id="wpDim" type="range" min="0" max="80" step="5" value="${dim}" style="width:100%"></div>
- ${photo?`<button class="btn ghost" id="wpRecrop"> Crop badlo</button>
- <button class="btn ghost" id="wpChange" style="margin-top:8px"> Photo badlo</button>
- <button class="btn danger" id="wpRemove" style="margin-top:8px"> Is screen ki photo hatao</button>`:''}
- <button class="btn ghost" id="wpClose" style="margin-top:8px">Band Karo</button>`,()=>{
-  $('#wpTabHome').onclick=()=>wallpaperSheet('home');
-  $('#wpTabChat').onclick=()=>wallpaperSheet('chat');
+ ${photo?`<button class="btn ghost" id="wpRecrop">${ur?'Crop badlo':'Adjust crop'}</button>
+ <button class="btn danger" id="wpRemove" style="margin-top:8px">${ur?'Photo hatao':'Remove photo'}</button>`:''}
+ <button class="btn ghost" id="wpClose" style="margin-top:8px">${ur?'Band karo':'Close'}</button>`,()=>{
   const pick=()=>$('#wpFile').click();
   $('#wpMine').onclick=pick;
-  const ch=$('#wpChange');if(ch)ch.onclick=pick;
   const rm=$('#wpRemove');if(rm)rm.onclick=async()=>{
-   try{localStorage.removeItem(wpPhotoKey(t));
-    /* purani shared photo sirf tab hatao jab dusri screen use na kar rahi ho */
-    const other=t==='home'?'chat':'home';
-    if(wpCfg(other).id!=='photo'||localStorage.getItem(wpPhotoKey(other)))
-     localStorage.removeItem(wpOldPhotoKey());
-   }catch(e){}
-   const wasPhoto=wpCfg(t).id==='photo';
-   if(wasPhoto)await setWallpaper('rainbow',t);else applyLook();
-   wallpaperSheet(t);
-   toast(wasPhoto?'Photo hata di, Rainbow design lag gaya ':'Photo hata di ')};
+   try{localStorage.removeItem(wpPhotoKey(t));localStorage.removeItem(wpOldPhotoKey())}catch(e){}
+   if(wpCfg(t).id==='photo')await setWallpaper('doodle',t);else applyLook();
+   closeSheet();toast(ur?'Photo hata di':'Photo removed')};
   document.querySelectorAll('[data-wp]').forEach(b=>b.onclick=async()=>{
-   await setWallpaper(b.dataset.wp,t);wallpaperSheet(t);toast(lbl+' lag gaya ')});
-  const setDim=(v,save)=>{const c=settings();
-   if(t==='home')c.chats.homeWpDim=v;else c.chats.chatWpDim=v;
+   const ok=await setWallpaper(b.dataset.wp,t);closeSheet();
+   if(ok!==false)toast(ur?'Wallpaper lag gaya':'Wallpaper set')});
+  const setDim=(v,save)=>{const c=settings();c.chats.chatWpDim=v;
    if(me)me.settings={...me.settings,chats:c.chats};applyLook();
    if(save)saveSettings(c)};
   $('#wpDim').oninput=e=>setDim(+e.target.value,false);
@@ -8744,24 +8731,27 @@ function wallpaperSheet(target){
   $('#wpClose').onclick=closeSheet;
   const applyCropped=async dataUrl=>{
    try{localStorage.setItem(wpPhotoKey(t),dataUrl)}
-   catch(err){return toast('Photo save nahi hui, chhoti photo try karo')}
-   await setWallpaper('photo',t);wallpaperSheet(t);
-   toast(lbl+' par photo poori screen par lag gayi ')};
+   catch(err){return toast(ur?'Photo save nahi hui, chhoti photo try karo':'Photo could not be saved, try a smaller photo')}
+   const ok=await setWallpaper('photo',t);closeSheet();
+   if(ok!==false)toast(ur?'Photo chat par lag gayi':'Photo set as chat wallpaper')};
   const rc=$('#wpRecrop');if(rc)rc.onclick=async()=>{
    try{const b=await (await fetch(photo)).blob();
-    const out=await wallpaperCrop(new File([b],'wallpaper.jpg',{type:b.type||'image/jpeg'}),lbl);
-    if(out)await applyCropped(out)}catch(e){toast('Crop nahi khula, photo dobara chuno')}};
+    const out=await wallpaperCrop(new File([b],'wallpaper.jpg',{type:b.type||'image/jpeg'}),'Chat wallpaper');
+    if(out)await applyCropped(out)}catch(e){toast(ur?'Crop nahi khula, photo dobara chuno':'Crop did not open, choose the photo again')}};
   $('#wpFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
    if(f.type&&!f.type.startsWith('image/')&&!/heic|heif/i.test(f.name||''))
-    return toast('Ye photo nahi hai. Gallery se koi photo chuno');
-   if(await mediaBlocked(f,false))return toast(' Ye photo nahi laga sakte');
-   const out=await wallpaperCrop(f,lbl);
+    return toast(ur?'Ye photo nahi hai. Gallery se koi photo chuno':'That is not a photo. Choose one from your gallery');
+   if(await mediaBlocked(f,false))return toast(ur?'Ye photo nahi laga sakte':'This photo cannot be used');
+   const out=await wallpaperCrop(f,'Chat wallpaper');
    if(out)await applyCropped(out)};
  });
 }
 function wpBg(t){
  const cfg=wpCfg(t),photo=wpPhoto(t);
  const id=(cfg.id==='photo'&&!photo)?'rainbow':cfg.id;
+ /* v154: white theme mein default chat halka doodle, kaala nahi */
+ if(t==='chat'&&settings().chats.theme==='light'&&(id==='doodle'||id==='plain'))
+  return wpPat(`<g fill='none' stroke='#111b21' stroke-opacity='.07' stroke-width='2' stroke-linecap='round'><path d='M38 52S24 43 21 35a8 8 0 0 1 17-3 8 8 0 0 1 17 3c-3 8-17 17-17 17z'/><circle cx='150' cy='60' r='13'/><path d='M60 150q18-20 38-6' stroke-dasharray='4 6'/><path d='M170 170l4 10 10 4-10 4-4 10-4-10-10-4 10-4z'/></g>`,240,240,'#efeae2');
  const dim=Math.max(0,Math.min(.8,(cfg.dim??15)/100));
  if(id==='photo')
   return `linear-gradient(rgba(2,10,18,${dim}),rgba(2,10,18,${dim})),url("${photo}") center/cover no-repeat`;
