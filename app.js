@@ -1139,7 +1139,7 @@ function usernameError(u){u=(u||'').trim().toLowerCase();if(u.length<8)return 'U
 function suggestions(name,base){const b=(base||name||'user').toLowerCase().replace(/[^a-z]/g,'').slice(0,10)||'user';const out=[];for(const s of ['786pk','123pk','786khan','123','007pk','786','1234','pk786']){const u=(b+s).slice(0,30);if(!usernameError(u)&&!out.includes(u))out.push(u)}return out.slice(0,5)}
 const COLORS=['#f15c6d','#53bdeb','#25d366','#ffb02e','#b388ff','#ff8a65','#4dd0e1','#aed581'];
 function nameColor(id){let h=0;for(const c of String(id))h=(h*31+c.charCodeAt(0))%997;return COLORS[h%COLORS.length]}
-const APP_V='146';
+const APP_V='147';
 /* v58: "Naya version" banner BILKUL hata diya (Ali: "New version khatao").
    Koi banner nahi, koi toast nahi, app khud reload bhi nahi hogi.
    Update khamoshi se sirf agli dafa app khulne par lagega: naya service
@@ -2161,7 +2161,7 @@ function subscribe(){if(channel)sb.removeChannel(channel);
  }).subscribe();
  subscribeCallChannel();
  const pres=sb.channel('presence',{config:{presence:{key:me.id}}});
- const presSync=()=>{presence=pres.presenceState();if($('#viewer'))return;if(view?.kind==='chat')updateChatSub();else if(!view)updateOnlineDots()};
+ const presSync=()=>{presence=pres.presenceState();if($('#viewer'))return;if(view?.kind==='chat')updateChatSub();else if(!view||view?.kind==='addfriends')updateOnlineDots()};
  pres.on('presence',{event:'sync'},presSync)
   .on('presence',{event:'join'},p=>{presSync();
    try{(p.newPresences||[]).forEach(x=>friendOnlinePing(p.key))}catch(e){}})
@@ -2198,6 +2198,8 @@ function updateOnlineDots(){ /* presence par sirf hari batti badlo, screen dobar
   let dot=wrap.querySelector('.ondot2');
   if(online(el.dataset.uid)){if(!dot){dot=document.createElement('span');dot.className='ondot2';wrap.appendChild(dot)}}
   else if(dot)dot.remove();});
+ document.querySelectorAll('[data-afonline]').forEach(el=>{
+  el.style.display=online(el.dataset.afonline)?'inline-flex':'none';});
  document.querySelectorAll('[data-oncount]').forEach(el=>{
   const all=Object.values(profiles);
   const mem=el.dataset.oncount==='city'?all.filter(x=>normCity(x.city)===normCity(me.city)):all;
@@ -3269,7 +3271,7 @@ function addFriendsView(){
  if(q)users=users.filter(p=>(p.name+' '+p.username+' '+(p.city||'')).toLowerCase().includes(q));
  const myCity=(me.city||'').toLowerCase();
  const rank=p=>({incoming:0,none:1,sent:2,friend:3}[relState(p.id)]);
- users.sort((a,b)=>rank(a)-rank(b)||((b.city||'').toLowerCase()===myCity)-((a.city||'').toLowerCase()===myCity)||online(b.id)-online(a.id)||a.name.localeCompare(b.name));
+ users.sort((a,b)=>rank(a)-rank(b)||online(b.id)-online(a.id)||((b.city||'').toLowerCase()===myCity)-((a.city||'').toLowerCase()===myCity)||a.name.localeCompare(b.name));
  const incoming=users.filter(p=>relState(p.id)==='incoming');
  const quick=users.filter(p=>['none','sent'].includes(relState(p.id)));
  const friends=users.filter(p=>relState(p.id)==='friend');
@@ -3282,9 +3284,9 @@ function addFriendsView(){
   if(priv==='koi')return `<button class="addbtn off" disabled>${ur?'Request band':'Requests off'}</button>`;
   if(priv==='dost')return `<button class="addbtn off" disabled>${ur?'Sirf dost':'Friends only'}</button>`;
   return `<button class="addbtn" data-afreq="${p.id}">+ ${ur?'Add karo':'Add'}</button>`};
- const rowFor=(p,i)=>`<div class="row afrow" style="animation-delay:${Math.min(i,12)*35}ms"><button class="afmain" data-afuser="${p.id}"><span class="avwrap">${av(p,'ring')}${online(p.id)?'<span class="ondot2"></span>':''}</span>
+ const rowFor=(p,i)=>`<div class="row afrow" data-uid="${p.id}" style="animation-delay:${Math.min(i,12)*35}ms"><button class="afmain" data-afuser="${p.id}"><span class="avwrap">${av(p,'ring')}${online(p.id)?'<span class="ondot2"></span>':''}</span>
   <span class="grow"><span class="name" style="display:block">${esc(p.name)}</span>
-  <span class="preview" style="display:block">@${esc(p.username)}${p.city?' · '+esc(p.city):''}${online(p.id)?' · <span class="green">online</span>':''}</span></span></button>
+  <span class="preview" style="display:block">@${esc(p.username)}${p.city?' · '+esc(p.city):''} <span class="afonline" data-afonline="${p.id}" style="display:${online(p.id)?'inline-flex':'none'}">● ${ur?'Online hai':'Online'}</span></span></span></button>
   ${btnFor(p)}</div>`;
  const sect=(title,list)=>list.length?`<div class="secttl afsect">${title}</div>${list.map(rowFor).join('')}`:'';
  app.innerHTML=`<div class="chathead afhead"><button class="iconbtn" id="backBtn">${ic('back',23)}</button>
@@ -3305,24 +3307,39 @@ function addFriendsView(){
  const refresh=async msg=>{await loadAll();if(msg)toast(msg);addFriendsView()};
  document.querySelectorAll('[data-afreq]').forEach(b=>b.onclick=async()=>{
   b.disabled=true;b.textContent='…';
-  const old=allFriendships.find(x=>x.requester===me.id&&x.addressee===b.dataset.afreq);
-  const{error}=old
-   ?await sb.from('friendships').update({status:'pending'}).eq('id',old.id)
-   :await sb.from('friendships').insert({requester:me.id,addressee:b.dataset.afreq});
-  if(error){toast(error.message);await loadAll();return addFriendsView()}
+  const target=b.dataset.afreq;
+  const old=allFriendships.find(x=>x.requester===me.id&&x.addressee===target&&x.status!=='accepted');
+  /* v147: request asal server par jati hai aur wapas parh kar confirm
+     hoti hai — sirf button Added karna dikhawa nahi. Doosri taraf
+     Friend Requests mein Accept/Reject ke saath show hogi, realtime
+     toast/activity/push pehle wale system se jayega. */
+  const{data,error}=old
+   ?await sb.from('friendships').update({status:'pending'}).eq('id',old.id).select('id,requester,addressee,status')
+   :await sb.from('friendships').insert({requester:me.id,addressee:target,status:'pending'}).select('id,requester,addressee,status');
+  if(error||!data||!data.length){
+   await loadAll();
+   const st=relState(target);
+   if(st==='sent'||st==='incoming'||st==='friend')
+    return refresh(ur?'Friend request bhej di':'Friend request sent');
+   toast(ur?'Request nahi gayi, dobara try karo':'Request did not go through, try again');
+   return addFriendsView()}
+  allFriendships=allFriendships.filter(x=>x.id!==data[0].id).concat(data[0]);
   b.classList.add('sent');b.textContent='✓ '+(ur?'Bhej di':'Added');
   refresh(ur?'Friend request bhej di':'Friend request sent')});
  document.querySelectorAll('[data-afcancel]').forEach(b=>b.onclick=async()=>{
   b.disabled=true;
-  await sb.from('friendships').delete().eq('requester',me.id).eq('addressee',b.dataset.afcancel).eq('status','pending');
+  const{error}=await sb.from('friendships').delete().eq('requester',me.id).eq('addressee',b.dataset.afcancel).eq('status','pending');
+  if(error){toast(ur?'Request wapas nahi hui, dobara try karo':'Could not cancel, try again');return addFriendsView()}
   refresh(ur?'Request wapas le li':'Request cancelled')});
  document.querySelectorAll('[data-afacc]').forEach(b=>b.onclick=async()=>{
   b.disabled=true;
-  await sb.from('friendships').update({status:'accepted'}).eq('requester',b.dataset.afacc).eq('addressee',me.id);
+  const{error}=await sb.from('friendships').update({status:'accepted'}).eq('requester',b.dataset.afacc).eq('addressee',me.id).eq('status','pending');
+  if(error){toast(ur?'Accept nahi hua, dobara try karo':'Could not accept, try again');return addFriendsView()}
   refresh(ur?'Dost ban gaya, ab chat kar sakte ho':'You are now friends — start chatting')});
  document.querySelectorAll('[data-afrej]').forEach(b=>b.onclick=async()=>{
   b.disabled=true;
-  await sb.from('friendships').update({status:'rejected'}).eq('requester',b.dataset.afrej).eq('addressee',me.id);
+  const{error}=await sb.from('friendships').update({status:'rejected'}).eq('requester',b.dataset.afrej).eq('addressee',me.id).eq('status','pending');
+  if(error){toast(ur?'Reject nahi hua, dobara try karo':'Could not reject, try again');return addFriendsView()}
   refresh(ur?'Request reject kar di':'Request rejected')});
  document.querySelectorAll('[data-afchat]').forEach(b=>b.onclick=()=>openChat(b.dataset.afchat));
  document.querySelectorAll('[data-afuser]').forEach(b=>b.onclick=()=>openCreatorProfile(b.dataset.afuser));
