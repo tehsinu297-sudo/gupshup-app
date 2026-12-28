@@ -3011,3 +3011,7 @@ body[data-theme="light"] .gs2cover:after{background:linear-gradient(180deg,trans
 body[data-theme="light"] .gs2hl button{color:#111b21}
 body[data-theme="light"] .gs2hl .av{border-color:#ffffff}
 .cpactions .cpmsg:disabled,.cpactions .cpfollow:disabled{opacity:.6}
+
+/* v149: Add friend dabate hi jawab dikhe */
+.cpactions .cpmsg.cppressed{background:#d9f2e6!important;transform:scale(.97)}
+.cpactions .cpmsg{touch-action:manipulation}
