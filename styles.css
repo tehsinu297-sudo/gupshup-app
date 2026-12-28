@@ -2936,3 +2936,50 @@ body[data-screen="chat"] #app{background:transparent}
 .afpair .rej{min-width:44px!important;padding:10px 12px!important}
 .afnote{text-align:center;padding:18px 30px;line-height:1.6}
 body[data-rm="1"] .afrow{animation:none}
+
+/* v146: white/light app — safed background, kaala text (video feed dark rehti hai) */
+body[data-theme="light"]{--bg:#ffffff;--bg2:#f0f2f5;--head:#ffffff;--panel:#ffffff;--line:#e9edef;--txt:#111b21;--mut:#667781;--chip:#f0f2f5;--navy:#ffffff;--glass:#ffffff;--bubthem:#ffffff;color:#111b21;background:#fff}
+body[data-theme="light"] #app{background:#ffffff!important}
+body[data-theme="light"] .whead{background:#ffffff!important;border-bottom:1px solid #e9edef}
+body[data-theme="light"] .whead:after{display:none}
+body[data-theme="light"] .whead .title{color:#111b21;text-shadow:none}
+body[data-theme="light"] .whead .title span{color:#00a884}
+body[data-theme="light"] .whead .tagline{color:#667781}
+body[data-theme="light"] .iconbtn{color:#54656f}
+body[data-theme="light"] .iconbtn:active{background:#f0f2f5}
+body[data-theme="light"] .main{background:#ffffff}
+body[data-theme="light"] .row{background:#ffffff!important;border:0!important;box-shadow:none!important;border-radius:0!important;margin:0!important;width:100%!important}
+body[data-theme="light"] .row:active{background:#f5f6f6!important}
+body[data-theme="light"] .name{color:#111b21}
+body[data-theme="light"] .preview,body[data-theme="light"] .rtime{color:#667781}
+body[data-theme="light"] .searchbar{background:#f0f2f5!important;border:0!important;box-shadow:none!important;color:#667781}
+body[data-theme="light"] .searchbar input{color:#111b21}
+body[data-theme="light"] .fchip{background:#f0f2f5;border-color:#e9edef;color:#54656f}
+body[data-theme="light"] .fchip.on{background:#d9fdd3;color:#008069;border-color:transparent;box-shadow:none}
+body[data-theme="light"] .nav{background:#ffffff!important;border-top:1px solid #e9edef;box-shadow:none}
+body[data-theme="light"] .nav button{color:#667781}
+body[data-theme="light"] .nav button.on{color:#008069}
+body[data-theme="light"] .nav button.on .nic{background:#d9fdd3;color:#008069;box-shadow:none}
+body[data-theme="light"] .stitem{color:#111b21}
+body[data-theme="light"] .stitem .av{border-color:#fff}
+body[data-theme="light"] .secttl,body[data-theme="light"] h3,body[data-theme="light"] h4{color:#111b21}
+body[data-theme="light"] .chathead{background:#f0f2f5!important;border-bottom:1px solid #e9edef}
+body[data-theme="light"] .chathead .nm{color:#111b21}
+body[data-theme="light"] .chathead .sub{color:#667781}
+body[data-theme="light"] .msgs{background:#efeae2!important}
+body[data-theme="light"] .bub.me{background:#d9fdd3!important;color:#111b21!important}
+body[data-theme="light"] .bub.them{background:#ffffff!important;color:#111b21!important}
+body[data-theme="light"] .inputpill,body[data-theme="light"] .composer{background:#ffffff!important}
+body[data-theme="light"] .setcard,body[data-theme="light"] .card,body[data-theme="light"] .sheet,body[data-theme="light"] .modal,body[data-theme="light"] .actcard{background:#ffffff!important;color:#111b21!important;border-color:#e9edef!important;box-shadow:0 2px 12px rgba(0,0,0,.08)!important}
+body[data-theme="light"] .setrow .t,body[data-theme="light"] .acttx{color:#111b21}
+body[data-theme="light"] .setrow .d,body[data-theme="light"] .actsmall,body[data-theme="light"] .acttime{color:#667781}
+body[data-theme="light"] .hero{background:#f0f2f5!important;border-color:#e9edef;box-shadow:none}
+body[data-theme="light"] .hero h2{color:#111b21}
+body[data-theme="light"] .hero p{color:#54656f}
+body[data-theme="light"] .empty{color:#667781}
+body[data-theme="light"] input,body[data-theme="light"] textarea,body[data-theme="light"] select{color:#111b21}
+body[data-theme="light"] .afsect{color:#111b21!important}
+body[data-theme="light"] .afrow .addbtn.friend{background:#f0f2f5!important;color:#008069!important}
+body[data-theme="light"] .cpstreak{background:#f0f2f5!important;color:#111b21}
+body[data-theme="light"] .splash{background:#ffffff}
+body[data-theme="light"] .splash h1{color:#111b21}
