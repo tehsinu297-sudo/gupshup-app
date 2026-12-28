@@ -3033,3 +3033,15 @@ body:not([data-theme="light"]) .editphoto-cam{border-color:#111b21}
 /* v153: Chats menu saaf card — sahi jagah, text kata na ho */
 .menu.wamenu{top:62px;right:12px;width:min(240px,calc(100vw - 24px));min-width:0;max-height:calc(100dvh - 84px);overflow-y:auto;background:#fff;color:#111;border-radius:14px;box-shadow:0 10px 34px rgba(0,0,0,.28);padding:6px 0}
 .menu.wamenu button{white-space:normal;overflow-wrap:break-word;line-height:1.35}
+
+/* v154: chat wallpaper asal mein dikhe — v146 white theme ki
+   .msgs !important halki parat pic ko dhaank rahi thi.
+   Ab chat ke andar wallpaper, baaki screens saaf white. */
+body[data-screen="chat"] .msgs{background:var(--wpbg-chat)!important}
+body::after{display:none!important}
+body[data-theme="light"] .datechip span{background:#ffffff;color:#54656f;border:0;box-shadow:0 1px 2px rgba(11,20,26,.18)}
+body[data-theme="light"] .bub.them,body[data-theme="light"] .bub.me{box-shadow:0 1px 1px rgba(11,20,26,.16)}
+body[data-theme="light"] .wptabs button{background:#f0f2f5!important;color:#54656f!important}
+body[data-theme="light"] .wpphotobtn{background:#f0f2f5!important;color:#111b21!important}
+body[data-theme="light"] .wpphotobtn-tx b{text-shadow:none}
+body[data-theme="light"] .wpphotobtn-tx small{color:#667781;text-shadow:none}
