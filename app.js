@@ -1139,7 +1139,7 @@ function usernameError(u){u=(u||'').trim().toLowerCase();if(u.length<8)return 'U
 function suggestions(name,base){const b=(base||name||'user').toLowerCase().replace(/[^a-z]/g,'').slice(0,10)||'user';const out=[];for(const s of ['786pk','123pk','786khan','123','007pk','786','1234','pk786']){const u=(b+s).slice(0,30);if(!usernameError(u)&&!out.includes(u))out.push(u)}return out.slice(0,5)}
 const COLORS=['#f15c6d','#53bdeb','#25d366','#ffb02e','#b388ff','#ff8a65','#4dd0e1','#aed581'];
 function nameColor(id){let h=0;for(const c of String(id))h=(h*31+c.charCodeAt(0))%997;return COLORS[h%COLORS.length]}
-const APP_V='145';
+const APP_V='146';
 /* v58: "Naya version" banner BILKUL hata diya (Ali: "New version khatao").
    Koi banner nahi, koi toast nahi, app khud reload bhi nahi hogi.
    Update khamoshi se sirf agli dafa app khulne par lagega: naya service
@@ -2280,7 +2280,6 @@ function shell(inner,fab='',opts={}){
  app.innerHTML=`<div class="whead"><svg class="logo2" viewBox="0 0 68 50" aria-hidden="true"><defs><linearGradient id="lg1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5cff7a"/><stop offset="1" stop-color="#00b33c"/></linearGradient><linearGradient id="lg2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#37c8ff"/><stop offset="1" stop-color="#0066e0"/></linearGradient></defs><path d="M46 4c10 0 18 6.6 18 15S56 34 46 34c-2.4 0-4.7-.4-6.8-1.2L32 37l1.6-6.6C29.4 27.4 28 23.4 28 19 28 10.6 36 4 46 4z" fill="url(#lg2)"/><circle cx="41" cy="19" r="2.6" fill="#dff4ff"/><circle cx="50" cy="19" r="2.6" fill="#dff4ff"/><path d="M24 6c12.2 0 22 8 22 18S36.2 42 24 42c-3 0-5.8-.5-8.4-1.5L6 46l2-8.4C4.4 34.2 2 29.4 2 24 2 14 11.8 6 24 6z" fill="url(#lg1)"/><circle cx="15" cy="24" r="3" fill="#eaffef"/><circle cx="24" cy="24" r="3" fill="#eaffef"/><circle cx="33" cy="24" r="3" fill="#eaffef"/></svg>
  <div class="titlewrap"><div class="title">Gup<span>Shup</span></div><div class="tagline">Chat • Share • Connect <span class="heart"></span></div></div>
  ${opts.gear?`<button class="iconbtn headgear" id="headGear" aria-label="Settings">${ic('gear',30)}</button>`:`${opts.noAdd?'':`<button class="iconbtn" id="headAdd" aria-label="${LANG==='ur'?'Dost add karo':'Add friend'}">${ic('adduser',26)}${requests.length?`<span class="badge reqbadge">${requests.length}</span>`:''}</button>`}
- <button class="iconbtn" id="headDiscover" aria-label="Discover" style="font-size:20px">🔥</button>
  <button class="iconbtn" id="headBell" aria-label="Activity">${ic('bell',25)}<span class="badge" data-actbadge style="display:none"></span></button>
  <button class="iconbtn" id="headSearch" aria-label="Search">${ic('search',25)}</button>
  <button class="iconbtn" id="headMenu" aria-label="Menu">${ic('dots',25)}</button>`}</div>
@@ -3264,38 +3263,40 @@ function relState(id){
 }
 function addFriendsView(){
  view={kind:'addfriends'};
+ const ur=LANG==='ur';
  const q=addQ.trim().toLowerCase().replace(/^@/,'');
  let users=Object.values(profiles).filter(p=>p.id!==me.id&&!blocks.includes(p.id));
  if(q)users=users.filter(p=>(p.name+' '+p.username+' '+(p.city||'')).toLowerCase().includes(q));
- const rank=p=>({incoming:0,friend:1,sent:2,none:3}[relState(p.id)]);
- users.sort((a,b)=>rank(a)-rank(b)||a.name.localeCompare(b.name));
+ const myCity=(me.city||'').toLowerCase();
+ const rank=p=>({incoming:0,none:1,sent:2,friend:3}[relState(p.id)]);
+ users.sort((a,b)=>rank(a)-rank(b)||((b.city||'').toLowerCase()===myCity)-((a.city||'').toLowerCase()===myCity)||online(b.id)-online(a.id)||a.name.localeCompare(b.name));
  const incoming=users.filter(p=>relState(p.id)==='incoming');
- const rest=users.filter(p=>relState(p.id)!=='incoming');
+ const quick=users.filter(p=>['none','sent'].includes(relState(p.id)));
+ const friends=users.filter(p=>relState(p.id)==='friend');
  const btnFor=p=>{
   const st=relState(p.id);
-  if(st==='friend')return `<button class="addbtn friend" data-afchat="${p.id}"> Dost Hai</button>`;
-  if(st==='sent')return `<button class="addbtn sent" data-afcancel="${p.id}">Request Bheji </button>`;
-  if(st==='incoming')return `<span class="afpair"><button class="addbtn" data-afacc="${p.id}">Accept</button><button class="addbtn rej" data-afrej="${p.id}">Reject</button></span>`;
+  if(st==='friend')return `<button class="addbtn friend" data-afchat="${p.id}">${ur?'Chat karo':'Chat'}</button>`;
+  if(st==='sent')return `<button class="addbtn sent" data-afcancel="${p.id}" title="${ur?'Request wapas lo':'Cancel request'}">✓ ${ur?'Bhej di':'Added'}</button>`;
+  if(st==='incoming')return `<span class="afpair"><button class="addbtn" data-afacc="${p.id}">${ur?'Qabool':'Accept'}</button><button class="addbtn rej" data-afrej="${p.id}" aria-label="${ur?'Reject karo':'Reject'}">✕</button></span>`;
   const priv=p.settings?.privacy?.requests||'sab';
-  if(priv==='koi')return `<button class="addbtn off" disabled>Request Band Hai</button>`;
-  if(priv==='dost')return `<button class="addbtn off" disabled>Sirf Doston Ke Liye</button>`;
-  return `<button class="addbtn" data-afreq="${p.id}"> Request Bhejo</button>`};
- const rowFor=p=>`<div class="row afrow"><button class="afmain" data-afuser="${p.id}"><span class="avwrap">${av(p,'ring')}${online(p.id)?'<span class="ondot2"></span>':''}</span>
+  if(priv==='koi')return `<button class="addbtn off" disabled>${ur?'Request band':'Requests off'}</button>`;
+  if(priv==='dost')return `<button class="addbtn off" disabled>${ur?'Sirf dost':'Friends only'}</button>`;
+  return `<button class="addbtn" data-afreq="${p.id}">+ ${ur?'Add karo':'Add'}</button>`};
+ const rowFor=(p,i)=>`<div class="row afrow" style="animation-delay:${Math.min(i,12)*35}ms"><button class="afmain" data-afuser="${p.id}"><span class="avwrap">${av(p,'ring')}${online(p.id)?'<span class="ondot2"></span>':''}</span>
   <span class="grow"><span class="name" style="display:block">${esc(p.name)}</span>
-  <span class="preview" style="display:block">@${esc(p.username)} ·  ${esc(p.city||'Pakistan')}${online(p.id)?' · <span class="green">online</span>':''}</span></span></button>
+  <span class="preview" style="display:block">@${esc(p.username)}${p.city?' · '+esc(p.city):''}${online(p.id)?' · <span class="green">online</span>':''}</span></span></button>
   ${btnFor(p)}</div>`;
+ const sect=(title,list)=>list.length?`<div class="secttl afsect">${title}</div>${list.map(rowFor).join('')}`:'';
  app.innerHTML=`<div class="chathead afhead"><button class="iconbtn" id="backBtn">${ic('back',23)}</button>
- <div class="grow" style="padding-left:4px"><div class="nm">Dost Add Karo</div>
- <div class="sub">ID se dhoondho, request bhejo, dost banao</div></div>
+ <div class="grow" style="padding-left:4px"><div class="nm">${ur?'Dost add karo':'Add Friends'}</div>
+ <div class="sub">${ur?'Username se dhoondho, ek tap mein add karo':'Find by username, add in one tap'}</div></div>
  <span class="afheadic">${ic('adduser',24)}</span></div>
- <div class="main">
- <div class="searchrow"><div class="searchbar">${ic('search',20)}<input id="afQ" placeholder="${LANG==='ur'?'Naam ya username (ID) likho...':'Type a name or username...'}" value="${esc(addQ)}" autocapitalize="none"></div></div>
- ${incoming.length?`<div class="secttl"> Requests aayi hain (${incoming.length})</div>${incoming.map(rowFor).join('')}`:''}
- <div class="secttl">${q?' Search results':' Sab Log — GupShup par'}</div>
- ${rest.length?rest.map(rowFor).join(''):''}
- ${!users.length?`<div class="hero"><div class="art"></div><h2>${q?'Koi nahi mila':'Abhi koi user nahi'}</h2>
-  <p>${q?'Username theek se likho, maslan ali786pk. Naam se bhi dhoondh sakte ho.':'Jaise hi log GupShup par account banayenge, woh yahan nazar aayenge.'}</p></div>`:''}
- <p class="small muted" style="text-align:center;padding:14px 26px;line-height:1.6"> Request accept hone par hi private chat khulegi.<br>Kisi ka number ya email nahi dikhta.</p>
+ <div class="main afmain2">
+ <div class="searchrow"><div class="searchbar afsearch">${ic('search',20)}<input id="afQ" placeholder="${ur?'Naam ya username likho...':'Search name or username...'}" value="${esc(addQ)}" autocapitalize="none"></div></div>
+ ${q?sect(ur?'Search results':'Search results',users):sect(`${ur?'Requests aayi hain':'Friend Requests'}${incoming.length?' · '+incoming.length:''}`,incoming)+sect(ur?'Quick Add — jaldi dost banao':'Quick Add',quick)+sect(ur?'Tumhare dost':'Your Friends',friends)}
+ ${!users.length?`<div class="hero"><div class="art"></div><h2>${q?(ur?'Koi nahi mila':'No one found'):(ur?'Abhi koi user nahi':'No users yet')}</h2>
+  <p>${q?(ur?'Username theek se likho, maslan ali786pk.':'Check the username spelling, for example ali786pk.'):(ur?'Jaise hi log GupShup par aayenge, woh yahan nazar aayenge.':'People will appear here as they join GupShup.')}</p></div>`:''}
+ <p class="small muted afnote">${ur?'Request accept hone par hi private chat khulegi. Kisi ka number ya email nahi dikhta.':'Private chat opens only after the request is accepted. No one’s number or email is shown.'}</p>
  </div>`;
  $('#backBtn').onclick=()=>{view=null;tab='chats';render()};
  const inp=$('#afQ');
@@ -3303,22 +3304,26 @@ function addFriendsView(){
   const n=$('#afQ');n.focus();n.setSelectionRange(pos,pos)};
  const refresh=async msg=>{await loadAll();if(msg)toast(msg);addFriendsView()};
  document.querySelectorAll('[data-afreq]').forEach(b=>b.onclick=async()=>{
-  b.disabled=true;b.textContent='Bhej raha hai…';
+  b.disabled=true;b.textContent='…';
   const old=allFriendships.find(x=>x.requester===me.id&&x.addressee===b.dataset.afreq);
   const{error}=old
    ?await sb.from('friendships').update({status:'pending'}).eq('id',old.id)
    :await sb.from('friendships').insert({requester:me.id,addressee:b.dataset.afreq});
   if(error){toast(error.message);await loadAll();return addFriendsView()}
-  refresh('Friend request bhej di ')});
+  b.classList.add('sent');b.textContent='✓ '+(ur?'Bhej di':'Added');
+  refresh(ur?'Friend request bhej di':'Friend request sent')});
  document.querySelectorAll('[data-afcancel]').forEach(b=>b.onclick=async()=>{
+  b.disabled=true;
   await sb.from('friendships').delete().eq('requester',me.id).eq('addressee',b.dataset.afcancel).eq('status','pending');
-  refresh('Request wapas le li')});
+  refresh(ur?'Request wapas le li':'Request cancelled')});
  document.querySelectorAll('[data-afacc]').forEach(b=>b.onclick=async()=>{
+  b.disabled=true;
   await sb.from('friendships').update({status:'accepted'}).eq('requester',b.dataset.afacc).eq('addressee',me.id);
-  refresh('Dost ban gaya, ab chat kar sakte ho ')});
+  refresh(ur?'Dost ban gaya, ab chat kar sakte ho':'You are now friends — start chatting')});
  document.querySelectorAll('[data-afrej]').forEach(b=>b.onclick=async()=>{
+  b.disabled=true;
   await sb.from('friendships').update({status:'rejected'}).eq('requester',b.dataset.afrej).eq('addressee',me.id);
-  refresh('Request reject kar di')});
+  refresh(ur?'Request reject kar di':'Request rejected')});
  document.querySelectorAll('[data-afchat]').forEach(b=>b.onclick=()=>openChat(b.dataset.afchat));
  document.querySelectorAll('[data-afuser]').forEach(b=>b.onclick=()=>openCreatorProfile(b.dataset.afuser));
 }
@@ -4438,7 +4443,7 @@ function cpCacheGet(uid){try{return JSON.parse(localStorage.getItem('gupshup_cp_
 function cpMsgLabel(uid){const rel=relState(uid),ur=LANG==='ur';
  return rel==='friend'?(ur?'Chat karo':'Chat now'):rel==='sent'?(ur?'Request bheji hai':'Request sent')
   :rel==='incoming'?(ur?'Request qabool karo':'Accept request'):(ur?'Dost banao':'Add friend')}
-function cpStreakHtml(uid){
+function cpStreakHtml(uid){return '';
  const mine=uid===me.id,ur=LANG==='ur';
  if(mine){const best=bestFriendStreak();
   return `<div class="cpstreak"><span class="cpstreakfire">🔥</span><span class="grow"><b>${ur?'Dost streak':'Friend streak'} · ${best} ${ur?'din sab se lambi':'days longest'}</b><small>${ur?'Har dost ke saath roz dono baat karo, aag barhegi. Ek din miss ho to streak toot jayegi.':'Chat with a friend every day — both of you — and the flame grows. Miss a day and it ends.'}</small></span></div>`}
@@ -7975,13 +7980,8 @@ function computeFriendStreaks(rows){
 const streakOf=id=>friendStreaks[id]||{count:0,best:0,atRisk:false};
 const bestFriendStreak=()=>Object.values(friendStreaks).reduce((a,x)=>Math.max(a,x.best||0,x.count||0),0);
 const STREAK_REWARDS=[[7,'🔥🏆'],[30,'👑🔥'],[100,'💎🔥']];
-function streakPill(id,showZero){
- const st=streakOf(id);
- if(!st.count)return showZero?`<span class="streakpill zero" title="Streak">🔥 0</span>`:'';
- const tier=st.count>=100?'💎':st.count>=30?'👑':'🔥';
- return `<span class="streakpill" title="Streak">${tier} ${st.count}${st.atRisk?' ⏳':''}</span>`;
-}
-async function streakReminders(){
+function streakPill(id,showZero){return ''}
+async function streakReminders(){return;
  try{
   if(!me||new Date().getHours()<17)return;
   if(!('serviceWorker' in navigator)||!('Notification' in window))return;
@@ -8015,7 +8015,7 @@ function funConfetti(n){
   document.body.appendChild(box);setTimeout(()=>box.remove(),2600);
  }catch(e){}
 }
-function streakMilestoneCheck(){
+function streakMilestoneCheck(){return;
  try{
   const done=lsGet('streakCelebrated',{});
   for(const[id,st]of Object.entries(friendStreaks)){
@@ -8052,11 +8052,6 @@ function renderActivity(){
   <button class="iconbtn" id="actReadAll" aria-label="Sab parha hua kar do">${ic('check',24)}</button></div>
  <div class="main actmain">
   <div class="actcards">
-   <div class="actcard"><div class="actbig">🔥 ${st.count}</div>
-    <div class="actsmall">Din ka streak${st.best>st.count?' · sab se lamba '+st.best:''}</div>
-    <div class="actsmall muted">Roz app kholo, streak barhta rahega</div></div>
-   <div class="actcard"><div class="actbig">🔥 ${bestFriendStreak()}</div>
-    <div class="actsmall">${LANG==='ur'?'dost ke saath sab se lambi streak':'longest streak with a friend'}</div>
     <div class="actsmall muted">${LANG==='ur'?'7, 30 aur 100 din par khaas sticker khulenge':'Special stickers unlock at 7, 30 and 100 days'}</div></div>
    <div class="actcard"><div class="actbig">${mon?fmtN(mon.followers||0):'·'} / 10,000</div>
     <div class="actsmall">Followers · ${mon?fmtN(mon.likes||0):'·'} / 1,000,000 likes</div>
@@ -8917,10 +8912,7 @@ async function openChat(otherId){
 function chatSubText(){
  const v=view;if(!v)return '';
  if(v.kind==='chat'){const p=profiles[v.other];
-  const stk=streakOf(v.other),sfx=stk.count?' · '+(stk.count>=100?'💎':stk.count>=30?'👑':'🔥')+' '+stk.count+' '+(LANG==='ur'?'din ki streak':'day streak')+(stk.atRisk?' ⏳':'')
-   :' · 🔥 '+(stk.todayMine&&!stk.todayTheirs?(LANG==='ur'?'streak: dost ke jawab ka intezar':'streak: waiting for their reply')
-    :stk.todayTheirs&&!stk.todayMine?(LANG==='ur'?'streak: jawab do, pakki ho jayegi':'streak: reply to lock it in')
-    :(LANG==='ur'?'streak shuru karo — aaj dono baat karo':'start a streak — both chat today'));
+  const sfx='';
   if(online(v.other))return 'Online ●'+sfx;
   if(p?.last_seen&&canSee(p,'online')){const d=new Date(p.last_seen);return 'last seen '+(d.toDateString()===new Date().toDateString()?(LANG==='ur'?'aaj ':'today ')+time(p.last_seen):listTime(p.last_seen)+' '+time(p.last_seen))+sfx}
   return '@'+(p?.username||'')+sfx}
@@ -11518,8 +11510,6 @@ async function gs2RenderDiscover(box){
  if(pr){
   const st=streakInfo(),ref=gs2Referred().length,mon=monCachedStats();
   pr.innerHTML=`<div class="gs2stats">
-   <div><b>🔥 ${st.count}</b><span>${gs2T('Day streak','Din ka streak')}</span></div>
-   <div><b>🔥 ${bestFriendStreak()}</b><span>${gs2T('Friend streak','Dost streak')}</span></div>
    <div><b>${gs2RefBadge(ref)} ${ref}</b><span>${gs2T('Friends invited','Dost bulaye')}</span></div>
    <div><b>${fmtN(mon.followers||0)}</b><span>Followers</span></div>
   </div>
@@ -11642,7 +11632,6 @@ async function gs2StudioHead(box){
  if(mon.followers>=100)badges.push('⭐ 100 followers');
  if(mon.followers>=1000)badges.push('🌟 1,000 followers');
  if(mon.likes>=1000)badges.push('❤️ 1,000 likes');
- if(bestFriendStreak()>=7)badges.push('🔥 7-'+gs2T('day streak','din streak'));
  const rb=gs2RefBadge(gs2Referred().length);
  if(rb)badges.push(rb+' '+gs2T('Inviter','Dost bulanay wala'));
  const fp=Math.min(100,mon.followers/MON_FOLLOWERS*100);
