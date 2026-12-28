@@ -2983,3 +2983,9 @@ body[data-theme="light"] .afrow .addbtn.friend{background:#f0f2f5!important;colo
 body[data-theme="light"] .cpstreak{background:#f0f2f5!important;color:#111b21}
 body[data-theme="light"] .splash{background:#ffffff}
 body[data-theme="light"] .splash h1{color:#111b21}
+
+/* v147: Add Friends mein saaf Online nishan — dost ho ya na ho */
+.afonline{align-items:center;gap:2px;color:#008069;font-weight:800;font-size:12.5px;white-space:nowrap}
+body:not([data-theme="light"]) .afonline{color:#2bff6a}
+.afrow .ondot2{border-color:#fff}
+body:not([data-theme="light"]) .afrow .ondot2{border-color:#111b21}
