@@ -3015,3 +3015,6 @@ body[data-theme="light"] .gs2hl .av{border-color:#ffffff}
 /* v149: Add friend dabate hi jawab dikhe */
 .cpactions .cpmsg.cppressed{background:#d9f2e6!important;transform:scale(.97)}
 .cpactions .cpmsg{touch-action:manipulation}
+
+/* v151: sirf 3 tabs — Chats, Status, Rooms */
+.nav3{grid-template-columns:repeat(3,1fr)}
