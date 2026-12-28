@@ -1139,7 +1139,7 @@ function usernameError(u){u=(u||'').trim().toLowerCase();if(u.length<8)return 'U
 function suggestions(name,base){const b=(base||name||'user').toLowerCase().replace(/[^a-z]/g,'').slice(0,10)||'user';const out=[];for(const s of ['786pk','123pk','786khan','123','007pk','786','1234','pk786']){const u=(b+s).slice(0,30);if(!usernameError(u)&&!out.includes(u))out.push(u)}return out.slice(0,5)}
 const COLORS=['#f15c6d','#53bdeb','#25d366','#ffb02e','#b388ff','#ff8a65','#4dd0e1','#aed581'];
 function nameColor(id){let h=0;for(const c of String(id))h=(h*31+c.charCodeAt(0))%997;return COLORS[h%COLORS.length]}
-const APP_V='138';
+const APP_V='145';
 /* v58: "Naya version" banner BILKUL hata diya (Ali: "New version khatao").
    Koi banner nahi, koi toast nahi, app khud reload bhi nahi hogi.
    Update khamoshi se sirf agli dafa app khulne par lagega: naya service
@@ -2279,7 +2279,7 @@ function shell(inner,fab='',opts={}){
  const tabs=[['chats','chat','Chats',totalUnread()+requests.length],['status','status','Status',unseenLikes().length],['videos','video','Videos',typeof actUnread==='function'?actUnread():0],['rooms','rooms','Rooms',mentionBadgeTotal()],['settings','gear','Settings',0]];
  app.innerHTML=`<div class="whead"><svg class="logo2" viewBox="0 0 68 50" aria-hidden="true"><defs><linearGradient id="lg1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5cff7a"/><stop offset="1" stop-color="#00b33c"/></linearGradient><linearGradient id="lg2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#37c8ff"/><stop offset="1" stop-color="#0066e0"/></linearGradient></defs><path d="M46 4c10 0 18 6.6 18 15S56 34 46 34c-2.4 0-4.7-.4-6.8-1.2L32 37l1.6-6.6C29.4 27.4 28 23.4 28 19 28 10.6 36 4 46 4z" fill="url(#lg2)"/><circle cx="41" cy="19" r="2.6" fill="#dff4ff"/><circle cx="50" cy="19" r="2.6" fill="#dff4ff"/><path d="M24 6c12.2 0 22 8 22 18S36.2 42 24 42c-3 0-5.8-.5-8.4-1.5L6 46l2-8.4C4.4 34.2 2 29.4 2 24 2 14 11.8 6 24 6z" fill="url(#lg1)"/><circle cx="15" cy="24" r="3" fill="#eaffef"/><circle cx="24" cy="24" r="3" fill="#eaffef"/><circle cx="33" cy="24" r="3" fill="#eaffef"/></svg>
  <div class="titlewrap"><div class="title">Gup<span>Shup</span></div><div class="tagline">Chat • Share • Connect <span class="heart"></span></div></div>
- ${opts.gear?`<button class="iconbtn headgear" id="headGear" aria-label="Settings">${ic('gear',30)}</button>`:`${opts.noAdd?'':`<button class="iconbtn" id="headAdd" aria-label="Dost add karo">${ic('adduser',26)}${requests.length?`<span class="badge reqbadge">${requests.length}</span>`:''}</button>`}
+ ${opts.gear?`<button class="iconbtn headgear" id="headGear" aria-label="Settings">${ic('gear',30)}</button>`:`${opts.noAdd?'':`<button class="iconbtn" id="headAdd" aria-label="${LANG==='ur'?'Dost add karo':'Add friend'}">${ic('adduser',26)}${requests.length?`<span class="badge reqbadge">${requests.length}</span>`:''}</button>`}
  <button class="iconbtn" id="headDiscover" aria-label="Discover" style="font-size:20px">🔥</button>
  <button class="iconbtn" id="headBell" aria-label="Activity">${ic('bell',25)}<span class="badge" data-actbadge style="display:none"></span></button>
  <button class="iconbtn" id="headSearch" aria-label="Search">${ic('search',25)}</button>
@@ -2478,7 +2478,7 @@ function broadcastView(){
   const l=lsGet('broadcast',[])[+b.dataset.bcsend];
   sheet(`<h3>${esc(l.name)}</h3>
    <p class="small muted">${l.members.length} recipients — har ek ko alag chat mein jayega</p>
-   <div class="field"><label>Message</label><textarea id="bcMsg" rows="4" placeholder="Message likho..."></textarea></div>
+   <div class="field"><label>Message</label><textarea id="bcMsg" rows="4" placeholder="${LANG==='ur'?'Message likho...':'Type a message...'}"></textarea></div>
    <button class="btn" id="bcGo">Send to all</button>`,()=>{
    $('#bcGo').onclick=async()=>{
     const text=$('#bcMsg').value.trim();if(!text)return toast('Message likho');
@@ -3206,7 +3206,7 @@ function renderChats(){
   ${stripEntries.map(([uid,l])=>{const pp=profiles[uid];if(!pp)return '';
    return `<button class="stitem" data-strip="${uid}" data-uid="${uid}"><span class="stwrap">${segRing(pp,l,seenSt)}${online(uid)?'<span class="ondot2"></span>':''}</span><span class="nm">${esc(pp.name.split(' ')[0])}</span></button>`}).join('')}
  </div>`;
- shell(pushBannerHtml()+strip+(searchQ?'':gs2DiscoverCardHtml())+`<div class="searchrow"><div class="searchbar">${ic('search',20)}<input id="chatSearch" placeholder="Search chats..." value="${esc(searchQ)}"></div>
+ shell(pushBannerHtml()+strip+`<div class="searchrow"><div class="searchbar">${ic('search',20)}<input id="chatSearch" placeholder="Search chats..." value="${esc(searchQ)}"></div>
  <button class="filterbtn ${chatFilter!=='all'?'on':''}" id="filterBtn" aria-label="Filter">${ic('sliders',22)}</button></div>
  <div class="listchips chatfilterchips">${[['all','All'],['friends','Friends'],['groups','Groups']].map(([k,l])=>`<button class="fchip ${chatFilter===k?'on':''}" data-chatfilter="${k}">${l}</button>`).join('')}<button class="fchip" data-chatfilter="rooms">Rooms</button></div>
  ${Object.keys(chatLists()).length?`<div class="listchips">
@@ -3249,7 +3249,6 @@ function renderChats(){
  const sm=$('#stripMine');if(sm)sm.onclick=()=>mineSt.length?openStatus(me.id):addStatusSheet();
  document.querySelectorAll('[data-strip]').forEach(b=>b.onclick=()=>openStatus(b.dataset.strip));
  bindPushBanner();
- const tc=$('#gs2DiscoverCard');if(tc)tc.onclick=()=>settingsPage('trending');
  document.querySelectorAll('[data-chatfilter]').forEach(b=>b.onclick=()=>{if(b.dataset.chatfilter==='rooms'){tab='rooms';view=null;render()}else{chatFilter=b.dataset.chatfilter;renderChats()}});
 }
 /* ---------- add friends (Snapchat style) ---------- */
@@ -3290,7 +3289,7 @@ function addFriendsView(){
  <div class="sub">ID se dhoondho, request bhejo, dost banao</div></div>
  <span class="afheadic">${ic('adduser',24)}</span></div>
  <div class="main">
- <div class="searchrow"><div class="searchbar">${ic('search',20)}<input id="afQ" placeholder="Naam ya username (ID) likho..." value="${esc(addQ)}" autocapitalize="none"></div></div>
+ <div class="searchrow"><div class="searchbar">${ic('search',20)}<input id="afQ" placeholder="${LANG==='ur'?'Naam ya username (ID) likho...':'Type a name or username...'}" value="${esc(addQ)}" autocapitalize="none"></div></div>
  ${incoming.length?`<div class="secttl"> Requests aayi hain (${incoming.length})</div>${incoming.map(rowFor).join('')}`:''}
  <div class="secttl">${q?' Search results':' Sab Log — GupShup par'}</div>
  ${rest.length?rest.map(rowFor).join(''):''}
@@ -3331,7 +3330,7 @@ function newChatView(){
  <div class="grow" style="padding-left:4px"><div class="nm">New chat</div><div class="sub">${ids.length} dost</div></div>
  <button class="iconbtn" id="ncSearchBtn">${ic('search',22)}</button></div>
  <div class="main">
- <div class="searchwrap"><div class="searchbar">${ic('search',19)}<input id="ncQ" placeholder="Username se dost dhoondho" autocapitalize="none"></div></div>
+ <div class="searchwrap"><div class="searchbar">${ic('search',19)}<input id="ncQ" placeholder="${LANG==='ur'?'Username se dost dhoondho':'Find friends by username'}" autocapitalize="none"></div></div>
  <div id="ncRes"></div>
  <button class="row" id="ncGroup"><div class="av grp" style="background:var(--grn);color:#fff">${ic('group',24)}</div>
  <div class="grow"><div class="name">New group</div></div></button>
@@ -3363,7 +3362,7 @@ function newChatView(){
   document.querySelectorAll('[data-req]').forEach(b=>b.onclick=async()=>{
    const{error}=await sb.from('friendships').insert({requester:me.id,addressee:b.dataset.req});
    if(error)return toast(error.message.includes('duplicate')?'Request pehle se bheji hui hai':error.message);
-   toast('Friend request bhej di');b.textContent='Bhej di ';b.disabled=true})},350)};
+   toast(LANG==='ur'?'Friend request bhej di':'Friend request sent');b.textContent=LANG==='ur'?'Bhej di ':'Sent ';b.disabled=true})},350)};
 }
 /* ---------- new group flow ---------- */
 function newGroupView(selected=[]){
@@ -3371,7 +3370,7 @@ function newGroupView(selected=[]){
  const ids=friendIds().filter(id=>!blocks.includes(id)&&privOf(profiles[id]).groups!=='koi');
  app.innerHTML=`<div class="chathead"><button class="iconbtn" id="backBtn">${ic('back',23)}</button>
  <div class="grow" style="padding-left:4px"><div class="nm">New group</div>
- <div class="sub">${selected.length?selected.length+' dost chune':'Dost chuno'}</div></div></div>
+ <div class="sub">${selected.length?selected.length+(LANG==='ur'?' dost chune':' selected'):(LANG==='ur'?'Dost chuno':'Choose friends')}</div></div></div>
  ${selected.length?`<div class="selchips">${selected.map(id=>`<span class="selchip">${av(profiles[id])}${esc(profiles[id]?.name.split(' ')[0]||'')}</span>`).join('')}</div>`:''}
  <div class="main">
  ${ids.map(id=>{const p=profiles[id];if(!p)return '';const on=selected.includes(id);
@@ -3844,7 +3843,7 @@ function openQuickReact(btn,id){
  const panel=document.createElement('div');panel.className='vqreact';
  panel.innerHTML=`<div class="vqemos">${['❤️','😂','🔥','👏','😍','🙏','💯','😮']
    .map(e=>`<button data-vqemo="${e}" aria-label="Emoji comment">${e}</button>`).join('')}</div>
-  <div class="vqform"><input id="vqIn" placeholder="Comment likho…" maxlength="300" autocomplete="off">
+  <div class="vqform"><input id="vqIn" placeholder="${LANG==='ur'?'Comment likho…':'Add a comment…'}" maxlength="300" autocomplete="off">
    <button id="vqSend" aria-label="Bhejo">${ic('send',20)}</button></div>`;
  document.body.append(panel);
  const pw=panel.offsetWidth,ph=panel.offsetHeight;
@@ -4721,7 +4720,7 @@ async function openFollowPage(uid,startTab,pre){
    <button data-fptab="following">Following <b id="fpFoN"${mine?' data-myfollowing="1"':''}>${fmtN(foCount)}</b></button>
    <button data-fptab="followers">Followers <b id="fpFrN" data-followersof="${uid}" data-n="${frCount}" data-on="${myFollows.includes(uid)?1:0}">${fmtN(frCount)}</b></button>
   </div>
-  <div class="fpsearch">${ic('search',18)}<input id="fpQ" placeholder="Naam ya @username dhundo"
+  <div class="fpsearch">${ic('search',18)}<input id="fpQ" placeholder="${LANG==='ur'?'Naam ya @username dhundo':'Search name or @username'}"
     autocomplete="off" autocapitalize="none"></div>
   <div class="fpbody" id="fpBody"></div>`;
  document.body.append(ov);
@@ -4856,7 +4855,7 @@ function videoCommentsSheet(id,replyTo){/* v96: TikTok jaisa — video peeche ch
      ${replyTo?`<div class="vcreplying">Reply to @${esc(replyTo.name)}
        <button id="vcReplyX" aria-label="Reply band karo">×</button></div>`:''}
      <div class="vcform">${av(me)}
-      <input id="vcIn" placeholder="${replyTo?'Reply likho…':'Comment likho…'}" maxlength="300" autocomplete="off">
+      <input id="vcIn" placeholder="${replyTo?(LANG==='ur'?'Reply likho…':'Add a reply…'):(LANG==='ur'?'Comment likho…':'Add a comment…')}" maxlength="300" autocomplete="off">
       <button class="vcsend" id="vcSend" aria-label="Bhejo">${ic('send',21)}</button></div>`}
  </div>`,()=>{
   $('#vcX').onclick=closeSheet;
@@ -7298,7 +7297,7 @@ function renderSettings(){
   ['help','help','Help','FAQ, support aur app info','ti-blue']];
  shell(`<div class="prof-banner">${scenicArt('city')}<div class="prof-shade"></div>
   <span class="crown"></span>
-  <button class="prof-photo" id="profPhoto" aria-label="Mera profile kholo">${av(me,'profav')}</button>
+  <button class="prof-photo" id="profPhoto" aria-label="${LANG==='ur'?'Mera profile kholo':'Open my profile'}">${av(me,'profav')}</button>
   <div class="prof-info"><div class="prof-name">${esc(me.name)}${iAmAdmin()?'  Owner':''}</div>
    <div class="prof-user">@${esc(me.username)}</div>
    <div class="prof-city"> ${esc(me.city)}</div>
@@ -7316,10 +7315,6 @@ function renderSettings(){
  <div class="secttl" style="padding:14px 16px 4px">Discover</div>
  <button class="setcard" id="discoverRow"><span class="tile ti-orange"><span style="font-size:22px">✨</span></span>
   <span class="grow"><span class="t">Discover</span><span class="d">Trending videos, rooms and creators</span></span><span class="chev">›</span></button>
- <button class="setcard" id="aiDostRow"><span class="tile ti-blue2"><span style="font-size:22px">🤖</span></span>
-  <span class="grow"><span class="t">AI Dost</span><span class="d">${LANG==='ur'?'Jald aa raha hai':'Coming soon'}</span></span><span class="chev">›</span></button>
- <button class="setcard" id="trendRow"><span class="tile ti-red2"><span style="font-size:22px">🔥</span></span>
-  <span class="grow"><span class="t">Trending Pakistan</span><span class="d">Top videos and creators by city</span></span><span class="chev">›</span></button>
  <button class="setcard" id="refRow"><span class="tile ti-green2"><span style="font-size:22px">🎁</span></span>
   <span class="grow"><span class="t">Invite friends</span><span class="d">Your link, your badge</span></span><span class="chev">›</span></button>
  ${iAmAdmin()?`<button class="setcard" id="adminRow"><span class="tile ti-purple2"><span style="font-size:22px">👑</span></span>
@@ -7351,7 +7346,6 @@ function renderSettings(){
   +grp('Content & Display',[
     row('playback','playfill','Playback',ch.dataSaver?'Data Saver':ch.playbackAuto===false?'Manual':'Autoplay'),
     row('display','eye','Display',({dark:'Dark',green:'Green',blue:'Blue',light:'Light'})[ch.theme]||'Dark'),
-    row('language','sliders','Language',langName()),
     row('accessibility','user','Accessibility',({small:'Small text',normal:'Normal text',large:'Large text'})[ch.fontSize]||'Normal text'),
     row('wallpaper','gallery','Wallpaper',''),
     row('restricted','lock','Restricted mode',pr.restricted?'On':'Off'),
@@ -7361,15 +7355,11 @@ function renderSettings(){
     row('reducemotion','sliders','Reduce motion',ch.reduceMotion?'On':'Off')])
   +grp('Cache & Cellular',[
     row('offline','download','Offline videos',String(lsGet('offline',[]).length)),
-    row('freeup','trash','Free up space',''),
     row('datasaver','volume','Data Saver',ch.dataSaver?'On':'Off')])
   +grp('Support & About',[
-    row('helpcenter','help','Help Center',''),
     row('privacycenter','lock','Privacy Center',''),
     row('terms','copy','Terms and Policies','')])
-  +grp('Your chats',[
-    row('starred','star','Starred messages',String(starredList().length)),
-    row('invite','send','Invite a friend','')])
+  +grp('Your chats',[row('starred','star','Starred messages',String(starredList().length))])
   +grp('Login',[row('linked','key','Linked devices',''),
     row('applock','lock','App lock',appLockOn()?'On':'Off')]);
  })()}
@@ -7381,19 +7371,10 @@ function renderSettings(){
  $('#profHead').onclick=()=>settingsPage('profile');
  const cr=$('#creatorRow');if(cr)cr.onclick=()=>settingsPage('creator');
  const tdr=$('#discoverRow');if(tdr)tdr.onclick=()=>settingsPage('discover');
- const adr2=$('#aiDostRow');if(adr2)adr2.onclick=()=>sheet(`<h3>🤖 AI Dost</h3>
-  <p class="small" style="line-height:1.8">${LANG==='ur'
-   ?'AI Dost abhi on nahi hai. Asal AI ke liye alag paid service chahiye, woh abhi shuru nahi hui. Fake AI chat hum nahi banayenge — jab asal AI lagegi to yahin khabar milegi.'
-   :'AI Dost is not on yet. A real AI needs a separate paid service, which has not started yet. We will not fake an AI chat — when real AI arrives, you will see it here.'}</p>
-  <button class="btn" onclick="closeSheet()">OK</button>`);
- const trr=$('#trendRow');if(trr)trr.onclick=()=>settingsPage('trending');
  const rfr=$('#refRow');if(rfr)rfr.onclick=()=>settingsPage('referral');
  const adr=$('#adminRow');if(adr)adr.onclick=()=>settingsPage('admin');
  const dr=$('#draftsRow');if(dr)dr.onclick=()=>showDrafts();
  const rr=$('#reportsRow');if(rr)rr.onclick=()=>showReports();
- /* v81: DP/profile par click = apna POORA profile (videos, views,
-    followers/following/likes). Gallery yahan NAHI khulegi —
-    picture badalna sirf Edit Profile se hoga. */
  $('#profPhoto').onclick=()=>openCreatorProfile(me.id);
  monetizeStats().then(st=>{const mc=$('#monetize');if(mc)mc.innerHTML=monetizeHtml(st)});
  $('#monetize').onclick=async()=>{const st=await monetizeStats();
@@ -7447,7 +7428,6 @@ function renderSettings(){
   if(k==='display')return choiceSheet('Display',
     [['dark','Dark'],['light','Light'],['green','Green'],['blue','Blue']],
     ch.theme||'dark',v=>setChatPref('theme',v));
-  if(k==='language')return $('#langRow')?.click();
   if(k==='accessibility')return choiceSheet('Text size',
     [['small','Small'],['normal','Normal'],['large','Large']],
     ch.fontSize||'normal',v=>setChatPref('fontSize',v));
@@ -7457,9 +7437,7 @@ function renderSettings(){
     $('#wpH').onclick=()=>wallpaperSheet('home');
     $('#wpC').onclick=()=>wallpaperSheet('chat')});
   if(k==='offline')return offlineVideosView();
-  if(k==='freeup')return settingsPage('storage');
   if(k==='datasaver')return onoff('Data Saver',!!ch.dataSaver,v=>setChatPref('dataSaver',v));
-  if(k==='helpcenter')return settingsPage('help');
   if(k==='privacycenter')return window.open('privacy.html','_blank');
   if(k==='terms')return window.open('terms.html','_blank');
   if(k==='discoverable')return onoff('Suggest my account',pr.discoverable!==false,v=>setPriv('discoverable',v));
@@ -7476,9 +7454,6 @@ function renderSettings(){
    String(ch.screenLimit||0),v=>setChatPref('screenLimit',+v));
   if(k==='reducemotion')return onoff('Reduce motion',!!ch.reduceMotion,v=>setChatPref('reduceMotion',v));
   if(k==='starred')return starredView();
-  if(k==='invite'){const url=location.origin+location.pathname;
-   if(navigator.share)return navigator.share({title:'GupShup',text:'Chat with me on GupShup',url}).catch(()=>{});
-   return navigator.clipboard?.writeText(url).then(()=>toast('Invite link copied')).catch(()=>toast(url))}
   if(k==='applock')return appLockSheet();
   if(k==='linked')return linkedDevicesView();
  });
@@ -11775,14 +11750,6 @@ function gs2QuietNow(){
  }catch(e){return false}
 }
 
-/* ---- chats screen par Trending card ---- */
-function gs2DiscoverCardHtml(){
- return `<button class="gs2today" id="gs2DiscoverCard">
-  <span class="gs2todayic">🔥</span>
-  <span class="grow"><b>${gs2T('Trending in Pakistan','Pakistan mein trending')}</b>
-  <small>${gs2T('Top videos and creators by city','Sheher ke hisaab se top videos aur creators')}</small></span>
-  <span class="gs2todaygo">›</span></button>`;
-}
 
 
 boot().then(()=>showAppLock()).catch(e=>{app.innerHTML=`<div class="welcome"><img src="icons/icon-512.png"><h1>Gup<span>Shup</span></h1><p class="err">${esc(e.message)}</p><button class="btn" onclick="localStorage.removeItem('gupshup_cfg');location.reload()">Keys Dobara Lagao</button></div>`});
