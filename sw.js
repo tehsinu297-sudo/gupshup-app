@@ -1,16 +1,16 @@
 // GupShup service worker — v28
 // Har deploy par CACHE version aur index.html ke ?v= number barhao.
-const CACHE = 'gupshup-v149';
-const ASSETS = ['./', 'index.html', 'styles.css?v=149', 'app.js?v=149', 'config.js?v=149', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/badge-96.png', 'icons/badge-192.png', 'icons/icon-512.png'];
+const CACHE = 'gupshup-v150';
+const ASSETS = ['./', 'index.html', 'styles.css?v=150', 'app.js?v=150', 'config.js?v=150', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/badge-96.png', 'icons/badge-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(
     caches.open(CACHE)
       .then(c => c.addAll(ASSETS))
-      // v149: skipWaiting — naya version intezaar mein atka na rahe.
-      // Page reload NAHI hota, banner NAHI aata; khula page waisa hi
-      // chalta hai, naya code agli dafa khulne par lagta hai.
-      .then(() => self.skipWaiting())
+      // v150: skipWaiting NAHI — naya version khamoshi se intezaar
+      // karega, app band karke dobara khulne par khud lag jayega.
+      // v149 ka skipWaiting khule page ko bar bar refresh jaisa
+      // disturb karta tha, is liye wapas band kar diya.
   );
 });
 
@@ -18,8 +18,8 @@ self.addEventListener('activate', e => {
   e.waitUntil(
     caches.keys()
       .then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))) // purane saare cache saaf
-      // v149: claim — naya worker sambhal le, page phir bhi reload nahi hota
-      .then(() => self.clients.claim())
+      // v150: clients.claim NAHI — khula hua page disturb nahi hoga,
+      // naya worker sirf agli dafa khulne par sambhalega.
   );
 });
 
