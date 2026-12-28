@@ -2306,9 +2306,10 @@ function dropdown(items){
 }
 function closeMenu(){$('#scrim')?.remove()}
 function mainMenu(){
- dropdown([['newgroup','New group'],['community','New community'],
-  ['broadcast','Broadcast lists'],['linked','Linked devices'],
-  ['starred','Starred'],['readall','Read all'],['events','Events'],['div'],
+ /* v153: menu saaf (Ali) — sirf kaam ki cheezein. Community/Broadcast/
+    Linked/Starred/Read all/Events menu se hataye, data/functions andar
+    mehfooz hain, sirf dikhna band hai. */
+ dropdown([['newgroup','New group'],['div'],
   ['editprofile','Edit profile'],['logout','Logout']]);
 }
 function chatHeadMenu(v){
