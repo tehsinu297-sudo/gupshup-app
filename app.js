@@ -1139,7 +1139,7 @@ function usernameError(u){u=(u||'').trim().toLowerCase();if(u.length<8)return 'U
 function suggestions(name,base){const b=(base||name||'user').toLowerCase().replace(/[^a-z]/g,'').slice(0,10)||'user';const out=[];for(const s of ['786pk','123pk','786khan','123','007pk','786','1234','pk786']){const u=(b+s).slice(0,30);if(!usernameError(u)&&!out.includes(u))out.push(u)}return out.slice(0,5)}
 const COLORS=['#f15c6d','#53bdeb','#25d366','#ffb02e','#b388ff','#ff8a65','#4dd0e1','#aed581'];
 function nameColor(id){let h=0;for(const c of String(id))h=(h*31+c.charCodeAt(0))%997;return COLORS[h%COLORS.length]}
-const APP_V='148';
+const APP_V='149';
 /* v58: "Naya version" banner BILKUL hata diya (Ali: "New version khatao").
    Koi banner nahi, koi toast nahi, app khud reload bhi nahi hogi.
    Update khamoshi se sirf agli dafa app khulne par lagega: naya service
@@ -1148,7 +1148,12 @@ const APP_V='148';
    version.txt v59 mein '59' kar diya hai (banner wala code hai hi nahi,
    is liye kisi ko banner nahi dikhega). */
 if('serviceWorker' in navigator){
-  navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{});
+  navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(reg=>{
+   /* v149: app wapas khule to naya version khamoshi se check ho —
+      banner nahi, refresh nahi, sirf agli dafa ke liye tayyar */
+   document.addEventListener('visibilitychange',()=>{
+    if(document.visibilityState==='visible')reg.update().catch(()=>{})});
+  }).catch(()=>{});
 }
 /* v109: app shell bilkul fixed — poora page neeche nahi khiskay ga.
    Keyboard khulay to visualViewport jitna chota ho, shell utna hi
@@ -3269,6 +3274,9 @@ function relState(id){
    par khamoshi se fail ho jata tha aur button waisa ka waisa rehta tha.
    Ab: server se taza haalat, request wapas parh kar confirm, har haalat
    ka saaf jawab — khamoshi kabhi nahi. */
+/* v149: net slow ho to request hamesha ke liye atki na rahe —
+   15 second mein jawab na aaye to saaf error, button wapas zinda */
+const withTimeout=(pr,ms=15000)=>Promise.race([pr,new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),ms))]);
 async function sendFriendRequest(target){
  const ur=LANG==='ur';
  if(!target||target===me.id)return{ok:false,msg:ur?'Ye tum khud ho':'This is you'};
@@ -3279,8 +3287,8 @@ async function sendFriendRequest(target){
  if(priv==='dost')return{ok:false,msg:ur?'Sirf doston ke liye hai':'Friends only'};
  /* taza haalat server se — cache purani ho sakti hai */
  let rows=allFriendships.filter(x=>(x.requester===me.id&&x.addressee===target)||(x.requester===target&&x.addressee===me.id));
- try{const{data,error}=await sb.from('friendships').select('*')
-   .or(`and(requester.eq.${me.id},addressee.eq.${target}),and(requester.eq.${target},addressee.eq.${me.id})`);
+ try{const{data,error}=await withTimeout(sb.from('friendships').select('*')
+   .or(`and(requester.eq.${me.id},addressee.eq.${target}),and(requester.eq.${target},addressee.eq.${me.id})`));
   if(!error&&data){rows=data;
    allFriendships=allFriendships.filter(x=>!((x.requester===me.id&&x.addressee===target)||(x.requester===target&&x.addressee===me.id))).concat(data)}}catch(e){}
  const stateOf=rs=>rs.some(x=>x.status==='accepted')?'friend'
@@ -3291,9 +3299,11 @@ async function sendFriendRequest(target){
  if(st==='sent')return{ok:true,state:'sent',msg:ur?'Friend request pehle se bheji hui hai':'Friend request already sent'};
  if(st==='incoming')return{ok:true,state:'incoming',msg:ur?'Is bande ki request pehle se aayi hui hai — Accept karo':'They already sent you a request — tap Accept'};
  const old=rows.find(x=>x.requester===me.id&&x.addressee===target&&x.status!=='accepted');
- const{data,error}=old
-  ?await sb.from('friendships').update({status:'pending'}).eq('id',old.id).select('id,requester,addressee,status')
-  :await sb.from('friendships').insert({requester:me.id,addressee:target,status:'pending'}).select('id,requester,addressee,status');
+ let data=null,error=null;
+ try{({data,error}=old
+  ?await withTimeout(sb.from('friendships').update({status:'pending'}).eq('id',old.id).select('id,requester,addressee,status'))
+  :await withTimeout(sb.from('friendships').insert({requester:me.id,addressee:target,status:'pending'}).select('id,requester,addressee,status')))}
+ catch(e){error=e}
  if(error||!data||!data.length){
   /* duplicate/race ho to taza haalat parh kar sach batao */
   try{await loadAll()}catch(e){}
@@ -3305,8 +3315,8 @@ async function sendFriendRequest(target){
  return{ok:true,state:'sent',msg:ur?'Friend request bhej di. Accept kare to chat khulegi':'Friend request sent. Chat opens when they accept'};
 }
 async function cancelFriendRequest(target){
- const{error}=await sb.from('friendships').delete()
-  .eq('requester',me.id).eq('addressee',target).eq('status','pending');
+ let error=null;try{({error}=await withTimeout(sb.from('friendships').delete()
+  .eq('requester',me.id).eq('addressee',target).eq('status','pending')))}catch(e){error=e}
  if(error)return false;
  allFriendships=allFriendships.filter(x=>!(x.requester===me.id&&x.addressee===target&&x.status==='pending'));
  return true;
@@ -4560,7 +4570,7 @@ function cpInstantHtml(uid,p){
            <button class="cpmsg" id="cpShare">Profile share karo</button>`
     :relState(uid)==='incoming'?cpReqActions(uid)
     :`<button class="cpfollow${isF?' on':''}" data-followbtn="${uid}">${isF?'Following':(myFollowers.includes(uid)?'Follow back':'Follow')}</button>
-      <button class="cpmsg" id="cpMsg">${cpMsgLabel(uid)}</button>`,extra:cpStreakHtml(uid)})
+      <button class="cpmsg" id="cpMsg" data-cpmsg="${uid}">${cpMsgLabel(uid)}</button>`,extra:cpStreakHtml(uid)})
  +cpTabsHtml(cpTab,'data-cptab0',mine,uid)
  +`<div id="cpGrid">${cpTab==='videos'&&c&&c.grid?c.grid:'<div class="cpgrid">'+'<div class="vsskel"></div>'.repeat(6)+'</div>'}</div>`}
 async function openCreatorProfile(uid,ctx){pauseFeedForOverlay();closeSheet();
@@ -4586,6 +4596,10 @@ async function openCreatorProfile(uid,ctx){pauseFeedForOverlay();closeSheet();
  ov.querySelector('#cpMenu').onclick=()=>{if(mine0){ov.remove();tab='settings';view=null;render()}
   else profileMenuSheet(uid,ctx,ov)};
  const cpChatAction=async(btn)=>{
+  if(btn&&btn.dataset.busy)return;
+  if(btn)btn.dataset.busy='1';
+  try{await cpChatActionInner(btn)}finally{if(btn)delete btn.dataset.busy}};
+ const cpChatActionInner=async(btn)=>{
   /* v130/v139: cache purani ho sakti hai — server se taza dosti check karo.
      Button par foran ishara do taake lage kaam ho raha hai, aur koi
      error aaye to saaf batao, khamoshi se kuch na hona sab se bura tha */
@@ -4633,6 +4647,7 @@ async function openCreatorProfile(uid,ctx){pauseFeedForOverlay();closeSheet();
   if(btn&&document.contains(btn)){btn.disabled=false;btn.textContent=cpMsgLabel(uid)}
   toast(r.msg);
   loadAll().catch(()=>{})};
+ ov._cpAction=cpChatAction;
  const wireCpExtras=root=>{
   const dp=root.querySelector('#cpDp');
   if(dp)dp.onclick=()=>{if(mine0){ov.remove();tab='settings';settingsPage('profile');return}
@@ -4746,7 +4761,7 @@ async function openCreatorProfile(uid,ctx){pauseFeedForOverlay();closeSheet();
            <button class="cpmsg" id="cpShare">Profile share karo</button>`
     :relState(uid)==='incoming'?cpReqActions(uid)
     :`<button class="cpfollow${isF?' on':''}" data-followbtn="${uid}">${isF?'Following':(myFollowers.includes(uid)?'Follow back':'Follow')}</button>
-      <button class="cpmsg" id="cpMsg">${cpMsgLabel(uid)}</button>`,extra:cpStreakHtml(uid)})
+      <button class="cpmsg" id="cpMsg" data-cpmsg="${uid}">${cpMsgLabel(uid)}</button>`,extra:cpStreakHtml(uid)})
   +cpTabsHtml(cpTab,'data-cptab',mine,uid)
   +`<div id="cpGrid">${grid(tabList())}</div>`;
  try{const gj=grid(publicVids);
@@ -4776,6 +4791,31 @@ async function openCreatorProfile(uid,ctx){pauseFeedForOverlay();closeSheet();
  body.querySelectorAll('[data-cplist]').forEach(b=>b.onclick=()=>
   openFollowPage(uid,b.dataset.cplist,{following,followers,foCount,frCount}));
 }
+/* v149: profile Add friend/Chat button ka pakka rasta — document level
+   delegation. Pehle sirf button par onclick tha; body dobara banne ya
+   wiring miss hone par tap khamoshi se mar jata tha (Ali ki video:
+   button bilkul nahi badla, koi message nahi). Ab tap jahan se bhi
+   aaye, yahi handler chalega, aur dabate hi button par Sending…
+   dikhega chahe net kitna hi slow ho. */
+document.addEventListener('pointerdown',e=>{
+ const b=e.target.closest&&e.target.closest('[data-cpmsg]');
+ if(b&&!b.disabled&&!b.dataset.busy)b.classList.add('cppressed')},true);
+document.addEventListener('pointerup',e=>{
+ document.querySelectorAll('.cppressed').forEach(x=>x.classList.remove('cppressed'))},true);
+document.addEventListener('click',e=>{
+ const b=e.target.closest&&e.target.closest('[data-cpmsg]');
+ if(!b||b.disabled||b.dataset.busy)return;
+ const ov=b.closest('.cprofile');
+ e.preventDefault();e.stopPropagation();
+ if(ov&&ov._cpAction){
+  ov._cpAction(b).catch(()=>toast(LANG==='ur'?'Kuch masla hua, dobara try karo':'Something went wrong, try again'));return}
+ /* fallback: profile handler na mile tab bhi khamoshi nahi */
+ const uid=b.dataset.cpmsg;b.dataset.busy='1';b.disabled=true;
+ b.textContent=LANG==='ur'?'Request ja rahi hai…':'Sending…';
+ sendFriendRequest(uid).then(r=>{toast(r.msg)})
+  .catch(()=>toast(LANG==='ur'?'Request nahi gayi, dobara try karo':'Request did not go through, try again'))
+  .finally(()=>{delete b.dataset.busy;if(document.contains(b)){b.disabled=false;b.textContent=cpMsgLabel(uid)}loadAll().catch(()=>{})})
+},true);
 /* v75: Videos jaisa poora Following/Followers page + following list chhupana */
 async function openFollowPage(uid,startTab,pre){
  pauseFeedForOverlay();
