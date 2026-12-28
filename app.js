@@ -6918,7 +6918,7 @@ function renderRooms(){
 const DEFSET={
  privacy:{photo:'sab',about:'sab',online:'sab',status:'sab',statusSet:false,statusExclude:[],statusOnly:[],requests:'sab',groups:'dost',readReceipts:true,hideFollowing:false,privateAccount:false,closeFriends:[],comments:'sab',mentions:'sab',downloads:true,likedVideos:'koi',viewers:true,discoverable:true,silenceUnknown:false,restricted:false,commentFilter:false,defaultDisappear:0},
  notifications:{messages:true,groups:true,rooms:false,requests:true,likes:true,comments:true,followers:true,mentions:true,reactions:true,statusNew:true,videoLikes:true,commentLikes:true,saves:true,shares:true,reposts:true,onlineFriends:true,calls:true,quietOn:false,quietFrom:'23',quietTo:'7',sound:true,tone:'tez',vibration:true,vibPattern:'tez',preview:true,phone:false},
- chats:{theme:'dark',wallpaper:'doodle',wpDim:15,homeWallpaper:null,homeWpDim:null,chatWallpaper:null,chatWpDim:null,fontSize:'normal',enterToSend:true,mediaAuto:true,playbackAuto:true,playbackMute:false,dataSaver:false,reduceMotion:false,screenLimit:0,uploadHQ:true},
+ chats:{theme:'light',wallpaper:'doodle',wpDim:15,homeWallpaper:null,homeWpDim:null,chatWallpaper:null,chatWpDim:null,fontSize:'normal',enterToSend:true,mediaAuto:true,playbackAuto:true,playbackMute:false,dataSaver:false,reduceMotion:false,screenLimit:0,uploadHQ:true},
  roomsMuted:{city:false,pakistan:false,world:false}};
 function settings(){
  const s=(me&&me.settings)||{};
@@ -6928,11 +6928,12 @@ function settings(){
  if(!(s.notifications&&s.notifications.v72loud)){
   out.notifications.tone='tez';out.notifications.vibPattern='tez';
   out.notifications.sound=true;out.notifications.vibration=true;out.notifications.preview=true;}
+ if(!(s.chats&&s.chats.v146light))out.chats.theme='light';
  if(s.deleted)out.deleted=true;
  return out;
 }
 async function saveSettings(s){
- s.notifications.v72loud=true;
+ s.notifications.v72loud=true;if(s.chats)s.chats.v146light=true;
  const clean={privacy:s.privacy,notifications:s.notifications,chats:s.chats,roomsMuted:s.roomsMuted,devices:(me&&me.settings&&me.settings.devices)||[]};
  if(me)me.settings=clean;
  try{
