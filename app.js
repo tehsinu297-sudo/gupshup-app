@@ -1139,7 +1139,7 @@ function usernameError(u){u=(u||'').trim().toLowerCase();if(u.length<8)return 'U
 function suggestions(name,base){const b=(base||name||'user').toLowerCase().replace(/[^a-z]/g,'').slice(0,10)||'user';const out=[];for(const s of ['786pk','123pk','786khan','123','007pk','786','1234','pk786']){const u=(b+s).slice(0,30);if(!usernameError(u)&&!out.includes(u))out.push(u)}return out.slice(0,5)}
 const COLORS=['#f15c6d','#53bdeb','#25d366','#ffb02e','#b388ff','#ff8a65','#4dd0e1','#aed581'];
 function nameColor(id){let h=0;for(const c of String(id))h=(h*31+c.charCodeAt(0))%997;return COLORS[h%COLORS.length]}
-const APP_V='149';
+const APP_V='150';
 /* v58: "Naya version" banner BILKUL hata diya (Ali: "New version khatao").
    Koi banner nahi, koi toast nahi, app khud reload bhi nahi hogi.
    Update khamoshi se sirf agli dafa app khulne par lagega: naya service
@@ -1148,12 +1148,13 @@ const APP_V='149';
    version.txt v59 mein '59' kar diya hai (banner wala code hai hi nahi,
    is liye kisi ko banner nahi dikhega). */
 if('serviceWorker' in navigator){
-  navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(reg=>{
-   /* v149: app wapas khule to naya version khamoshi se check ho —
-      banner nahi, refresh nahi, sirf agli dafa ke liye tayyar */
-   document.addEventListener('visibilitychange',()=>{
-    if(document.visibilityState==='visible')reg.update().catch(()=>{})});
-  }).catch(()=>{});
+  /* v150: update check sirf app khulne par ek dafa. Khuli app mein
+     dobara check/refresh BILKUL nahi — v149 ka har-visible par
+     reg.update() + skipWaiting/claim khule page ko bar bar disturb
+     karta tha (Ali: "App khud bar bar refresh ho raha hai").
+     Naya version khamoshi se sirf app band karke dobara kholne
+     par lagega. Banner nahi, reload nahi, typing disturb nahi. */
+  navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{});
 }
 /* v109: app shell bilkul fixed — poora page neeche nahi khiskay ga.
    Keyboard khulay to visualViewport jitna chota ho, shell utna hi
