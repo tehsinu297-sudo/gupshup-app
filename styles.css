@@ -2917,3 +2917,22 @@ body[data-screen="chat"] #app{background:transparent}
  .whead .tagline{display:none}
  .whead .iconbtn{width:33px;height:33px}
 }
+
+/* v146: Add Friends Quick Add — Snapchat jaisa feel, apna design */
+.afmain2{padding-bottom:20px}
+.afsearch{border-radius:999px!important;padding:4px 16px!important}
+.afsect{font-size:15px!important;font-weight:800!important;text-transform:none!important;letter-spacing:0!important;color:var(--txt,#e9edef)!important;padding:20px 16px 6px!important}
+.afrow{padding:10px 14px!important;animation:afIn .32s ease both}
+@keyframes afIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.afrow .av.ring{width:56px!important;height:56px!important;font-size:22px!important;box-shadow:0 0 0 2px #111b21,0 0 0 4px #00a884}
+.afrow .name{font-size:16.5px!important;font-weight:700}
+.afrow .preview{font-size:13px!important;margin-top:2px}
+.afrow .addbtn{min-width:92px;padding:10px 16px!important;border-radius:999px!important;font-size:14px!important;font-weight:800!important;transition:transform .15s ease,background .2s ease}
+.afrow .addbtn:active{transform:scale(.93)}
+.afrow .addbtn.sent{background:#ffd54f!important;color:#1a1400!important}
+.afrow .addbtn.friend{background:#1f2c34!important;color:#2bff6a!important;border:1px solid rgba(43,255,106,.45)}
+.afpair{display:flex;gap:8px;flex:0 0 auto}
+.afpair .addbtn{min-width:0}
+.afpair .rej{min-width:44px!important;padding:10px 12px!important}
+.afnote{text-align:center;padding:18px 30px;line-height:1.6}
+body[data-rm="1"] .afrow{animation:none}
