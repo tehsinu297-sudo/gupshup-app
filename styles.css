@@ -2989,3 +2989,25 @@ body[data-theme="light"] .splash h1{color:#111b21}
 body:not([data-theme="light"]) .afonline{color:#2bff6a}
 .afrow .ondot2{border-color:#fff}
 body:not([data-theme="light"]) .afrow .ondot2{border-color:#111b21}
+
+/* v148: profile bhi white theme mein safed — pehle v142 dark profile
+   light theme par bhi kaala rehta tha (screenshot mein dark dikha) */
+body[data-theme="light"] .cprofile{background:#ffffff!important;color:#111b21!important}
+body[data-theme="light"] .cphead{background:#ffffff!important}
+body[data-theme="light"] .cpheadbtn{color:#111b21}
+body[data-theme="light"] .cpheadbtn:active{background:#f0f2f5}
+body[data-theme="light"] .cpname,body[data-theme="light"] .cpbio{color:#111b21}
+body[data-theme="light"] .cpuser,body[data-theme="light"] .cpsub,
+body[data-theme="light"] .cpstats span,body[data-theme="light"] .cpempty{color:#667781}
+body[data-theme="light"] .cpstats button,body[data-theme="light"] .cpstats>div{color:#111b21}
+body[data-theme="light"] .cpactions .cpfollow.on{background:#f0f2f5!important;color:#111b21!important}
+body[data-theme="light"] .cpactions .cpmsg{background:#f0f2f5!important;color:#111b21!important}
+body[data-theme="light"] .cpPlus{border-color:#ffffff}
+body[data-theme="light"] .cptabs{border-bottom-color:#e9edef}
+body[data-theme="light"] .cptabs button{color:#8696a0}
+body[data-theme="light"] .cptabs button.on{color:#111b21!important}
+body[data-theme="light"] .cpcell{background:#e5e7eb}
+body[data-theme="light"] .gs2cover:after{background:linear-gradient(180deg,transparent 55%,rgba(255,255,255,.55))}
+body[data-theme="light"] .gs2hl button{color:#111b21}
+body[data-theme="light"] .gs2hl .av{border-color:#ffffff}
+.cpactions .cpmsg:disabled,.cpactions .cpfollow:disabled{opacity:.6}
