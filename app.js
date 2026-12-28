@@ -1139,7 +1139,7 @@ function usernameError(u){u=(u||'').trim().toLowerCase();if(u.length<8)return 'U
 function suggestions(name,base){const b=(base||name||'user').toLowerCase().replace(/[^a-z]/g,'').slice(0,10)||'user';const out=[];for(const s of ['786pk','123pk','786khan','123','007pk','786','1234','pk786']){const u=(b+s).slice(0,30);if(!usernameError(u)&&!out.includes(u))out.push(u)}return out.slice(0,5)}
 const COLORS=['#f15c6d','#53bdeb','#25d366','#ffb02e','#b388ff','#ff8a65','#4dd0e1','#aed581'];
 function nameColor(id){let h=0;for(const c of String(id))h=(h*31+c.charCodeAt(0))%997;return COLORS[h%COLORS.length]}
-const APP_V='147';
+const APP_V='148';
 /* v58: "Naya version" banner BILKUL hata diya (Ali: "New version khatao").
    Koi banner nahi, koi toast nahi, app khud reload bhi nahi hogi.
    Update khamoshi se sirf agli dafa app khulne par lagega: naya service
@@ -3263,6 +3263,54 @@ function relState(id){
  if(rows.some(x=>x.status==='pending'&&x.requester===me.id))return 'sent';
  return 'none';
 }
+/* v148: friend request bhejne ka EK hi sahi tareeqa — Add Friends list,
+   profile Add friend, sab yahi use karte hain. Pehle profile wala alag
+   code tha: status confirm nahi karta tha, purani row (rejected/duplicate)
+   par khamoshi se fail ho jata tha aur button waisa ka waisa rehta tha.
+   Ab: server se taza haalat, request wapas parh kar confirm, har haalat
+   ka saaf jawab — khamoshi kabhi nahi. */
+async function sendFriendRequest(target){
+ const ur=LANG==='ur';
+ if(!target||target===me.id)return{ok:false,msg:ur?'Ye tum khud ho':'This is you'};
+ if(blocks.includes(target))return{ok:false,state:'blocked',msg:ur?'Tum ne is bande ko block kiya hai. Pehle unblock karo':'You blocked this person. Unblock first'};
+ if(blockedBy.includes(target))return{ok:false,state:'blockedby',msg:ur?'Is bande ko request nahi ja sakti':'Request cannot be sent to this person'};
+ const priv=profiles[target]?.settings?.privacy?.requests||'sab';
+ if(priv==='koi')return{ok:false,msg:ur?'Ye banda friend request nahi leta':'This person does not accept friend requests'};
+ if(priv==='dost')return{ok:false,msg:ur?'Sirf doston ke liye hai':'Friends only'};
+ /* taza haalat server se — cache purani ho sakti hai */
+ let rows=allFriendships.filter(x=>(x.requester===me.id&&x.addressee===target)||(x.requester===target&&x.addressee===me.id));
+ try{const{data,error}=await sb.from('friendships').select('*')
+   .or(`and(requester.eq.${me.id},addressee.eq.${target}),and(requester.eq.${target},addressee.eq.${me.id})`);
+  if(!error&&data){rows=data;
+   allFriendships=allFriendships.filter(x=>!((x.requester===me.id&&x.addressee===target)||(x.requester===target&&x.addressee===me.id))).concat(data)}}catch(e){}
+ const stateOf=rs=>rs.some(x=>x.status==='accepted')?'friend'
+  :rs.some(x=>x.status==='pending'&&x.addressee===me.id)?'incoming'
+  :rs.some(x=>x.status==='pending'&&x.requester===me.id)?'sent':'none';
+ const st=stateOf(rows);
+ if(st==='friend')return{ok:true,state:'friend',msg:ur?'Ye pehle se tumhara dost hai':'Already your friend'};
+ if(st==='sent')return{ok:true,state:'sent',msg:ur?'Friend request pehle se bheji hui hai':'Friend request already sent'};
+ if(st==='incoming')return{ok:true,state:'incoming',msg:ur?'Is bande ki request pehle se aayi hui hai — Accept karo':'They already sent you a request — tap Accept'};
+ const old=rows.find(x=>x.requester===me.id&&x.addressee===target&&x.status!=='accepted');
+ const{data,error}=old
+  ?await sb.from('friendships').update({status:'pending'}).eq('id',old.id).select('id,requester,addressee,status')
+  :await sb.from('friendships').insert({requester:me.id,addressee:target,status:'pending'}).select('id,requester,addressee,status');
+ if(error||!data||!data.length){
+  /* duplicate/race ho to taza haalat parh kar sach batao */
+  try{await loadAll()}catch(e){}
+  const st2=relState(target);
+  if(st2==='sent'||st2==='incoming'||st2==='friend')
+   return{ok:true,state:st2,msg:ur?'Friend request bhej di':'Friend request sent'};
+  return{ok:false,msg:ur?'Request nahi gayi, dobara try karo':'Request did not go through, try again'}}
+ allFriendships=allFriendships.filter(x=>x.id!==data[0].id).concat(data[0]);
+ return{ok:true,state:'sent',msg:ur?'Friend request bhej di. Accept kare to chat khulegi':'Friend request sent. Chat opens when they accept'};
+}
+async function cancelFriendRequest(target){
+ const{error}=await sb.from('friendships').delete()
+  .eq('requester',me.id).eq('addressee',target).eq('status','pending');
+ if(error)return false;
+ allFriendships=allFriendships.filter(x=>!(x.requester===me.id&&x.addressee===target&&x.status==='pending'));
+ return true;
+}
 function addFriendsView(){
  view={kind:'addfriends'};
  const ur=LANG==='ur';
@@ -3307,29 +3355,12 @@ function addFriendsView(){
  const refresh=async msg=>{await loadAll();if(msg)toast(msg);addFriendsView()};
  document.querySelectorAll('[data-afreq]').forEach(b=>b.onclick=async()=>{
   b.disabled=true;b.textContent='…';
-  const target=b.dataset.afreq;
-  const old=allFriendships.find(x=>x.requester===me.id&&x.addressee===target&&x.status!=='accepted');
-  /* v147: request asal server par jati hai aur wapas parh kar confirm
-     hoti hai — sirf button Added karna dikhawa nahi. Doosri taraf
-     Friend Requests mein Accept/Reject ke saath show hogi, realtime
-     toast/activity/push pehle wale system se jayega. */
-  const{data,error}=old
-   ?await sb.from('friendships').update({status:'pending'}).eq('id',old.id).select('id,requester,addressee,status')
-   :await sb.from('friendships').insert({requester:me.id,addressee:target,status:'pending'}).select('id,requester,addressee,status');
-  if(error||!data||!data.length){
-   await loadAll();
-   const st=relState(target);
-   if(st==='sent'||st==='incoming'||st==='friend')
-    return refresh(ur?'Friend request bhej di':'Friend request sent');
-   toast(ur?'Request nahi gayi, dobara try karo':'Request did not go through, try again');
-   return addFriendsView()}
-  allFriendships=allFriendships.filter(x=>x.id!==data[0].id).concat(data[0]);
-  b.classList.add('sent');b.textContent='✓ '+(ur?'Bhej di':'Added');
-  refresh(ur?'Friend request bhej di':'Friend request sent')});
+  const r=await sendFriendRequest(b.dataset.afreq);
+  if(r.ok){b.classList.add('sent');b.textContent='✓ '+(ur?'Bhej di':'Added')}
+  refresh(r.msg)});
  document.querySelectorAll('[data-afcancel]').forEach(b=>b.onclick=async()=>{
   b.disabled=true;
-  const{error}=await sb.from('friendships').delete().eq('requester',me.id).eq('addressee',b.dataset.afcancel).eq('status','pending');
-  if(error){toast(ur?'Request wapas nahi hui, dobara try karo':'Could not cancel, try again');return addFriendsView()}
+  if(!await cancelFriendRequest(b.dataset.afcancel)){toast(ur?'Request wapas nahi hui, dobara try karo':'Could not cancel, try again');return addFriendsView()}
   refresh(ur?'Request wapas le li':'Request cancelled')});
  document.querySelectorAll('[data-afacc]').forEach(b=>b.onclick=async()=>{
   b.disabled=true;
@@ -4458,7 +4489,9 @@ function cpCacheGet(uid){try{return JSON.parse(localStorage.getItem('gupshup_cp_
    right bari gol DP (+ gola sirf apne profile par), neeche icon tabs
    (videos / private / saved / liked) aur 3-column video grid. */
 function cpMsgLabel(uid){const rel=relState(uid),ur=LANG==='ur';
- return rel==='friend'?(ur?'Chat karo':'Chat now'):rel==='sent'?(ur?'Request bheji hai':'Request sent')
+ if(blocks.includes(uid))return ur?'Block hai — Unblock karo':'Blocked — tap to unblock';
+ if(blockedBy.includes(uid))return ur?'Request nahi ja sakti':'Cannot add';
+ return rel==='friend'?(ur?'Chat karo':'Chat now'):rel==='sent'?(ur?'Request bheji hai · Wapas lo':'Request sent · Cancel')
   :rel==='incoming'?(ur?'Request qabool karo':'Accept request'):(ur?'Dost banao':'Add friend')}
 function cpStreakHtml(uid){return '';
  const mine=uid===me.id,ur=LANG==='ur';
@@ -4558,7 +4591,7 @@ async function openCreatorProfile(uid,ctx){pauseFeedForOverlay();closeSheet();
      error aaye to saaf batao, khamoshi se kuch na hona sab se bura tha */
   if(btn&&btn.disabled)return;
   const oldTxt=btn?btn.textContent:'';
-  if(btn){btn.disabled=true;btn.textContent=LANG==='ur'?'Khul raha hai…':'Opening…'}
+  if(btn){btn.disabled=true;btn.textContent=relState(uid)==='friend'?(LANG==='ur'?'Khul raha hai…':'Opening…'):'…'}
   const done=()=>{if(btn&&document.contains(btn)){btn.disabled=false;btn.textContent=oldTxt}};
   /* v142: slow net par pehle query ka intezar button ko bekaar bana deta tha. Cached haalat par foran amal, server rokay to neeche saaf jawab */
   const rel=relState(uid),p=profiles[uid];
@@ -4566,29 +4599,40 @@ async function openCreatorProfile(uid,ctx){pauseFeedForOverlay();closeSheet();
    const ok=await openChat(uid);
    if(!ok){/* server ne chat banane se roka = asal mein dosti pakki nahi.
      Khamoshi nahi: request bhej kar saaf bata do */
-    const old=allFriendships.find(x=>x.requester===me.id&&x.addressee===uid&&x.status!=='accepted');
-    const{error:rerr}=old?await sb.from('friendships').update({status:'pending'}).eq('id',old.id)
-     :await sb.from('friendships').insert({requester:me.id,addressee:uid});
-    toast(rerr?(LANG==='ur'?'Chat nahi khuli. Pehle dost banna zaroori hai, request bhi nahi gayi — dobara try karo':'Chat did not open. You need to be friends first, and the request failed too — try again')
-     :(LANG==='ur'?'Chat ke liye pehle dost banna zaroori hai — friend request bhej di hai. Accept kare to chat khulegi':'You need to be friends to chat — friend request sent. Chat opens when they accept'));
+    const r=await sendFriendRequest(uid);
+    toast(r.ok?(LANG==='ur'?'Chat ke liye pehle dost banna zaroori hai — friend request bhej di hai. Accept kare to chat khulegi':'You need to be friends to chat — friend request sent. Chat opens when they accept')
+     :(LANG==='ur'?'Chat nahi khuli. ':'Chat did not open. ')+r.msg);
     loadAll().catch(()=>{})}
    return}
-  if(rel==='sent'){done();return toast(LANG==='ur'?'Friend request pehle se bheji hui hai':'Friend request already sent')}
+  if(blocks.includes(uid)){
+   const{error}=await sb.from('blocks').delete().eq('blocker',me.id).eq('blocked',uid);
+   done();
+   if(error)return toast(LANG==='ur'?'Unblock nahi hua, dobara try karo':'Could not unblock, try again');
+   blocks=blocks.filter(x=>x!==uid);
+   const m=ov.querySelector('#cpMsg');if(m)m.textContent=cpMsgLabel(uid);
+   return toast(LANG==='ur'?'Unblock kar diya. Ab Add friend dabao':'Unblocked. Now tap Add friend')}
+  if(blockedBy.includes(uid)){done();
+   return toast(LANG==='ur'?'Is bande ko request nahi ja sakti':'Request cannot be sent to this person')}
+  if(rel==='sent'){
+   if(btn)btn.textContent=LANG==='ur'?'Wapas le raha hai…':'Cancelling…';
+   const ok=await cancelFriendRequest(uid);
+   if(btn&&document.contains(btn)){btn.disabled=false;
+    btn.textContent=ok?cpMsgLabel(uid):(LANG==='ur'?'Request bheji hai · Wapas lo':'Request sent · Cancel')}
+   toast(ok?(LANG==='ur'?'Request wapas le li':'Request cancelled')
+    :(LANG==='ur'?'Request wapas nahi hui, dobara try karo':'Could not cancel, try again'));
+   loadAll().catch(()=>{});return}
   if(rel==='incoming'){const f=allFriendships.find(x=>x.requester===uid&&x.addressee===me.id&&x.status==='pending');
-   if(f)await sb.from('friendships').update({status:'accepted'}).eq('id',f.id);
+   const{error}=f?await sb.from('friendships').update({status:'accepted'}).eq('id',f.id).eq('status','pending'):{error:true};
+   if(error){done();return toast(LANG==='ur'?'Accept nahi hua, dobara try karo':'Could not accept, try again')}
    await loadAll();ov.remove();tab='chats';toast(LANG==='ur'?'Dost ban gaya':'You are now friends');await openChat(uid);return}
-  const reqPriv=p?.settings?.privacy?.requests||'sab';
-  if(reqPriv==='koi'){done();return toast(LANG==='ur'?'Ye banda friend request nahi leta':'This person does not accept friend requests')}
-  if(reqPriv==='dost'){done();return toast(LANG==='ur'?'Sirf doston ke liye hai':'Friends only')}
-  const old=allFriendships.find(x=>x.requester===me.id&&x.addressee===uid&&x.status!=='accepted');
-  const{error}=old?await sb.from('friendships').update({status:'pending'}).eq('id',old.id)
-   :await sb.from('friendships').insert({requester:me.id,addressee:uid});
-  done();
-  if(error)return toast(LANG==='ur'?'Request nahi gayi, dobara try karo':'Request failed, try again');
-  await loadAll();
-  const m=ov.querySelector('#cpMsg');if(m)m.textContent=LANG==='ur'?'Request Bheji Hai':'Request sent';
-  const sb2=ov.querySelector('#cpStreakBtn');if(sb2)sb2.textContent=LANG==='ur'?'Request bheji hai':'Request sent';
-  toast(LANG==='ur'?'Friend request bhej di. Accept kare to chat khulegi':'Friend request sent. Chat opens when they accept')};
+  /* v148: profile Add friend — wahi shared tareeqa jo list use karti hai.
+     Button foran badalta hai, request server par confirm hoti hai,
+     error par saaf message, khamoshi kabhi nahi. */
+  if(btn)btn.textContent=LANG==='ur'?'Request ja rahi hai…':'Sending…';
+  const r=await sendFriendRequest(uid);
+  if(btn&&document.contains(btn)){btn.disabled=false;btn.textContent=cpMsgLabel(uid)}
+  toast(r.msg);
+  loadAll().catch(()=>{})};
  const wireCpExtras=root=>{
   const dp=root.querySelector('#cpDp');
   if(dp)dp.onclick=()=>{if(mine0){ov.remove();tab='settings';settingsPage('profile');return}
@@ -4603,12 +4647,18 @@ async function openCreatorProfile(uid,ctx){pauseFeedForOverlay();closeSheet();
   if(stb)stb.onclick=()=>cpChatAction(stb).catch(()=>toast(LANG==='ur'?'Kuch masla hua, dobara try karo':'Something went wrong, try again'))};
  {const b0=ov.querySelector('#cpBody');wireCpExtras(b0);
   const wireReq=root=>{const a=root.querySelector('[data-cpacc]'),r=root.querySelector('[data-cprej]');
-   if(a)a.onclick=async()=>{a.disabled=true;
-    await sb.from('friendships').update({status:'accepted'}).eq('requester',uid).eq('addressee',me.id);
-    await loadAll();ov.remove();ctx?.fromRequests?requestsPage():openChat(uid)};
-   if(r)r.onclick=async()=>{r.disabled=true;
-    await sb.from('friendships').update({status:'rejected'}).eq('requester',uid).eq('addressee',me.id);
-    await loadAll();ov.remove();ctx?.fromRequests?requestsPage():maybeResumeFeed()}};
+   if(a)a.onclick=async()=>{a.disabled=true;a.textContent='…';
+    const{error}=await sb.from('friendships').update({status:'accepted'}).eq('requester',uid).eq('addressee',me.id).eq('status','pending');
+    if(error){a.disabled=false;a.textContent='Accept';
+     return toast(LANG==='ur'?'Accept nahi hua, dobara try karo':'Could not accept, try again')}
+    await loadAll();ov.remove();toast(LANG==='ur'?'Dost ban gaya':'You are now friends');
+    ctx?.fromRequests?requestsPage():(tab='chats',openChat(uid))};
+   if(r)r.onclick=async()=>{r.disabled=true;r.textContent='…';
+    const{error}=await sb.from('friendships').update({status:'rejected'}).eq('requester',uid).eq('addressee',me.id).eq('status','pending');
+    if(error){r.disabled=false;r.textContent='Reject';
+     return toast(LANG==='ur'?'Reject nahi hua, dobara try karo':'Could not reject, try again')}
+    await loadAll();ov.remove();toast(LANG==='ur'?'Request reject kar di':'Request rejected');
+    ctx?.fromRequests?requestsPage():maybeResumeFeed()}};
   wireReq(b0);
   const fb0=b0.querySelector('[data-followbtn]');if(fb0)fb0.onclick=()=>toggleFollow(uid);
   const ed0=b0.querySelector('#cpEdit');
