@@ -1139,7 +1139,7 @@ function usernameError(u){u=(u||'').trim().toLowerCase();if(u.length<8)return 'U
 function suggestions(name,base){const b=(base||name||'user').toLowerCase().replace(/[^a-z]/g,'').slice(0,10)||'user';const out=[];for(const s of ['786pk','123pk','786khan','123','007pk','786','1234','pk786']){const u=(b+s).slice(0,30);if(!usernameError(u)&&!out.includes(u))out.push(u)}return out.slice(0,5)}
 const COLORS=['#f15c6d','#53bdeb','#25d366','#ffb02e','#b388ff','#ff8a65','#4dd0e1','#aed581'];
 function nameColor(id){let h=0;for(const c of String(id))h=(h*31+c.charCodeAt(0))%997;return COLORS[h%COLORS.length]}
-const APP_V='152';
+const APP_V='155';
 /* v58: "Naya version" banner BILKUL hata diya (Ali: "New version khatao").
    Koi banner nahi, koi toast nahi, app khud reload bhi nahi hogi.
    Update khamoshi se sirf agli dafa app khulne par lagega: naya service
@@ -4556,8 +4556,7 @@ function cpTopHtml(uid,p,o){
    <div class="cpstats">
     <button ${o.listAttr}="following"><b${mine?' data-myfollowing="1"':''}>${o.fo}</b><span>Following</span></button>
     <button ${o.listAttr}="followers"><b${o.frAttr||''}>${o.fr}</b><span>Followers</span></button>
-    <button type="button" aria-label="Likes"><b>${o.likes}</b><span>Likes</span></button>
-   </div>
+   </div> <!-- v155: Likes hata diya — Videos band hain, count bekaar tha aur tap par kuch nahi hota tha (Ali cleanup) -->
   </div>
   <div class="cpDpWrap"><button class="cpdpbtn" id="cpDp" aria-label="${mine?'Edit profile photo':'View profile photo'}">${av(p,'cpdp')}</button>${mine?`<button class="cpPlus" id="cpPlus" aria-label="Profile edit karo">${ic('plus',22)}</button>`:''}</div>
  </div>
@@ -8156,9 +8155,7 @@ function renderActivity(){
   <div class="sub">${unread?unread+' nayi khabrein':'Sab parh liya'}</div></div>
   <button class="iconbtn" id="actReadAll" aria-label="Sab parha hua kar do">${ic('check',24)}</button></div>
  <div class="main actmain">
-  <div class="actcards">
-    <div class="actsmall muted">${LANG==='ur'?'7, 30 aur 100 din par khaas sticker khulenge':'Special stickers unlock at 7, 30 and 100 days'}</div></div>
-  </div>
+  <!-- v155: streak sticker wali akeli line hata di — streak display v146 mein band ho chuka tha, ye line baghair matlab ke reh gayi thi -->
   <div class="actchips">${ACT_CATS.map(([k,l])=>`<button class="fchip${actCat===k?' on':''}" data-actcat="${k}">${l}</button>`).join('')}</div>
   ${rows||'<div class="empty"><div class="big">🔔</div>Abhi koi activity nahi hai.<br>Dost banao — request, follow aur status ki khabar yahan aayegi.</div>'}
  </div>`;
